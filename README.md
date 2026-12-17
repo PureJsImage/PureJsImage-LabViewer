@@ -28,7 +28,7 @@
 3. Expand **Results** to inspect the area distribution, select an object or export a table. The original image contains a visible scale bar but no machine-readable pixel spacing. Measurements stay in pixels.
 4. To try a calibrated measurement, open **Examples** from the left rail and search for **Calibrated particle field**. In **ROI**, draw a line and check the length in nanometers. The synthetic image has a known pixel size of **0.42 nm/px**.
 
-The [example library](docs/CORPUS_AUDIT.md) has 12 ready scenarios. Six use generated data and six use four public-domain micrographs. The HeLa and E. coli entries let you compare the original JPEG with a grayscale GSF derivative. The gallery lists attribution, calibration and delivery size for each choice.
+The [example library](docs/CORPUS_AUDIT.md) has 13 ready scenarios. Inspect a branch in a calibrated Leica slice, open six generated datasets or explore six examples drawn from four public-domain micrographs. The HeLa and E. coli entries let you compare the original JPEG with a grayscale GSF derivative. The gallery lists attribution, calibration and delivery size for each choice.
 
 ## Choose a workspace
 
@@ -86,6 +86,7 @@ Open the URL Vite prints. Keep credentials out of `VITE_` variables, which are v
 | `pnpm dev:geo` | Run PureJsImage Atlas |
 | `pnpm build` | Build every package and app, then enforce bundle budgets |
 | `pnpm build:science` / `build:gallery` / `build:geo` | Build one application |
+| `pnpm test:reader-corpus` | [Offline numerical checks](docs/IMAGING_WORKER.md#offline-numerical-check) with the external scientific corpus cache |
 | `pnpm test:science` / `test:gallery` / `test:geo` | Run that app's Vitest project |
 | `pnpm check` | Run code/build gates, the reliable Chromium E2E sample, and deployment dry-runs |
 | `pnpm check:full` | Run code/build gates and every Science/Geo browser project before deployment dry-runs |

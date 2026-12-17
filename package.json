@@ -27,6 +27,7 @@
     "format:check": "biome format .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:reader-corpus": "node apps/science/tests/reader-corpus.ts",
     "test:science": "vitest run apps/science packages/domain-science",
     "test:gallery": "vitest run apps/gallery",
     "test:geo": "vitest run apps/geo packages/domain-geo",

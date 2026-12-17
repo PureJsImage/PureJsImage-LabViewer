@@ -9,6 +9,7 @@ import { COG_INSPECTION_METADATA_KEY, rpcRequest } from '@pji-workbench/contract
 import { describe, expect, it } from 'vitest'
 
 import { ImagingWorkerHost } from '../src/index.js'
+import { shouldInspectScientificTiff } from '../src/worker-host/cog-inspect.js'
 import { mapTile } from '../src/worker-host/view-rpc.js'
 import {
   missingStripTableTiffFixture,
@@ -213,6 +214,11 @@ describe('COG inspection and classified GeoTIFF opens', () => {
     await host.dispose()
   })
 
+  it('keeps vendor-validated Micro-Manager IFDs out of generic COG inspection', () => {
+    const name = 'MMStack_Pos0.ome.tif'
+    expect(shouldInspectScientificTiff(name, 'purejsimage/micro-manager')).toBe(false)
+    expect(shouldInspectScientificTiff(name, 'purejsimage/tiff')).toBe(true)
+  })
   it('opens a remote GeoTIFF when CORS hides Content-Range on a valid 206', async () => {
     const bytes = paddedRemoteObject(northUpGeoTiffFixture('255'))
     const hiddenRangeFetch: typeof fetch = async (_input, init) => {

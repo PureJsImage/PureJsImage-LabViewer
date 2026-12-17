@@ -73,6 +73,7 @@ import {
   cogInspectionFromGeoTiffStructure,
   inspectReadableTiff,
   looksLikeTiffName,
+  shouldInspectScientificTiff,
   tryInspectTiffSource,
 } from './worker-host/cog-inspect.js'
 import type {
@@ -737,7 +738,7 @@ export class ImagingWorkerHost {
             signal,
           )
         }
-        cogInspection = looksLikeTiffName(primary.name)
+        cogInspection = shouldInspectScientificTiff(primary.name, document.value.reader.id)
           ? await inspectReadableTiff(blobSourceFromFile(primary), signal)
           : undefined
       }
@@ -846,7 +847,7 @@ export class ImagingWorkerHost {
         } catch (error) {
           throw await this.#enrichTiffOpenFailure(error, primary, name, signal)
         }
-        cogInspection = looksLikeTiffName(name)
+        cogInspection = shouldInspectScientificTiff(name, document.value.reader.id)
           ? await inspectReadableTiff(primary, signal)
           : undefined
       }

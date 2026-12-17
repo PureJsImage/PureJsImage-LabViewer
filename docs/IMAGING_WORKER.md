@@ -69,7 +69,7 @@ tile requests. No `purejsimage/src` path is permitted. The boundary check in
 
 ### Browser checks
 
-In Chrome, the production Science Worker rendered a tile for 105 reader IDs and
+With the published `purejsimage@0.26.0` pin, the Chrome Science Worker rendered a tile for 105 reader IDs and
 returned a calibrated series for EMSA/MAS. The check requested a 1 × 1 tile at
 the origin of the first displayable dataset, at the default plane selection.
 It checks dispatch and basic rendering. It does not certify every variant, analysis
@@ -103,6 +103,48 @@ Run `corepack pnpm exec playwright test readers.spec.ts --project=chromium` from
 repository root to exercise folder selection and an extensionless spectrum. The second
 EMSA sample should read 12.5 eV and 2 counts. The test uses generated files and
 needs no corpus download.
+
+### Offline numerical check
+
+Run the Science Worker against the pinned corpus with Node 24. Keep the Lab,
+PureJsImage and PureJsImage-corpus checkouts side by side. Use
+[corpus revision 395ce216](https://github.com/PureJsImage/PureJsImage-corpus/tree/395ce216fbbacb90b7cf8843ce5843229f0ac41d).
+Run `node apps/science/tests/reader-corpus.ts --list` in Lab to list the case IDs.
+In the corpus checkout, `npm run corpus -- sync --case <id>` fills the local cache
+for an individual case. The browser check never downloads missing inputs.
+
+Build the candidate with `npm run build` in PureJsImage. From the Lab root, run
+
+```sh
+PJI_LIBRARY=../PureJsImage corepack pnpm test:reader-corpus
+PJI_LIBRARY=../PureJsImage PJI_BROWSER=firefox corepack pnpm test:reader-corpus
+PJI_LIBRARY=../PureJsImage PJI_BROWSER=webkit corepack pnpm test:reader-corpus
+```
+
+The default engine uses the installed Google Chrome. Set `PJI_CASE=cbf/run2`
+to select by substring, or `PJI_CORPUS` to change the cache checkout.
+Omit `PJI_LIBRARY` to test the installed package, which still has the reader
+gaps above. The candidate build uses public package exports in an isolated Vite
+build. It does not change dependencies or the app build.
+
+The suite verifies the catalog digest, privacy status, byte sizes and SHA-256
+before giving each case to a fresh Worker. A loopback server serves only the
+test page and built JavaScript. Each RPC has a ten-second timeout.
+The output includes one JSON record per case and a summary. A missing file,
+wrong reader, failed sample or drop in numerical coverage fails the full run.
+
+The 2026-12-17 local build opened all 388 matching cases across 87 reader IDs in
+Chrome, Firefox and WebKit. Each run returned tiles for 361 cases and series
+previews for 27. The corpus harness measured the build's `dist` SHA-256 as
+`0804c079659f13a7099d02cf8ccb850f39477be02c49097dbf9aac9abf3d0741`. We compared 1,188,343 samples across 379 regions in 372 cases.
+The checks use the reference axis lengths, calibration and sample types where
+specified, with exact digests or the corpus tolerance for native values.
+
+The other 16 cases are open checks only. Six series selections fall outside
+the available preview, eight require a processing or spectral reduction option
+and two use 64-bit integer digests that the floating-point display cannot
+represent exactly. These results describe the local library build. The deployed
+Lab still uses the published version until its dependency is updated.
 
 ### HDF5 browser check
 

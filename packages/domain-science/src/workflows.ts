@@ -82,6 +82,12 @@ export const SCIENCE_WORKFLOW_RECIPES: readonly DomainWorkflowRecipe[] = Object.
     kind: 'script',
   },
   {
+    id: 'builtin.leica-inspection',
+    title: 'Leica intensity inspection',
+    summary: 'Check four central pixels on a calibrated microscopy plane.',
+    kind: 'script',
+  },
+  {
     id: 'builtin.original-jpeg-inspection',
     title: 'Original JPEG inspection',
     summary: 'Generic ROI-first inspection of an uncalibrated bundled source JPEG.',

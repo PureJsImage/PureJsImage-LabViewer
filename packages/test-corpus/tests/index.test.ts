@@ -31,10 +31,10 @@ describe('generated corpus foundation', () => {
     const validation = validateCorpusManifest(corpusManifest)
     expect(validation.ok).toBe(true)
     expect(Object.isFrozen(corpusManifest)).toBe(true)
-    expect(enabledExampleScenarios()).toHaveLength(12)
+    expect(enabledExampleScenarios()).toHaveLength(13)
     expect(
       enabledExampleScenarios().filter(({ source }) => source.kind === 'bundled'),
-    ).toHaveLength(6)
+    ).toHaveLength(7)
     expect(enabledExampleScenarios().every(({ expected }) => expected.length > 0)).toBe(true)
     expect(researchExampleScenarios().length).toBeGreaterThanOrEqual(8)
     expect(new Set(corpusManifest.scenarios.map(({ id }) => id)).size).toBe(
@@ -82,7 +82,7 @@ describe('generated corpus foundation', () => {
 
   it('generates immutable PR artifacts and a complete cross-tier capability matrix', () => {
     const artifacts = scenarioTestArtifacts()
-    expect(artifacts).toHaveLength(12)
+    expect(artifacts).toHaveLength(13)
     expect(Object.isFrozen(artifacts)).toBe(true)
     expect(new Set(artifacts.map(({ fixture }) => fixture.kind))).toEqual(
       new Set(['generated', 'bundled']),
@@ -159,8 +159,8 @@ describe('generated corpus foundation', () => {
 
   it('keeps unqualified external data out of the enabled catalog with auditable reasons', () => {
     const audit = createCorpusAuditReport(corpusManifest)
-    expect(audit.counts.enabled).toBe(12)
-    expect(audit.entries.filter(({ ready }) => ready)).toHaveLength(12)
+    expect(audit.counts.enabled).toBe(13)
+    expect(audit.entries.filter(({ ready }) => ready)).toHaveLength(13)
     expect(audit.entries.find(({ id }) => id === 'zenodo.indentation-masks')).toMatchObject({
       status: 'candidate',
       ready: false,
@@ -168,6 +168,21 @@ describe('generated corpus foundation', () => {
     expect(
       audit.entries.find(({ id }) => id === 'zenodo.indentation-masks')?.reasons.join(' '),
     ).toContain('SHA-256 is missing')
+  })
+
+  it('preserves the Leica slice calibration and independent Project007 center samples', async () => {
+    const bytes = await readFile(
+      new URL('../../../apps/science/public/examples/real/leica-branching.nrrd', import.meta.url),
+    )
+    const end = bytes.indexOf('\n\n')
+    const header = bytes.toString('ascii', 0, end)
+    expect(header).toContain('sizes: 512 512')
+    expect(header).toContain('units: "nm" "nm"')
+    expect(header).toContain('spacings: 240.7356164383562 240.7356164383562')
+    const plane = bytes.subarray(end + 2)
+    expect(plane.length).toBe(512 * 512)
+    const start = 256 * 512 + 256
+    expect([...plane.subarray(start, start + 4)]).toEqual([85, 57, 98, 117])
   })
 
   it('pins every bundled real-data byte to the reviewed manifest', async () => {

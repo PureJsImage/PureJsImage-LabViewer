@@ -10,7 +10,7 @@ enabled examples.
 
 | Status | Count | Meaning |
 | --- | ---: | --- |
-| Enabled | 12 | Six generated fixtures and six scenarios from four public-domain micrographs. E. coli and HeLa each have a JPEG and a grayscale GSF entry. |
+| Enabled | 13 | Six generated fixtures, one CC BY 4.0 Leica slice and six scenarios from four public-domain micrographs. E. coli and HeLa each have a JPEG and a grayscale GSF entry. |
 | Candidate | 5 | Scientifically useful record, but at least one identity, license, subset, or oracle gate remains. |
 | Scheduled | 3 | Exact upstream entry is known; large-data qualification belongs in controlled scheduled tests. |
 | Excluded | 1 | Capability or licensed exact-scenario boundary is not yet ready. |
@@ -28,6 +28,7 @@ enabled examples.
 | `generated.drifting-stack` | enabled | ready | Deterministic 64×64×8 NRRD volume with a one-pixel-per-plane disk walk, CC0, offline open, bounded mean-projection script. |
 | `cdc.ecoli-sem` | enabled | ready | Exact public-domain 700 × 475 CDC SEM JPEG plus full-resolution grayscale GSF intensity derivative, both SHA-256 pinned; offline source loading and committed threshold/components preset. |
 | `cdc.staph-aureus-sem` | enabled | ready | Exact public-domain 2100 × 1630 CDC SEM JPEG (PHIL 6486), SHA-256 pinned and opened as the original JPEG; offline source loading and a committed bright-object threshold/components starting point. |
+| `zenodo.leica-branching` | enabled | ready | [Peter Zentis, University of Cologne](https://zenodo.org/records/6606445), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). One 512 × 512 plane with a local origin. The [extraction record](../apps/science/public/examples/real/README.md) gives the source hash, calibration and reference samples. |
 | `cdc.ecoli-sem-jpeg` | enabled | ready | Exact public-domain 700 × 475 CDC SEM JPEG, SHA-256 pinned and independently openable through the codec adapter for offline original-file inspection. |
 | `nih.hela-cells-3709` | enabled | ready | Exact public-domain NIH JPEG plus a bounded 1024 × 832 grayscale GSF intensity derivative, both SHA-256 pinned; offline source loading and ROI-first inspection workflow. |
 | `nih.hela-cells-3709-jpeg` | enabled | ready | Exact public-domain 3260 × 2646 NIH JPEG, SHA-256 pinned and independently openable through the codec adapter for full-resolution offline inspection. |

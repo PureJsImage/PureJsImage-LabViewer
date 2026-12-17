@@ -131,6 +131,7 @@ const WORKFLOW_ACTIONS: Readonly<Record<string, readonly ExampleWorkflowStepActi
     'project.replay',
     'accessibility.scan',
   ],
+  'real.leica.inspect': ['gallery.open', 'source.inspect', 'viewport.inspect'],
   'real.ecoli.jpeg.inspect': ['gallery.open', 'source.inspect', 'viewport.inspect'],
   'real.hela.jpeg.inspect': ['gallery.open', 'source.inspect', 'viewport.inspect'],
   'real.hela.inspect': ['gallery.open', 'source.inspect', 'viewport.inspect', 'project.replay'],
@@ -243,6 +244,18 @@ const BUNDLED_TEST_PLANS: Readonly<Record<string, ExampleTestPlanV1>> = {
     screenshotStates: ['opened', 'analysis'],
     accessibility: true,
     projectReplay: true,
+    agentEvalCaseIds: [],
+  },
+  'zenodo.leica-branching': {
+    tier: 'pr',
+    capabilities: [
+      'source.reader-dataset',
+      'source.first-useful-tile',
+      'viewport.navigation-value-readout',
+    ],
+    screenshotStates: ['opened'],
+    accessibility: false,
+    projectReplay: false,
     agentEvalCaseIds: [],
   },
   'cdc.ecoli-sem-jpeg': {
@@ -434,6 +447,7 @@ function bundled(
   expected: ExampleScenarioV1['expected'],
   initialAnalysis?: ExampleInitialAnalysisV1,
   budgets: ExampleBudgetsV1 = BUNDLED_BUDGETS,
+  license: CorpusLicenseV1 = PUBLIC_DOMAIN_MARK,
 ): ExampleScenarioV1 {
   const preview = previewFile ?? file
   const files =
@@ -444,9 +458,11 @@ function bundled(
     status: 'enabled',
     tier: 'bundled',
     statusReason:
-      format === 'GSF'
-        ? 'Public-domain source provenance, a documented scientific-format derivative, exact integrity, offline delivery, and bounded CI coverage are verified.'
-        : 'Public-domain source provenance, exact original-file integrity, offline delivery, and bounded CI coverage are verified.',
+      license.id === 'CC-BY-4.0'
+        ? 'Attributed microscopy plane with verified samples, scale, local delivery and file hashes.'
+        : format === 'GSF'
+          ? 'Public-domain source provenance, a documented scientific-format derivative, exact integrity, offline delivery, and bounded CI coverage are verified.'
+          : 'Public-domain source provenance, exact original-file integrity, offline delivery, and bounded CI coverage are verified.',
     title,
     summary,
     modality,
@@ -455,7 +471,7 @@ function bundled(
     sizeClass: file.sizeBytes !== undefined && file.sizeBytes < 500_000 ? 'tiny' : 'small',
     calibration,
     source: { kind: 'bundled', landingPage, files },
-    license: { ...PUBLIC_DOMAIN_MARK, attribution, citation: landingPage },
+    license: { ...license, attribution, citation: landingPage },
     preview: {
       kind: 'bundled-image',
       value: `/${preview.path}`,
@@ -790,6 +806,63 @@ const scenarios: readonly ExampleScenarioV1[] = [
     {
       ...BUNDLED_BUDGETS,
       maxFirstUsefulTileMilliseconds: 6_000,
+    },
+  ),
+  bundled(
+    'zenodo.leica-branching',
+    'Branching cell in a Leica Z stack',
+    'Follow a faint branch from the bright center to the edge. This single slice keeps the original 8-bit intensities and pixel spacing.',
+    'Light microscopy',
+    'Leica',
+    'NRRD',
+    '240.7356164383562 nm/px · local XY origin',
+    'https://zenodo.org/records/6606445',
+    {
+      path: 'examples/real/leica-branching.nrrd',
+      sizeBytes: 262462,
+      sha256: 'd5f113a504c3becf25c7b6a3964bf4eb97b828197fbca5e969829dc88740c8be',
+      mediaType: 'application/octet-stream',
+      delivery: 'bundled',
+    },
+    {
+      path: 'examples/real/leica-branching.png',
+      sizeBytes: 71316,
+      sha256: 'f45651402188b7a46f0108cdefd30e27942647255fdf4862e4997e1d3f506cc5',
+      mediaType: 'image/png',
+      delivery: 'bundled',
+    },
+    'Peter Zentis, University of Cologne. Leica lif-file which does not open well with bioformats. Zenodo, doi:10.5281/zenodo.6606445. Extracted one channel and Z plane as NRRD with a grayscale PNG preview.',
+    ['real-data', 'Leica', 'LIF', 'microscopy', 'NRRD', 'calibration', 'inspection'],
+    [
+      'Follow a branch at native resolution',
+      'Compare adjacent intensities with the reference values',
+    ],
+    [
+      workflow(
+        'real.leica.inspect',
+        'Inspect calibrated intensities',
+        'builtin.leica-inspection',
+        'script',
+        'Start at pixel (256, 256) and move right. The four values are 85, 57, 98 and 117.',
+      ),
+    ],
+    [
+      {
+        id: 'real.leica.center',
+        level: 'exact',
+        description: 'Four consecutive samples from (256, 256) in the unscaled plane.',
+        value: '85,57,98,117',
+      },
+    ],
+    undefined,
+    BUNDLED_BUDGETS,
+    {
+      id: 'CC-BY-4.0',
+      name: 'Creative Commons Attribution 4.0 International',
+      url: 'https://creativecommons.org/licenses/by/4.0/',
+      attribution: 'Peter Zentis, University of Cologne',
+      redistribution: 'approved',
+      verifiedAt: '2026-12-17',
     },
   ),
   bundled(

@@ -63,7 +63,7 @@ for (const artifact of prScenarios) {
           }),
         ).toBeVisible()
       await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText(
-        artifact.fixture.kind === 'bundled'
+        artifact.fixture.kind === 'bundled' && artifact.scenarioId !== 'zenodo.leica-branching'
           ? 'Uncalibrated'
           : (artifact.metadata.calibration.split(' · ')[0] ?? artifact.metadata.calibration),
       )

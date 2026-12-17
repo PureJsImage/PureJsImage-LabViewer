@@ -252,6 +252,24 @@ globalThis.__scriptMain = main
       ['analysis.dry-run'],
       { workflow: 'real-image-inspection', calibrated: false },
     ),
+    await script(
+      'builtin.leica-inspection',
+      'Leica intensity inspection',
+      'Inspect the four pixels starting at (256, 256) in the calibrated Leica plane.',
+      `import { lab } from '@lab/api'
+
+export async function main() {
+  const region = { x: 256, y: 256, width: 4, height: 1 }
+  const plan = await lab.analysis.dryRun({ workflow: 'roi-inspection', calibrated: true, fixtureId: 'zenodo.leica-branching', region })
+  return { workflow: 'leica-inspection', reference: [85, 57, 98, 117], plan }
+}
+
+globalThis.__scriptMain = main
+`,
+      'zenodo.leica-branching',
+      ['analysis.dry-run'],
+      { workflow: 'leica-inspection', reference: [85, 57, 98, 117] },
+    ),
     await jpegInspection(
       'builtin.original-jpeg-inspection',
       'Original JPEG inspection',

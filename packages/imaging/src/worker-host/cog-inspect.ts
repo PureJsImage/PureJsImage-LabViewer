@@ -14,6 +14,12 @@ export function looksLikeTiffName(name: string): boolean {
   return lower.endsWith('.tif') || lower.endsWith('.tiff') || lower.endsWith('.cog')
 }
 
+// Micro-Manager validates its own IFDs and can store multiple ImageDescription
+// tags. The generic COG inspector requires unique tags and cannot describe these files.
+export function shouldInspectScientificTiff(name: string, readerId: string): boolean {
+  return readerId !== 'purejsimage/micro-manager' && looksLikeTiffName(name)
+}
+
 /** Compatibility adapter for the existing Atlas COG X-ray UI and telemetry contract. */
 export function cogInspectionFromGeoTiffStructure(
   report: GeoTiffStructuralReport,
