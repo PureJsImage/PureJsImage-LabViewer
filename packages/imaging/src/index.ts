@@ -1,4 +1,11 @@
 export {
+  type LocalReaderSelection,
+  prepareLocalFiles,
+  requiresLocalFolder,
+  savedReaderSelection,
+  supportsLocalFolder,
+} from './local-files.js'
+export {
   omeZarrDirectoryFingerprint,
   selectOmeZarrDirectoryRoot,
 } from './ome-zarr-directory.js'
@@ -23,6 +30,7 @@ export {
   ImagingWorkerClient,
   type ImagingWorkerClientOptions,
   isStaleIdError,
+  NoImagePlaneError,
 } from './worker-client.js'
 export { durableOmeZarrRootUrl } from './worker-host/ome-zarr-rpc.js'
 export {
@@ -31,10 +39,13 @@ export {
   type ImagingWorkerHostOptions,
 } from './worker-host.js'
 export {
+  fileAcceptForReaders,
   OME_ZARR_ZIP_FILE_ACCEPT,
   SUPPORTED_FILE_ACCEPT,
   SUPPORTED_READERS,
 } from './worker-readers.js'
+
+export { installImagingWorker } from './worker-scope.js'
 
 // Compile-time probes deliberately verify documented package paths without exporting live objects.
 export type PublicScientificApi = typeof import('purejsimage/scientific')

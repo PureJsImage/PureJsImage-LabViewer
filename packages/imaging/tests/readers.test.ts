@@ -4,6 +4,7 @@ import {
   type ScientificReader,
   ScientificReaderRegistry,
 } from 'purejsimage/scientific'
+import { loadScientificBrowserReader } from 'purejsimage/scientific/browser'
 import * as allScientificReaders from 'purejsimage/scientific/readers/all'
 import { aperioSvsReader } from 'purejsimage/scientific/readers/aperio-svs'
 import { cbfReader } from 'purejsimage/scientific/readers/cbf'
@@ -21,7 +22,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   loadReadersForSource,
-  readerKeysForSource,
+  readerIdsForSource,
   SUPPORTED_READERS,
 } from '../src/worker-readers.js'
 
@@ -436,7 +437,7 @@ function angFixture(): Uint8Array<ArrayBuffer> {
 }
 
 describe('scientific reader catalog', () => {
-  it('wires every supported reader from the live published catalog', () => {
+  it('wires every supported reader from the live published catalog', async () => {
     const live = Object.values(allScientificReaders)
       .filter(
         (
@@ -455,41 +456,74 @@ describe('scientific reader catalog', () => {
     const supported = [...SUPPORTED_READERS]
       .map(({ id, format }) => ({ id, format }))
       .sort((left, right) => left.id.localeCompare(right.id))
-    expect(live).toEqual(expect.arrayContaining(supported))
-    expect(supported).toHaveLength(34)
-    expect(live.length).toBeGreaterThanOrEqual(34)
-  })
-
-  it('probes Delmic before generic HDF5 and keeps EMD dispatch separate', async () => {
-    for (const name of ['SPARC.H5', 'dataset.hdf5']) {
-      const readers = await loadReadersForSource(name)
-      expect(readers.map(({ descriptor }) => descriptor.id)).toEqual([
-        'purejsimage/delmic',
-        'purejsimage/hdf5',
-      ])
-      for (const { descriptor } of readers) {
-        expect(descriptor).toMatchObject(
-          SUPPORTED_READERS.find(({ id }) => id === descriptor.id) ?? { id: 'missing' },
-        )
-      }
+    expect(supported).toEqual(live)
+    expect(supported).toHaveLength(106)
+    for (const descriptor of SUPPORTED_READERS) {
+      const loaded = await loadScientificBrowserReader(descriptor.id)
+      expect(loaded.descriptor).toMatchObject(descriptor)
     }
-    expect(readerKeysForSource('swath.he5')).toEqual(['hdf5'])
-    expect(readerKeysForSource('dataset.hdf')).toEqual(['hdf5'])
   })
 
-  it('selects probe candidates from filename extensions', () => {
-    expect(readerKeysForSource('scan.dm4')).toEqual(['digital-micrograph'])
-    expect(readerKeysForSource('stack.emd')).toEqual(['ncem-emd', 'velox-emd'])
-    expect(readerKeysForSource('multiple.ome.tiff')).toEqual(['ome-tiff'])
-    expect(readerKeysForSource('plain.tif')).toEqual(['ome-tiff', 'aperio-svs', 'tiff'])
-    expect(readerKeysForSource('volume.nii.gz')).toEqual(['nifti'])
-    expect(readerKeysForSource('cube.raw')).toEqual(['rpl', 'envi'])
-    expect(readerKeysForSource('photo.png')).toEqual(['png'])
-    expect(readerKeysForSource('unknown.bin')).toEqual(
-      SUPPORTED_READERS.filter(({ id }) => id !== 'purejsimage/ome-zarr').map(({ id }) =>
-        id.slice('purejsimage/'.length),
-      ),
+  it('probes shared containers without dropping specialized readers', async () => {
+    const hdf = Uint8Array.of(137, 72, 68, 70, 13, 10, 26, 10)
+    for (const name of ['SPARC.H5', 'dataset.hdf5', 'swath.he5', 'dataset.hdf']) {
+      const ids = readerIdsForSource(name, hdf)
+      expect(ids).toEqual(
+        expect.arrayContaining([
+          'purejsimage/hdf5',
+          'purejsimage/delmic',
+          'purejsimage/eiger',
+          'purejsimage/odim-h5',
+        ]),
+      )
+    }
+    expect(readerIdsForSource('stack.emd', hdf)).toEqual([
+      'purejsimage/ncem-emd',
+      'purejsimage/velox-emd',
+    ])
+    for (const name of ['plain.tif', 'multiple.ome.tiff']) {
+      const ids = readerIdsForSource(name, classicTiff('plain'))
+      expect(ids).toEqual(
+        expect.arrayContaining([
+          'purejsimage/ome-tiff',
+          'purejsimage/aperio-svs',
+          'purejsimage/tiff',
+          'purejsimage/scanimage',
+        ]),
+      )
+    }
+    expect(readerIdsForSource('volume.nii.gz', Uint8Array.of(31, 139, 8))).toContain(
+      'purejsimage/nifti',
     )
+    expect(readerIdsForSource('cube.raw', new Uint8Array(), ['cube.rpl'])).toEqual([
+      'purejsimage/rpl',
+    ])
+    expect(readerIdsForSource('scan.dm4', new Uint8Array())).toEqual([
+      'purejsimage/digital-micrograph',
+    ])
+    expect(readerIdsForSource('CHGCAR', new Uint8Array())).toEqual(['purejsimage/chgcar'])
+  })
+
+  it('limits discovery reads, detects renamed files and respects cancellation', async () => {
+    const calls: number[] = []
+    const source = {
+      size: 1_000_000,
+      async read(offset: number, length: number) {
+        expect(offset).toBe(0)
+        calls.push(length)
+        const bytes = new Uint8Array(length)
+        bytes.set(pngFixture())
+        return bytes
+      },
+    }
+    for (const name of ['photo.png', 'unknown.bin', 'wrong.jpg']) {
+      const readers = await loadReadersForSource(name, source, new AbortController().signal)
+      expect(readers.map((r) => r.descriptor.id)).toEqual(['purejsimage/png'])
+    }
+    await expect(loadReadersForSource('a.png', source, AbortSignal.abort())).rejects.toMatchObject({
+      name: 'AbortError',
+    })
+    expect(calls).toEqual([2048, 2048, 2048])
   })
 
   it('opens generated NPY, NRRD, PNG, TIFF, and ANG fixtures', async () => {

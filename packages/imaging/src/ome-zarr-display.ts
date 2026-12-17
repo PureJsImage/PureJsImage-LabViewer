@@ -1,6 +1,11 @@
-import type { DisplayMapping, OmeZarrChannelDisplayState } from '@pji-workbench/contracts'
+import type {
+  DisplayMapping,
+  OmeZarrChannelDisplayState,
+  RenderSamples,
+} from '@pji-workbench/contracts'
 import type { NumericTile } from 'purejsimage/scientific'
 
+import { displaySampleType } from './worker-host/display-rpc.js'
 import type { DatasetRecord } from './worker-host/runtime.js'
 import { mapTile, numericValue } from './worker-host/view-rpc.js'
 
@@ -155,7 +160,7 @@ async function requestPlane(
     },
     priority: request.priority,
     signal,
-    target: { sampleType: 'float32' },
+    target: { sampleType: displaySampleType(record.dataset.descriptor) },
   })
 }
 
@@ -164,8 +169,11 @@ function collect(
   component: number,
   width: number,
   height: number,
-): Float32Array {
-  const values = new Float32Array(width * height)
+): RenderSamples {
+  const values =
+    tile?.sampleType === 'float64'
+      ? new Float64Array(width * height)
+      : new Float32Array(width * height)
   if (tile === undefined) return values
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
@@ -177,7 +185,7 @@ function collect(
 
 function paintGray(
   rgba: Uint8ClampedArray,
-  values: Float32Array,
+  values: RenderSamples,
   channel: OmeZarrChannelDisplayState | undefined,
   mapping: DisplayMapping,
 ): void {
@@ -243,7 +251,7 @@ function channelRgb(color: number | undefined): readonly [number, number, number
   return [((packed >> 16) & 255) / 255, ((packed >> 8) & 255) / 255, (packed & 255) / 255]
 }
 
-function buildHistogram(values: Float32Array): number[] {
+function buildHistogram(values: RenderSamples): number[] {
   const histogram = Array.from({ length: 64 }, () => 0)
   let minimum = Number.POSITIVE_INFINITY
   let maximum = Number.NEGATIVE_INFINITY

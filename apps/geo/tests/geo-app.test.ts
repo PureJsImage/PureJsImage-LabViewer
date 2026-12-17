@@ -141,7 +141,8 @@ describe('geo application', () => {
       'utf8',
     )
     expect(clientSource).toContain('./imaging-worker-entry.ts')
-    expect(workerSource).toContain('ImagingWorkerHost')
+    expect(workerSource).toContain('installImagingWorker({')
+    expect(workerSource).toContain("profile: 'geo'")
     expect(workerSource).not.toContain('materials-analysis')
     expect(workerSource).not.toContain('createMaterialsAnalysisExtension')
   })

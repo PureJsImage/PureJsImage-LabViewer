@@ -435,6 +435,58 @@ describe('multi-source imaging Worker', () => {
     client.dispose()
   })
 
+  it.each([
+    ['double', 0.44062142953],
+    ['uint32', 16777217],
+  ] as const)('keeps %s source values exact in the rendered tile', async (type, value) => {
+    const host = new ImagingWorkerHost()
+    const bytes = new ArrayBuffer(16)
+    if (type === 'double') new DataView(bytes).setFloat64(0, value, true)
+    else new DataView(bytes).setUint32(0, value, true)
+    const file = new File(
+      [
+        `NRRD0005\ntype: ${type}\ndimension: 2\nsizes: 2 1\nencoding: raw\nendian: little\n\n`,
+        bytes.slice(0, type === 'double' ? 16 : 8),
+      ],
+      'wide.nrrd',
+    )
+    const { dataset } = await openLocal(host, file)
+    const tile = payload((await requestCorner(host, dataset, 'wide')).response, 'tile.ready')
+    expect(tile.values).toBeInstanceOf(Float64Array)
+    expect(tile.values[0]).toBe(value)
+  })
+
+  it('selects a reader explicitly and rejects unavailable or mismatched reader options', async () => {
+    const host = new ImagingWorkerHost()
+    const client = new ImagingWorkerClient({
+      workerFactory: () => new HostBackedWorker(host) as unknown as Worker,
+    })
+    try {
+      await client.initialize()
+      const file = gsfFile('field.bin', 4, 3, 17)
+      for (const readerId of ['unknown', 'purejsimage/ome-zarr']) {
+        await expect(client.openLocal([file], file, 1, undefined, { readerId })).rejects.toThrow(
+          /unavailable local scientific reader/,
+        )
+      }
+      await expect(
+        client.openLocal([file], file, 1, undefined, {
+          readerId: 'purejsimage/gsf',
+          arrayPath: 'SKY',
+        }),
+      ).rejects.toThrow(/Only Astronomy Zarr/)
+      await expect(
+        client.openLocal([file], file, 1, undefined, { readerId: 'purejsimage/npy' }),
+      ).rejects.toThrow()
+      const source = await client.openLocal([file], file, 2, undefined, {
+        readerId: 'purejsimage/gsf',
+      })
+      expect(source.reader.id).toBe('purejsimage/gsf')
+    } finally {
+      client.dispose()
+    }
+  })
+
   it('keeps the active image and releases a replacement that has only a spectrum', async () => {
     const host = new ImagingWorkerHost()
     const client = new ImagingWorkerClient({
@@ -463,7 +515,17 @@ describe('multi-source imaging Worker', () => {
         ],
         'trace.msa',
       )
-      await expect(client.openLocal([spectrum], spectrum, 2)).rejects.toThrow(/one-dimensional/)
+      const preview = client.openLocal([spectrum], spectrum, 2)
+      await expect(preview).rejects.toThrow(/one-dimensional/)
+      await expect(preview).rejects.toMatchObject({
+        preview: {
+          length: 4,
+          xUnit: 'eV',
+          yUnit: 'counts',
+          x: new Float64Array([0, 1, 2, 3]),
+          y: new Float64Array([1, 2, 3, 4]),
+        },
+      })
       expect(host.diagnostics().sources.map(({ id }) => id)).toEqual([first.sourceId])
       expect(host.diagnostics().releases.documents).toBe(1)
     } finally {

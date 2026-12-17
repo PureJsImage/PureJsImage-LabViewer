@@ -1,0 +1,90 @@
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import {
+  centerViewportReadout,
+  openSample,
+  openWorkbench,
+  waitForWorkbenchSettled,
+} from './support/workbench.js'
+
+test('searches the reader catalog and opens a Zarr folder with nested chunks', async ({
+  page,
+}, info) => {
+  const directory = info.outputPath('sample.zarr')
+  await mkdir(join(directory, 'c', '0'), { recursive: true })
+  await writeFile(
+    join(directory, 'zarr.json'),
+    JSON.stringify({
+      zarr_format: 3,
+      node_type: 'array',
+      shape: [3, 3],
+      data_type: 'uint16',
+      chunk_grid: { name: 'regular', configuration: { chunk_shape: [3, 3] } },
+      chunk_key_encoding: { name: 'default', configuration: { separator: '/' } },
+      fill_value: 999,
+      codecs: [{ name: 'bytes', configuration: { endian: 'little' } }],
+      attributes: { long_name: 'Signal' },
+    }),
+  )
+  await writeFile(
+    join(directory, 'c', '0', '0'),
+    Uint8Array.of(1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0),
+  )
+  await openWorkbench(page)
+  await page.getByText('Supported formats (106)').click()
+  const search = page.getByRole('searchbox', { name: 'Search readers' })
+  await search.fill('.zarr')
+  await expect(page.getByLabel('Array path')).toHaveValue('SKY')
+  await expect(page.getByText('Gwyddion Simple Field')).toHaveCount(0)
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Open folder as Zarr', exact: true }).click()
+  await (await chooser).setFiles(directory)
+  await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
+  await waitForWorkbenchSettled(page)
+  await expect(page.locator('.inspector-facts')).toContainText('Zarr')
+  // This array has no spatial calibration. Match its exact pixel and source value.
+  await page.getByRole('img', { name: /Scientific image viewport/u }).hover()
+  await expect(page.locator('.mock-viewport__readout span').first()).toHaveText('1, 1 px · 5.0000')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('opens a named reader with an extensionless file and shows calibrated EMSA data', async ({
+  page,
+}) => {
+  await openWorkbench(page)
+  await openSample(page)
+  const before = await centerViewportReadout(page)
+  await page.getByText('Supported formats (106)').click()
+  await page.getByRole('searchbox', { name: 'Search readers' }).fill('emsa')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Open files as EMSA/MAS spectrum' }).press('Enter')
+  await (await chooser).setFiles({
+    name: 'trace',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from(`#FORMAT      : EMSA/MAS Spectral Data File
+#VERSION     : 1.0
+#TITLE       : Electron spectrum
+#NPOINTS     : 4
+#NCOLUMNS    : 1
+#XUNITS      : eV
+#YUNITS      : counts
+#DATATYPE    : Y
+#XPERCHAN    : 0.5
+#OFFSET      : 12
+#SPECTRUM    : Spectral Data Starts Here
+1, 2, 3, 4
+#ENDOFDATA   : End of Data
+`),
+  })
+  const dialog = page.getByRole('dialog', { name: 'Electron spectrum' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.locator('output')).toContainText('12 eV')
+  await dialog.getByRole('slider').press('ArrowRight')
+  await expect(dialog.locator('output')).toContainText('12.5 eV')
+  await expect(dialog.locator('output')).toContainText('2 counts')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  expect(await centerViewportReadout(page)).toBe(before)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})

@@ -37,12 +37,14 @@ import {
   type RenderTile,
   type RenderTileRequest,
   RPC_SCHEMA_VERSION,
+  type SeriesPreview,
   type SourceId,
   type StructuredRpcError,
   type WorkerDiagnostics,
   type WorkerRequest,
   type WorkerResponse,
 } from '@pji-workbench/contracts'
+import type { LocalReaderSelection } from './local-files.js'
 
 export class ImagingRpcError extends Error {
   readonly detail: StructuredRpcError
@@ -73,6 +75,12 @@ export interface ImagingWorkerClientOptions {
   readonly workerFactory?: () => Worker
   /** Science keeps one live source. Atlas retains independent sources. */
   readonly sourcePolicy?: 'replace-one' | 'retain'
+}
+
+export class NoImagePlaneError extends Error {
+  constructor(readonly preview: SeriesPreview) {
+    super('This source contains a one-dimensional series without an image plane.')
+  }
 }
 
 export class ImagingWorkerClient {
@@ -142,6 +150,7 @@ export class ImagingWorkerClient {
     primary: File,
     generation: number,
     signal?: AbortSignal,
+    selection?: LocalReaderSelection,
   ): Promise<OpenedSourceDescriptor> {
     const attachments = files.map((file, index) => ({
       id: `file-${index}`,
@@ -157,7 +166,7 @@ export class ImagingWorkerClient {
       this.#payload(
         await this.#call(
           'source.open-local',
-          { generation, primaryId: `file-${index}`, files: attachments },
+          { generation, primaryId: `file-${index}`, files: attachments, ...selection },
           signal,
         ),
         'source.opened',
@@ -589,6 +598,7 @@ export class ImagingWorkerClient {
       !source.datasets.some(({ capabilities }) => capabilities.planeReads.kind !== 'none')
     ) {
       await this.closeSource(source.sourceId, source.generation)
+      if (source.seriesPreview) throw new NoImagePlaneError(source.seriesPreview)
       throw new Error(
         source.datasets.length === 0
           ? 'The document contains no scientific datasets.'

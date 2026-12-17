@@ -141,7 +141,7 @@ test('opens a featured original, then replaces it without closing the source twi
 test('lists registered formats and keeps OME-Zarr source actions keyboard accessible', async ({
   page,
 }) => {
-  await page.getByText('Supported formats (34)').click()
+  await page.getByText('Supported formats (106)').click()
   await expect(page.getByText('Delmic Odemis HDF5')).toBeVisible()
   const trigger = page.getByRole('button', { name: 'OME-Zarr', exact: true })
   await trigger.press('Enter')

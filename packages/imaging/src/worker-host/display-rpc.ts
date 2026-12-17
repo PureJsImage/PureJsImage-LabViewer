@@ -13,6 +13,23 @@ import { numericValue } from './view-rpc.js'
 
 const SAMPLE_TILE_SIZE = 64
 
+// PureJsImage checks for exact conversions. A float32 tile cannot hold every
+// 32-bit integer or float64 sample, even for a small viewport.
+export function displaySampleType({
+  sampleType,
+}: DatasetRecord['dataset']['descriptor']): 'float32' | 'float64' {
+  switch (sampleType) {
+    case 'float64':
+    case 'int32':
+    case 'uint32':
+    case 'int64':
+    case 'uint64':
+      return 'float64'
+    default:
+      return 'float32'
+  }
+}
+
 export function displayStatisticsCacheKey(request: DisplayStatisticsRequest): string {
   return stableHash(
     JSON.stringify({
@@ -51,10 +68,11 @@ export async function computeDisplayStatistics(
   const width = axisLength(record, request.displayAxes[0], overview)
   const height = axisLength(record, request.displayAxes[1], overview)
   const componentCount = request.componentIndices.length
+  const sampleBytes = displaySampleType(descriptor) === 'float64' ? 8 : 4
   const decodedComponentCount = Math.max(1, descriptor.components.length)
   const maxSamples = Math.min(
     Math.floor(request.sampleBudget.maxSamples / componentCount),
-    Math.floor(request.sampleBudget.maxBytes / (decodedComponentCount * 4)),
+    Math.floor(request.sampleBudget.maxBytes / (decodedComponentCount * sampleBytes)),
   )
   if (maxSamples < 1) {
     throw new RpcValidationError(
@@ -80,7 +98,7 @@ export async function computeDisplayStatistics(
       },
       priority: 'background',
       signal,
-      target: { sampleType: 'float32' },
+      target: { sampleType: displaySampleType(descriptor) },
     })
     try {
       sampledPixels += tile.width * tile.height
@@ -170,7 +188,7 @@ export async function sampleRasterPoint(
     },
     priority: 'visible',
     signal,
-    target: { sampleType: 'float32' },
+    target: { sampleType: displaySampleType(descriptor) },
   })
   try {
     const spatial = descriptor.spatialReference

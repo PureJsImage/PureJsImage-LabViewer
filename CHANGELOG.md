@@ -9,8 +9,12 @@ The application is not yet versioned for release (`0.0.0`).
 
 ### Added
 
-- Lab can open Delmic Odemis and numeric HDF5 images through two new lazy readers.
-  The format list in the navigator comes from the active reader profile.
+- Lab loads all 106 scientific browser readers from PureJsImage 0.26.0 on demand.
+  Search **Supported formats** to choose a specific reader or open a dataset folder.
+- Lab previews one-dimensional spectra, including EMSA/MAS and Delmic spot measurements,
+  while keeping the active image open.
+- Lab keeps double precision for float64 and wide integer tiles, cursor samples and
+  display statistics. This fixes images that failed during conversion to float32.
 - The welcome screen links to NIH HeLa and CDC E. coli examples with original and
   grayscale variants. The inspector can open over the viewport on small screens.
 
@@ -64,6 +68,8 @@ The application is not yet versioned for release (`0.0.0`).
 
 ### Fixed
 
+- Lab and Atlas keep a single imaging Worker handler when WebKit reloads a reader
+  module. This prevents stale dataset errors on the first tile.
 - Switching sources no longer closes the previous Worker handle twice. A spectrum-only
   replacement leaves the current image open. Axis counts and units appear separately.
 - The original HeLa and E. coli JPEG workflows select their own matching Script Studio fixtures.

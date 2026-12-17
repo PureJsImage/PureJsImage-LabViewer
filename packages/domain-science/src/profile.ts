@@ -1,46 +1,11 @@
-import type { HeadlessDomainProfile } from '@pji-workbench/workbench-core'
+import { type HeadlessDomainProfile, registeredReaderIds } from '@pji-workbench/workbench-core'
 
 import { type CommandContext, scienceActionDefinitions } from './actions.js'
 import { SCIENCE_WORKFLOW_RECIPES, scienceAgentPolicy } from './workflows.js'
 
 export const SCIENCE_DOMAIN_ID = 'science' as const
 
-export const SCIENCE_READER_IDS = Object.freeze([
-  'purejsimage/png',
-  'purejsimage/jpeg',
-  'purejsimage/webp',
-  'purejsimage/bmp',
-  'purejsimage/jp2',
-  'purejsimage/tiff',
-  'purejsimage/ome-tiff',
-  'purejsimage/ome-zarr',
-  'purejsimage/aperio-svs',
-  'purejsimage/digital-micrograph',
-  'purejsimage/tia-ser',
-  'purejsimage/tia-emi',
-  'purejsimage/ncem-emd',
-  'purejsimage/velox-emd',
-  'purejsimage/delmic',
-  'purejsimage/hdf5',
-  'purejsimage/blockfile',
-  'purejsimage/mib',
-  'purejsimage/gsf',
-  'purejsimage/nanonis-sxm',
-  'purejsimage/igor-binary-wave',
-  'purejsimage/digital-surf',
-  'purejsimage/x3p',
-  'purejsimage/mrc',
-  'purejsimage/nrrd',
-  'purejsimage/meta-image',
-  'purejsimage/nifti',
-  'purejsimage/envi',
-  'purejsimage/fits',
-  'purejsimage/cbf',
-  'purejsimage/rpl',
-  'purejsimage/emsa',
-  'purejsimage/ebsd-text',
-  'purejsimage/npy',
-])
+export const SCIENCE_READER_IDS = registeredReaderIds
 
 export const SCIENCE_EXAMPLE_SCENARIO_IDS = Object.freeze([
   'generated.calibrated-particles',

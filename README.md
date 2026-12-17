@@ -44,7 +44,13 @@ Both workspaces use the public exports of [purejsimage 0.26.0](https://www.npmjs
 
 Drop a file onto the viewport or use **Open files**. Select all required companion files together. Choose **Open URL** for an HTTPS source that permits browser access and range reads. The **OME-Zarr** menu accepts a directory, ZIP archive or store URL.
 
-Lab registers [34 readers](docs/IMAGING_WORKER.md#public-purejsimage-imports), including OME-TIFF, DM3/DM4, EMD, Delmic Odemis HDF5, generic HDF5, GSF, MRC, NRRD, FITS and NumPy. Expand **Supported formats** in an empty workspace for the file extensions. The viewport needs a two-dimensional plane. Some containers, compression schemes and data types are unsupported.
+Lab uses all [106 scientific browser readers](docs/IMAGING_WORKER.md#scientific-reader-coverage) in PureJsImage 0.26.0. Expand **Supported formats** in the navigator and search by name or extension. Choose a reader there if the file has no extension, if several readers share one, or if automatic detection reaches its limit.
+
+- For a Zarr array, N5 dataset or Neuroglancer volume, choose the reader and select the folder that contains its root metadata. For Astronomy Zarr, enter the array path first. It defaults to `SKY`.
+- For a file pair such as `.imzML` and `.ibd`, choose both together. Lab accepts up to 256 local files. The dedicated **OME-Zarr** directory picker accepts up to 4,096.
+- For a spectrum without an image plane, Lab previews up to 4,096 samples from the first readable one-dimensional series. Use the slider to inspect values. Closing the preview returns to your image.
+
+Each reader supports specific data types, layouts and compression methods. See the [browser checks and known limits](docs/IMAGING_WORKER.md#browser-checks).
 
 Scroll to zoom, hold **Space** and drag to pan, or open the command palette with **Ctrl+K**. **Display** changes how the image looks. **Analysis** runs operations on scientific data. [Script Studio](docs/SCRIPTING_PLUGIN_V2.md) lets you inspect and replay workflows.
 

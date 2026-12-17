@@ -7,9 +7,8 @@ scientific library, documents, datasets, numeric tile sources, tile runtime, and
 analysis controller bundle. The main thread receives only versioned portable descriptors, opaque
 IDs, diagnostics, and bounded render tiles.
 
-The only non-JSON attachment is a browser `Blob` used by `source.open-local`. It is a
-structured-clone input handle, never a PureJsImage object. Pixel storage, readers, and runtime
-handles do not cross the boundary.
+Local inputs use structured-clone `Blob` handles. Display tiles and series previews use
+bounded typed arrays. Live reader, source and dataset handles stay in the Worker.
 
 ## Public PureJsImage imports
 
@@ -17,42 +16,11 @@ The integration uses these documented `purejsimage@0.26.0` paths and symbols:
 
 | Package path | Symbols |
 | --- | --- |
-| `purejsimage/scientific` | `createScientificLibrary`, `normalizeScientificRelativeName`, `resolveNumericTileSource`, `numericTileSampleOffset`, `supportsScientificPlaneRead` |
-| `purejsimage/scientific/browser` | `createScientificFileContext`, `createScientificFileCompanionResolver`, `createOmeZarrHttpContext`, `OmeZarrHttpStore`, `normalizeOmeZarrStoreUrl` |
-| `purejsimage/scientific/readers/png` | `pngReader` |
-| `purejsimage/scientific/readers/jpeg` | `jpegReader` |
-| `purejsimage/scientific/readers/webp` | `webpReader` |
-| `purejsimage/scientific/readers/bmp` | `bmpReader` |
-| `purejsimage/scientific/readers/jp2` | `jp2Reader` |
-| `purejsimage/scientific/readers/tiff` | `tiffReader` |
-| `purejsimage/scientific/readers/ome-tiff` | `omeTiffReader` |
-| `purejsimage/scientific/readers/ome-zarr` | `omeZarrReader`, `createOmeZarrReader`, `omeZarrReaderDescriptor` |
-| `purejsimage/scientific/readers/aperio-svs` | `aperioSvsReader` |
-| `purejsimage/scientific/readers/digital-micrograph` | `digitalMicrographReader` |
-| `purejsimage/scientific/readers/tia-ser` | `tiaSerReader` |
-| `purejsimage/scientific/readers/tia-emi` | `tiaEmiReader` |
-| `purejsimage/scientific/readers/ncem-emd` | `ncemEmdReader` |
-| `purejsimage/scientific/readers/velox-emd` | `veloxEmdReader` |
-| `purejsimage/scientific/readers/delmic` | `delmicReader` |
-| `purejsimage/scientific/readers/hdf5` | `hdf5Reader` |
-| `purejsimage/scientific/readers/blockfile` | `blockfileReader` |
-| `purejsimage/scientific/readers/mib` | `mibReader` |
-| `purejsimage/scientific/readers/gsf` | `gsfReader`, `encodeGsf` |
-| `purejsimage/scientific/readers/nanonis-sxm` | `nanonisSxmReader` |
-| `purejsimage/scientific/readers/igor-binary-wave` | `igorBinaryWaveReader` |
-| `purejsimage/scientific/readers/digital-surf` | `digitalSurfReader` |
-| `purejsimage/scientific/readers/x3p` | `x3pReader` |
-| `purejsimage/scientific/readers/mrc` | `mrcReader` |
-| `purejsimage/scientific/readers/nrrd` | `nrrdReader` |
-| `purejsimage/scientific/readers/meta-image` | `metaImageReader` |
-| `purejsimage/scientific/readers/nifti` | `niftiReader` |
-| `purejsimage/scientific/readers/envi` | `enviReader` |
-| `purejsimage/scientific/readers/fits` | `fitsReader` |
-| `purejsimage/scientific/readers/cbf` | `cbfReader` |
-| `purejsimage/scientific/readers/rpl` | `rplReader` |
-| `purejsimage/scientific/readers/emsa` | `emsaReader` |
-| `purejsimage/scientific/readers/ebsd-text` | `ebsdTextReader` |
-| `purejsimage/scientific/readers/npy` | `npyReader` |
+| `purejsimage/scientific` | `createScientificLibrary`, `normalizeScientificRelativeName`, `resolveNumericTileSource`, `numericTileSampleOffset`, `supportsScientificPlaneRead`, `rasterSampleBytes`, `readRasterSample` |
+| `purejsimage/scientific/browser` | `scientificBrowserReaderCatalog`, `candidateScientificBrowserReaders`, `loadScientificBrowserReader`, `createScientificFileContext`, `createOmeZarrHttpContext`, `OmeZarrHttpStore`, `normalizeOmeZarrStoreUrl` |
+| `purejsimage/scientific/readers/tiff` | `createTiffReader` with the existing input limits |
+| `purejsimage/scientific/readers/astro-zarr` | `createAstroZarrReader` with the selected array path |
+| `purejsimage/scientific/readers/gsf` | `encodeGsf` for generated samples |
 | `purejsimage/analysis/runtime` | `createTileRuntime`, `numericTileSourceToTileSource`, `createTileDatasetIdentityForScientificDataset` |
 | `purejsimage/analysis` | `createBuiltInAnalysisBundle`, `createAnalysisController` |
 | `purejsimage/sources/http-range` | `HttpRangeSource` |
@@ -61,21 +29,80 @@ The integration uses these documented `purejsimage@0.26.0` paths and symbols:
 | `purejsimage/geo/readers/geotiff` | `createGeoTiffReader`, `GeoTiffDocument.inspectStructure` |
 | `purejsimage/geo/readers/geozarr` | `openGeoZarrHttp`, `openGeoZarrObjectStore`, `GeoZarrDocument.inspectStructure` |
 
-Each of the 34 Science readers is behind an explicit dynamic import. Atlas additionally loads the
-GeoTIFF and GeoZarr readers through direct dynamic imports when its explicit Geo Worker profile is
-enabled; neither Worker imports `purejsimage/geo/readers/all`. The Vite Worker uses ES module
-output so individual format chunks stay independently loadable. Filename extensions choose a
-probe set; unknown extensions load the ordinary single-file catalog and do not select OME-Zarr.
-OME-Zarr opens through explicit source kinds and `readerId` `purejsimage/ome-zarr`.
-For `.h5` and `.hdf5`, the Worker probes Delmic Odemis before generic HDF5. The `.hdf` and
-`.he5` extensions select the HDF5 reader. They do not imply HDF4 support. The science
-client requires at least one displayable plane before replacing the active source. The
-workbench selects the first such dataset. Spectrum-only documents, including one-dimensional
-EMSA/MAS and some Delmic spot acquisitions, cannot be displayed. Sparse Velox spectra
-remain outside this surface. JPEG, PNG, WebP, BMP, and JP2 scientific adapters can
-decode origin-relative bands but reject many interior tiled requests; the imaging Worker
-materializes one cached plane and crops viewport tiles and analysis plane reads from it. No `purejsimage/src` path is permitted;
-`tooling/scripts/check-boundaries.mjs` enforces this for source and dynamic imports.
+## Scientific reader coverage
+
+The Science profile and file picker use the [browser catalog](../packages/imaging/src/worker-readers.ts).
+For a local file or range URL the Worker reads up to 2,048 bytes at offset zero. PureJsImage
+uses that header, the filename and any companion names to select candidate modules. Its
+registry then probes the input. The [catalog test](../packages/imaging/tests/readers.test.ts)
+compares all reader IDs and formats with the published readers and loads each module.
+Only the test imports the full reader collection.
+
+Lab and Atlas [install one handler per Worker](../packages/imaging/src/worker-scope.ts).
+In WebKit a lazy reader can load shared exports from the entry module and run its
+initialization again. A second host would answer the same requests without the
+original dataset handles. The browser tests check the value under the cursor
+after loading a reader and after closing a series preview.
+
+Use **Supported formats** to select a specific local reader when a shared container such as
+HDF5 reaches the probe limit. The Worker checks the ID against the catalog. It passes the
+selection to the public reader API, which still validates the input. Saved projects retain
+the reader ID and dataset ID for rebinding. The Astronomy Zarr dataset ID is the array path
+relative to the selected group.
+
+Choose the folder containing `attributes.json` for N5, `info` for Neuroglancer,
+`manifest.safe` for Sentinel-1 or the `.mrxs` file and its matching subfolder for MIRAX.
+For Zarr, choose the folder containing `zarr.json`, `.zgroup` or `.zarray`.
+The picker keeps nested paths relative to that folder. Ordinary local inputs have a
+256-file limit. The dedicated OME-Zarr directory, ZIP and URL actions keep their own
+store identity and limits. Atlas still loads GeoTIFF and GeoZarr directly.
+
+Lab opens the first dataset that offers a plane. If none does, the Worker can preview
+the first component of a one-axis series with `readSeries`. The preview shows up to the
+first 4,096 samples. Linear and lookup coordinates retain the axis units. Other axes
+show the sample index. The Worker closes the preview source and keeps the current
+image bound. The preview is read-only and is not saved in the project.
+
+JPEG, PNG, WebP, BMP and JP2 adapters cache one decoded plane to support interior
+tile requests. No `purejsimage/src` path is permitted. The boundary check in
+`tooling/scripts/check-boundaries.mjs` covers static and dynamic imports.
+
+### Browser checks
+
+In Chrome, the production Science Worker rendered a tile for 105 reader IDs and
+returned a calibrated series for EMSA/MAS. The check requested a 1 × 1 tile at
+the origin of the first displayable dataset, at the default plane selection.
+It checks dispatch and basic rendering. It does not certify every variant, analysis
+operation or numerical result.
+
+The [per-reader results](reader-smoke.tsv) list one successful input per reader and the
+observed axes or series. The three count columns cover only the scientific corpus.
+A row with three zeroes used a supplementary input. Supply the listed primary file
+with its companions, including the two EIGER data files or the MIRAX `scan/` folder.
+For the `equatorial.zarr` example, enter `flux` as the array path before opening the folder.
+
+The check used the scientific corpus revision below, two ordinary corpus cases
+(BMP and JP2), the generated Aperio pyramid in the catalog test, and
+[small library fixtures](https://github.com/PureJsImage/PureJsImage/tree/148a62a643dd96e33b30760cf51495ddbd7343a5/tests/fixtures).
+We checked byte lengths and SHA-256 for corpus inputs and used their catalog entrypoints.
+The run screened 462 scientific cases with privacy status `not-required` and a limit
+of 150 MB and 256 files per case. Of 388 cases whose family matched a reader ID
+(including DM3, DM4 and NetCDF-4 aliases), 314 rendered a tile and 20 returned series
+previews. We selected the readers explicitly for HyperSpy, Astronomy Zarr and one
+Delmic file. The remaining 54 cases include unsupported GRIB2 packing, compressed
+EDF, WDF layouts and TIFF files with duplicate tags. The other 74 inputs had no
+matching family ID and are outside these counts.
+
+WebKit returned the same axes or series for all 106 representative inputs. Firefox
+returned 105 within the ten-second smoke test limit. Firefox opened the 2,463 × 2,527
+CBF detector frame `run2_1_00148.cbf`, but its first tile also timed out in a separate
+60-second check. Firefox rendered the smaller `scientific/cbf/uint8-3x2` input.
+The time limits apply to these checks. Lab does not enforce a ten-second tile limit.
+
+Run `corepack pnpm exec playwright test readers.spec.ts --project=chromium` from the
+repository root to exercise folder selection and an extensionless spectrum. The second
+EMSA sample should read 12.5 eV and 2 counts. The test uses generated files and
+needs no corpus download.
 
 ### HDF5 browser check
 
@@ -88,7 +115,7 @@ the active filename and the settled viewport. Switch files in one session to cat
 
 | Family | Rendered | Limit |
 | --- | ---: | --- |
-| Delmic Odemis | 12 of 14 | `sparc-hyperspectral-spot.h5` and `sparc-time-correlator-spot.h5` contain only spectra. Lab keeps the previous image open. |
+| Delmic Odemis | 12 of 14 | `sparc-hyperspectral-spot.h5` and `sparc-time-correlator-spot.h5` open as series previews. Choose the Delmic reader explicitly for `sparc-angle-resolved-pol-spot.h5` if automatic detection reaches its byte limit. |
 | Generic HDF5 | 10 of 11 | The reader reports no supported numeric dataset for `complex.h5`. |
 
 These checks cover file selection, dispatch and rendering. They do not establish numerical
@@ -170,8 +197,10 @@ axes, fixed indices, resolution level, component, non-destructive display mappin
 tile identity, and that source's revision. Atlas plans tiles per layer through `planMultiLayerTiles`
 so two independent COGs can stay open and render concurrently.
 
-The Worker copies one selected quantitative component into a bounded `Float32Array`, derives a
-64-bin histogram and an RGBA display tile, then releases the PureJsImage `NumericTile`. The renderer
+For float64 and 32-bit or wider integer sources, the Worker requests float64 samples and
+uses eight bytes per component in the display statistics budget. Integer samples that
+cannot convert exactly still fail. Other sources use float32. The Worker copies the
+selected component into a bounded typed array, derives a 64-bin histogram and an RGBA display tile, then releases the PureJsImage `NumericTile`. The renderer
 owns small canvas uploads and quantitative arrays only. It never stores a complete plane in React
 state. Camera and pointer updates remain outside broad React subscriptions. Cursor readout uses the
 numeric values, while the canvas uses the mapped RGBA values.

@@ -4,15 +4,9 @@ import {
   type CrsReference,
   transformMapPoint,
 } from '@pji-workbench/domain-geo'
-import { ImagingWorkerHost } from '@pji-workbench/imaging'
+import { installImagingWorker } from '@pji-workbench/imaging'
 
-interface ImagingWorkerScope {
-  addEventListener(type: 'message', listener: (event: MessageEvent<unknown>) => void): void
-  postMessage(message: unknown, transfer: Transferable[]): void
-}
-
-const worker = self as unknown as ImagingWorkerScope
-const host = new ImagingWorkerHost({
+installImagingWorker({
   profile: 'geo',
   rasterTransforms: {
     implementationIdentity: 'proj4@2.19.10',
@@ -38,14 +32,3 @@ function supportedCrs(value: string): CrsReference | undefined {
   if (value === 'EPSG:3857') return CRS_EPSG_3857
   return undefined
 }
-
-worker.addEventListener('message', (event: MessageEvent<unknown>) => {
-  void host.handle(event.data).then(
-    ({ response, transfer }) => worker.postMessage(response, [...transfer]),
-    (error: unknown) => {
-      queueMicrotask(() => {
-        throw error
-      })
-    },
-  )
-})

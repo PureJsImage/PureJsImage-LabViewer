@@ -7,7 +7,7 @@ import { rpcRequest } from '@pji-workbench/contracts'
 import { describe, expect, it } from 'vitest'
 
 import { ImagingWorkerHost, PUREJSIMAGE_PACKAGE_VERSION, SUPPORTED_READERS } from '../src/index.js'
-import { readerKeysForSource } from '../src/worker-readers.js'
+import { readerIdsForSource } from '../src/worker-readers.js'
 import {
   malformedOmeZarrStore,
   storeFetch,
@@ -148,8 +148,12 @@ async function requestPlane(
 
 describe('OME-Zarr imaging worker', () => {
   it('does not select the OME-Zarr reader from ordinary file extensions', () => {
-    expect(readerKeysForSource('store.zarr')).not.toContain('ome-zarr')
-    expect(readerKeysForSource('unknown.bin')).not.toContain('ome-zarr')
+    expect(readerIdsForSource('store.zarr', new TextEncoder().encode('{}'))).not.toContain(
+      'purejsimage/ome-zarr',
+    )
+    expect(readerIdsForSource('unknown.bin', Uint8Array.of(80, 75, 3, 4))).not.toContain(
+      'purejsimage/ome-zarr',
+    )
     expect(SUPPORTED_READERS.some(({ id }) => id === 'purejsimage/ome-zarr')).toBe(true)
   })
 

@@ -246,7 +246,19 @@ export interface DatasetDescriptor {
   readonly metadata?: Readonly<Record<string, unknown>>
 }
 
+export interface SeriesPreview {
+  readonly name: string
+  readonly length: number
+  readonly xName: string
+  readonly xUnit: string
+  readonly yName: string
+  readonly yUnit: string
+  readonly x: Float64Array
+  readonly y: Float64Array
+}
+
 export interface OpenedSourceDescriptor {
+  readonly seriesPreview?: SeriesPreview
   readonly sourceId: SourceId
   readonly documentId: DocumentId
   readonly generation: number
@@ -301,6 +313,8 @@ export interface RenderTileRequest {
   readonly priority: TilePriority
 }
 
+export type RenderSamples = Float32Array | Float64Array
+
 export interface RenderTile {
   readonly tileId: string
   readonly datasetHandleId: DatasetHandleId
@@ -311,12 +325,12 @@ export interface RenderTile {
   readonly height: number
   readonly rgba: Uint8ClampedArray
   /** Quantitative source values for this bounded tile, never display-mapped values. */
-  readonly values: Float32Array
+  readonly values: RenderSamples
   /**
    * Raw samples for mapped display bands when more than the primary `values` channel is needed.
    * Index 0 matches `values` (gray or red). Additional entries are green/blue in that order.
    */
-  readonly bandValues?: readonly Float32Array[]
+  readonly bandValues?: readonly RenderSamples[]
   readonly range: Readonly<{ minimum: number; maximum: number; automatic: boolean }>
   readonly histogram: readonly number[]
   readonly elapsedMilliseconds: number
@@ -528,7 +542,13 @@ export type WorkerRequest =
     >
   | RpcRequest<
       'source.open-local',
-      Readonly<{ generation: number; primaryId: string; files: readonly LocalFileAttachment[] }>
+      Readonly<{
+        generation: number
+        primaryId: string
+        readerId?: string
+        arrayPath?: string
+        files: readonly LocalFileAttachment[]
+      }>
     >
   | RpcRequest<
       'source.open-bundled',
@@ -1674,6 +1694,17 @@ export function validateWorkerRequest(value: unknown): WorkerRequest {
     ) {
       assertGeneration(payload)
       assertString(payload.primaryId, 'primaryId')
+      if (kind === 'source.open-local' && payload['readerId'] !== undefined) {
+        assertString(payload['readerId'], 'readerId')
+      }
+      if (kind === 'source.open-local' && payload['arrayPath'] !== undefined) {
+        if (payload['readerId'] !== 'purejsimage/astro-zarr')
+          throw new RpcValidationError(
+            'INVALID_PAYLOAD',
+            'Only Astronomy Zarr accepts an array path',
+          )
+        assertString(payload['arrayPath'], 'arrayPath')
+      }
       const maxFiles =
         kind === 'source.open-ome-zarr-directory' || kind === 'source.open-geozarr-bundled'
           ? RPC_LIMITS.maxOmeZarrDirectoryFiles

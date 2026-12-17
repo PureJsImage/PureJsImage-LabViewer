@@ -16,6 +16,7 @@ import type {
   PlaneSelection,
   RenderTile,
   RpcJsonObject,
+  SeriesPreview,
   SourceRangeDiagnostics,
 } from '@pji-workbench/contracts'
 import {
@@ -74,7 +75,12 @@ import {
   authoredOmeZarrDisplayMapping,
   type ImagingWorkerClient,
   isStaleIdError,
+  type LocalReaderSelection,
+  NoImagePlaneError,
   OME_ZARR_ZIP_FILE_ACCEPT,
+  prepareLocalFiles,
+  requiresLocalFolder,
+  savedReaderSelection,
   selectOmeZarrDirectoryRoot,
 } from '@pji-workbench/imaging'
 import {
@@ -218,6 +224,8 @@ import {
 } from '../ux-instrumentation.js'
 import { createWorkbenchActionHost } from './create-workbench-action-host.js'
 import { handleDialogKeyDown } from './dialog-keyboard.js'
+import { ReaderPicker } from './ReaderPicker.js'
+import { SeriesPreviewDialog } from './SeriesPreviewDialog.js'
 import { WorkbenchProviders, type WorkbenchServices } from './WorkbenchProviders.js'
 import { WorkbenchShell } from './WorkbenchShell.js'
 
@@ -604,6 +612,7 @@ function WorkbenchRuntime({
   const [histogram, setHistogram] = useState<readonly number[]>([])
   const [status, setStatus] = useState<OpenStatus>('ready')
   const [workerReady, setWorkerReady] = useState(false)
+  const [seriesPreview, setSeriesPreview] = useState<SeriesPreview>()
   const [error, setError] = useState<string>()
   const [urlDialog, setUrlDialog] = useState(false)
   const [urlDialogKind, setUrlDialogKind] = useState<'remote' | 'ome-zarr'>('remote')
@@ -700,6 +709,7 @@ function WorkbenchRuntime({
   const omeZarrDirectoryInput = useRef<HTMLInputElement>(null)
   const projectImportInput = useRef<HTMLInputElement>(null)
   const rebindInput = useRef<HTMLInputElement>(null)
+  const rebindFolderInput = useRef<HTMLInputElement>(null)
   const openedAt = useRef(0)
   const autoRangeLocked = useRef(false)
   const readers = useMemo(() => readersForProfile(profile), [profile])
@@ -2711,8 +2721,18 @@ function WorkbenchRuntime({
       } catch (openError) {
         if (signal.aborted) {
           appendLog('Source opening cancelled; the previous workspace was retained')
+        } else if (openError instanceof NoImagePlaneError && !throwOnError) {
+          setSeriesPreview(openError.preview)
         } else {
-          setError(`${formatOpenSourceError(openError)} The previous workspace remains unchanged.`)
+          const message = formatOpenSourceError(openError)
+          const hint =
+            files &&
+            /Scientific detection exceeds|reader detection is ambiguous|No registered scientific reader/iu.test(
+              message,
+            )
+              ? ' Choose a reader under Supported formats in the navigator.'
+              : ''
+          setError(`${message}${hint} The previous workspace remains unchanged.`)
         }
         setStatus('ready')
         if (throwOnError) throw openError
@@ -2879,11 +2899,19 @@ function WorkbenchRuntime({
   )
 
   const openFiles = useCallback(
-    (files: readonly File[]): void => {
+    (input: readonly File[], selection?: LocalReaderSelection): void => {
+      let files: readonly File[]
+      try {
+        files = prepareLocalFiles(input, selection?.readerId)
+      } catch (error) {
+        setError(error instanceof Error ? error.message : 'Invalid local file selection.')
+        return
+      }
       const primary = files[0]
       if (primary === undefined) return
       void runOpen(
-        (nextGeneration, signal) => client.openLocal(files, primary, nextGeneration, signal),
+        (nextGeneration, signal) =>
+          client.openLocal(files, primary, nextGeneration, signal, selection),
         localSourceLocator(files),
         false,
         client,
@@ -3215,8 +3243,18 @@ function WorkbenchRuntime({
   )
 
   const rebindFiles = useCallback(
-    async (files: readonly File[], sourceId = rebindSourceId): Promise<void> => {
+    async (input: readonly File[], sourceId = rebindSourceId): Promise<void> => {
       const sourceReference = workspace.sources.find(({ id }) => id === sourceId)
+      let files: readonly File[]
+      try {
+        files =
+          sourceReference?.locator.kind === 'local'
+            ? prepareLocalFiles(input, sourceReference.reader.id, sourceReference.locator.name)
+            : input
+      } catch (error) {
+        setError(error instanceof Error ? error.message : 'Invalid local file selection.')
+        return
+      }
       const primary = files[0]
       const activeDataset = workspace.datasets.find(
         ({ id }) => id === workspace.active?.datasetReferenceId,
@@ -3262,7 +3300,13 @@ function WorkbenchRuntime({
           if (locator.kind === 'ome-zarr-zip') {
             return client.openOmeZarrZip(primary, nextGeneration)
           }
-          return client.openLocal(files, primary, nextGeneration)
+          return client.openLocal(
+            files,
+            primary,
+            nextGeneration,
+            undefined,
+            savedReaderSelection(sourceReference.reader.id, activeDataset.datasetId),
+          )
         })
         if (nextSource === undefined) return
         const descriptor = nextSource.datasets.find(({ id }) => id === activeDataset.datasetId)
@@ -3317,7 +3361,18 @@ function WorkbenchRuntime({
   const beginRebind = useCallback(
     (sourceId: SemanticSourceId): void => {
       setRebindSourceId(sourceId)
-      const locator = workspace.sources.find(({ id }) => id === sourceId)?.locator
+      const reference = workspace.sources.find(({ id }) => id === sourceId)
+      const locator = reference?.locator
+      if (
+        reference &&
+        locator?.kind === 'local' &&
+        (requiresLocalFolder(reference.reader.id) ||
+          locator.name === '.zgroup' ||
+          locator.companionNames.some((name) => name.includes('/')))
+      ) {
+        rebindFolderInput.current?.click()
+        return
+      }
       if (locator?.kind === 'ome-zarr-directory') {
         void pickOmeZarrDirectoryFiles()
           .then((files) => {
@@ -4745,7 +4800,10 @@ function WorkbenchRuntime({
               aria-label="Choose local scientific files"
               className="visually-hidden"
               multiple
-              onChange={(event) => openFiles([...(event.target.files ?? [])])}
+              onChange={(event) => {
+                openFiles([...(event.target.files ?? [])])
+                event.target.value = ''
+              }}
               ref={fileInput}
               type="file"
             />
@@ -4829,6 +4887,18 @@ function WorkbenchRuntime({
           onChange={(event) => void rebindFiles([...(event.target.files ?? [])])}
           ref={rebindInput}
           type="file"
+        />
+        <input
+          aria-label="Rebind local source folder"
+          className="visually-hidden"
+          multiple
+          type="file"
+          ref={rebindFolderInput}
+          {...{ webkitdirectory: '', directory: '' }}
+          onChange={(event) => {
+            void rebindFiles([...(event.target.files ?? [])])
+            event.target.value = ''
+          }}
         />
 
         <main
@@ -4937,17 +5007,6 @@ function WorkbenchRuntime({
                     <Button variant="ghost" onClick={() => executeCommand('palette.open')}>
                       <Icon name="command" size={16} /> Search commands
                     </Button>
-                    <details className="reader-list">
-                      <summary>Supported formats ({readers.length})</summary>
-                      <ul>
-                        {readers.map((reader) => (
-                          <li key={reader.id}>
-                            {reader.format}
-                            <small>{reader.extensions.map((ext) => `.${ext}`).join(' ')}</small>
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
                   </div>
                 ) : (
                   <>
@@ -5039,6 +5098,11 @@ function WorkbenchRuntime({
                     )}
                   </>
                 )}
+                <ReaderPicker
+                  readers={readers}
+                  onOpen={openFiles}
+                  onOmeZarr={requestOmeZarrDirectory}
+                />
                 {workspace.sources.length === 0 && recentSources.length > 0 ? (
                   <p className="tree-group">Recent names</p>
                 ) : null}
@@ -5412,6 +5476,9 @@ function WorkbenchRuntime({
         </div>
       </WorkbenchShell>
 
+      {seriesPreview ? (
+        <SeriesPreviewDialog preview={seriesPreview} onClose={() => setSeriesPreview(undefined)} />
+      ) : null}
       {urlDialog ? (
         <div className="url-dialog-backdrop">
           <form

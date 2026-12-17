@@ -965,44 +965,12 @@ describe('PureJsImage Worker host', () => {
     expect(validation.issues).toEqual([])
   })
 
-  it('pins the package and exposes the thirty-four explicit reader descriptors', async () => {
+  it('pins the complete scientific browser catalog at the supported package version', async () => {
     expect(PUREJSIMAGE_PACKAGE_VERSION).toBe('0.26.0')
-    expect(SUPPORTED_READERS.map(({ id }) => id)).toEqual([
-      'purejsimage/png',
-      'purejsimage/jpeg',
-      'purejsimage/webp',
-      'purejsimage/bmp',
-      'purejsimage/jp2',
-      'purejsimage/tiff',
-      'purejsimage/ome-tiff',
-      'purejsimage/ome-zarr',
-      'purejsimage/aperio-svs',
-      'purejsimage/digital-micrograph',
-      'purejsimage/tia-ser',
-      'purejsimage/tia-emi',
-      'purejsimage/ncem-emd',
-      'purejsimage/velox-emd',
-      'purejsimage/delmic',
-      'purejsimage/hdf5',
-      'purejsimage/blockfile',
-      'purejsimage/mib',
-      'purejsimage/gsf',
-      'purejsimage/nanonis-sxm',
-      'purejsimage/igor-binary-wave',
-      'purejsimage/digital-surf',
-      'purejsimage/x3p',
-      'purejsimage/mrc',
-      'purejsimage/nrrd',
-      'purejsimage/meta-image',
-      'purejsimage/nifti',
-      'purejsimage/envi',
-      'purejsimage/fits',
-      'purejsimage/cbf',
-      'purejsimage/rpl',
-      'purejsimage/emsa',
-      'purejsimage/ebsd-text',
-      'purejsimage/npy',
-    ])
+    const { scientificBrowserReaderCatalog } = await import('purejsimage/scientific/browser')
+    expect(SUPPORTED_READERS.map(({ id }) => id)).toEqual(
+      scientificBrowserReaderCatalog.map(({ id }) => id),
+    )
     const initialized = await new ImagingWorkerHost().handle(
       rpcRequest('initialize', 'worker.initialize', null),
     )

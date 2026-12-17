@@ -1,5 +1,5 @@
 import type { OpenedDatasetDescriptor, OpenedSourceDescriptor } from '@pji-workbench/contracts'
-import type { ImagingWorkerClient } from '@pji-workbench/imaging'
+import { type ImagingWorkerClient, savedReaderSelection } from '@pji-workbench/imaging'
 import type {
   SemanticSourceId,
   WorkspaceDatasetReference,
@@ -116,7 +116,13 @@ export class WorkbenchWorkspaceRuntime implements WorkspaceRuntimePort {
         if (primary === undefined) {
           throw new Error(`Local source ${source.label} must be rebound before it can be replayed.`)
         }
-        openedSource = await this.client.openLocal(files, primary, generation, signal)
+        openedSource = await this.client.openLocal(
+          files,
+          primary,
+          generation,
+          signal,
+          savedReaderSelection(source.reader.id, dataset.datasetId),
+        )
       }
     }
     openedDataset ??= await this.client.openDataset(

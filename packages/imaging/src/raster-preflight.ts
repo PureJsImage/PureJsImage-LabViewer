@@ -2,9 +2,9 @@ import { createScientificLibrary, type ScientificDocument } from 'purejsimage/sc
 import { HttpRangeSource } from 'purejsimage/sources/http-range'
 import { wrapFetchToExposeContentRange } from './cors-range-fetch.js'
 import { datasetDescriptor, defaultPlaneSelection } from './descriptor.js'
+import { tiffOpenLimits } from './tiff-open-limits.js'
 import { tiffInspectionRefusal, tryInspectTiffSource } from './worker-host/cog-inspect.js'
 import { assertRemoteUrl, sourceName } from './worker-host/source-rpc.js'
-import { loadReadersForSource } from './worker-readers.js'
 
 export const RASTER_PREFLIGHT_RANGE_END = 65_535
 
@@ -179,7 +179,9 @@ export async function preflightRasterAsset(
       })
     }
 
-    const readers = await loadReadersForSource(sourceName(url), { maxInputBytes: source.size })
+    // The structural check above admits only TIFF. Keep scientific discovery in the Worker.
+    const { createTiffReader } = await import('purejsimage/scientific/readers/tiff')
+    const readers = [createTiffReader({ limits: tiffOpenLimits(source.size) })]
     document = await createScientificLibrary({ readers }).open({
       primary: { id: 'preflight-primary', name: sourceName(url), source },
       ...(options.signal === undefined ? {} : { signal: options.signal }),

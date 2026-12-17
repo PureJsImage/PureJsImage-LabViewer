@@ -81,6 +81,7 @@ import type {
 } from './worker-host/derived-raster.js'
 import {
   computeDisplayStatistics,
+  displaySampleType,
   displayStatisticsCacheKey,
   sampleRasterPoint,
 } from './worker-host/display-rpc.js'
@@ -115,6 +116,7 @@ import type {
   PendingRequest,
   SourceRecord,
 } from './worker-host/runtime.js'
+import { readSeriesPreview } from './worker-host/series-preview.js'
 import {
   assertRemoteUrl,
   encodeNrrdStack,
@@ -341,10 +343,19 @@ export class ImagingWorkerHost {
   }
 
   async handle(input: unknown): Promise<WorkerHostResult> {
-    let requestId = 'invalid-request'
+    // A rejected payload still needs its own bounded correlation ID. Otherwise
+    // the client waits forever for an error sent to "invalid-request".
+    const requestId =
+      typeof input === 'object' &&
+      input !== null &&
+      'requestId' in input &&
+      typeof input.requestId === 'string' &&
+      input.requestId.length > 0 &&
+      input.requestId.length <= RPC_LIMITS.maxStringLength
+        ? input.requestId
+        : 'invalid-request'
     try {
       const request = validateWorkerRequest(input)
-      requestId = request.requestId
       if (request.kind === 'request.cancel') return this.#cancel(request)
       if (request.kind === 'worker.test-crash') throw new Error('Intentional worker crash test')
       const admissionLimit = inFlightAdmissionLimit(request.kind, this.#limits.maxInFlightRequests)
@@ -559,9 +570,12 @@ export class ImagingWorkerHost {
         request.payload.generation,
         'local',
         signal,
+        request.payload.readerId,
+        request.payload.arrayPath,
       )
+      const description = await this.#describeForView(record, signal)
       await this.#commitSource(record)
-      return success(request.requestId, 'source.opened', this.#describe(record))
+      return success(request.requestId, 'source.opened', description)
     } catch (error) {
       return errorResult(request.requestId, this.#openFailure(error))
     }
@@ -650,10 +664,23 @@ export class ImagingWorkerHost {
     generation: number,
     kind: 'bundled' | 'local' | 'sample',
     signal: AbortSignal,
+    readerId?: string,
+    arrayPath?: string,
   ): Promise<SourceRecord> {
     const lifetime = new AbortController()
     let document: SourceRecord['document'] | undefined
     try {
+      if (
+        readerId !== undefined &&
+        (this.#profile === 'geo' ||
+          readerId === 'purejsimage/ome-zarr' ||
+          !SUPPORTED_READERS.some((reader) => reader.id === readerId))
+      ) {
+        throw new RpcValidationError(
+          'INVALID_PAYLOAD',
+          'Unknown or unavailable local scientific reader',
+        )
+      }
       const geoTiff = this.#profile === 'geo' && looksLikeTiffName(primary.name)
       let geoTiffStructure: SourceRecord['geoTiffStructure']
       let cogInspection: Awaited<ReturnType<typeof inspectReadableTiff>>
@@ -686,11 +713,21 @@ export class ImagingWorkerHost {
         geoTiffStructure = await opened.inspectStructure()
         cogInspection = cogInspectionFromGeoTiffStructure(geoTiffStructure)
       } else {
-        const readers = await loadReadersForSource(primary.name, { maxInputBytes: primary.size })
+        const context = createScientificFileContext(primary, {
+          companions: files,
+          signal,
+          ...(readerId === undefined ? {} : { readerId }),
+        })
+        const readers = await loadReadersForSource(
+          primary.name,
+          context.primary.source,
+          signal,
+          files.filter((file) => file !== primary).map((file) => file.name),
+          readerId,
+          arrayPath,
+        )
         try {
-          const opened = await createScientificLibrary({ readers }).open(
-            createScientificFileContext(primary, { companions: files, signal }),
-          )
+          const opened = await createScientificLibrary({ readers }).open(context)
           document = { kind: 'scientific', value: opened }
         } catch (error) {
           throw await this.#enrichTiffOpenFailure(
@@ -802,7 +839,7 @@ export class ImagingWorkerHost {
         geoTiffStructure = await opened.inspectStructure()
         cogInspection = cogInspectionFromGeoTiffStructure(geoTiffStructure)
       } else {
-        const readers = await loadReadersForSource(name, { maxInputBytes: primary.size })
+        const readers = await loadReadersForSource(name, primary, signal)
         try {
           const opened = await createScientificLibrary({ readers }).open(context)
           document = { kind: 'scientific', value: opened }
@@ -830,8 +867,9 @@ export class ImagingWorkerHost {
         datasets: new Map(),
         closed: false,
       }
+      const description = await this.#describeForView(record, signal)
       await this.#commitSource(record)
-      return success(request.requestId, 'source.opened', this.#describe(record))
+      return success(request.requestId, 'source.opened', description)
     } catch (error) {
       lifetime.abort(abortError('Source open failed'))
       if (document !== undefined) await document.value.close?.()
@@ -1141,6 +1179,20 @@ export class ImagingWorkerHost {
     this.#touch(record)
   }
 
+  async #describeForView(record: SourceRecord, signal: AbortSignal) {
+    try {
+      const description = this.#describe(record)
+      if (this.#profile === 'geo' || record.document.kind !== 'scientific') return description
+      const seriesPreview = await readSeriesPreview(record.document.value, signal)
+      signal.throwIfAborted()
+      return seriesPreview === undefined ? description : { ...description, seriesPreview }
+    } catch (error) {
+      // Remote opens own their range lifetime and failure cleanup.
+      if (record.kind === 'local') await this.#releaseSource(record)
+      throw error
+    }
+  }
+
   #describe(record: SourceRecord) {
     const base = openedSourceDescriptor({
       document: record.document,
@@ -1251,7 +1303,9 @@ export class ImagingWorkerHost {
           })
           const readerId = source.document.value.reader.id
           const numericSource = wrapNumericSource(
-            resolveNumericTileSource(dataset, { targetSampleType: 'float32' }),
+            resolveNumericTileSource(dataset, {
+              targetSampleType: displaySampleType(dataset.descriptor),
+            }),
             readerId,
           )
           const analysisDataset = wrapCodecAdapterDataset(dataset, readerId, numericSource)
@@ -1415,7 +1469,7 @@ export class ImagingWorkerHost {
         },
         priority: request.payload.priority,
         signal,
-        target: { sampleType: 'float32' },
+        target: { sampleType: displaySampleType(record.dataset.descriptor) },
       })
       signal.throwIfAborted()
       const mapped = mapTile(tile, request.payload.component, request.payload.mapping)
@@ -1498,7 +1552,7 @@ export class ImagingWorkerHost {
         },
         priority: request.payload.priority,
         signal,
-        target: { sampleType: 'float32' },
+        target: { sampleType: displaySampleType(record.dataset.descriptor) },
       })
       signal.throwIfAborted()
       const { rgba } = mapTile(tile, request.payload.component, request.payload.mapping)

@@ -1,4 +1,9 @@
-import type { DisplayMapping, WorkerRequest, WorkerResponse } from '@pji-workbench/contracts'
+import type {
+  DisplayMapping,
+  RenderSamples,
+  WorkerRequest,
+  WorkerResponse,
+} from '@pji-workbench/contracts'
 import { type NumericTile, numericTileSampleOffset } from 'purejsimage/scientific'
 
 export function numericValue(tile: NumericTile, x: number, y: number, component: number): number {
@@ -9,7 +14,7 @@ type MappedTile = Pick<
   Extract<WorkerResponse, { kind: 'tile.ready' }>['payload'],
   'rgba' | 'values' | 'range' | 'histogram'
 > & {
-  readonly bandValues?: readonly Float32Array[]
+  readonly bandValues?: readonly RenderSamples[]
 }
 
 export function mappedTileTransfer(mapped: MappedTile): Transferable[] {
@@ -120,9 +125,9 @@ function collectChannel(
   tile: NumericTile,
   channel: number,
   transform?: Readonly<{ scale: number; offset: number }>,
-): Float32Array {
+): RenderSamples {
   const length = tile.width * tile.height
-  const values = new Float32Array(length)
+  const values = tile.sampleType === 'float64' ? new Float64Array(length) : new Float32Array(length)
   for (let y = 0; y < tile.height; y += 1) {
     for (let x = 0; x < tile.width; x += 1) {
       const raw = numericValue(tile, x, y, channel)
@@ -134,7 +139,7 @@ function collectChannel(
 }
 
 function finiteRange(
-  values: Float32Array,
+  values: RenderSamples,
   nodata?: number,
 ): Readonly<{ minimum: number; maximum: number }> {
   let minimum = Number.POSITIVE_INFINITY
@@ -154,7 +159,7 @@ function rangeTuple(range: Readonly<{ minimum: number; maximum: number }>): [num
 }
 
 function stretchRange(
-  values: Float32Array,
+  values: RenderSamples,
   mapping: DisplayMapping,
   dataMinimum: number,
   dataMaximum: number,
@@ -178,7 +183,7 @@ function stretchRange(
   return { low, high: highCandidate > low ? highCandidate : low + 1 }
 }
 
-function percentile(values: Float32Array, percent: number, nodata?: number): number {
+function percentile(values: RenderSamples, percent: number, nodata?: number): number {
   const finite: number[] = []
   for (let index = 0; index < values.length; index += 1) {
     const value = values[index]
@@ -197,7 +202,7 @@ function percentile(values: Float32Array, percent: number, nodata?: number): num
 }
 
 function buildHistogram(
-  values: Float32Array,
+  values: RenderSamples,
   minimum: number,
   maximum: number,
   nodata?: number,
@@ -215,7 +220,7 @@ function buildHistogram(
 
 function paintGray(
   rgba: Uint8ClampedArray,
-  values: Float32Array,
+  values: RenderSamples,
   low: number,
   high: number,
   gamma: number | undefined,
@@ -235,9 +240,9 @@ function paintGray(
 
 function paintRgb(
   rgba: Uint8ClampedArray,
-  red: Float32Array,
-  green: Float32Array,
-  blue: Float32Array,
+  red: RenderSamples,
+  green: RenderSamples,
+  blue: RenderSamples,
   redRange: Readonly<{ low: number; high: number }>,
   greenRange: Readonly<{ low: number; high: number }>,
   blueRange: Readonly<{ low: number; high: number }>,

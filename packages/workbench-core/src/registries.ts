@@ -1,5 +1,5 @@
 import type { ReaderDescriptor } from '@pji-workbench/contracts'
-import { SUPPORTED_READERS } from '@pji-workbench/imaging'
+import { fileAcceptForReaders, SUPPORTED_READERS } from '@pji-workbench/imaging'
 import {
   type ExampleScenarioV1,
   enabledExampleScenarios,
@@ -8,15 +8,8 @@ import {
 
 import type { HeadlessDomainProfile } from './domain-profile.js'
 
-const COMPOUND_ACCEPT_EXTENSIONS = Object.freeze([
-  'envi',
-  'imgcif',
-  'ome.tif',
-  'ome.tiff',
-  'nii.gz',
-])
-
-const CATALOG_ONLY_EXTENSIONS = Object.freeze(['gz', 'zarr', 'ozx'])
+export { fileAcceptForReaders }
+export const registeredReaderIds = Object.freeze(SUPPORTED_READERS.map(({ id }) => id))
 
 export function readersForProfile(
   profile: Pick<HeadlessDomainProfile<unknown>, 'readerIds'>,
@@ -30,20 +23,6 @@ export function readersForProfile(
     throw new Error(`Unknown reader ids in domain profile: ${missing.join(', ')}`)
   }
   return selected
-}
-
-export function fileAcceptForReaders(readers: readonly ReaderDescriptor[]): string {
-  return [
-    ...new Set([
-      ...readers
-        .flatMap(({ extensions }) => extensions)
-        .filter((extension) => !CATALOG_ONLY_EXTENSIONS.includes(extension)),
-      ...COMPOUND_ACCEPT_EXTENSIONS,
-    ]),
-  ]
-    .sort()
-    .map((extension) => `.${extension}`)
-    .join(',')
 }
 
 export function fileAcceptForProfile(

@@ -39,6 +39,7 @@ export {
   fileAcceptForProfile,
   fileAcceptForReaders,
   readersForProfile,
+  registeredReaderIds,
   researchExampleScenariosForProfile,
 } from './registries.js'
 export {
