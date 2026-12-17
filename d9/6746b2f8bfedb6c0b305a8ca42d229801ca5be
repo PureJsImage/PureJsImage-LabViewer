@@ -1,0 +1,143 @@
+CHANGELOG.md
+  s_ed89003ae1de69::t_efdd39e7015a08 69
+  s_ed89003ae1de69::t_278c756d534d09 3,12-16,23,50-55,67-68
+  s_ed89003ae1de69::t_1a0f2e7c117744 70
+packages/domain-science/src/workflows.ts
+  s_ed89003ae1de69::t_efdd39e7015a08 91-95
+  s_ed89003ae1de69::t_14dfb7db58f6fd 90
+apps-e2e/science/tests/example-workflows.spec.ts
+  s_ed89003ae1de69::t_8c00b3de1c4cd7 72-79,81-83
+  s_ed89003ae1de69::t_efdd39e7015a08 71,80,84
+packages/scripts/tests/examples.test.ts
+  s_ed89003ae1de69::t_efdd39e7015a08 19,24,33
+apps/science/src/styles/shell.css
+  s_ed89003ae1de69::t_e990d3b0c8d791 1670-1684
+  s_ed89003ae1de69::t_e35f961cb965b5 682-685
+  s_ed89003ae1de69::t_f9924086b551d0 25,364-365,375,417,479-480,499-536,656,660,671,1070,1072,1077,1079-1080,1084-1086,1166-1169,1174,1189-1306,1395,1399-1402,1405-1483,1485-1530,1532-1669,1685-1721,1776-1779,1789,1802,1807-1809,1823-1842,1845-1858,1861-1863,1877,1879-1882
+apps/science/src/app/WorkbenchApp.tsx
+  s_ed89003ae1de69::t_f9924086b551d0 61,125,621-647,705,708-717,785-786,2613-2615,2638,2640,3198,3657,4066,4180,4195,4269-4279,4291-4298,4582,4585-4602,4686-4687,4689-4742,4834-4839,4850,4859,4868,4894,4899,4908,4923-4929,4931-4951,4953-5040,5094,5098-5105,5189-5215,5217-5250,5266-5269,5273,5275-5279,5316-5319,5321-5329,5332,5340,5346,5360-5363,5376,5404-5410,5557,5560-5561,5563
+apps-e2e/science/tests/shell.spec.ts
+  s_ed89003ae1de69::t_e35f961cb965b5 17,106-164,166,168,170-187
+  s_ed89003ae1de69::t_34a5eb2f126898 165,167,169
+apps/science/src/styles.css
+  s_ed89003ae1de69::t_f9924086b551d0 51,113-121,283-284,286-290,516-517,525,590,594,596,605,607,831-835
+packages/scripts/src/examples.ts
+  s_ed89003ae1de69::t_8c00b3de1c4cd7 63-67,69-72,81-84,255,259-263
+  s_ed89003ae1de69::t_efdd39e7015a08 62,68,73-80,85-86
+packages/test-corpus/src/manifest.ts
+  s_ed89003ae1de69::t_efdd39e7015a08 913
+apps/science/src/features/examples/ExampleGallery.tsx
+  s_ed89003ae1de69::t_e35f961cb965b5 123,130,145,184-185,484-492
+apps-e2e/science/tests/roi-measurement.spec.ts
+  s_ed89003ae1de69::t_e990d3b0c8d791 97
+docs/CORPUS_AUDIT.md
+  s_ed89003ae1de69::t_278c756d534d09 3,13
+README.md
+  s_ed89003ae1de69::t_278c756d534d09 1-3,5,7-9,11-18,20,22,24,26-29,31,33,35-39,41,43,45,47,49,51,53,55-57,59,61,64-68,71-72,87,99-100,108,118,123,132,134,136,138
+apps-e2e/science/tests/agent.spec.ts
+  s_ed89003ae1de69::t_278c756d534d09 16-22
+docs/AI_AGENT.md
+  s_ed89003ae1de69::t_efdd39e7015a08 1-3
+docs/IMAGING_WORKER.md
+  s_ed89003ae1de69::t_278c756d534d09 16,36-37,64,69-75
+  s_ed89003ae1de69::t_efdd39e7015a08 80-96
+docs/UX_SYSTEM.md
+  s_ed89003ae1de69::t_efdd39e7015a08 169-171,173-176
+  s_ed89003ae1de69::t_278c756d534d09 36-38,136-138,140-144
+apps-e2e/science/tests/characterization.spec.ts
+  s_ed89003ae1de69::t_8faaac94178bc2 11
+apps-e2e/science/tests/source-viewer.spec.ts
+  s_ed89003ae1de69::t_1a48f07cb4a698 25-26
+apps-e2e/science/tests/ux-validation.spec.ts
+  s_ed89003ae1de69::t_6d6c06c4a53749 172
+apps/gallery/index.html
+  s_ed89003ae1de69::t_c2cbd45924b69b 6-7
+apps/gallery/src/App.tsx
+  s_ed89003ae1de69::t_a2d4cf4999b2dd 15-18,20-21,47-48
+apps/gallery/src/showcase.ts
+  s_ed89003ae1de69::t_849918902c9e5b 9,11,18-19,27
+apps/gallery/src/styles.css
+  s_ed89003ae1de69::t_77aa9668bc19d5 104-125
+apps/geo/index.html
+  s_ed89003ae1de69::t_ddf2038445d113 6-7,9-14
+apps/geo/src/App.tsx
+  s_ed89003ae1de69::t_2edf4db076b336 674
+apps/geo/src/styles.css
+  s_ed89003ae1de69::t_1d090fcaede3b8 47-48,59,63,80-87
+apps/science/index.html
+  s_ed89003ae1de69::t_ef3584e7528e64 6-14
+apps/science/src/ErrorBoundary.tsx
+  s_ed89003ae1de69::t_0646acc72aec44 27
+apps/science/src/features/inspector/InspectorContent.tsx
+  s_ed89003ae1de69::t_b7533d5bc4bb38 9,60-87,349,351-360
+apps/science/src/styles/tokens.css
+  s_ed89003ae1de69::t_c4c1ce4409a249 10-11
+apps/science/tests/fixtures/characterization/science-action-catalog.json
+  s_ed89003ae1de69::t_5959e85110585d 310,482,1337
+apps/science/tests/fixtures/characterization/science-routes.json
+  s_ed89003ae1de69::t_cc72f9679f0af8 9
+docs/ARCHITECTURE.md
+  s_ed89003ae1de69::t_13acc27b2a7cf6 119
+packages/contracts/src/spatial-reference.ts
+  s_ed89003ae1de69::t_3e4f77c79f4eef 35
+packages/domain-science/src/index.ts
+  s_ed89003ae1de69::t_d9a561927714da 87
+packages/domain-science/src/profile.ts
+  s_ed89003ae1de69::t_996c980e509c5c 23-24,62
+packages/domain-science/src/terminology.ts
+  s_ed89003ae1de69::t_bb7ca184977294 4,9
+packages/domain-science/src/ui-contributions.ts
+  s_ed89003ae1de69::t_8a7e3c48c43552 3-17,19,22-24,54
+packages/domain-science/tests/science-profile.test.ts
+  s_ed89003ae1de69::t_da19b2cd4fd454 27,80
+packages/imaging/package.json
+  s_ed89003ae1de69::t_fcf8b31a38d914 24
+packages/imaging/src/package-version.ts
+  s_ed89003ae1de69::t_a437c292a7f1b7 8
+packages/imaging/src/worker-client.ts
+  s_ed89003ae1de69::t_b89becf35f10ce 586-597
+packages/imaging/src/worker-readers.ts
+  s_ed89003ae1de69::t_32737c3701bed3 21-22,61,100-106,197-198
+packages/imaging/tests/derived-raster.test.ts
+  s_ed89003ae1de69::t_94b24cf3e23f35 726
+packages/imaging/tests/fixtures/characterization/science-analysis-operations.json
+  s_ed89003ae1de69::t_60b237beb01edf 59,61,73,75
+packages/imaging/tests/fixtures/characterization/science-reader-registry.json
+  s_ed89003ae1de69::t_ef1eb115eb0956 2,4,116-129
+packages/imaging/tests/index.test.ts
+  s_ed89003ae1de69::t_88354287b0a44d 968-969,985-986
+packages/imaging/tests/multi-source.test.ts
+  s_ed89003ae1de69::t_8ccf27d395a252 438-473
+packages/imaging/tests/ome-zarr.test.ts
+  s_ed89003ae1de69::t_3c9e0d4c3ee985 416,421-422
+packages/imaging/tests/readers.test.ts
+  s_ed89003ae1de69::t_f896afc5f5c2ab 22-26,459-477
+packages/materials-analysis/package.json
+  s_ed89003ae1de69::t_640eb1658cb9d8 23
+packages/ui/src/index.tsx
+  s_ed89003ae1de69::t_c3ad7cbf524168 5-6,63,69,77-88,96-104,106-107,161,235-236,278-279
+packages/ui/src/styles.css
+  s_ed89003ae1de69::t_6cb7d82dd5a35b 5,30,35,39
+packages/workspace/package.json
+  s_ed89003ae1de69::t_fdf2e11e89133b 24
+packages/workspace/src/model.ts
+  s_ed89003ae1de69::t_a58f0f01149619 222
+pnpm-lock.yaml
+  s_ed89003ae1de69::t_55e09d96c227b0 377-378,396-397,551-552,1592-1593,2569
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d96746b2f8bfedb6c0b305a8ca42d229801ca5be",
+  "prompts": {},
+  "sessions": {
+    "s_ed89003ae1de69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28536-854b-71d0-a5a5-120f41ff4fa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
