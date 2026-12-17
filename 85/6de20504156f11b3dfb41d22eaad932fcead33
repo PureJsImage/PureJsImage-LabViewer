@@ -1,0 +1,70 @@
+packages/test-corpus/src/manifest.ts
+  s_ed89003ae1de69::t_03dbd6cec57336 844
+  s_ed89003ae1de69::t_dd46c179ae75a7 251-259,461-465,821-825,828-833,835-843,845-866
+  s_ed89003ae1de69::t_e3db5c07343ec3 134,249-250,260,450,474,811-820,826-827,834
+  s_ed89003ae1de69::t_ee2a5f6af8bbde 867
+packages/imaging/tests/fixtures/characterization/science-analysis-operations.json
+  s_ed89003ae1de69::t_03dbd6cec57336 59,74
+packages/scripts/src/examples.ts
+  s_ed89003ae1de69::t_03dbd6cec57336 255-272
+packages/domain-science/src/profile.ts
+  s_ed89003ae1de69::t_03dbd6cec57336 19
+packages/scripts/tests/examples.test.ts
+  s_ed89003ae1de69::t_03dbd6cec57336 18,33
+package.json
+  s_ed89003ae1de69::t_0dc2d2b807c17d 30
+apps/science/public/examples/real/README.md
+  s_ed89003ae1de69::t_e3db5c07343ec3 3-13,15-18
+  s_ed89003ae1de69::t_1377327aa072f8 14
+packages/domain-science/src/workflows.ts
+  s_ed89003ae1de69::t_03dbd6cec57336 85-89
+  s_ed89003ae1de69::t_779a1217d442c1 84
+apps-e2e/science/tests/examples.spec.ts
+  s_ed89003ae1de69::t_e3db5c07343ec3 66
+apps/science/tests/characterization.test.ts
+  s_ed89003ae1de69::t_03dbd6cec57336 238,251
+apps/science/tests/reader-corpus.ts
+  s_ed89003ae1de69::t_d04b045abe1386 2-3,5-9,13-38,40-42,44-46,48-50,52-53,58-75,78-91,93-96,98-115,120-126,128-141,143-154,156-158,160-166,168-226,228-230,232-236,238-245,247-265,324-335,337-338,344-368,370-373,376-392,405,431,435-439,447-448
+  s_ed89003ae1de69::t_0dc2d2b807c17d 1,10-12,39,43,47,51,97,167,336,339-343,369,375,434,449
+  s_ed89003ae1de69::t_9ff69083b87677 57,76-77,92,127,142,155,159,227,231,237,246,266-275,285,288-293,295-300,319-323,374,393-398,402-403,406-411,413-419,421-422,430,432-433
+  s_ed89003ae1de69::t_1a8afa3a13dd23 54-56,276-284,286-287,294,316-318
+  s_ed89003ae1de69::t_628f93a9ed76ad 116-117,301-314,420,423-429,442-445
+  s_ed89003ae1de69::t_3f8d816ed19d12 118-119,315,440-441,446
+  s_ed89003ae1de69::t_59233cb92e72b6 4,399-401,404,412
+docs/CORPUS_AUDIT.md
+  s_ed89003ae1de69::t_e3db5c07343ec3 13,31
+packages/test-corpus/tests/index.test.ts
+  s_ed89003ae1de69::t_e3db5c07343ec3 34,37,85,162-163,173,179-181
+  s_ed89003ae1de69::t_dd46c179ae75a7 174-178,182-185
+  s_ed89003ae1de69::t_2342f85509710d 186-187
+packages/imaging/src/worker-host/cog-inspect.ts
+  s_ed89003ae1de69::t_80ced0adbbc4d7 17-22
+packages/imaging/src/worker-host.ts
+  s_ed89003ae1de69::t_80ced0adbbc4d7 741,850
+  s_ed89003ae1de69::t_e567ffb6b640c0 76
+README.md
+  s_ed89003ae1de69::t_3f8d816ed19d12 89
+  s_ed89003ae1de69::t_e3db5c07343ec3 31
+docs/IMAGING_WORKER.md
+  s_ed89003ae1de69::t_3f8d816ed19d12 72,107-135,140-147
+  s_ed89003ae1de69::t_7f4145acfa73c7 136-139
+  s_ed89003ae1de69::t_66ba89ea574950 148
+packages/imaging/tests/cog-atlas.test.ts
+  s_ed89003ae1de69::t_80ced0adbbc4d7 12,217-221
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "856de20504156f11b3dfb41d22eaad932fcead33",
+  "prompts": {},
+  "sessions": {
+    "s_ed89003ae1de69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28536-854b-71d0-a5a5-120f41ff4fa9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
