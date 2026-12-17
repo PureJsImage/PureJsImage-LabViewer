@@ -11,6 +11,36 @@ import {
 } from '../src/index.js'
 
 describe('imaging RPC validation', () => {
+  it('validates bounded series requests before Worker dispatch', () => {
+    const payload = {
+      sourceId: 'src',
+      documentId: 'doc',
+      generation: 1,
+      datasetId: 'cube',
+      axisId: 'shift',
+      component: 0,
+      start: 4096,
+      fixedIndices: [{ axisId: 'x', index: 0 }],
+    }
+    const request = {
+      schemaVersion: RPC_SCHEMA_VERSION,
+      kind: 'series.read',
+      requestId: 'r1',
+      payload,
+    }
+    expect(validateWorkerRequest(request)).toEqual(request)
+    for (const invalid of [
+      { sourceId: undefined },
+      { axisId: '' },
+      { component: -1 },
+      { start: 0.1 },
+      { fixedIndices: [{ axisId: 'x', index: -1 }] },
+    ]) {
+      expect(() =>
+        validateWorkerRequest({ ...request, payload: { ...payload, ...invalid } }),
+      ).toThrow(RpcValidationError)
+    }
+  })
   it('validates derived recipes, operation inputs, and invertible target grids', () => {
     const recipe = {
       schemaVersion: 1,

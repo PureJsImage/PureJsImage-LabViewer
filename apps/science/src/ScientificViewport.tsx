@@ -91,6 +91,8 @@ export interface AnalysisDatasetSelection extends AnalysisOverlaySelection {
 }
 
 interface ScientificViewportProps {
+  readonly probe?: Point | undefined
+  readonly onProbe?: ((x: number, y: number) => void) | undefined
   readonly client: ImagingWorkerClient
   readonly opened: OpenedDatasetDescriptor
   readonly selection: PlaneSelection
@@ -452,6 +454,8 @@ function roiOverlay(roi: ViewportRoi, selected: boolean) {
 }
 
 export function ScientificViewport({
+  probe,
+  onProbe,
   client,
   opened,
   selection,
@@ -473,6 +477,12 @@ export function ScientificViewport({
   onSelectLabel,
 }: ScientificViewportProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const probeCallback = useRef(onProbe)
+  probeCallback.current = onProbe
+  const probeMarker = useRef<HTMLSpanElement>(null)
+  const probePoint = useRef(probe)
+  probePoint.current = probe
+  const lastView = useRef<{ key: string; viewport: Size; camera: Camera } | undefined>(undefined)
   const rendererRef = useRef<CanvasScientificRenderer | null>(null)
   const redrawRef = useRef<(() => void) | null>(null)
   const selectedLabelRef = useRef(selectedLabel)
@@ -506,6 +516,13 @@ export function ScientificViewport({
       ),
     }
     const bounds = imageBounds(renderedOpened, renderedSelection)
+    const viewKey = JSON.stringify([
+      opened.handleId,
+      renderedOpened.dataset.id,
+      renderedSelection.displayAxes,
+      renderedSelection.resolutionLevel,
+      bounds,
+    ])
     const adapter = createImageSpaceAdapter(bounds)
     const horizontalAxis = renderedOpened.dataset.axes.find(
       ({ id }) => id === renderedSelection.displayAxes[0],
@@ -585,6 +602,12 @@ export function ScientificViewport({
       cancelAnimationFrame(frameRequest)
       frameRequest = requestAnimationFrame(() => {
         renderer.render(frame())
+        const marker = probeMarker.current
+        const point = probePoint.current
+        if (marker && point) {
+          const at = worldToScreen({ x: point.x + 0.5, y: point.y + 0.5 }, camera, viewport)
+          marker.style.transform = `translate(${at.x}px,${at.y}px) translate(-50%, -50%)`
+        }
         canvas.dataset['cameraCenterX'] = String(camera.center.x)
         canvas.dataset['cameraCenterY'] = String(camera.center.y)
         canvas.dataset['cameraZoom'] = String(camera.zoom)
@@ -778,10 +801,18 @@ export function ScientificViewport({
         height: Math.max(1, entry.contentRect.height),
       }
       renderer.configure(viewport)
+      const saved = lastView.current
+      const restore = previous.width <= 1 && previous.height <= 1
+      const before = restore && saved?.key === viewKey ? saved : { camera, viewport: previous }
+      const fit = fitCameraToBounds(bounds, before.viewport, 32)
+      const wasFitted =
+        before.camera.zoom === fit.zoom &&
+        before.camera.center.x === fit.center.x &&
+        before.camera.center.y === fit.center.y
       camera =
-        previous.width <= 1 && previous.height <= 1
+        (restore && saved?.key !== viewKey) || wasFitted
           ? fitCameraToBounds(bounds, viewport, 32)
-          : resizeCamera(camera, previous, viewport, bounds)
+          : resizeCamera(before.camera, before.viewport, viewport, bounds)
       scheduleTiles()
     })
     resizeObserver.observe(canvas)
@@ -809,6 +840,8 @@ export function ScientificViewport({
         if (hit !== undefined) onSelectRoi?.(hit.id)
         else {
           const world = screenToWorld(screen, camera, viewport)
+          if (world.x >= 0 && world.x < bounds.width && world.y >= 0 && world.y < bounds.height)
+            probeCallback.current?.(Math.floor(world.x), Math.floor(world.y))
           const label = renderer.labelAt(world)
           canvas.dataset['lastHitLabel'] = String(label ?? 0)
           canvas.dataset['lastHitX'] = String(world.x)
@@ -958,6 +991,8 @@ export function ScientificViewport({
     onReady({ exportPng, fit, oneToOne })
 
     return () => {
+      if (viewport.width > 1 && viewport.height > 1)
+        lastView.current = { key: viewKey, viewport, camera }
       requestGeneration += 1
       scheduleTilesRef.current = () => undefined
       window.clearTimeout(rescheduleTimer)
@@ -999,6 +1034,9 @@ export function ScientificViewport({
   ])
 
   useEffect(() => {
+    if (probe) redrawRef.current?.()
+  }, [probe])
+  useEffect(() => {
     rendererRef.current?.selectLabel(selectedLabel)
     redrawRef.current?.()
   }, [selectedLabel])
@@ -1020,6 +1058,7 @@ export function ScientificViewport({
         role="img"
         tabIndex={0}
       />
+      {probe ? <span className="probe-marker" aria-hidden="true" ref={probeMarker} /> : null}
       <div className="mock-viewport__readout">
         <span ref={coordinateRef}>Move over a loaded tile to inspect its source value</span>
         <span ref={tileStatusRef}>Requesting first bounded tile…</span>

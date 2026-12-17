@@ -54,6 +54,17 @@ Each reader supports specific data types, layouts and compression methods. See t
 
 Scroll to zoom, hold **Space** and drag to pan, or open the command palette with **Ctrl+K**. **Display** changes how the image looks. **Analysis** runs operations on scientific data. [Script Studio](docs/SCRIPTING_PLUGIN_V2.md) lets you inspect and replay workflows.
 
+### Explore a stack or spectrum
+
+Open **Drifting calibrated stack** in the example library to try playback. Use the controls under the image to step through slices, drag the slider or choose a playback speed. If the file has several axes, choose which one to move through. The other positions stay fixed. **Display** has the exact zero-based indices.
+
+- Switch images or channels with the menus under the viewport. The slider counts from 1 and shows physical coordinates when the file provides them.
+- In a mixed DM3 or DM4 document, select a companion spectrum in **Datasets**. Its graph stays open under the image. Click the trace or move the sample slider to inspect the original values.
+- For a spectral map with pixel reads, choose **Select** and click a pixel, or use **Center spectrum**. If the spectrum runs along a stack axis, move the cursor and choose **Show slice** to view that band across the image. A separate companion spectrum describes its own dataset.
+- **Save** remembers the image, channel, plane and spectrum selection. After reopening a local project, choose the original files to restore the view. Playback starts paused.
+
+See [spectrum support and limits](docs/IMAGING_WORKER.md#stacks-and-spectra) for details.
+
 ### What stays on your device
 
 Opening a local file and running ordinary analysis require no account, upload or API key. Projects live in the current browser profile. Export a project for safekeeping and keep its original files available for rebinding. Remote sources and catalog searches contact the servers you select.

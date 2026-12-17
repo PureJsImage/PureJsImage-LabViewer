@@ -14,14 +14,18 @@ export function useWorkspaceHistory(initial: WorkspaceSnapshot) {
     (): WorkspaceSnapshot => controller.current.state.snapshot,
     [],
   )
-  const applyProjectMutation = useCallback((mutation: WorkspaceMutation): WorkspaceHistoryState => {
-    const current = controller.current.state.snapshot
-    const next = controller.current.dispatch(
-      workspaceCommand(current, crypto.randomUUID(), new Date().toISOString(), mutation),
-    )
-    setHistoryState(next)
-    return next
-  }, [])
+  const applyProjectMutation = useCallback(
+    (mutation: WorkspaceMutation, gesture?: symbol): WorkspaceHistoryState => {
+      const current = controller.current.state.snapshot
+      const next = controller.current.dispatch(
+        workspaceCommand(current, crypto.randomUUID(), new Date().toISOString(), mutation),
+        gesture,
+      )
+      setHistoryState(next)
+      return next
+    },
+    [],
+  )
   const replaceWorkspace = useCallback((snapshot: WorkspaceSnapshot): WorkspaceHistoryState => {
     const next = controller.current.replace(snapshot)
     setHistoryState(next)

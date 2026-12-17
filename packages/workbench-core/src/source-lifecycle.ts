@@ -110,7 +110,9 @@ export function commitOpenedSource(
   if (nextSource.datasets[0] === undefined)
     throw new Error('The document contains no scientific datasets.')
   const sourceMutation = projectSourceMutation(nextSource, locator)
-  const dataset = sourceMutation.datasets[0]
+  const dataset = sourceMutation.datasets.find(
+    ({ datasetId }) => datasetId === nextDataset.dataset.id,
+  )
   if (dataset === undefined) throw new Error('The document contains no scientific datasets.')
   const previous = ports.currentSnapshot()
   const leftoverRois = previous.analysis.roiSet.rois

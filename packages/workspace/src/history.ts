@@ -48,6 +48,7 @@ function bounded(entries: readonly WorkspaceHistoryEntry[]): readonly WorkspaceH
 
 export class WorkspaceHistory {
   #state: WorkspaceHistoryState
+  #gesture: symbol | undefined
 
   constructor(snapshot: WorkspaceSnapshot) {
     this.#state = { snapshot, undo: [], redo: [] }
@@ -58,22 +59,29 @@ export class WorkspaceHistory {
   }
 
   replace(snapshot: WorkspaceSnapshot): WorkspaceHistoryState {
+    this.#gesture = undefined
     this.#state = { snapshot, undo: [], redo: [] }
     return this.#state
   }
 
-  dispatch(command: WorkspaceCommand): WorkspaceHistoryState {
+  // Scrubbing and playback can change the visible plane many times in one gesture.
+  // Save every position, but undo the gesture as a single action.
+  dispatch(command: WorkspaceCommand, gesture?: symbol): WorkspaceHistoryState {
     const before = this.#state.snapshot
     const application = applyWorkspaceCommand(before, command)
+    const previous = gesture && this.#gesture === gesture ? this.#state.undo.at(-1) : undefined
+    this.#gesture = gesture
+    const undo = previous ? this.#state.undo.slice(0, -1) : this.#state.undo
     this.#state = {
       snapshot: application.snapshot,
-      undo: bounded([...this.#state.undo, entry(command.id, before, application)]),
+      undo: bounded([...undo, entry(command.id, previous?.before ?? before, application)]),
       redo: [],
     }
     return this.#state
   }
 
   dispatchBatch(batch: WorkspaceCommandBatch): WorkspaceHistoryState {
+    this.#gesture = undefined
     const before = this.#state.snapshot
     const application = applyWorkspaceCommandBatch(before, batch)
     this.#state = {
@@ -85,6 +93,7 @@ export class WorkspaceHistory {
   }
 
   undo(): WorkspaceHistoryState {
+    this.#gesture = undefined
     const item = this.#state.undo.at(-1)
     if (item === undefined) return this.#state
     this.#state = {
@@ -96,6 +105,7 @@ export class WorkspaceHistory {
   }
 
   redo(): WorkspaceHistoryState {
+    this.#gesture = undefined
     const item = this.#state.redo.at(-1)
     if (item === undefined) return this.#state
     this.#state = {

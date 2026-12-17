@@ -494,6 +494,88 @@ describe('history, serialization, migration, and storage', () => {
     expect(descriptor).not.toHaveProperty('spatialReference')
   })
 
+  it('keeps a companion series linked to its image without saving spectrum values', () => {
+    const base = populated()
+    const companion = {
+      sourceId: SOURCE_ID,
+      datasetId: 'trace',
+      identity,
+      id: datasetReferenceId(SOURCE_ID, 'trace'),
+      descriptor: {
+        ...descriptor,
+        id: 'trace',
+        axes: descriptor.axes.slice(0, 1),
+        capabilities: {
+          planeReads: { kind: 'none' },
+          regionReads: true,
+          resolutionLevels: false,
+          seriesReads: { kind: 'any-axis' },
+        },
+      },
+    } as const
+    const saved = {
+      ...base,
+      datasets: [...base.datasets, companion],
+      active: { ...selection, spectrum: { kind: 'series', datasetId: 'trace', sample: 8 } },
+    } as const
+    expect(importWorkspaceProject(serializeWorkspaceProject(saved)).active).toEqual(saved.active)
+    expect(() =>
+      importWorkspaceProject(JSON.stringify({ ...saved, datasets: base.datasets })),
+    ).toThrow(/spectrum/)
+  })
+
+  it('round-trips a calibrated probe without samples and undoes playback in one step', () => {
+    const initial = populated()
+    const cube = {
+      ...descriptor,
+      axes: [
+        ...descriptor.axes,
+        { id: 'shift', kind: 'spectral', length: 5, coordinates: { type: 'index' } },
+      ],
+      capabilities: { ...descriptor.capabilities, seriesReads: { kind: 'axes', axes: ['shift'] } },
+    } as const
+    const history = new WorkspaceHistory({
+      ...initial,
+      datasets: initial.datasets.map((d) => ({ ...d, descriptor: cube })),
+    })
+    const playback = Symbol()
+    for (const index of [1, 2, 3]) {
+      const next: WorkspaceSelection = {
+        ...selection,
+        plane: { ...selection.plane, fixedIndices: [{ axisId: 'shift', index }] },
+        spectrum: { kind: 'pixel', axisId: 'shift', x: 5, y: 3, sample: 4 },
+      }
+      history.dispatch(
+        workspaceCommand(history.state.snapshot, String(index), NOW, {
+          kind: 'dataset.select',
+          selection: next,
+        }),
+        playback,
+      )
+    }
+    const saved = history.state.snapshot
+    expect(importWorkspaceProject(serializeWorkspaceProject(saved)).active).toEqual(saved.active)
+    for (const invalid of [
+      { x: 16 },
+      { y: 12 },
+      { sample: 5 },
+      { axisId: 'y' },
+      { kind: 'series', datasetId: 'missing' },
+    ]) {
+      expect(() =>
+        importWorkspaceProject(
+          JSON.stringify({
+            ...saved,
+            active: { ...saved.active, spectrum: { ...saved.active?.spectrum, ...invalid } },
+          }),
+        ),
+      ).toThrow(/spectrum/)
+    }
+    expect(history.state.undo).toHaveLength(1)
+    expect(history.undo().snapshot.active).toEqual(initial.active)
+    expect(history.redo().snapshot.active).toEqual(saved.active)
+  })
+
   it('undoes, redoes, and clears redo after a new command', () => {
     const history = new WorkspaceHistory(empty())
     history.dispatch(

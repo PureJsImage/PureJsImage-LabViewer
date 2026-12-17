@@ -76,7 +76,8 @@ export class WorkbenchWorkspaceRuntime implements WorkspaceRuntimePort {
     } else if (source.locator.kind === 'bundled') {
       const bundled = await this.client.openBundled(source.locator, generation, signal)
       openedSource = bundled.source
-      openedDataset = bundled.dataset
+      if (bundled.dataset.dataset.id === dataset.datasetId) openedDataset = bundled.dataset
+      else await this.client.closeDataset(bundled.dataset.handleId, generation)
     } else if (source.locator.kind === 'remote') {
       openedSource = await this.client.openRemote(source.locator.url, generation, signal)
     } else if (source.locator.kind === 'ome-zarr-remote') {

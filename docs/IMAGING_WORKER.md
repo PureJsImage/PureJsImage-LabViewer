@@ -16,7 +16,7 @@ The integration uses these documented `purejsimage@0.26.0` paths and symbols:
 
 | Package path | Symbols |
 | --- | --- |
-| `purejsimage/scientific` | `createScientificLibrary`, `normalizeScientificRelativeName`, `resolveNumericTileSource`, `numericTileSampleOffset`, `supportsScientificPlaneRead`, `rasterSampleBytes`, `readRasterSample` |
+| `purejsimage/scientific` | `createScientificLibrary`, `normalizeScientificRelativeName`, `resolveNumericTileSource`, `numericTileSampleOffset`, `normalizeScientificPlaneReadRequest`, `normalizeScientificSeriesReadRequest`, `rasterSampleBytes`, `readRasterSample` |
 | `purejsimage/scientific/browser` | `scientificBrowserReaderCatalog`, `candidateScientificBrowserReaders`, `loadScientificBrowserReader`, `createScientificFileContext`, `createOmeZarrHttpContext`, `OmeZarrHttpStore`, `normalizeOmeZarrStoreUrl` |
 | `purejsimage/scientific/readers/tiff` | `createTiffReader` with the existing input limits |
 | `purejsimage/scientific/readers/astro-zarr` | `createAstroZarrReader` with the selected array path |
@@ -57,7 +57,34 @@ The picker keeps nested paths relative to that folder. Ordinary local inputs hav
 256-file limit. The dedicated OME-Zarr directory, ZIP and URL actions keep their own
 store identity and limits. Atlas still loads GeoTIFF and GeoZarr directly.
 
-Lab opens the first dataset that offers a plane. If none does, the Worker can preview
+### Stacks and spectra
+
+Lab opens the first dataset that offers a plane, even if a one-dimensional
+dataset appears first. The controls use the axis lengths for the selected
+resolution. Playback advances one index at a time and wraps at the end.
+The frame rate is a target. Lab waits for a visible tile before advancing
+and pauses when the browser tab is hidden. A playback run or continuous drag
+takes one undo step. The controls use one-based positions. Pixel coordinates,
+stored selections and the index fields in **Display** start at zero.
+
+For a companion series, Lab reads the first component of the selected
+one-dimensional dataset. A pixel probe uses the current image component,
+the clicked pixel on the two display axes and the other fixed indices.
+It requires a reader that advertises series reads along a spectral axis at
+full resolution. If the image already shows wavelength along one axis, the
+curve follows that row or column. Otherwise **Show slice** moves the image
+to the selected band. The plot uses a linear calibration
+or lookup coordinates when available, and sample indices otherwise. Gaps
+mark no-data and non-finite values. The scale covers the current page.
+
+Each `series.read` request reads at most 4,096 points. The Worker checks the
+document generation, selection and block extents, releases the blocks, then
+transfers up to 64 KiB in two Float64 arrays. Selecting a new pixel or closing
+the chart cancels outstanding reads. Moving within a page uses the same arrays.
+The project stores the dataset or probe coordinates and the sample index.
+Lab reads the values again after the original source passes its identity check.
+
+If the document has no plane, the Worker can preview
 the first component of a one-axis series with `readSeries`. The preview shows up to the
 first 4,096 samples. Linear and lookup coordinates retain the axis units. Other axes
 show the sample index. The Worker closes the preview source and keeps the current
@@ -99,10 +126,12 @@ CBF detector frame `run2_1_00148.cbf`, but its first tile also timed out in a se
 60-second check. Firefox rendered the smaller `scientific/cbf/uint8-3x2` input.
 The time limits apply to these checks. Lab does not enforce a ten-second tile limit.
 
-Run `corepack pnpm exec playwright test readers.spec.ts --project=chromium` from the
-repository root to exercise folder selection and an extensionless spectrum. The second
-EMSA sample should read 12.5 eV and 2 counts. The test uses generated files and
-needs no corpus download.
+Run `corepack pnpm exec playwright test readers.spec.ts stack.spec.ts` from the
+repository root. The tests generate the inputs locally and need no corpus download.
+The second EMSA sample should read 12.5 eV and 2 counts. The Raman map should
+show 16 counts at 503 cm⁻¹ for pixel (2, 1). The stack tests also cover a
+five-dimensional NRRD, switching between FITS images, paging a 4,100-point
+spectrum and restoring saved selections after a reload.
 
 ### Offline numerical check
 
@@ -136,13 +165,16 @@ wrong reader, failed sample or drop in numerical coverage fails the full run.
 The 2026-12-17 local build opened all 388 matching cases across 87 reader IDs in
 Chrome, Firefox and WebKit. Each run returned tiles for 361 cases and series
 previews for 27. The corpus harness measured the build's `dist` SHA-256 as
-`0804c079659f13a7099d02cf8ccb850f39477be02c49097dbf9aac9abf3d0741`. We compared 1,188,343 samples across 379 regions in 372 cases.
+`0804c079659f13a7099d02cf8ccb850f39477be02c49097dbf9aac9abf3d0741`. We compared 1,188,415 samples across 385 regions in 378 cases.
 The checks use the reference axis lengths, calibration and sample types where
 specified, with exact digests or the corpus tolerance for native values.
 
-The other 16 cases are open checks only. Six series selections fall outside
-the available preview, eight require a processing or spectral reduction option
-and two use 64-bit integer digests that the floating-point display cannot
+The numerical checks include the companion series in five DM3 and DM4
+documents and a Delmic trace beyond the first page. We also used the spectrum
+API to check the central pixel of 14 spectral regions against the same independent
+reference values. Those probes are counted separately. Ten cases are open
+checks only. Eight require a processing or spectral reduction option.
+Two use 64-bit integer digests that the floating-point display cannot
 represent exactly. These results describe the local library build. The deployed
 Lab still uses the published version until its dependency is updated.
 
@@ -168,7 +200,7 @@ accuracy for every plane. The files remain in the external corpus cache.
 `packages/contracts` defines schema version 2 and validates unknown input before dispatch. Requests
 cover initialization (optional resource limits), local/sample/remote/bundled source opening,
 GeoZarr remote store / bounded bundled fixture opening, OME-Zarr remote store / local directory / ZIP opening, source
-and dataset close, dataset open, plane selection, tile request, request cancellation, diagnostics
+and dataset close, dataset open, plane selection, series reads, tile requests, request cancellation, diagnostics
 (optional `sourceId` filter), and the crash-only test seam. Dataset descriptors may include an
 optional JSON-safe `spatialReference` compatibility projection and an additive versioned `geo`
 descriptor copied from PureJsImage. GeoZarr also projects bounded logical chunk/shard structural

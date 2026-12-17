@@ -97,7 +97,9 @@ export function projectSourceMutation(
     identity: validateSemanticIdentity(descriptor.identity),
     descriptor,
   }))
-  const first = datasets[0]
+  const first = datasets.find(
+    ({ descriptor }) => descriptor.capabilities.planeReads.kind !== 'none',
+  )
   return {
     kind: 'source.add',
     source,

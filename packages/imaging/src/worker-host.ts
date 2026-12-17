@@ -41,11 +41,11 @@ import { createExtensionHost, type PureJsImageExtension } from 'purejsimage/exte
 import {
   createScientificLibrary,
   type NumericTile,
+  normalizeScientificPlaneReadRequest,
   normalizeScientificRelativeName,
   resolveNumericTileSource,
   type ScientificCompanionResolver,
   type ScientificDocument,
-  supportsScientificPlaneRead,
 } from 'purejsimage/scientific'
 import { createScientificFileContext } from 'purejsimage/scientific/browser'
 import { HttpRangeSource } from 'purejsimage/sources/http-range'
@@ -117,7 +117,7 @@ import type {
   PendingRequest,
   SourceRecord,
 } from './worker-host/runtime.js'
-import { readSeriesPreview } from './worker-host/series-preview.js'
+import { readDatasetSeries, readSeriesPreview } from './worker-host/series-preview.js'
 import {
   assertRemoteUrl,
   encodeNrrdStack,
@@ -441,6 +441,23 @@ export class ImagingWorkerHost {
         return this.#openOmeZarrZip(request, signal)
       case 'source.close':
         return this.#closeSource(request)
+      case 'series.read': {
+        try {
+          const { documentId, generation, sourceId } = request.payload
+          const source = this.#sourceForDocument(documentId, generation, sourceId)
+          if (source.document.kind !== 'scientific')
+            throw new Error('Series require a scientific document.')
+          const preview = await readDatasetSeries(source.document.value, request.payload, signal)
+          signal.throwIfAborted()
+          this.#touch(source)
+          return {
+            ...success(request.requestId, 'series.ready', preview),
+            transfer: [preview.x.buffer, preview.y.buffer],
+          }
+        } catch (error) {
+          return errorResult(request.requestId, structuredError(error, 'INVALID_PAYLOAD'))
+        }
+      }
       case 'dataset.open':
         return this.#openDataset(request, signal)
       case 'dataset.close':
@@ -627,7 +644,7 @@ export class ImagingWorkerHost {
       )
       await this.#commitSource(record)
       const source = this.#describe(record)
-      const summary = source.datasets[0]
+      const summary = source.datasets.find((item) => item.capabilities.planeReads.kind !== 'none')
       if (summary === undefined)
         throw new RpcValidationError('INVALID_PAYLOAD', 'Bundled document has no datasets')
       const datasetResult = await this.#openDataset(
@@ -1404,12 +1421,7 @@ export class ImagingWorkerHost {
         request.payload.generation,
       )
       const selection = request.payload.selection
-      if (!supportsScientificPlaneRead(record.dataset.descriptor, selection.displayAxes)) {
-        throw new RpcValidationError(
-          'INVALID_PAYLOAD',
-          'The selected display-axis pair is unsupported',
-        )
-      }
+      normalizeScientificPlaneReadRequest(record.dataset.descriptor, selection)
       record.selection = selection
       record.runtime.invalidate({ generation: source.generation, cancelInFlight: true })
       this.#touch(source)
@@ -2566,6 +2578,7 @@ export class ImagingWorkerHost {
       kind === 'source.open-ome-zarr-remote' ||
       kind === 'source.open-ome-zarr-directory' ||
       kind === 'source.open-ome-zarr-zip' ||
+      kind === 'series.read' ||
       kind === 'dataset.open' ||
       kind === 'tile.request' ||
       kind === 'display.tile.request' ||

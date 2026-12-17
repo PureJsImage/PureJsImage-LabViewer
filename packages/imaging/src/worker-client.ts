@@ -38,6 +38,7 @@ import {
   type RenderTileRequest,
   RPC_SCHEMA_VERSION,
   type SeriesPreview,
+  type SeriesReadRequest,
   type SourceId,
   type StructuredRpcError,
   type WorkerDiagnostics,
@@ -351,6 +352,10 @@ export class ImagingWorkerClient {
       ),
       'dataset.opened',
     )
+  }
+
+  async readSeries(request: SeriesReadRequest, signal?: AbortSignal): Promise<SeriesPreview> {
+    return this.#payload(await this.#call('series.read', request, signal), 'series.ready')
   }
 
   async closeDataset(handleId: DatasetHandleId, generation: number): Promise<void> {

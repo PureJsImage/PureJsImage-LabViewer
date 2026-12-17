@@ -246,6 +246,19 @@ export interface DatasetDescriptor {
   readonly metadata?: Readonly<Record<string, unknown>>
 }
 
+export const SERIES_PAGE_SIZE = 4096
+
+export interface SeriesReadRequest {
+  readonly sourceId: SourceId
+  readonly documentId: DocumentId
+  readonly generation: number
+  readonly datasetId: string
+  readonly axisId: string
+  readonly fixedIndices: readonly AxisIndex[]
+  readonly component: number
+  readonly start: number
+}
+
 export interface SeriesPreview {
   readonly name: string
   readonly length: number
@@ -253,8 +266,8 @@ export interface SeriesPreview {
   readonly xUnit: string
   readonly yName: string
   readonly yUnit: string
-  readonly x: Float64Array
-  readonly y: Float64Array
+  readonly x: Float64Array<ArrayBuffer>
+  readonly y: Float64Array<ArrayBuffer>
 }
 
 export interface OpenedSourceDescriptor {
@@ -599,6 +612,7 @@ export type WorkerRequest =
         sourceId?: SourceId
       }>
     >
+  | RpcRequest<'series.read', SeriesReadRequest>
   | RpcRequest<'dataset.close', Readonly<{ handleId: DatasetHandleId; generation: number }>>
   | RpcRequest<
       'plane.set',
@@ -653,6 +667,7 @@ export type WorkerResponse =
       Readonly<{ source: OpenedSourceDescriptor; dataset: OpenedDatasetDescriptor }>
     >
   | RpcSuccess<'source.closed', Readonly<{ sourceId: SourceId }>>
+  | RpcSuccess<'series.ready', SeriesPreview>
   | RpcSuccess<'dataset.opened', OpenedDatasetDescriptor>
   | RpcSuccess<'dataset.closed', Readonly<{ handleId: DatasetHandleId }>>
   | RpcSuccess<'plane.selected', Readonly<{ handleId: DatasetHandleId; selection: PlaneSelection }>>
@@ -708,6 +723,7 @@ const REQUEST_KINDS = new Set<string>([
   'source.open-ome-zarr-directory',
   'source.open-ome-zarr-zip',
   'source.close',
+  'series.read',
   'dataset.open',
   'dataset.close',
   'plane.set',
@@ -1756,6 +1772,16 @@ export function validateWorkerRequest(value: unknown): WorkerRequest {
     if (kind === 'source.close') {
       assertGeneration(payload)
       assertString(payload.sourceId, 'sourceId')
+    }
+    if (kind === 'series.read') {
+      assertGeneration(payload)
+      assertString(payload.sourceId, 'sourceId')
+      assertString(payload.documentId, 'documentId')
+      assertString(payload.datasetId, 'datasetId')
+      assertString(payload.axisId, 'axisId')
+      assertAxisIndices(payload.fixedIndices)
+      assertInteger(payload['component'], 'component')
+      assertInteger(payload['start'], 'start')
     }
     if (kind === 'dataset.open') {
       assertGeneration(payload)

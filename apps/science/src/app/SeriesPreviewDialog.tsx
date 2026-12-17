@@ -27,7 +27,7 @@ function trace({ x, y }: SeriesPreview) {
   const path = points
     .map((p, i) => (p ? `${points[i - 1] ? 'L' : 'M'}${p.x} ${p.y}` : ''))
     .join(' ')
-  return { points, path }
+  return { points, path, left, right, low, high }
 }
 
 export function SeriesPreviewDialog({
@@ -42,41 +42,116 @@ export function SeriesPreviewDialog({
   useEffect(() => {
     ref.current?.showModal()
   }, [])
-  const { points, path } = useMemo(() => trace(preview), [preview])
-  const point = points[sample]
   return (
     <dialog ref={ref} className="series-preview" aria-labelledby="series-name" onClose={onClose}>
       <div className="url-dialog">
         <h2 id="series-name">{preview.name}</h2>
         <p>
-          Series preview · First {points.length} of {preview.length} samples. Your workspace stays
-          open.
+          Series preview · First {preview.x.length} of {preview.length} samples. Your workspace
+          stays open.
         </p>
-        <svg viewBox="0 0 500 180" role="img" aria-label={`${preview.yName} by ${preview.xName}`}>
-          <title>
-            {preview.yName} by {preview.xName}
-          </title>
-          <path d={path} fill="none" stroke="currentColor" strokeWidth="1.5" />
-          {point ? <circle cx={point.x} cy={point.y} r="4" fill="var(--wb-text)" /> : null}
-        </svg>
-        <output>
-          {preview.xName} {preview.x[sample]} {preview.xUnit} · {preview.yName}{' '}
-          {Number.isFinite(preview.y[sample]) ? preview.y[sample] : 'No data'} {preview.yUnit}
-        </output>
-        <label>
-          Sample {sample + 1}
-          <input
-            type="range"
-            min={0}
-            max={points.length - 1}
-            value={sample}
-            onChange={(e) => setSample(e.currentTarget.valueAsNumber)}
-          />
-        </label>
+        <SeriesChart preview={preview} sample={sample} start={0} onSample={setSample} />
         <div className="url-dialog__actions">
           <Button onClick={() => ref.current?.close()}>Close preview</Button>
         </div>
       </div>
     </dialog>
+  )
+}
+
+export function SeriesChart({
+  preview,
+  sample,
+  start,
+  onSample,
+}: {
+  readonly preview: SeriesPreview
+  readonly sample: number
+  readonly start: number
+  readonly onSample: (sample: number, gesture?: symbol) => void
+}) {
+  const gesture = useRef<symbol | undefined>(undefined)
+  const { points, path, left, right, low, high } = useMemo(() => trace(preview), [preview])
+  const index = sample - start
+  const point = points[index]
+  return (
+    <div className="series-chart">
+      <svg
+        viewBox="0 0 500 180"
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={`${preview.yName} by ${preview.xName}`}
+        onPointerDown={(e) => {
+          const box = e.currentTarget.getBoundingClientRect()
+          const at = (500 * (e.clientX - box.left)) / box.width
+          let distance = Infinity,
+            nearest = index
+          for (let i = 0; i < points.length; i++) {
+            const p = points[i]
+            if (p && Math.abs(at - p.x) < distance) {
+              distance = Math.abs(at - p.x)
+              nearest = i
+            }
+          }
+          onSample(start + nearest)
+        }}
+      >
+        <title>
+          {preview.yName} by {preview.xName}
+        </title>
+        <path d={path} fill="none" stroke="currentColor" strokeWidth="1.5" />
+        {point ? (
+          <line
+            x1={point.x}
+            x2={point.x}
+            y1={0}
+            y2={180}
+            stroke="currentColor"
+            strokeDasharray="3 3"
+          />
+        ) : null}
+        {point ? <circle cx={point.x} cy={point.y} r="4" fill="var(--wb-text)" /> : null}
+      </svg>
+      {path ? (
+        <div className="series-scale">
+          <span>
+            {Number(left.toPrecision(6))} {preview.xUnit}
+          </span>
+          <span>
+            {preview.yName} {Number(low.toPrecision(6))} to {Number(high.toPrecision(6))}{' '}
+            {preview.yUnit}
+          </span>
+          <span>
+            {Number(right.toPrecision(6))} {preview.xUnit}
+          </span>
+        </div>
+      ) : (
+        <span>No finite samples on this page</span>
+      )}
+      <output>
+        {preview.xName} {preview.x[index]} {preview.xUnit} · {preview.yName}{' '}
+        {Number.isFinite(preview.y[index]) ? preview.y[index] : 'No data'} {preview.yUnit}
+      </output>
+      <label>
+        Sample {sample + 1} / {preview.length}
+        <input
+          type="range"
+          aria-label="Spectrum sample"
+          min={start}
+          max={start + points.length - 1}
+          value={sample}
+          onPointerDown={() => {
+            gesture.current = Symbol()
+          }}
+          onPointerUp={() => {
+            gesture.current = undefined
+          }}
+          onPointerCancel={() => {
+            gesture.current = undefined
+          }}
+          onChange={(e) => onSample(e.currentTarget.valueAsNumber, gesture.current)}
+        />
+      </label>
+    </div>
   )
 }

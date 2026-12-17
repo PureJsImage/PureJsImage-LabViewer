@@ -21,6 +21,7 @@ import {
   type ResultReferenceId,
   type SemanticSourceId,
   type SourceLocator,
+  type SpectrumSelection,
   WORKSPACE_LIMITS,
   WORKSPACE_SCHEMA_VERSION,
   type WorkspaceAnalysisState,
@@ -494,6 +495,59 @@ function resolutionLevel(
   }
 }
 
+function spectrumSelection(
+  value: unknown,
+  active: WorkspaceSelection,
+  datasets: readonly WorkspaceDatasetReference[],
+): SpectrumSelection {
+  const path = 'project.active.spectrum'
+  const data = record(value, path)
+  const sample = integer(data['sample'], `${path}.sample`)
+  const image = datasets.find(
+    (d) => d.id === active.datasetReferenceId && d.sourceId === active.sourceId,
+  )
+  if (image && data.kind === 'series') {
+    const datasetId = stringValue(data.datasetId, `${path}.datasetId`)
+    const series = datasets.find(
+      (d) => d.sourceId === active.sourceId && d.datasetId === datasetId,
+    )?.descriptor
+    const axis = series?.axes[0]
+    if (
+      series?.axes.length === 1 &&
+      series.capabilities.seriesReads &&
+      axis &&
+      sample < axis.length
+    )
+      return { kind: 'series', datasetId, sample }
+  }
+  if (image && data.kind === 'pixel') {
+    const x = integer(data['x'], `${path}.x`)
+    const y = integer(data['y'], `${path}.y`)
+    const axisId = stringValue(data.axisId, `${path}.axisId`)
+    const [horizontal, vertical] = active.plane.displayAxes
+    const length = (id: string) => image.descriptor.axes.find((a) => a.id === id)?.length ?? 0
+    const reads = image.descriptor.capabilities.seriesReads
+    if (
+      active.plane.resolutionLevel === 0 &&
+      (axisId === horizontal
+        ? sample === x
+        : axisId === vertical
+          ? sample === y
+          : active.plane.fixedIndices.some((i) => i.axisId === axisId)) &&
+      (reads?.kind === 'any-axis' ||
+        (reads?.kind === 'axes' && Array.isArray(reads.axes) && reads.axes.includes(axisId))) &&
+      sample < length(axisId) &&
+      x < length(horizontal) &&
+      y < length(vertical)
+    )
+      return { kind: 'pixel', axisId, x, y, sample }
+  }
+  throw new WorkspaceValidationError(
+    'INVALID_PROJECT',
+    'The selected spectrum is unavailable or out of range.',
+  )
+}
+
 function datasetDescriptor(value: unknown, path: string): DatasetDescriptor {
   const candidate = record(value, path)
   jsonValue(candidate, path)
@@ -887,6 +941,8 @@ export function validateWorkspaceProjectV1(value: unknown): WorkspaceSnapshot {
       plane: planeSelection(selection.plane, 'project.active.plane'),
       component: integer(selection.component, 'project.active.component'),
     }
+    if (selection['spectrum'] !== undefined)
+      active = { ...active, spectrum: spectrumSelection(selection['spectrum'], active, datasets) }
     if (!sourceIds.has(active.sourceId) || !datasetIds.has(active.datasetReferenceId)) {
       throw new WorkspaceValidationError('INVALID_PROJECT', 'active selection is unresolved')
     }

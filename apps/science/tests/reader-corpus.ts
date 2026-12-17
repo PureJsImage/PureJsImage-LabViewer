@@ -71,7 +71,10 @@ function parseRegion(value: unknown) {
         }
       }),
       displayAxes: list(s.displayAxes).map(string),
-      fixedIndices: list(s.fixedIndices),
+      fixedIndices: list(s.fixedIndices).map((raw) => {
+        const fixed = record(raw)
+        return { axisId: string(fixed.axisId), index: number(fixed.index) }
+      }),
       region: { x: number(s.x), y: number(s.y), width: number(s.width), height: number(s.height) },
       digest: r.sha256 === undefined ? undefined : string(r.sha256),
       values: list(r.values ?? []).map((v) => (v === null ? null : number(v))),
@@ -196,6 +199,7 @@ async function checkCase(c: Case) {
     const source = opened.payload
     let samples = 0,
       regions = 0,
+      probes = 0,
       planes = 0
     const preview = source.seriesPreview
     const plane = source.datasets.find((d) => d.capabilities.planeReads.kind !== 'none')
@@ -236,7 +240,7 @@ async function checkCase(c: Case) {
           )
             throw Error(`${key} mismatch: ${axis.id}`)
       }
-      const check = (i: number, value: number | undefined) => {
+      const check = (i: number, value: number | undefined, probe = false) => {
         const expected = r.values[i]
         if (
           expected === undefined ||
@@ -244,16 +248,53 @@ async function checkCase(c: Case) {
           !(expected === null ? Number.isNaN(value) : Math.abs(value - expected) <= r.tolerance)
         )
           throw Error(`Sample ${i} expected ${expected} received ${value}`)
-        samples++
+        if (probe) probes++
+        else samples++
       }
       const { width, height, x } = r.region
       if (r.displayAxes.length === 1) {
-        // Mixed image/spectrum files and series beyond the bounded preview
-        // remain smoke checks. They are never counted as numerical matches.
-        if (!preview || x + width > preview.y.length) continue
-        if (preview.length !== summary.axes[0]?.length || width !== r.values.length)
+        const axis = summary.axes[0]
+        if (!axis || width !== r.values.length || x + width > axis.length)
           throw Error('Series shape mismatch')
-        for (let i = 0; i < width; i++) check(i, preview.y[x + i])
+        for (let offset = 0; offset < width; ) {
+          const page = await rpc('series.read', {
+            sourceId: source.sourceId,
+            documentId: source.documentId,
+            generation: source.generation,
+            datasetId: summary.id,
+            axisId: axis.id,
+            component: 0,
+            fixedIndices: [],
+            start: x + offset,
+          })
+          if (
+            page.kind !== 'series.ready' ||
+            page.payload.length !== axis.length ||
+            !page.payload.y.length
+          )
+            throw Error('Missing series page')
+          const calibration = r.axes.find((a) => a.id === axis.id)
+          if (typeof calibration?.unit === 'string' && page.payload.xUnit !== calibration.unit)
+            throw Error('Series coordinate unit mismatch')
+          const count = Math.min(width - offset, page.payload.y.length)
+          for (let i = 0; i < count; i++) {
+            check(offset + i, page.payload.y[i])
+            if (
+              typeof calibration?.origin === 'number' &&
+              typeof calibration.step === 'number' &&
+              page.payload.x[i] !== calibration.origin + (x + offset + i) * calibration.step
+            )
+              throw Error('Series coordinate mismatch')
+            if (
+              preview &&
+              !plane &&
+              x + offset + i < preview.y.length &&
+              !Object.is(preview.y[x + offset + i], page.payload.y[i])
+            )
+              throw Error('Series preview mismatch')
+          }
+          offset += count
+        }
       } else {
         const result = await rpc('dataset.open', {
           documentId: source.documentId,
@@ -322,6 +363,42 @@ async function checkCase(c: Case) {
             throw Error('Native tile digest mismatch')
           samples += count
         }
+        // Re-read the central reference pixel through the spectrum API.
+        // Report overlap separately so it never inflates the sample total.
+        const reads = summary.capabilities.seriesReads
+        if (!native && reads) {
+          const col = Math.floor(width / 2),
+            row = Math.floor(height / 2)
+          const coordinates = [
+            ...r.fixedIndices,
+            ...r.displayAxes.map((axisId, i) => ({
+              axisId,
+              index: i === 0 ? x + col : r.region.y + row,
+            })),
+          ]
+          for (const axis of summary.axes) {
+            if (
+              axis.kind !== 'spectral' ||
+              (reads.kind === 'axes' && !reads.axes.includes(axis.id))
+            )
+              continue
+            const band = coordinates.find((item) => item.axisId === axis.id)
+            if (!band) throw Error('Missing spectral index')
+            const probe = await rpc('series.read', {
+              sourceId: source.sourceId,
+              documentId: source.documentId,
+              generation: source.generation,
+              datasetId: summary.id,
+              axisId: axis.id,
+              component: 0,
+              fixedIndices: coordinates.filter((item) => item.axisId !== axis.id),
+              start: band.index,
+            })
+            if (probe.kind !== 'series.ready' || probe.payload.length !== axis.length)
+              throw Error('Missing pixel spectrum')
+            check((row * width + col) * channels, probe.payload.y[0], true)
+          }
+        }
         planes++
       }
       regions++
@@ -331,6 +408,7 @@ async function checkCase(c: Case) {
     return {
       regions,
       samples,
+      probes,
       kind: preview ? 'series' : 'tile',
       ms: Math.round(performance.now() - start),
     }
@@ -386,6 +464,7 @@ const browser = await browserType.launch(
   engine === 'chromium' ? { channel: 'chrome', chromiumSandbox: true } : {},
 )
 let failures = 0,
+  probes = 0,
   regions = 0,
   samples = 0,
   verified = 0
@@ -414,6 +493,7 @@ async function run(page: Page) {
       try {
         await page.locator('input').setInputFiles(await Promise.all(c.files.map(blobPath)))
         const result = await page.evaluate(checkCase, c)
+        probes += result.probes
         samples += result.samples
         regions += result.regions
         if (result.samples) verified++
@@ -435,12 +515,14 @@ async function run(page: Page) {
 }
 try {
   await run(await browser.newPage())
-  console.log(JSON.stringify({ engine, cases: cases.length, failures, verified, regions, samples }))
+  console.log(
+    JSON.stringify({ engine, cases: cases.length, failures, verified, regions, samples, probes }),
+  )
   if (failures) process.exitCode = 1
   else if (!filter) {
     // Do not count a missing series preview or a newly skipped region as a pass.
     assert(
-      verified >= 372 && regions >= 379 && samples >= 1188343,
+      verified >= 378 && regions >= 385 && samples >= 1188415 && probes >= 14,
       'Pinned numerical coverage decreased',
     )
   }

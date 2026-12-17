@@ -147,6 +147,7 @@ import {
   type ProjectId,
   type ProjectSummary,
   type SemanticSourceId,
+  type SpectrumSelection,
   semanticIdentityEqual,
   serializeWorkspaceProject,
   validateSemanticIdentity,
@@ -200,6 +201,12 @@ import {
   readRecentSources,
   sourceLocatorDetail,
 } from '../features/source/source-model.js'
+import {
+  isCompanion,
+  pixelSpectrum,
+  seriesRequest,
+  spectralAxes,
+} from '../features/source/spectrum.js'
 import { createScienceImagingWorkerClient } from '../imaging-client.js'
 import {
   COLLAPSED_BOTTOM_PANEL_HEIGHT,
@@ -224,8 +231,10 @@ import {
 } from '../ux-instrumentation.js'
 import { createWorkbenchActionHost } from './create-workbench-action-host.js'
 import { handleDialogKeyDown } from './dialog-keyboard.js'
+import { PlaneNavigator } from './PlaneNavigator.js'
 import { ReaderPicker } from './ReaderPicker.js'
 import { SeriesPreviewDialog } from './SeriesPreviewDialog.js'
+import { SpectrumPanel } from './SpectrumPanel.js'
 import { WorkbenchProviders, type WorkbenchServices } from './WorkbenchProviders.js'
 import { WorkbenchShell } from './WorkbenchShell.js'
 
@@ -630,6 +639,10 @@ function WorkbenchRuntime({
   const [galleryQuery, setGalleryQuery] = useState<string>()
   const [showEmptyHistogram, setShowEmptyHistogram] = useState(false)
   const workbenchRoot = useRef<HTMLDivElement>(null)
+  const navigatorReady = useCallback(
+    () => workbenchRoot.current?.getAttribute('data-render-settled') === 'true',
+    [],
+  )
   const [showInspector, setShowInspector] = useState(false)
   const inspectorTrigger = useRef<HTMLElement>(null)
   const openInspector = useCallback((tab: InspectorTab) => {
@@ -2228,7 +2241,9 @@ function WorkbenchRuntime({
             try {
               await batchClient.initialize()
               const source = await batchClient.openLocal([item.input], item.input, 1, signal)
-              const descriptor = source.datasets[0]
+              const descriptor = source.datasets.find(
+                (d) => d.capabilities.planeReads.kind !== 'none',
+              )
               if (descriptor === undefined)
                 throw new Error('Batch source has no scientific dataset.')
               const openedDataset = await batchClient.openDataset(
@@ -3223,15 +3238,23 @@ function WorkbenchRuntime({
       applyProjectMutation(sourceRebindMutation(sourceId, files, nextSource, reboundLocator))
       runtime.bindLocalFiles(sourceId, files)
       runtime.adopt(sourceId, nextSource, nextDataset)
+      const snapshot = currentSnapshot()
+      const saved = snapshot.active
+      setComponent(saved?.component ?? 0)
+      const layer = snapshot.layers.find(
+        (item) => item.datasetReferenceId === saved?.datasetReferenceId,
+      )
+      autoRangeLocked.current = layer?.mapping.range === 'manual'
       setShowInspector(false)
       setSource(nextSource)
       setOpened(nextDataset)
       setSelection(nextDataset.selection)
       setMapping(
-        authoredOmeZarrDisplayMapping(nextDataset.dataset.metadata) ?? {
-          mode: 'linear',
-          range: 'auto',
-        },
+        layer?.mapping ??
+          authoredOmeZarrDisplayMapping(nextDataset.dataset.metadata) ?? {
+            mode: 'linear',
+            range: 'auto',
+          },
       )
       setRebindSourceId(undefined)
       setIdentityMismatch(undefined)
@@ -3239,7 +3262,7 @@ function WorkbenchRuntime({
       setStatus('ready')
       appendLog(`Rebound ${primary.name} after identity approval`)
     },
-    [appendLog, applyProjectMutation, runtime],
+    [appendLog, applyProjectMutation, currentSnapshot, runtime],
   )
 
   const rebindFiles = useCallback(
@@ -3334,8 +3357,19 @@ function WorkbenchRuntime({
           setStatus('ready')
           return
         }
+        const saved = workspace.active
+        if (
+          !saved ||
+          saved.datasetReferenceId !== activeDataset.id ||
+          saved.component >= descriptor.components.length
+        )
+          throw new Error('The saved dataset selection is unavailable.')
+        await client.setPlane(nextDataset.handleId, nextGeneration, saved.plane)
         activity.current.completeOpen(nextGeneration)
-        applyRebind(sourceReference.id, files, nextSource, nextDataset)
+        applyRebind(sourceReference.id, files, nextSource, {
+          ...nextDataset,
+          selection: saved.plane,
+        })
       } catch (rebindError) {
         setStatus('ready')
         setError(
@@ -3348,14 +3382,7 @@ function WorkbenchRuntime({
         )
       }
     },
-    [
-      applyRebind,
-      client,
-      rebindSourceId,
-      workspace.active?.datasetReferenceId,
-      workspace.datasets,
-      workspace.sources,
-    ],
+    [applyRebind, client, rebindSourceId, workspace.active, workspace.datasets, workspace.sources],
   )
 
   const beginRebind = useCallback(
@@ -3415,11 +3442,46 @@ function WorkbenchRuntime({
     }
   }, [loadProject, projectStore, refreshRecentProjects])
 
+  const spectrum = workspace.active?.spectrum
+  const pageRequest =
+    spectrum && opened && selection && source
+      ? seriesRequest(source, opened.dataset, selection, component, spectrum)
+      : undefined
+  const probeAxes =
+    opened && selection && !analysisDataset ? spectralAxes(opened.dataset, selection) : []
+  const probeAxis =
+    probeAxes.find((a) => spectrum?.kind === 'pixel' && a.id === spectrum.axisId) ?? probeAxes[0]
+
+  const changeSpectrum = useCallback(
+    (next?: SpectrumSelection, gesture?: symbol) => {
+      const active = currentSnapshot().active
+      if (!active) return
+      const { spectrum: _old, ...base } = active
+      // In a wavelength-by-position image the sample cursor is also one
+      // coordinate of the marker on the image.
+      if (next?.kind === 'pixel') {
+        if (next.axisId === active.plane.displayAxes[0]) next = { ...next, x: next.sample }
+        else if (next.axisId === active.plane.displayAxes[1]) next = { ...next, y: next.sample }
+      }
+      applyProjectMutation(
+        { kind: 'dataset.select', selection: next ? { ...base, spectrum: next } : base },
+        gesture,
+      )
+    },
+    [currentSnapshot, applyProjectMutation],
+  )
+
+  const datasetSequence = useRef(0)
   const selectDataset = useCallback(
     async (datasetId: string): Promise<void> => {
+      const sequence = ++datasetSequence.current
       if (source === undefined || opened?.dataset.id === datasetId) return
       try {
-        const next = await client.openDataset(source.documentId, datasetId, source.generation)
+        const descriptor = source.datasets.find((d) => d.id === datasetId)
+        if (descriptor && isCompanion(descriptor)) {
+          changeSpectrum({ kind: 'series', datasetId, sample: 0 })
+          return
+        }
         const sourceReference = workspace.sources.find(
           ({ id }) => id === runtime.current?.semanticSourceId,
         )
@@ -3430,6 +3492,25 @@ function WorkbenchRuntime({
         if (sourceReference === undefined || datasetReference === undefined) {
           throw new Error('The selected dataset is not present in the semantic project.')
         }
+        const next = await client.openDataset(source.documentId, datasetId, source.generation)
+        if (
+          sequence !== datasetSequence.current ||
+          openedRef.current?.handleId !== opened?.handleId ||
+          runtime.current?.source.sourceId !== source.sourceId
+        ) {
+          await client.closeDataset(next.handleId, next.generation)
+          return
+        }
+        runtime.adopt(sourceReference.id, source, next)
+        activity.current.analysis?.abort()
+        setAnalysisDataset(undefined)
+        setAnalysisOverlay(undefined)
+        setAnalysisState({ busy: false, tableOffset: 0 })
+        setConnectedPlanReady(false)
+        setHistogram([])
+        setError(undefined)
+        autoRangeLocked.current = false
+        openedAt.current = performance.now()
         applyProjectMutation(
           datasetSelectMutation(sourceReference.id, datasetReference.id, next.selection),
         )
@@ -3448,40 +3529,95 @@ function WorkbenchRuntime({
         setError(datasetError instanceof Error ? datasetError.message : 'Unable to open dataset')
       }
     },
-    [applyProjectMutation, client, opened, runtime, source, workspace.datasets, workspace.sources],
+    [
+      applyProjectMutation,
+      changeSpectrum,
+      client,
+      opened,
+      runtime,
+      source,
+      workspace.datasets,
+      workspace.sources,
+    ],
   )
 
+  const planeSequence = useRef(0)
   const changeSelection = useCallback(
-    (next: PlaneSelection): void => {
-      if (opened === undefined) return
+    (next: PlaneSelection, gesture?: symbol, fromSlider = false): void => {
+      if (!opened) return
+      const sequence = ++planeSequence.current
       setConnectedPlanReady(false)
+      setRenderSettled(false)
+      // Keep keyboard repeats and fast pointer moves in sync while the Worker
+      // acknowledges the latest plane. Only accepted planes enter history.
+      if (fromSlider) setSelection(next)
       void client
         .setPlane(opened.handleId, opened.generation, next)
         .then(() => {
-          if (workspace.active !== undefined) {
-            applyProjectMutation({
-              kind: 'dataset.select',
-              selection: { ...workspace.active, plane: next },
-            })
-          }
-          autoRangeLocked.current = false
-          setMapping((current) =>
-            current.omeZarrChannels === undefined
-              ? { mode: 'linear', range: 'auto' }
-              : {
-                  ...current,
-                  range: 'auto',
-                },
+          const active = currentSnapshot().active
+          const materialized = runtime.current
+          if (
+            !active ||
+            sequence !== planeSequence.current ||
+            materialized?.dataset.handleId !== opened.handleId
           )
-          setSelection(next)
+            return
+          const { spectrum, ...base } = active
+          const keep =
+            spectrum?.kind === 'series' ||
+            (spectrum?.kind === 'pixel' &&
+              next.resolutionLevel === 0 &&
+              next.displayAxes.every((id, i) => id === active.plane.displayAxes[i]))
+          applyProjectMutation(
+            {
+              kind: 'dataset.select',
+              selection: { ...base, plane: next, ...(keep ? { spectrum } : {}) },
+            },
+            gesture,
+          )
+          runtime.adopt(active.sourceId, materialized.source, { ...opened, selection: next })
+          if (!fromSlider) setSelection(next)
+          autoRangeLocked.current = mapping.range === 'manual'
+          if (mapping.range !== 'manual')
+            setMapping((current) =>
+              current.omeZarrChannels === undefined
+                ? { mode: 'linear', range: 'auto' }
+                : { ...current, range: 'auto' },
+            )
         })
-        .catch((selectionError: unknown) =>
-          setError(
-            selectionError instanceof Error ? selectionError.message : 'Plane selection failed',
-          ),
-        )
+        .catch((error: unknown) => {
+          if (sequence !== planeSequence.current || openedRef.current?.handleId !== opened.handleId)
+            return
+          setSelection(currentSnapshot().active?.plane)
+          setError(error instanceof Error ? error.message : 'Plane selection failed')
+        })
     },
-    [applyProjectMutation, client, opened, workspace.active],
+    [
+      applyProjectMutation,
+      client,
+      currentSnapshot,
+      mapping.range,
+      opened,
+      runtime,
+      setRenderSettled,
+    ],
+  )
+
+  const changeIndex = useCallback(
+    (axisId: string, index: number, gesture?: symbol) => {
+      if (!selection) return
+      changeSelection(
+        {
+          ...selection,
+          fixedIndices: selection.fixedIndices.map((item) =>
+            item.axisId === axisId ? { axisId, index } : item,
+          ),
+        },
+        gesture,
+        true,
+      )
+    },
+    [changeSelection, selection],
   )
 
   const onTile = useCallback((tile: RenderTile, first: boolean): void => {
@@ -3505,7 +3641,7 @@ function WorkbenchRuntime({
       const elapsed = performance.now() - openedAt.current
       window.__PJI_WORKBENCH_METRICS__.firstTileMilliseconds = elapsed
       setLog((current) => [
-        ...current,
+        ...current.slice(-20),
         `${new Date().toLocaleTimeString()} · First tile in ${elapsed.toFixed(1)} ms`,
       ])
     }
@@ -5033,8 +5169,15 @@ function WorkbenchRuntime({
                         depth={1}
                         key={dataset.id}
                         label={dataset.descriptor.name ?? dataset.datasetId}
-                        detail={datasetNavigatorDetail(dataset)}
-                        selected={workspace.active?.datasetReferenceId === dataset.id}
+                        detail={
+                          isCompanion(dataset.descriptor)
+                            ? `Spectrum · ${dataset.descriptor.axes[0]?.length}`
+                            : datasetNavigatorDetail(dataset)
+                        }
+                        selected={
+                          workspace.active?.datasetReferenceId === dataset.id ||
+                          (spectrum?.kind === 'series' && spectrum.datasetId === dataset.datasetId)
+                        }
                         onSelect={() => void selectDataset(dataset.datasetId)}
                       />
                     ))}
@@ -5200,6 +5343,12 @@ function WorkbenchRuntime({
                   </div>
                 ) : hasDataset && opened !== undefined && selection !== undefined ? (
                   <ScientificViewport
+                    probe={probeAxis && spectrum?.kind === 'pixel' ? spectrum : undefined}
+                    onProbe={
+                      probeAxis
+                        ? (x, y) => changeSpectrum(pixelSpectrum(selection, probeAxis.id, x, y))
+                        : undefined
+                    }
                     analysisDataset={analysisDataset}
                     analysisPoints={frequencyAnnotations}
                     analysisOverlay={analysisOverlay}
@@ -5315,6 +5464,39 @@ function WorkbenchRuntime({
                   </section>
                 )}
               </div>
+              {status !== 'opening' && source && opened && selection && !analysisDataset ? (
+                <div className="viewer-controls">
+                  <PlaneNavigator
+                    key={JSON.stringify([
+                      opened.handleId,
+                      selection.displayAxes,
+                      selection.resolutionLevel,
+                    ])}
+                    source={source}
+                    image={opened.dataset}
+                    plane={selection}
+                    component={component}
+                    spectrum={spectrum}
+                    onDataset={selectDataset}
+                    onComponent={changeComponent}
+                    onSpectrum={changeSpectrum}
+                    onIndex={changeIndex}
+                    canAdvance={navigatorReady}
+                  />
+                  {pageRequest && spectrum ? (
+                    <SpectrumPanel
+                      key={JSON.stringify(pageRequest)}
+                      client={client}
+                      request={pageRequest}
+                      selection={spectrum}
+                      onChange={changeSpectrum}
+                      onSlice={
+                        selection.displayAxes.includes(pageRequest.axisId) ? undefined : changeIndex
+                      }
+                    />
+                  ) : null}
+                </div>
+              ) : null}
             </section>
 
             <Splitter
@@ -5606,6 +5788,14 @@ function WorkbenchRuntime({
               <Button
                 onClick={() => {
                   activity.current.syncGeneration(identityMismatch.openedSource.generation)
+                  if (workspace.active)
+                    applyProjectMutation(
+                      datasetSelectMutation(
+                        identityMismatch.sourceId,
+                        workspace.active.datasetReferenceId,
+                        identityMismatch.openedDataset.selection,
+                      ),
+                    )
                   applyRebind(
                     identityMismatch.sourceId,
                     identityMismatch.files,

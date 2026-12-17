@@ -109,6 +109,44 @@ describe('source lifecycle', () => {
     })
   })
 
+  it('binds the image layer and active plane when a companion spectrum is listed first', () => {
+    const source = openedSource()
+    const image = openedDataset()
+    const mutations: WorkspaceMutation[] = []
+    const mixed: OpenedSourceDescriptor = {
+      ...source,
+      datasets: [
+        {
+          ...image.dataset,
+          id: 'trace',
+          axes: image.dataset.axes.slice(0, 1),
+          capabilities: {
+            regionReads: true,
+            resolutionLevels: false,
+            planeReads: { kind: 'none' },
+            seriesReads: { kind: 'any-axis' },
+          },
+        },
+        image.dataset,
+      ],
+    }
+    const added = commitOpenedSource(
+      {
+        currentSnapshot: () => createProject('Mixed'),
+        applyMutation: (m) => {
+          mutations.push(m)
+        },
+      },
+      mixed,
+      sampleSourceLocator('generated.calibrated-particles'),
+      image,
+    )
+    expect(added.layers?.[0]?.datasetReferenceId).toBe(added.datasets[1]?.id)
+    expect(mutations.find((m) => m.kind === 'source.add')).toMatchObject({
+      activate: { datasetReferenceId: added.datasets[1]?.id },
+    })
+  })
+
   it('replaces leftover sources and analysis when committing an opened document', () => {
     const mutations: WorkspaceMutation[] = []
     let snapshot = createProject('Existing project')

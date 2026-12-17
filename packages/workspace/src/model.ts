@@ -121,7 +121,12 @@ export interface WorkspaceDatasetReference {
   readonly descriptor: DatasetDescriptor
 }
 
+export type SpectrumSelection =
+  | Readonly<{ kind: 'series'; datasetId: string; sample: number }>
+  | Readonly<{ kind: 'pixel'; axisId: string; x: number; y: number; sample: number }>
+
 export interface WorkspaceSelection {
+  readonly spectrum?: SpectrumSelection
   readonly sourceId: SemanticSourceId
   readonly datasetReferenceId: DatasetReferenceId
   readonly plane: PlaneSelection

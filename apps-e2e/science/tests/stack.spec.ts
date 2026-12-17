@@ -1,0 +1,196 @@
+import { writeFile } from 'node:fs/promises'
+import { expect, test } from '@playwright/test'
+import { openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
+
+// A 3 × 2 Raman map in X-fast acquisition order. Each point holds a full
+// spectrum with deliberately uneven shifts and a distinct intensity offset.
+function ramanMap(bands: number) {
+  const block = (name: string, size: number) => {
+    const bytes = Buffer.alloc(size)
+    bytes.write(name)
+    bytes.writeBigUInt64LE(BigInt(size), 8)
+    return bytes
+  }
+  const header = block('WDF1', 512)
+  header.writeUInt32LE(1, 4)
+  header.writeUInt32LE(bands, 60)
+  header.writeBigUInt64LE(6n, 64)
+  header.writeBigUInt64LE(6n, 72)
+  header.writeUInt32LE(1, 84)
+  header.writeUInt32LE(bands, 88)
+  header.writeUInt32LE(2, 92)
+  header.writeUInt32LE(3, 132)
+  header.writeUInt32LE(6, 152)
+  const intensities = block('DATA', 16 + 24 * bands)
+  const shifts = block('XLST', 24 + 4 * bands)
+  shifts.writeUInt32LE(1, 16)
+  shifts.writeUInt32LE(1, 20)
+  for (let i = 0; i < bands; i++) shifts.writeFloatLE(500 + i * 2 + (i % 2), 24 + 4 * i)
+  const origins = block('ORGN', 164)
+  origins.writeUInt32LE(2, 16)
+  origins.writeUInt32LE(3, 20)
+  origins.writeUInt32LE(5, 24)
+  origins.writeUInt32LE(4, 92)
+  origins.writeUInt32LE(5, 96)
+  for (let pixel = 0; pixel < 6; pixel++) {
+    origins.writeDoubleLE(pixel % 3, 44 + pixel * 8)
+    origins.writeDoubleLE(Math.floor(pixel / 3), 116 + pixel * 8)
+    for (let i = 0; i < bands; i++)
+      intensities.writeFloatLE(1 + pixel + 10 * i, 16 + 4 * (pixel * bands + i))
+  }
+  const map = block('WMAP', 64)
+  map.writeFloatLE(1, 36)
+  map.writeFloatLE(1, 40)
+  map.writeUInt32LE(3, 48)
+  map.writeUInt32LE(2, 52)
+  map.writeUInt32LE(1, 56)
+  return Buffer.concat([header, intensities, shifts, origins, map])
+}
+
+test('scrubs a Raman stack, inspects a calibrated pixel and rebinds the saved selection', async ({
+  page,
+}, info) => {
+  await openWorkbench(page)
+  const file = info.outputPath('map.wdf')
+  await writeFile(file, ramanMap(4))
+  await page.getByLabel('Choose local scientific files').setInputFiles(file)
+  const stack = page.getByRole('region', { name: 'Dataset navigation' })
+  const slice = stack.getByRole('slider')
+  await expect(slice).toHaveValue('1')
+  await waitForWorkbenchSettled(page)
+  const canvas = page.getByRole('img', { name: /Scientific image viewport/ })
+  await stack.getByRole('button', { name: 'Play stack' }).click()
+  await expect(slice).not.toHaveValue('1')
+  await stack.getByRole('button', { name: 'Pause stack' }).click()
+  await slice.press('Home')
+  await slice.press('ArrowRight')
+  await expect(slice).toHaveValue('2')
+  await waitForWorkbenchSettled(page)
+  const box = await canvas.boundingBox()
+  if (!box) throw Error('No image')
+  const zoom = Number(await canvas.getAttribute('data-camera-zoom'))
+  await canvas.click({ position: { x: box.width / 2 + zoom, y: box.height / 2 + zoom / 2 } })
+  const panel = page.getByRole('region', { name: 'Spectrum', exact: true })
+  await expect(panel).toContainText('Pixel (2, 1)')
+  await expect(panel.locator('output')).toContainText('503 cm⁻¹')
+  await expect(panel.locator('output')).toContainText('16 counts')
+  await panel.getByRole('slider').press('ArrowRight')
+  await expect(panel.locator('output')).toContainText('504 cm⁻¹')
+  await expect(panel.locator('output')).toContainText('26 counts')
+  await panel.getByRole('button', { name: 'Show slice' }).click()
+  await expect(slice).toHaveValue('3')
+  await panel.getByRole('slider').press('ArrowRight')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Saved locally', { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.getByText(/must be rebound/).first()).toBeVisible()
+  await page.getByLabel('Rebind local source files').setInputFiles(file)
+  await expect(slice).toHaveValue('3')
+  await expect(panel).toContainText('Pixel (2, 1)')
+  await expect(panel.locator('output')).toContainText('507 cm⁻¹')
+  await expect(panel.locator('output')).toContainText('36 counts')
+  await panel.getByRole('button', { name: 'Close spectrum' }).click()
+  await expect(panel).toHaveCount(0)
+  await expect(slice).toHaveValue('3')
+})
+
+test('switches FITS images and restores the chosen extension', async ({ page }, info) => {
+  function image(extension: boolean) {
+    const card = (key: string, value: string) =>
+      `${key.padEnd(8)}= ${value.padStart(20)}`.padEnd(80)
+    const cards = [
+      extension ? "XTENSION= 'IMAGE   '".padEnd(80) : card('SIMPLE', 'T'),
+      card('BITPIX', '8'),
+      card('NAXIS', '2'),
+      card('NAXIS1', '8'),
+      card('NAXIS2', '6'),
+      ...(extension ? [card('PCOUNT', '0'), card('GCOUNT', '1')] : [card('EXTEND', 'T')]),
+      'END',
+    ]
+    return Buffer.concat([
+      Buffer.from(cards.join('').padEnd(2880)),
+      Buffer.alloc(48, extension ? 83 : 17),
+      Buffer.alloc(2880 - 48),
+    ])
+  }
+  await openWorkbench(page)
+  const file = info.outputPath('two.fits')
+  await writeFile(file, Buffer.concat([image(false), image(true)]))
+  await page.getByLabel('Choose local scientific files').setInputFiles(file)
+  const pick = page.getByRole('combobox', { name: 'Image dataset' })
+  await expect(pick).toHaveValue('hdu-0')
+  await pick.selectOption('hdu-1')
+  await expect(pick).toHaveValue('hdu-1')
+  await waitForWorkbenchSettled(page)
+  const canvas = page.locator('.scientific-viewport canvas')
+  await canvas.hover()
+  await expect(page.locator('.mock-viewport__readout span').first()).toHaveText(/· 83\.000$/)
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Saved locally', { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.getByText(/must be rebound/).first()).toBeVisible()
+  await page.getByLabel('Rebind local source files').setInputFiles(file)
+  await expect(pick).toHaveValue('hdu-1')
+  await pick.selectOption('hdu-0')
+  await expect(pick).toHaveValue('hdu-0')
+  await waitForWorkbenchSettled(page)
+  await canvas.hover()
+  await expect(page.locator('.mock-viewport__readout span').first()).toHaveText(/· 17\.000$/)
+})
+
+test('keeps time, channel and depth selections independent', async ({ page }) => {
+  await openWorkbench(page)
+  const header = Buffer.from(
+    'NRRD0005\ntype: uint8\ndimension: 5\nsizes: 12 8 3 4 2\nkinds: space space space time list\nlabels: "X" "Y" "Depth" "Time" "Channel"\nencoding: raw\n\n',
+  )
+  const planes = Buffer.from(
+    Array.from({ length: 12 * 8 * 3 * 4 * 2 }, (_, i) => Math.floor(i / 96)),
+  )
+  await page.getByLabel('Choose local scientific files').setInputFiles({
+    name: 'stack.nrrd',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.concat([header, planes]),
+  })
+  const stack = page.getByRole('region', { name: 'Dataset navigation' })
+  const axis = stack.getByRole('combobox', { name: 'Stack axis' })
+  const slice = stack.getByRole('slider')
+  await expect(slice).toHaveAttribute('max', '3')
+  await slice.press('End')
+  await expect(slice).toHaveValue('3')
+  await axis.selectOption('axis3')
+  await expect(slice).toHaveAttribute('max', '4')
+  await slice.press('End')
+  await expect(slice).toHaveValue('4')
+  await axis.selectOption('axis4')
+  await expect(slice).toHaveAttribute('max', '2')
+  await stack.getByRole('button', { name: 'Next slice' }).click()
+  await expect(slice).toHaveValue('2')
+  await waitForWorkbenchSettled(page)
+  await page.locator('.scientific-viewport canvas').hover()
+  await expect(page.locator('.mock-viewport__readout span').first()).toHaveText(/· 23\.000$/)
+  await axis.selectOption('axis2')
+  await expect(slice).toHaveValue('3')
+  await axis.selectOption('axis3')
+  await expect(slice).toHaveValue('4')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('pages through long spectra while keeping the current plane', async ({ page }) => {
+  await openWorkbench(page)
+  await page.getByLabel('Choose local scientific files').setInputFiles({
+    name: 'long.wdf',
+    mimeType: 'application/octet-stream',
+    buffer: ramanMap(4100),
+  })
+  await page.getByRole('button', { name: 'Center spectrum' }).click()
+  const panel = page.getByRole('region', { name: 'Spectrum', exact: true })
+  await panel.getByRole('button', { name: 'Next samples' }).click()
+  await expect(panel.locator('output')).toContainText('8692 cm⁻¹')
+  await expect(panel.locator('output')).toContainText('40965 counts')
+  await panel.getByRole('button', { name: 'Previous samples' }).click()
+  await expect(panel.locator('output')).toContainText('500 cm⁻¹')
+  await expect(panel.locator('output')).toContainText('5 counts')
+  await expect(
+    page.getByRole('region', { name: 'Dataset navigation' }).getByRole('slider'),
+  ).toHaveValue('1')
+})
