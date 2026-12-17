@@ -1,6 +1,6 @@
 # Corpus audit
 
-Verification snapshot: 2026-08-14. The normalized source of truth is
+The upstream verification snapshot dates to 2026-08-14. We reconciled the enabled examples with the manifest on 2026-12-17. The normalized source of truth is
 `packages/test-corpus/src/manifest.ts`; this report explains why every catalog entry is enabled,
 candidate, scheduled, or excluded. Candidate and scheduled records are visible only in the
 gallery's clearly separated planned-datasets view. They cannot be opened, downloaded, or presented as
@@ -10,7 +10,7 @@ enabled examples.
 
 | Status | Count | Meaning |
 | --- | ---: | --- |
-| Enabled | 10 | Six generated fixtures plus four exact public-domain bundled micrographs with bounded workflows and normal-CI coverage. |
+| Enabled | 12 | Six generated fixtures and six scenarios from four public-domain micrographs. E. coli and HeLa each have a JPEG and a grayscale GSF entry. |
 | Candidate | 5 | Scientifically useful record, but at least one identity, license, subset, or oracle gate remains. |
 | Scheduled | 3 | Exact upstream entry is known; large-data qualification belongs in controlled scheduled tests. |
 | Excluded | 1 | Capability or licensed exact-scenario boundary is not yet ready. |

@@ -88,6 +88,12 @@ export const SCIENCE_WORKFLOW_RECIPES: readonly DomainWorkflowRecipe[] = Object.
     kind: 'script',
   },
   {
+    id: 'builtin.hela-jpeg-inspection',
+    title: 'HeLa JPEG inspection',
+    summary: 'Inspect the original NIH HeLa image in pixels using a region of interest.',
+    kind: 'script',
+  },
+  {
     id: 'builtin.real-hhv6-histogram',
     title: 'Real TEM intensity histogram',
     summary: 'Whole-plane histogram for the bundled HHV-6 TEM image.',

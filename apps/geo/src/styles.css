@@ -44,8 +44,8 @@ body,
   grid-template-columns: 1fr auto;
   align-items: center;
   gap: 12px;
-  min-height: 44px;
-  padding: 0 8px;
+  min-height: 54px;
+  padding: 0 14px;
   border-bottom: 1px solid var(--wb-border);
   background: var(--wb-surface);
 }
@@ -56,19 +56,11 @@ body,
   gap: 8px;
 }
 .app-mark {
-  display: grid;
-  width: 27px;
-  height: 27px;
-  place-items: center;
-  border: 1px solid color-mix(in srgb, var(--wb-accent) 55%, var(--wb-border));
-  border-radius: 4px;
-  background: var(--wb-accent-surface);
-  color: var(--wb-accent-strong);
-  font: 700 13px / 1 var(--wb-font-mono);
+  flex: none;
 }
 .app-identity h1 {
   margin: 0;
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.1;
 }
 .app-identity span {
@@ -84,6 +76,14 @@ body,
 .geo-main--split {
   grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
   place-items: stretch;
+}
+.geo-toolbar .ui-button:not(.ui-icon-button),
+.geo-main .ui-button:not(.ui-icon-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 6px;
 }
 .geo-toolbar {
   display: flex;

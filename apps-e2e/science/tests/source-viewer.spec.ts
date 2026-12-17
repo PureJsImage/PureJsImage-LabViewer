@@ -22,6 +22,8 @@ test('opens a real worker-hosted sample with calibrated numeric cursor values', 
 }) => {
   await openSample(page)
   await expect(page.getByText('Gwyddion Simple Field', { exact: true })).toBeVisible()
+  await expect(page.locator('.inspector-facts')).toContainText('x 2048 × y 1536')
+  await expect(page.locator('.inspector-facts')).toContainText('x (nm) · y (nm)')
   await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText('0.42 nm/px')
   const canvas = page.getByRole('img', { name: /Scientific image viewport/ })
   const box = await canvas.boundingBox()

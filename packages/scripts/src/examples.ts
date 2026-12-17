@@ -59,6 +59,31 @@ async function script(
   }
 }
 
+// Each gallery action selects one fixture in Script Studio. Keep the two identities distinct.
+function jpegInspection(
+  id: string,
+  title: string,
+  fixtureId: string,
+): Promise<BuiltInScriptStudioExampleV1> {
+  return script(
+    id,
+    title,
+    'Plans an ROI-first inspection of the active original JPEG without inventing calibration absent from the source file.',
+    `import { lab } from '@lab/api'
+
+export async function main() {
+  const plan = await lab.analysis.dryRun({ workflow: 'roi-inspection', calibrated: false })
+  return { workflow: 'original-jpeg-inspection', calibrated: false, plan }
+}
+
+globalThis.__scriptMain = main
+`,
+    fixtureId,
+    ['analysis.dry-run'],
+    { workflow: 'original-jpeg-inspection', calibrated: false },
+  )
+}
+
 export async function createBuiltInScriptStudioExamples(): Promise<
   readonly BuiltInScriptStudioExampleV1[]
 > {
@@ -227,22 +252,15 @@ globalThis.__scriptMain = main
       ['analysis.dry-run'],
       { workflow: 'real-image-inspection', calibrated: false },
     ),
-    await script(
+    await jpegInspection(
       'builtin.original-jpeg-inspection',
       'Original JPEG inspection',
-      'Plans an ROI-first inspection of the active original JPEG without inventing calibration absent from the source file.',
-      `import { lab } from '@lab/api'
-
-export async function main() {
-  const plan = await lab.analysis.dryRun({ workflow: 'roi-inspection', calibrated: false })
-  return { workflow: 'original-jpeg-inspection', calibrated: false, plan }
-}
-
-globalThis.__scriptMain = main
-`,
       'cdc.ecoli-sem-jpeg',
-      ['analysis.dry-run'],
-      { workflow: 'original-jpeg-inspection', calibrated: false },
+    ),
+    await jpegInspection(
+      'builtin.hela-jpeg-inspection',
+      'HeLa JPEG inspection',
+      'nih.hela-cells-3709-jpeg',
     ),
     await script(
       'builtin.real-hhv6-histogram',

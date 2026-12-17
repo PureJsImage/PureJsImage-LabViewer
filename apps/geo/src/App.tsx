@@ -671,9 +671,7 @@ export function App({ environment }: { readonly environment: PublicEnvironment }
       >
         <header className="app-bar">
           <div className="app-identity">
-            <span className="app-mark" aria-hidden="true">
-              A
-            </span>
+            <img className="app-mark" src="/purejsimage.png" width="36" height="36" alt="" />
             <div>
               <h1>{geoUiContributions.shellHeading}</h1>
               <span>{geoUiContributions.emptyState.kicker}</span>

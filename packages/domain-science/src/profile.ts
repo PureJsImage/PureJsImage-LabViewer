@@ -20,6 +20,8 @@ export const SCIENCE_READER_IDS = Object.freeze([
   'purejsimage/tia-emi',
   'purejsimage/ncem-emd',
   'purejsimage/velox-emd',
+  'purejsimage/delmic',
+  'purejsimage/hdf5',
   'purejsimage/blockfile',
   'purejsimage/mib',
   'purejsimage/gsf',
@@ -57,7 +59,7 @@ export const SCIENCE_EXAMPLE_SCENARIO_IDS = Object.freeze([
 
 export const scienceDomainProfile: HeadlessDomainProfile<CommandContext> = Object.freeze({
   id: SCIENCE_DOMAIN_ID,
-  title: 'Materials Workbench',
+  title: 'PureJsImage Lab · Scientific image analysis',
   description:
     'Browser-native, local-first scientific imaging workbench for electron microscopy and adjacent engineering imagery.',
   deploymentHostname: 'lab.purejsimage.com',

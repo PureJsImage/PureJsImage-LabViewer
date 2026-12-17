@@ -307,7 +307,7 @@
       "cancellable": true,
       "category": "analysis",
       "cost": "expensive",
-      "description": "Validate, execute, and visibly commit the complete particle workflow for a bounded settings patch.",
+      "description": "Validate, execute, and visibly commit the complete particle workflow for a bounded settings patch. Preserve any user-requested settings.roiId from the reviewed plan.",
       "id": "analysis.particle.execute",
       "inputSchema": {
         "additionalProperties": false,
@@ -479,7 +479,7 @@
       "cancellable": true,
       "category": "analysis",
       "cost": "interactive",
-      "description": "Merge a bounded settings patch, validate the complete particle workflow, and return resource estimates without execution.",
+      "description": "Merge a bounded settings patch, validate the complete particle workflow, and return resource estimates without execution. A supplied settings.roiId must be an exact current area ROI and is never replaced with the whole plane.",
       "id": "analysis.particle.plan",
       "inputSchema": {
         "additionalProperties": false,
@@ -1334,7 +1334,7 @@
       "cancellable": true,
       "category": "roi",
       "cost": "interactive",
-      "description": "Create a validated ROI on the active dataset.",
+      "description": "Create a validated ROI on the active dataset and return its exact ID and geometry for subsequent analysis calls. ROI creation does not itself run analysis.",
       "id": "roi.create",
       "inputSchema": {
         "additionalProperties": false,

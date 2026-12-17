@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Materials Workbench are documented in this file.
+All notable changes to PureJsImage Lab and Atlas are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The application is not yet versioned for release (`0.0.0`).
@@ -9,13 +9,18 @@ The application is not yet versioned for release (`0.0.0`).
 
 ### Added
 
+- Lab can open Delmic Odemis and numeric HDF5 images through two new lazy readers.
+  The format list in the navigator comes from the active reader profile.
+- The welcome screen links to NIH HeLa and CDC E. coli examples with original and
+  grayscale variants. The inspector can open over the viewport on small screens.
+
 - Shared `AgentConversationShell` for Science and Atlas, restricted Markdown answers, OpenRouter
   keys remembered in this browser unless the user unchecks that option, visible revocable
   session grants, a deterministic conversation ledger, hardened replay, and
   `analysis.particle.quality.read` plus dedicated ROI/histogram/profile/FFT/surface/stack/compare
   actions. Atlas keeps labeled scripted action-contract evals and adds controller-backed grading.
 
-- The workbench consumes `purejsimage@0.16.0`. Atlas opens local, bundled, and remote GeoTIFF/COG
+- Atlas opens local, bundled, and remote GeoTIFF/COG
   sources plus remote and bounded bundled GeoZarr stores through the released Geo reader surface
   and an explicit Geo Worker profile. Science retains its existing TIFF and
   remote/directory/ZIP OME-Zarr paths; arbitrary OME-Zarr is not treated as GeoZarr.
@@ -42,6 +47,12 @@ The application is not yet versioned for release (`0.0.0`).
 
 ### Changed
 
+- Updated the library and project provenance to `purejsimage@0.26.0`.
+- Applied the PureJsImage mark, new light and dark palettes, clearer controls and
+  more legible result panels. OME-Zarr actions share a menu. The empty histogram
+  starts collapsed. The reviewed Linux screenshots reflect these changes and the
+  existing Atlas map layout. Numerical tolerances and visual budgets are unchanged.
+
 - Agent turns show a collapsed work trail between the user message and the answer. While the
   model is working, only the current action is expanded. Completed work is one summary line
   until the user opens it. Referenced-object cards no longer dump every tool call below the
@@ -52,6 +63,10 @@ The application is not yet versioned for release (`0.0.0`).
   is no longer capped at 220 px.
 
 ### Fixed
+
+- Switching sources no longer closes the previous Worker handle twice. A spectrum-only
+  replacement leaves the current image open. Axis counts and units appear separately.
+- The original HeLa and E. coli JPEG workflows select their own matching Script Studio fixtures.
 
 - Atlas map chrome fills the main pane after a layer opens. `.geo-viewport-stack` used
   `auto` plus `1fr` even when the opening banner was gone, so the canvas sat in the auto

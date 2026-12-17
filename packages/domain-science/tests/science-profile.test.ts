@@ -24,7 +24,7 @@ describe('science domain profile', () => {
     const profile = createScienceDomainProfile()
     expect(profile).toBe(scienceDomainProfile)
     expect(profile.id).toBe(SCIENCE_DOMAIN_ID)
-    expect(profile.title).toBe('Materials Workbench')
+    expect(profile.title).toBe('PureJsImage Lab · Scientific image analysis')
     expect(profile.deploymentHostname).toBe('lab.purejsimage.com')
     expect(profile.sourceAdapters).toEqual(['local', 'remote', 'sample', 'bundled'])
     expect(profile.capabilities.analysis.particle).toBe(true)
@@ -77,7 +77,7 @@ describe('science domain profile', () => {
     expect(scienceDomainProfile).not.toHaveProperty('emptyState')
     expect(scienceUiContributions.applicationTitle).toBe(scienceDomainProfile.title)
     expect(scienceUiContributions.routes.map(({ path }) => path)).toEqual(['/', '/__ui-lab'])
-    expect(scienceUiContributions.emptyState.heading).toContain('original file')
+    expect(scienceUiContributions.emptyState.heading).toBe('Open a scientific image')
     expect(scienceUiContributions.defaultLayout).toEqual({
       inspectorTab: 'info',
       bottomTab: 'histogram',

@@ -6,7 +6,7 @@ import {
   type SourceRangeDiagnostics,
   spatialReferenceFacts,
 } from '@pji-workbench/contracts'
-import type { TabItem } from '@pji-workbench/ui'
+import { Icon, type TabItem } from '@pji-workbench/ui'
 import type { WorkspaceHistoryEntry } from '@pji-workbench/workspace'
 import type { ReactNode } from 'react'
 
@@ -57,13 +57,38 @@ export function InspectorContent({
 }: InspectorContentProps) {
   if (tab === 'agent') return agentContent
   if (source === undefined || opened === undefined || selection === undefined) {
-    const emptyCopy: Readonly<Record<InspectorTab, string>> = {
-      info: 'Open a dataset to inspect calibration, axes, and file metadata.',
+    if (tab === 'info') {
+      return (
+        <div className="inspector-guide">
+          <h3>Working with an image</h3>
+          <div>
+            <Icon name="sliders" />
+            <p>
+              <strong>Check the scale</strong>Review pixel size and units before measuring.
+              Uncalibrated images use pixels.
+            </p>
+          </div>
+          <div>
+            <Icon name="roi" />
+            <p>
+              <strong>Mark a region</strong>Use the ROI tab to draw a line or select an area.
+            </p>
+          </div>
+          <div>
+            <Icon name="chart" />
+            <p>
+              <strong>Inspect the results</strong>View a line profile or run an analysis on the
+              selected region.
+            </p>
+          </div>
+        </div>
+      )
+    }
+    const emptyCopy: Readonly<Record<Exclude<InspectorTab, 'info' | 'agent'>, string>> = {
       display: 'Open a dataset to adjust display mapping without changing source pixels.',
       roi: 'Open a dataset to draw regions and measure them.',
       analysis: 'Open a dataset to run a guided analysis recipe.',
       history: 'Open a dataset to inspect project history.',
-      agent: 'Open a dataset before reviewing an agent plan.',
     }
     return <p className="panel-placeholder">{emptyCopy[tab]}</p>
   }
@@ -321,12 +346,18 @@ export function InspectorContent({
       </div>
       <div>
         <dt>Axes</dt>
-        <dd>
-          {opened.dataset.axes
-            .map(({ id, length, unit }) => `${id} ${length}${unit === undefined ? '' : ` ${unit}`}`)
-            .join(' × ')}
-        </dd>
+        <dd>{opened.dataset.axes.map(({ id, length }) => `${id} ${length}`).join(' × ')}</dd>
       </div>
+      {opened.dataset.axes.some(({ unit }) => unit !== undefined) ? (
+        <div>
+          <dt>Axis units</dt>
+          <dd>
+            {opened.dataset.axes
+              .flatMap(({ id, unit }) => (unit === undefined ? [] : [`${id} (${unit})`]))
+              .join(' · ')}
+          </dd>
+        </div>
+      ) : null}
       <div>
         <dt>Calibration</dt>
         <dd>{calibrationLabel(opened)}</dd>

@@ -120,12 +120,14 @@ interface Activity {
 
 export function ExampleGallery({
   enabledScenarios,
+  initialQuery,
   onClose,
   onInspectWorkflow,
   onOpen,
   onRunWorkflow,
   returnFocusTo,
 }: {
+  readonly initialQuery: string
   readonly enabledScenarios: readonly ExampleScenarioV1[]
   readonly onClose: () => void
   readonly onInspectWorkflow: (workflow: ExampleWorkflowV1) => void
@@ -140,7 +142,7 @@ export function ExampleGallery({
   const enabled = enabledScenarios
   const research = useMemo(() => researchExampleScenarios(), [])
   const [view, setView] = useState<'examples' | 'research'>('examples')
-  const [filters, setFilters] = useState<ExampleFilters>(EMPTY_FILTERS)
+  const [filters, setFilters] = useState<ExampleFilters>({ ...EMPTY_FILTERS, query: initialQuery })
   const [recent, setRecent] = useState(() => readRecentExampleIds(window.localStorage))
   const [activity, setActivity] = useState<Activity>()
   const [error, setError] = useState<string>()
@@ -179,10 +181,10 @@ export function ExampleGallery({
   }
 
   useEffect(() => {
-    searchInput.current?.focus()
+    const galleryInput = searchInput.current
+    galleryInput?.focus()
     return () => {
       const target = returnFocus.current
-      const galleryInput = searchInput.current
       queueMicrotask(() => {
         if (!galleryInput?.isConnected) target?.focus()
       })
@@ -479,14 +481,15 @@ export function ExampleGallery({
                         <dd>{scenario.calibration}</dd>
                       </div>
                     </dl>
-                    <div className="example-card__tags">
-                      {scenario.tags.slice(0, 5).map((tag) => (
-                        <span key={tag}>{tag}</span>
-                      ))}
-                    </div>
-                    <p className="example-card__goal">
-                      <strong>Learn:</strong> {scenario.learningGoals.join(' · ')}
-                    </p>
+                    <details>
+                      <summary>Learning goals and tags</summary>
+                      <div className="example-card__tags">
+                        {scenario.tags.slice(0, 5).map((tag) => (
+                          <span key={tag}>{tag}</span>
+                        ))}
+                      </div>
+                      <p className="example-card__goal">{scenario.learningGoals.join(' · ')}</p>
+                    </details>
                     <p className="example-card__license">
                       <a href={scenario.license.url} rel="noreferrer" target="_blank">
                         {scenario.license.id}

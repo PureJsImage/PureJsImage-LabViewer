@@ -2,6 +2,8 @@ import {
   Bot,
   ChartNoAxesColumn,
   Check,
+  ChevronDown,
+  ChevronRight,
   ChevronsDown,
   ChevronsUp,
   CircleQuestionMark,
@@ -58,13 +60,13 @@ export const workbenchTokens = {
   spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 },
   radius: { sm: 3, md: 6, pill: 999 },
   typography: {
-    ui: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    ui: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Lato, ui-sans-serif, system-ui, sans-serif',
     mono: '"SFMono-Regular", Consolas, "Liberation Mono", monospace',
     essential: 12,
     compact: 11,
     heading: 14,
   },
-  density: { control: 32, toolbar: 40, status: 27, rail: 42 },
+  density: { control: 32, toolbar: 40, status: 27, rail: 50 },
   motion: { fast: 100, normal: 160 },
   elevation: { panel: '0 8px 24px rgb(0 0 0 / 24%)', dialog: '0 18px 60px rgb(0 0 0 / 42%)' },
   scientificLabel: { letterSpacing: '0.06em', weight: 700 },
@@ -72,18 +74,18 @@ export const workbenchTokens = {
 
 const colorTokens = {
   dark: {
-    background: '#06080b',
-    surface: '#0c1116',
-    surfaceRaised: '#141b23',
-    surfaceHover: '#1d2731',
-    border: '#2d3b48',
-    borderStrong: '#526475',
-    text: '#f3f7fa',
-    textMuted: '#97a8b6',
-    accent: '#3fd4c8',
-    accentText: '#041211',
-    accentSurface: '#103835',
-    accentStrong: '#86ebe2',
+    background: '#0d1019',
+    surface: '#141925',
+    surfaceRaised: '#1c2333',
+    surfaceHover: '#252e44',
+    border: '#2b3549',
+    borderStrong: '#485772',
+    text: '#f4f6fc',
+    textMuted: '#a8b3ca',
+    accent: '#99adff',
+    accentText: '#0c163a',
+    accentSurface: '#263354',
+    accentStrong: '#b5c4ff',
     success: '#5ed9a0',
     warning: '#f0c05a',
     danger: '#ff7a74',
@@ -91,18 +93,18 @@ const colorTokens = {
     overlay: 'rgb(3 5 7 / 80%)',
   },
   light: {
-    background: '#e7eef2',
-    surface: '#fbfcfd',
-    surfaceRaised: '#f1f5f8',
-    surfaceHover: '#e0e8ee',
-    border: '#c2d0d9',
-    borderStrong: '#8a9eac',
-    text: '#132028',
-    textMuted: '#4f6372',
-    accent: '#0b7f78',
+    background: '#edf0f8',
+    surface: '#ffffff',
+    surfaceRaised: '#f4f6fc',
+    surfaceHover: '#e8edfc',
+    border: '#d7ddec',
+    borderStrong: '#8c9ab9',
+    text: '#151c34',
+    textMuted: '#505f7a',
+    accent: '#4054c7',
     accentText: '#ffffff',
-    accentSurface: '#d3f3f0',
-    accentStrong: '#065b56',
+    accentSurface: '#e8ebff',
+    accentStrong: '#3344a0',
     success: '#146c45',
     warning: '#815600',
     danger: '#b12a27',
@@ -156,6 +158,7 @@ export function ThemeRoot({ theme, children, className }: ThemeRootProps) {
 type ButtonVariant = 'primary' | 'secondary' | 'ghost'
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  readonly ref?: RefObject<HTMLButtonElement | null>
   readonly variant?: ButtonVariant
 }
 
@@ -229,6 +232,8 @@ export type IconName =
   | 'collapse'
   | 'command'
   | 'copy'
+  | 'down'
+  | 'right'
   | 'download'
   | 'examples'
   | 'expand'
@@ -270,6 +275,8 @@ const iconComponents: Readonly<Record<IconName, LucideIcon>> = {
   collapse: ChevronsDown,
   command: Command,
   copy: Copy,
+  down: ChevronDown,
+  right: ChevronRight,
   download: Download,
   examples: Images,
   expand: ChevronsUp,

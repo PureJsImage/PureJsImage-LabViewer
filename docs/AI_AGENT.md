@@ -1,4 +1,6 @@
-# AI agent architecture
+# AI agent architecture (historical V1 design)
+
+For current behavior, read [Agent V2](AGENT_V2.md#product-policy-profiles). Lab now allows automatic local analysis and bounded model-visible previews after connection. The approval rules below describe the earlier proposal.
 
 ## Goal
 

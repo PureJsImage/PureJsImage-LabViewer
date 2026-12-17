@@ -94,6 +94,7 @@ test('calibrates from a known line, measures in physical units, and reloads the 
   )
   await expect(page.getByRole('list', { name: 'Regions of interest' })).toContainText('10.00 nm')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Saved locally', { exact: true })).toBeVisible()
   await page.reload()
   await waitForWorkbenchSettled(page)
   await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText(

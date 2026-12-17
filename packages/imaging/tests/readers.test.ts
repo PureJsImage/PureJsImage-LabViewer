@@ -19,7 +19,11 @@ import { pngReader } from 'purejsimage/scientific/readers/png'
 import { tiffReader } from 'purejsimage/scientific/readers/tiff'
 import { describe, expect, it } from 'vitest'
 
-import { readerKeysForSource, SUPPORTED_READERS } from '../src/worker-readers.js'
+import {
+  loadReadersForSource,
+  readerKeysForSource,
+  SUPPORTED_READERS,
+} from '../src/worker-readers.js'
 
 interface TiffEntry {
   readonly tag: number
@@ -452,8 +456,25 @@ describe('scientific reader catalog', () => {
       .map(({ id, format }) => ({ id, format }))
       .sort((left, right) => left.id.localeCompare(right.id))
     expect(live).toEqual(expect.arrayContaining(supported))
-    expect(supported).toHaveLength(32)
-    expect(live.length).toBeGreaterThanOrEqual(32)
+    expect(supported).toHaveLength(34)
+    expect(live.length).toBeGreaterThanOrEqual(34)
+  })
+
+  it('probes Delmic before generic HDF5 and keeps EMD dispatch separate', async () => {
+    for (const name of ['SPARC.H5', 'dataset.hdf5']) {
+      const readers = await loadReadersForSource(name)
+      expect(readers.map(({ descriptor }) => descriptor.id)).toEqual([
+        'purejsimage/delmic',
+        'purejsimage/hdf5',
+      ])
+      for (const { descriptor } of readers) {
+        expect(descriptor).toMatchObject(
+          SUPPORTED_READERS.find(({ id }) => id === descriptor.id) ?? { id: 'missing' },
+        )
+      }
+    }
+    expect(readerKeysForSource('swath.he5')).toEqual(['hdf5'])
+    expect(readerKeysForSource('dataset.hdf')).toEqual(['hdf5'])
   })
 
   it('selects probe candidates from filename extensions', () => {

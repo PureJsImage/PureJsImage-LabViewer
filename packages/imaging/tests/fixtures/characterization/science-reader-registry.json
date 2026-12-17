@@ -1,7 +1,7 @@
 {
-  "accept": ".ang,.blo,.bmp,.cbf,.ccp4,.ctf,.dat,.dib,.dm3,.dm4,.emd,.emi,.emsa,.envi,.fit,.fits,.fts,.gsf,.hdr,.ibw,.img,.imgcif,.jp2,.jpe,.jpeg,.jpg,.map,.mha,.mhd,.mib,.mrc,.msa,.nhdr,.nii,.nii.gz,.npy,.nrrd,.ome.tif,.ome.tiff,.png,.pro,.raw,.rpl,.ser,.sur,.svs,.sxm,.tif,.tiff,.webp,.x3p",
+  "accept": ".ang,.blo,.bmp,.cbf,.ccp4,.ctf,.dat,.dib,.dm3,.dm4,.emd,.emi,.emsa,.envi,.fit,.fits,.fts,.gsf,.h5,.hdf,.hdf5,.hdr,.he5,.ibw,.img,.imgcif,.jp2,.jpe,.jpeg,.jpg,.map,.mha,.mhd,.mib,.mrc,.msa,.nhdr,.nii,.nii.gz,.npy,.nrrd,.ome.tif,.ome.tiff,.png,.pro,.raw,.rpl,.ser,.sur,.svs,.sxm,.tif,.tiff,.webp,.x3p",
   "application": "science-workbench",
-  "pureJsImagePackageVersion": "0.16.0",
+  "pureJsImagePackageVersion": "0.26.0",
   "readers": [
     {
       "extensions": ["png"],
@@ -111,6 +111,20 @@
       "format": "FEI/Thermo Velox EMD",
       "id": "purejsimage/velox-emd",
       "mediaTypes": ["application/x-hdf5"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["h5", "hdf5"],
+      "format": "Delmic Odemis HDF5",
+      "id": "purejsimage/delmic",
+      "mediaTypes": ["application/x-hdf5"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["h5", "hdf5", "hdf", "he5"],
+      "format": "HDF5",
+      "id": "purejsimage/hdf5",
+      "mediaTypes": ["application/x-hdf5", "application/x-hdf"],
       "version": "1.0.0"
     },
     {

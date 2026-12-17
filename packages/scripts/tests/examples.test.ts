@@ -16,11 +16,12 @@ describe('Script Studio built-in examples', () => {
       'builtin.real-staph-components',
       'builtin.real-image-inspection',
       'builtin.original-jpeg-inspection',
+      'builtin.hela-jpeg-inspection',
       'builtin.real-hhv6-histogram',
       'builtin.stack-mean-projection',
       'builtin.batch-measurement',
     ])
-    expect(examples.map(({ tests }) => tests[0]?.fixtureId)).toEqual([
+    expect(examples.flatMap(({ tests }) => tests.map(({ fixtureId }) => fixtureId))).toEqual([
       'generated.calibrated-particles',
       'generated.touching-particles',
       'generated.periodic-lattice',
@@ -29,6 +30,7 @@ describe('Script Studio built-in examples', () => {
       'cdc.staph-aureus-sem',
       'nih.hela-cells-3709',
       'cdc.ecoli-sem-jpeg',
+      'nih.hela-cells-3709-jpeg',
       'nci.hhv6-em',
       'generated.drifting-stack',
       'generated.batch-particles',

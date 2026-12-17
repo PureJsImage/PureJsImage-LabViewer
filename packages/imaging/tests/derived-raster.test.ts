@@ -723,7 +723,7 @@ describe('derived geo raster RPC', () => {
     ])
     expect(dryRun.execution).toMatchObject({
       engine: 'purejsimage/geo',
-      packageVersion: '0.16.0',
+      packageVersion: '0.26.0',
       cacheSchemaVersion: 2,
       inputs: [
         {

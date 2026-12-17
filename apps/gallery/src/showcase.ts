@@ -6,18 +6,17 @@ export const GEO_APP_URL = 'https://geo.purejsimage.com'
 export const SHOWCASE_CARDS = Object.freeze([
   Object.freeze({
     id: 'science',
-    title: 'Science',
+    title: 'PureJsImage Lab',
     summary:
-      'Electron microscopy and materials imaging workbench. Open local files, inspect calibration, and replay analysis.',
+      'Inspect microscopy images, measure regions, count particles and replay your analysis.',
     href: SCIENCE_APP_URL,
     status: 'live' as const,
     hostLabel: 'lab.purejsimage.com',
   }),
   Object.freeze({
     id: 'geo',
-    title: 'Geo',
-    summary:
-      'Geospatial raster showcase on the shared workbench shell. Domain workflows are still being added.',
+    title: 'PureJsImage Atlas',
+    summary: 'Open a GeoTIFF, combine spectral bands and trace elevation across terrain.',
     href: GEO_APP_URL,
     status: 'live' as const,
     hostLabel: 'geo.purejsimage.com',
@@ -25,8 +24,7 @@ export const SHOWCASE_CARDS = Object.freeze([
   Object.freeze({
     id: 'medical',
     title: 'Medical',
-    summary:
-      'Medical imaging showcase. Planned; this repository does not ship a medical application yet.',
+    summary: 'A future workspace for medical research images.',
     href: undefined,
     status: 'planned' as const,
     hostLabel: 'Not scheduled',

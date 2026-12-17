@@ -2,9 +2,8 @@
   min-height: 30px;
   padding: 4px 10px;
   border: 1px solid var(--wb-border);
-  border-radius: 3px;
+  border-radius: 7px;
   background: var(--wb-surface-raised);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--wb-text) 5%, transparent);
   color: var(--wb-text);
   font: 600 12px / 1 var(--wb-font-ui);
   cursor: pointer;
@@ -28,15 +27,16 @@
 .ui-button--primary {
   border-color: color-mix(in srgb, var(--wb-accent) 70%, var(--wb-border-strong));
   background: var(--wb-accent);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 8%);
   color: var(--wb-accent-text);
 }
 .ui-button--primary:hover:not(:disabled) {
   border-color: var(--wb-accent-strong);
-  background: color-mix(in srgb, var(--wb-accent) 82%, var(--wb-text));
+  background: var(--wb-accent-strong);
 }
 .ui-button--ghost {
   border-color: transparent;
+  box-shadow: none;
   background: transparent;
 }
 .ui-icon-button {

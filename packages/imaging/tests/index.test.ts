@@ -965,8 +965,8 @@ describe('PureJsImage Worker host', () => {
     expect(validation.issues).toEqual([])
   })
 
-  it('pins the package and exposes the thirty-two explicit reader descriptors', async () => {
-    expect(PUREJSIMAGE_PACKAGE_VERSION).toBe('0.16.0')
+  it('pins the package and exposes the thirty-four explicit reader descriptors', async () => {
+    expect(PUREJSIMAGE_PACKAGE_VERSION).toBe('0.26.0')
     expect(SUPPORTED_READERS.map(({ id }) => id)).toEqual([
       'purejsimage/png',
       'purejsimage/jpeg',
@@ -982,6 +982,8 @@ describe('PureJsImage Worker host', () => {
       'purejsimage/tia-emi',
       'purejsimage/ncem-emd',
       'purejsimage/velox-emd',
+      'purejsimage/delmic',
+      'purejsimage/hdf5',
       'purejsimage/blockfile',
       'purejsimage/mib',
       'purejsimage/gsf',

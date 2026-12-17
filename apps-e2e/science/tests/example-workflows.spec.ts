@@ -68,3 +68,17 @@ test('browses, filters, opens, and prepares verified example workflows without n
   await expect(aperio).toContainText('Not available:')
   await expect(aperio.getByRole('button', { name: 'Open example', exact: true })).toHaveCount(0)
 })
+
+test('prepares the NIH original with its own Script Studio fixture', async ({ page }) => {
+  await page.getByRole('button', { name: /Dividing HeLa cells/ }).click()
+  const gallery = page.getByRole('dialog', { name: 'Example library' })
+  const original = gallery
+    .locator('.example-card')
+    .filter({ hasText: 'Dividing HeLa cells (original JPEG)' })
+  await original.getByRole('button', { name: 'Run workflow' }).click()
+  const studio = page.getByRole('dialog', { name: 'Script Studio' })
+  await expect(studio.getByLabel('Test fixture')).toHaveValue('nih.hela-cells-3709-jpeg')
+  await expect(studio.locator('.script-studio__artifact[aria-pressed="true"]')).toContainText(
+    'HeLa JPEG inspection',
+  )
+})

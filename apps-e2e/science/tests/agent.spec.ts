@@ -13,7 +13,13 @@ test('agent can expand to a modal surface and the results pane can fully collaps
   })
   await page.reload()
   await waitForWorkbenchSettled(page)
-  await page.getByRole('button', { name: 'Collapse results panel' }).click()
+  const collapseButton = page.getByRole('button', { name: 'Collapse results panel' })
+  await expect(collapseButton).toBeDisabled()
+  const output = page.getByRole('region', { name: 'Analysis output' })
+  await expect(output).toHaveCSS('height', '36px')
+  await page.getByRole('button', { name: 'Expand results panel' }).click()
+  await expect(output).toHaveCSS('height', '188px')
+  await collapseButton.click()
   await expect
     .poll(() =>
       page

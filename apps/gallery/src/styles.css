@@ -101,3 +101,25 @@ body,
 .fatal-error h1 {
   font-size: 20px;
 }
+
+.gallery-header .gallery-kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 24px;
+  color: var(--wb-text);
+  font-size: 15px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.gallery-header p,
+.gallery-footer p,
+.gallery-card p:not(.gallery-kicker) {
+  font-size: 14px;
+}
+.gallery-card {
+  height: 100%;
+  grid-template-rows: auto auto 1fr auto;
+  padding: 24px;
+  gap: 12px;
+}

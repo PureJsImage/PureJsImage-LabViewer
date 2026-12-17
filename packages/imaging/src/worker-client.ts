@@ -583,6 +583,18 @@ export class ImagingWorkerClient {
   }
 
   async #opened(source: OpenedSourceDescriptor): Promise<OpenedSourceDescriptor> {
+    // The science viewport needs a plane. Reject spectra before discarding the current image.
+    if (
+      this.#sourcePolicy === 'replace-one' &&
+      !source.datasets.some(({ capabilities }) => capabilities.planeReads.kind !== 'none')
+    ) {
+      await this.closeSource(source.sourceId, source.generation)
+      throw new Error(
+        source.datasets.length === 0
+          ? 'The document contains no scientific datasets.'
+          : 'This source has no two-dimensional planes. The workbench cannot display a one-dimensional spectrum.',
+      )
+    }
     await this.#replacePreviousSource(source)
     return source
   }

@@ -13,7 +13,7 @@ handles do not cross the boundary.
 
 ## Public PureJsImage imports
 
-The integration uses these documented `purejsimage@0.16.0` paths and symbols:
+The integration uses these documented `purejsimage@0.26.0` paths and symbols:
 
 | Package path | Symbols |
 | --- | --- |
@@ -33,6 +33,8 @@ The integration uses these documented `purejsimage@0.16.0` paths and symbols:
 | `purejsimage/scientific/readers/tia-emi` | `tiaEmiReader` |
 | `purejsimage/scientific/readers/ncem-emd` | `ncemEmdReader` |
 | `purejsimage/scientific/readers/velox-emd` | `veloxEmdReader` |
+| `purejsimage/scientific/readers/delmic` | `delmicReader` |
+| `purejsimage/scientific/readers/hdf5` | `hdf5Reader` |
 | `purejsimage/scientific/readers/blockfile` | `blockfileReader` |
 | `purejsimage/scientific/readers/mib` | `mibReader` |
 | `purejsimage/scientific/readers/gsf` | `gsfReader`, `encodeGsf` |
@@ -59,17 +61,38 @@ The integration uses these documented `purejsimage@0.16.0` paths and symbols:
 | `purejsimage/geo/readers/geotiff` | `createGeoTiffReader`, `GeoTiffDocument.inspectStructure` |
 | `purejsimage/geo/readers/geozarr` | `openGeoZarrHttp`, `openGeoZarrObjectStore`, `GeoZarrDocument.inspectStructure` |
 
-Each of the 32 Science readers is behind an explicit dynamic import. Atlas additionally loads the
+Each of the 34 Science readers is behind an explicit dynamic import. Atlas additionally loads the
 GeoTIFF and GeoZarr readers through direct dynamic imports when its explicit Geo Worker profile is
 enabled; neither Worker imports `purejsimage/geo/readers/all`. The Vite Worker uses ES module
 output so individual format chunks stay independently loadable. Filename extensions choose a
 probe set; unknown extensions load the ordinary single-file catalog and do not select OME-Zarr.
-OME-Zarr opens only through explicit source kinds and `readerId` `purejsimage/ome-zarr`. One-dimensional series-only documents such
-as EMSA/MAS can open, but the viewport still requires a two-dimensional plane. Sparse Velox
-spectra remain outside this surface. JPEG, PNG, WebP, BMP, and JP2 scientific adapters can
+OME-Zarr opens through explicit source kinds and `readerId` `purejsimage/ome-zarr`.
+For `.h5` and `.hdf5`, the Worker probes Delmic Odemis before generic HDF5. The `.hdf` and
+`.he5` extensions select the HDF5 reader. They do not imply HDF4 support. The science
+client requires at least one displayable plane before replacing the active source. The
+workbench selects the first such dataset. Spectrum-only documents, including one-dimensional
+EMSA/MAS and some Delmic spot acquisitions, cannot be displayed. Sparse Velox spectra
+remain outside this surface. JPEG, PNG, WebP, BMP, and JP2 scientific adapters can
 decode origin-relative bands but reject many interior tiled requests; the imaging Worker
 materializes one cached plane and crops viewport tiles and analysis plane reads from it. No `purejsimage/src` path is permitted;
 `tooling/scripts/check-boundaries.mjs` enforces this for source and dynamic imports.
+
+### HDF5 browser check
+
+On 2026-12-17 we opened the 14 Delmic and 11 generic HDF5 cases in
+[corpus revision 395ce21](https://github.com/PureJsImage/PureJsImage-corpus/tree/395ce216fbbacb90b7cf8843ce5843229f0ac41d/catalog/cases/scientific)
+in Chrome with `purejsimage@0.26.0`. To repeat, use the corpus checkout to materialize the
+`scientific/delmic` and `scientific/hdf5` families. Check the byte length and SHA-256 against
+each case before opening its original filename in Lab. Check the source reader in Info,
+the active filename and the settled viewport. Switch files in one session to catch stale handles.
+
+| Family | Rendered | Limit |
+| --- | ---: | --- |
+| Delmic Odemis | 12 of 14 | `sparc-hyperspectral-spot.h5` and `sparc-time-correlator-spot.h5` contain only spectra. Lab keeps the previous image open. |
+| Generic HDF5 | 10 of 11 | The reader reports no supported numeric dataset for `complex.h5`. |
+
+These checks cover file selection, dispatch and rendering. They do not establish numerical
+accuracy for every plane. The files remain in the external corpus cache.
 
 ## RPC protocol
 

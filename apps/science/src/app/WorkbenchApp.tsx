@@ -58,6 +58,7 @@ import {
   type StackWorkspaceSettings,
   type SurfaceWorkspaceSettings,
   scienceDomainProfile,
+  scienceFeaturedExamples,
   scienceUiContributions,
   stackAxisForSelection,
   stackWorkflowGraph,
@@ -121,6 +122,7 @@ import {
   formatOpenSourceError,
   type HeadlessDomainProfile,
   localSourceLocator,
+  readersForProfile,
   remoteSourceLocator,
   rpcObject,
   sampleSourceLocator,
@@ -616,7 +618,33 @@ function WorkbenchRuntime({
   const [bottomTab, setBottomTab] = useState<BottomTab>(defaultLayout.bottomTab)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [paletteOperationId, setPaletteOperationId] = useState<string>()
-  const [exampleGalleryOpen, setExampleGalleryOpen] = useState(false)
+  const [galleryQuery, setGalleryQuery] = useState<string>()
+  const [showEmptyHistogram, setShowEmptyHistogram] = useState(false)
+  const workbenchRoot = useRef<HTMLDivElement>(null)
+  const [showInspector, setShowInspector] = useState(false)
+  const inspectorTrigger = useRef<HTMLElement>(null)
+  const openInspector = useCallback((tab: InspectorTab) => {
+    setInspectorTab(tab)
+    if (!window.matchMedia('(max-width: 760px)').matches) return
+    inspectorTrigger.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setShowInspector(true)
+  }, [])
+  const closeInspector = useCallback(() => {
+    setShowInspector(false)
+    inspectorTrigger.current?.focus()
+  }, [])
+  useEffect(() => {
+    if (!showInspector) return
+    const viewport = window.matchMedia('(max-width: 760px)')
+    const reset = () => setShowInspector(false)
+    viewport.addEventListener('change', reset)
+    workbenchRoot.current
+      ?.querySelector<HTMLButtonElement>('.inspector-panel [role="tab"][aria-selected="true"]')
+      ?.focus()
+    return () => viewport.removeEventListener('change', reset)
+  }, [showInspector])
+  const zarrTrigger = useRef<HTMLButtonElement>(null)
   const exampleGalleryReturnFocus = useRef<HTMLElement>(null)
   const [scriptStudioOpen, setScriptStudioOpen] = useState(false)
   const [recentSources, setRecentSources] = useState(() => readRecentSources(window.localStorage))
@@ -667,7 +695,6 @@ function WorkbenchRuntime({
     | undefined
   >(undefined)
   const viewportApi = useRef<ScientificViewportApi | null>(null)
-  const workbenchRoot = useRef<HTMLDivElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const omeZarrZipInput = useRef<HTMLInputElement>(null)
   const omeZarrDirectoryInput = useRef<HTMLInputElement>(null)
@@ -675,8 +702,19 @@ function WorkbenchRuntime({
   const rebindInput = useRef<HTMLInputElement>(null)
   const openedAt = useRef(0)
   const autoRangeLocked = useRef(false)
+  const readers = useMemo(() => readersForProfile(profile), [profile])
   const fileAccept = useMemo(() => fileAcceptForProfile(profile), [profile])
   const enabledExamples = useMemo(() => exampleScenariosForProfile(profile), [profile])
+  const featuredExamples = useMemo(
+    () =>
+      scienceFeaturedExamples.flatMap((item) => {
+        const scenario = enabledExamples.find(({ id }) => item.id === id)
+        return scenario?.preview.kind === 'bundled-image'
+          ? [{ ...item, image: scenario.preview.value }]
+          : []
+      }),
+    [enabledExamples],
+  )
   const displayedRasterKey =
     analysisDataset === undefined
       ? 'source'
@@ -744,6 +782,8 @@ function WorkbenchRuntime({
     ),
   ]
   const hasDataset = opened !== undefined && selection !== undefined
+  const compactOutput = !hasDataset && bottomTab === 'histogram' && !showEmptyHistogram
+  const outputHeight = compactOutput ? COLLAPSED_BOTTOM_PANEL_HEIGHT : preferences.bottomPanelHeight
   const activeCalibration = workspace.calibrations.find(
     ({ datasetReferenceId: id }) => id === workspace.active?.datasetReferenceId,
   )
@@ -2570,7 +2610,9 @@ function WorkbenchRuntime({
       workerClient: ImagingWorkerClient,
       preparedDataset?: OpenedDatasetDescriptor,
     ): Promise<OpenedDatasetDescriptor> => {
-      const summary = nextSource.datasets[0]
+      const summary = nextSource.datasets.find(
+        ({ capabilities }) => capabilities.planeReads.kind !== 'none',
+      )
       if (summary === undefined) throw new Error('The document contains no scientific datasets.')
       const nextDataset =
         preparedDataset ??
@@ -2580,7 +2622,6 @@ function WorkbenchRuntime({
           nextSource.generation,
           signal,
         ))
-      const previousSemanticId = runtime.current?.semanticSourceId
       const sourceMutation = commitOpenedSource(
         { currentSnapshot, applyMutation: applyProjectMutation },
         nextSource,
@@ -2594,10 +2635,9 @@ function WorkbenchRuntime({
       setBatchRows([])
       setAdvancedPlan(undefined)
       setAdvancedMessage(undefined)
-      if (previousSemanticId !== undefined && previousSemanticId !== sourceMutation.source.id) {
-        void runtime.releaseSource(previousSemanticId)
-      }
+      // The science client's replace-one policy has already released the prior handle.
       runtime.adopt(sourceMutation.source.id, nextSource, nextDataset)
+      setShowInspector(false)
       setSource(nextSource)
       setOpened(nextDataset)
       setSelection(nextDataset.selection)
@@ -3155,6 +3195,7 @@ function WorkbenchRuntime({
       applyProjectMutation(sourceRebindMutation(sourceId, files, nextSource, reboundLocator))
       runtime.bindLocalFiles(sourceId, files)
       runtime.adopt(sourceId, nextSource, nextDataset)
+      setShowInspector(false)
       setSource(nextSource)
       setOpened(nextDataset)
       setSelection(nextDataset.selection)
@@ -3613,7 +3654,7 @@ function WorkbenchRuntime({
           redo: () => performHistory('redo'),
           fitViewport: () => viewportApi.current?.fit(),
           oneToOneViewport: () => viewportApi.current?.oneToOne(),
-          openAgentPanel: () => setInspectorTab('agent'),
+          openAgentPanel: () => openInspector('agent'),
           previewThreshold: () => setPreviewEnabled(true),
           commitThreshold: applyThreshold,
           planConnectedComponents,
@@ -4022,6 +4063,7 @@ function WorkbenchRuntime({
       newProject,
       analysisCalibration,
       client,
+      openInspector,
       openSample,
       applyThreshold,
       analysisCatalog,
@@ -4135,7 +4177,7 @@ function WorkbenchRuntime({
     agentTransportRef.current = new OpenRouterTransport({
       credentials: agentCredentials,
       referer: window.location.origin,
-      title: 'PureJsImage Materials Workbench',
+      title: 'PureJsImage Lab',
     })
   const agentTransport = agentTransportRef.current
   const agentRuntimeRef = useRef<AgentRuntime | null>(null)
@@ -4150,7 +4192,7 @@ function WorkbenchRuntime({
       transport: agentTransport,
       gateway,
       policy: createScienceAgentPolicy(),
-      productName: 'PureJsImage Materials Workbench',
+      productName: 'PureJsImage Lab',
       reasoningEffort: 'high',
       limits: {
         maximumTokens: 8_192,
@@ -4224,6 +4266,17 @@ function WorkbenchRuntime({
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent): void => {
+      if (
+        event.key === 'Escape' &&
+        showInspector &&
+        !event.defaultPrevented &&
+        event.target instanceof Element &&
+        event.target.closest('.inspector-panel') &&
+        !event.target.closest('[role="dialog"]')
+      ) {
+        closeInspector()
+        return
+      }
       const command = resolveShortcut(event, {
         hasDataset,
         canUndo: historyState.undo.length > 0,
@@ -4235,7 +4288,14 @@ function WorkbenchRuntime({
     }
     window.addEventListener('keydown', handleShortcut)
     return () => window.removeEventListener('keydown', handleShortcut)
-  }, [executeCommand, hasDataset, historyState.redo.length, historyState.undo.length])
+  }, [
+    closeInspector,
+    executeCommand,
+    hasDataset,
+    historyState.redo.length,
+    historyState.undo.length,
+    showInspector,
+  ])
 
   const paletteCommands = useMemo<readonly PaletteCommand[]>(() => {
     const availability = getCommandAvailability({
@@ -4519,25 +4579,27 @@ function WorkbenchRuntime({
       >
         <header className="app-bar">
           <div className="app-identity">
-            <span className="app-mark" aria-hidden="true">
-              P
-            </span>
+            <img className="app-mark" src="/purejsimage.png" width="36" height="36" alt="" />
             <div>
               <h1>{ui.shellHeading}</h1>
-              <input
-                aria-label="Project title"
-                className="project-title"
-                defaultValue={workspace.project.title}
-                key={`${workspace.project.id}:${workspace.project.title}`}
-                maxLength={4_096}
-                onBlur={(event) => {
-                  const title = event.target.value.trim()
-                  if (title !== '' && title !== workspace.project.title) {
-                    applyProjectMutation(setProjectTitleMutation(title))
-                  }
-                }}
-              />
-              <span>{savedProjectJson === projectJson ? 'Saved locally' : 'Unsaved changes'}</span>
+              <div className="project-summary">
+                <input
+                  aria-label="Project title"
+                  className="project-title"
+                  defaultValue={workspace.project.title}
+                  key={`${workspace.project.id}:${workspace.project.title}`}
+                  maxLength={4_096}
+                  onBlur={(event) => {
+                    const title = event.target.value.trim()
+                    if (title !== '' && title !== workspace.project.title) {
+                      applyProjectMutation(setProjectTitleMutation(title))
+                    }
+                  }}
+                />
+                <span>
+                  {savedProjectJson === projectJson ? 'Saved locally' : 'Unsaved changes'}
+                </span>
+              </div>
             </div>
           </div>
           <Toolbar label="Workspace actions">
@@ -4621,48 +4683,63 @@ function WorkbenchRuntime({
             >
               <Icon name="link" size={15} /> Open URL
             </Button>
-            <Button
-              onClick={(event) => {
-                urlDialogReturnFocus.current = event.currentTarget
-                executeAction('source.open-ome-zarr-remote')
-              }}
-            >
-              Open OME-Zarr URL
+            <Button className="zarr-trigger" ref={zarrTrigger} popoverTarget="zarr-options">
+              <Icon name="layers" size={15} /> OME-Zarr <Icon name="down" size={14} />
             </Button>
-            <Button
-              onClick={() =>
-                void actionHost
-                  .execute(
-                    'source.open-ome-zarr-local-resource',
-                    1,
-                    { kind: 'directory' },
-                    commandContext,
-                    ACTIVE_ACTION_SIGNAL,
-                  )
-                  .catch((actionError: unknown) =>
-                    setError(actionError instanceof Error ? actionError.message : 'Action failed.'),
-                  )
-              }
-            >
-              Open OME-Zarr directory
-            </Button>
-            <Button
-              onClick={() =>
-                void actionHost
-                  .execute(
-                    'source.open-ome-zarr-local-resource',
-                    1,
-                    { kind: 'zip' },
-                    commandContext,
-                    ACTIVE_ACTION_SIGNAL,
-                  )
-                  .catch((actionError: unknown) =>
-                    setError(actionError instanceof Error ? actionError.message : 'Action failed.'),
-                  )
-              }
-            >
-              Open OME-Zarr ZIP
-            </Button>
+            <div id="zarr-options" className="zarr-options" popover="auto">
+              <Button
+                popoverTarget="zarr-options"
+                popoverTargetAction="hide"
+                onClick={() => {
+                  urlDialogReturnFocus.current = zarrTrigger.current
+                  executeAction('source.open-ome-zarr-remote')
+                }}
+              >
+                Open OME-Zarr URL
+              </Button>
+              <Button
+                popoverTarget="zarr-options"
+                popoverTargetAction="hide"
+                onClick={() =>
+                  void actionHost
+                    .execute(
+                      'source.open-ome-zarr-local-resource',
+                      1,
+                      { kind: 'directory' },
+                      commandContext,
+                      ACTIVE_ACTION_SIGNAL,
+                    )
+                    .catch((actionError: unknown) =>
+                      setError(
+                        actionError instanceof Error ? actionError.message : 'Action failed.',
+                      ),
+                    )
+                }
+              >
+                Open OME-Zarr directory
+              </Button>
+              <Button
+                popoverTarget="zarr-options"
+                popoverTargetAction="hide"
+                onClick={() =>
+                  void actionHost
+                    .execute(
+                      'source.open-ome-zarr-local-resource',
+                      1,
+                      { kind: 'zip' },
+                      commandContext,
+                      ACTIVE_ACTION_SIGNAL,
+                    )
+                    .catch((actionError: unknown) =>
+                      setError(
+                        actionError instanceof Error ? actionError.message : 'Action failed.',
+                      ),
+                    )
+                }
+              >
+                Open OME-Zarr ZIP
+              </Button>
+            </div>
             <input
               accept={fileAccept}
               aria-label="Choose local scientific files"
@@ -4754,7 +4831,12 @@ function WorkbenchRuntime({
           type="file"
         />
 
-        <main className="workbench-main">
+        <main
+          className="workbench-main"
+          style={
+            compactOutput ? { gridTemplateRows: `minmax(0, 1fr) 5px ${outputHeight}px` } : undefined
+          }
+        >
           <div className="workbench-primary">
             <nav aria-label="Workbench modes" className="mode-rail">
               <IconButton
@@ -4765,7 +4847,7 @@ function WorkbenchRuntime({
                 }
                 className="mode-rail__button"
                 label="Browse mode"
-                onClick={() => setInspectorTab('info')}
+                onClick={() => openInspector('info')}
               >
                 <Icon name="browse" />
               </IconButton>
@@ -4774,7 +4856,7 @@ function WorkbenchRuntime({
                 className="mode-rail__button"
                 disabled={!hasDataset}
                 label="ROI mode"
-                onClick={() => setInspectorTab('roi')}
+                onClick={() => openInspector('roi')}
               >
                 <Icon name="roi" />
               </IconButton>
@@ -4783,7 +4865,7 @@ function WorkbenchRuntime({
                 className="mode-rail__button"
                 disabled={!hasDataset}
                 label="Analyze mode"
-                onClick={() => setInspectorTab('analysis')}
+                onClick={() => openInspector('analysis')}
               >
                 <Icon name="analyze" />
               </IconButton>
@@ -4809,12 +4891,12 @@ function WorkbenchRuntime({
                 <Icon name="code" />
               </IconButton>
               <IconButton
-                aria-pressed={exampleGalleryOpen}
+                aria-pressed={galleryQuery !== undefined}
                 className="mode-rail__button"
                 label="Examples mode"
                 onClick={(event) => {
                   exampleGalleryReturnFocus.current = event.currentTarget
-                  setExampleGalleryOpen(true)
+                  setGalleryQuery('')
                 }}
               >
                 <Icon name="examples" />
@@ -4823,7 +4905,7 @@ function WorkbenchRuntime({
                 aria-pressed={inspectorTab === 'agent'}
                 className="mode-rail__button"
                 label="Agent mode"
-                onClick={() => setInspectorTab('agent')}
+                onClick={() => openInspector('agent')}
               >
                 <Icon name="agent" />
               </IconButton>
@@ -4837,95 +4919,125 @@ function WorkbenchRuntime({
                 <Icon name="layers" />
               </div>
               <nav aria-label="Project contents" className="navigator-tree">
-                <p className="tree-group">Sources</p>
                 {workspace.sources.length === 0 ? (
-                  <TreeRow label="No source open" />
-                ) : (
-                  workspace.sources.map((reference) => (
-                    <TreeRow
-                      key={reference.id}
-                      label={reference.label}
-                      detail={
-                        reference.bound
-                          ? sourceLocatorDetail(reference.locator.kind)
-                          : 'rebind required'
-                      }
-                      selected={workspace.active?.sourceId === reference.id}
-                      onSelect={() => {
-                        if (!reference.bound) beginRebind(reference.id)
-                        else setInspectorTab('info')
+                  <div className="project-start">
+                    <p className="tree-group">Quick access</p>
+                    <Button
+                      variant="ghost"
+                      onClick={(event) => {
+                        projectDialogReturnFocus.current = event.currentTarget
+                        executeCommand('workspace.openProject')
                       }}
-                    />
-                  ))
-                )}
-                <p className="tree-group">Datasets</p>
-                {workspace.datasets.map((dataset) => (
-                  <TreeRow
-                    depth={1}
-                    key={dataset.id}
-                    label={dataset.descriptor.name ?? dataset.datasetId}
-                    detail={datasetNavigatorDetail(dataset)}
-                    selected={workspace.active?.datasetReferenceId === dataset.id}
-                    onSelect={() => void selectDataset(dataset.datasetId)}
-                  />
-                ))}
-                <p className="tree-group">Layers</p>
-                {workspace.layers.length === 0 ? (
-                  <TreeRow depth={1} label="No display layers" />
+                    >
+                      <Icon name="folder" size={16} /> Open saved project
+                    </Button>
+                    <Button variant="ghost" onClick={() => projectImportInput.current?.click()}>
+                      <Icon name="import" size={16} /> Import project file
+                    </Button>
+                    <Button variant="ghost" onClick={() => executeCommand('palette.open')}>
+                      <Icon name="command" size={16} /> Search commands
+                    </Button>
+                    <details className="reader-list">
+                      <summary>Supported formats ({readers.length})</summary>
+                      <ul>
+                        {readers.map((reader) => (
+                          <li key={reader.id}>
+                            {reader.format}
+                            <small>{reader.extensions.map((ext) => `.${ext}`).join(' ')}</small>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  </div>
                 ) : (
-                  workspace.layers.map((layer) => (
-                    <TreeRow
-                      depth={1}
-                      detail={layer.visible ? `${Math.round(layer.opacity * 100)}%` : 'hidden'}
-                      key={layer.id}
-                      label={layer.label}
-                      selected={workspace.workflow.selectedLayerId === layer.id}
-                      onSelect={() => {
-                        setInspectorTab('display')
-                        applyProjectMutation(
-                          selectWorkflowLayerMutation(workspace.workflow, layer.id),
-                        )
-                      }}
-                    />
-                  ))
-                )}
-                <p className="tree-group">ROIs</p>
-                {workspace.analysis.roiSet.rois.length === 0 ? (
-                  <TreeRow depth={1} label="No regions yet" />
-                ) : (
-                  workspace.analysis.roiSet.rois.map((roi) => (
-                    <TreeRow
-                      depth={1}
-                      detail={roi.geometry.kind}
-                      key={roi.id}
-                      label={roi.name ?? 'Unnamed ROI'}
-                      selected={workspace.workflow.selectedRoiId === roi.id}
-                      onSelect={() => {
-                        selectRoi(roi.id)
-                        setInspectorTab('roi')
-                      }}
-                    />
-                  ))
-                )}
-                <p className="tree-group">Results</p>
-                {workspace.pinnedResults.length === 0 ? (
-                  <TreeRow depth={1} label="No pinned results" />
-                ) : (
-                  workspace.pinnedResults.map((result) => (
-                    <TreeRow
-                      depth={1}
-                      detail={result.kind}
-                      key={result.id}
-                      label={result.label}
-                      selected={workspace.workflow.selectedResultId === result.id}
-                      onSelect={() => {
-                        setBottomTab('results')
-                        applyProjectMutation(
-                          selectWorkflowResultMutation(workspace.workflow, result.id),
-                        )
-                      }}
-                    />
-                  ))
+                  <>
+                    <p className="tree-group">Sources</p>
+                    {workspace.sources.map((reference) => (
+                      <TreeRow
+                        key={reference.id}
+                        label={reference.label}
+                        detail={
+                          reference.bound
+                            ? sourceLocatorDetail(reference.locator.kind)
+                            : 'rebind required'
+                        }
+                        selected={workspace.active?.sourceId === reference.id}
+                        onSelect={() => {
+                          if (!reference.bound) beginRebind(reference.id)
+                          else setInspectorTab('info')
+                        }}
+                      />
+                    ))}
+                    <p className="tree-group">Datasets</p>
+                    {workspace.datasets.map((dataset) => (
+                      <TreeRow
+                        depth={1}
+                        key={dataset.id}
+                        label={dataset.descriptor.name ?? dataset.datasetId}
+                        detail={datasetNavigatorDetail(dataset)}
+                        selected={workspace.active?.datasetReferenceId === dataset.id}
+                        onSelect={() => void selectDataset(dataset.datasetId)}
+                      />
+                    ))}
+                    <p className="tree-group">Layers</p>
+                    {workspace.layers.length === 0 ? (
+                      <TreeRow depth={1} label="No display layers" />
+                    ) : (
+                      workspace.layers.map((layer) => (
+                        <TreeRow
+                          depth={1}
+                          detail={layer.visible ? `${Math.round(layer.opacity * 100)}%` : 'hidden'}
+                          key={layer.id}
+                          label={layer.label}
+                          selected={workspace.workflow.selectedLayerId === layer.id}
+                          onSelect={() => {
+                            setInspectorTab('display')
+                            applyProjectMutation(
+                              selectWorkflowLayerMutation(workspace.workflow, layer.id),
+                            )
+                          }}
+                        />
+                      ))
+                    )}
+                    <p className="tree-group">ROIs</p>
+                    {workspace.analysis.roiSet.rois.length === 0 ? (
+                      <TreeRow depth={1} label="No regions yet" />
+                    ) : (
+                      workspace.analysis.roiSet.rois.map((roi) => (
+                        <TreeRow
+                          depth={1}
+                          detail={roi.geometry.kind}
+                          key={roi.id}
+                          label={roi.name ?? 'Unnamed ROI'}
+                          selected={workspace.workflow.selectedRoiId === roi.id}
+                          onSelect={() => {
+                            selectRoi(roi.id)
+                            setInspectorTab('roi')
+                          }}
+                        />
+                      ))
+                    )}
+                    <p className="tree-group">Results</p>
+                    {workspace.pinnedResults.length === 0 ? (
+                      <TreeRow depth={1} label="No pinned results" />
+                    ) : (
+                      workspace.pinnedResults.map((result) => (
+                        <TreeRow
+                          depth={1}
+                          detail={result.kind}
+                          key={result.id}
+                          label={result.label}
+                          selected={workspace.workflow.selectedResultId === result.id}
+                          onSelect={() => {
+                            setBottomTab('results')
+                            applyProjectMutation(
+                              selectWorkflowResultMutation(workspace.workflow, result.id),
+                            )
+                          }}
+                        />
+                      ))
+                    )}
+                  </>
                 )}
                 {workspace.sources.length === 0 && recentSources.length > 0 ? (
                   <p className="tree-group">Recent names</p>
@@ -4979,14 +5091,18 @@ function WorkbenchRuntime({
                       )}
                     </>
                   ) : (
-                    <span>No dataset</span>
+                    <span>Image viewport</span>
                   )}
                 </div>
                 <Toolbar label="Viewport tools">
-                  <span className="tool-hint">Wheel zoom · Space drag pan · Drop files here</span>
-                  <span className="context-chip">
-                    {calibrationLabel(calibratedOpened ?? opened)}
-                  </span>
+                  {hasDataset ? (
+                    <>
+                      <span className="tool-hint">Wheel to zoom · Space + drag to pan</span>
+                      <span className="context-chip">
+                        {calibrationLabel(calibratedOpened ?? opened)}
+                      </span>
+                    </>
+                  ) : null}
                   <IconButton
                     disabled={!hasDataset}
                     label="Fit image"
@@ -5070,89 +5186,68 @@ function WorkbenchRuntime({
                     </div>
                   </section>
                 ) : (
-                  <section className="empty-start" aria-labelledby="empty-start-title">
-                    <Icon name="open" size={30} />
-                    <p className="panel-kicker">{ui.emptyState.kicker}</p>
-                    <h2 id="empty-start-title">{ui.emptyState.heading}</h2>
-                    <p>{ui.emptyState.body}</p>
-                    <div className="empty-start__actions">
-                      <Button
-                        onClick={() => {
-                          const actionId = ui.emptyState.primaryActionId
-                          if (actionId === undefined) return
-                          executeAction(actionId as WorkbenchActionId)
-                        }}
-                        variant="primary"
-                      >
-                        <Icon name="open" size={16} /> Open local file
-                      </Button>
-                      <Button
-                        onClick={(event) => {
-                          exampleGalleryReturnFocus.current = event.currentTarget
-                          setExampleGalleryOpen(true)
-                        }}
-                      >
-                        <Icon name="examples" size={16} /> Browse examples
-                      </Button>
-                      <Button
-                        onClick={(event) => {
-                          urlDialogReturnFocus.current = event.currentTarget
-                          executeAction('source.open-remote')
-                        }}
-                      >
-                        <Icon name="link" size={16} /> Open remote URL
-                      </Button>
-                      <Button
-                        onClick={(event) => {
-                          urlDialogReturnFocus.current = event.currentTarget
-                          executeAction('source.open-ome-zarr-remote')
-                        }}
-                      >
-                        Open OME-Zarr URL
-                      </Button>
-                      <Button
-                        onClick={() =>
-                          void actionHost
-                            .execute(
-                              'source.open-ome-zarr-local-resource',
-                              1,
-                              { kind: 'directory' },
-                              commandContext,
-                              ACTIVE_ACTION_SIGNAL,
-                            )
-                            .catch((actionError: unknown) =>
-                              setError(
-                                actionError instanceof Error
-                                  ? actionError.message
-                                  : 'Action failed.',
-                              ),
-                            )
-                        }
-                      >
-                        Open OME-Zarr directory
-                      </Button>
-                      <Button
-                        onClick={(event) => {
-                          projectDialogReturnFocus.current = event.currentTarget
-                          executeCommand('workspace.openProject')
-                        }}
-                      >
-                        <Icon name="folder" size={16} /> Open saved project
-                      </Button>
+                  <section className="welcome" aria-labelledby="empty-start-title">
+                    <div className="welcome__drop">
+                      <p className="panel-kicker">{ui.emptyState.kicker}</p>
+                      <h2 id="empty-start-title">{ui.emptyState.heading}</h2>
+                      <p>{ui.emptyState.body}</p>
+                      <div className="welcome__actions">
+                        <Button
+                          onClick={() => {
+                            const actionId = ui.emptyState.primaryActionId
+                            if (actionId !== undefined) executeAction(actionId as WorkbenchActionId)
+                          }}
+                          variant="primary"
+                        >
+                          <Icon name="open" size={17} /> Open local file
+                        </Button>
+                        <Button
+                          onClick={(event) => {
+                            exampleGalleryReturnFocus.current = event.currentTarget
+                            setGalleryQuery('')
+                          }}
+                        >
+                          <Icon name="examples" size={17} /> Browse examples
+                        </Button>
+                      </div>
+                      <p className="welcome__privacy">
+                        <Icon name="shield" size={15} /> Local files stay on this device
+                      </p>
                     </div>
-                    <div className="empty-start__sample">
-                      <Button
-                        onClick={() => executeCommand('workspace.openSample')}
-                        variant="ghost"
-                      >
-                        Try generated calibrated sample
-                      </Button>
-                      <span>Offline · SEM-like · 0.42 nm/px</span>
-                    </div>
-                    <p className="empty-start__privacy">
-                      Local files stay on this device. Remote sources are fetched only when you
-                      explicitly provide an HTTPS URL.
-                    </p>
+                    {featuredExamples.length === 0 ? null : (
+                      <div className="welcome__examples">
+                        <h3>Explore real images</h3>
+                        <div className="welcome__grid">
+                          {featuredExamples.map((item) => (
+                            <Button
+                              key={item.id}
+                              className="specimen"
+                              onClick={(event) => {
+                                exampleGalleryReturnFocus.current = event.currentTarget
+                                setGalleryQuery(item.query)
+                              }}
+                            >
+                              <span className="specimen__image" data-example={item.id}>
+                                <img alt="" src={item.image} draggable={false} />
+                              </span>
+                              <span className="specimen__caption">
+                                <strong>{item.name}</strong>
+                                <small>{item.credit}</small>
+                              </span>
+                              <Icon name="right" size={16} />
+                            </Button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <Button
+                      className="welcome__sample"
+                      variant="ghost"
+                      onClick={() => executeCommand('workspace.openSample')}
+                    >
+                      <Icon name="analyze" size={16} /> Try generated calibrated sample
+                      <span>0.42 nm/px</span>
+                    </Button>
                   </section>
                 )}
               </div>
@@ -5168,12 +5263,20 @@ function WorkbenchRuntime({
               }
               value={preferences.rightPanelWidth}
             />
-            <Panel className="inspector-panel" label="Inspector">
+            <Panel
+              className={`inspector-panel${showInspector ? ' inspector-panel--open' : ''}`}
+              label="Inspector"
+            >
               <div className="panel-heading">
                 <div>
                   <p>Inspector</p>
-                  <h2>{datasetName ?? 'Nothing selected'}</h2>
+                  <h2>{datasetName ?? 'Dataset details'}</h2>
                 </div>
+                {showInspector ? (
+                  <IconButton label="Close inspector" onClick={closeInspector}>
+                    <Icon name="close" />
+                  </IconButton>
+                ) : null}
               </div>
               <Tabs
                 compact
@@ -5210,12 +5313,23 @@ function WorkbenchRuntime({
             label="Resize results panel"
             maximum={PREFERENCE_BOUNDS.bottomPanelHeight.maximum}
             minimum={PREFERENCE_BOUNDS.bottomPanelHeight.minimum}
-            onChange={(value) => updatePreferences({ bottomPanelHeight: value })}
+            onChange={(value) => {
+              setShowEmptyHistogram(true)
+              updatePreferences({ bottomPanelHeight: value })
+            }}
             onPointerDown={(event) =>
-              startResize({ key: 'bottomPanelHeight', axis: 'y', direction: -1 }, event)
+              startPanelResize(
+                { key: 'bottomPanelHeight', axis: 'y', direction: -1 },
+                event,
+                { ...preferences, bottomPanelHeight: outputHeight },
+                (update, persist) => {
+                  setShowEmptyHistogram(true)
+                  updatePreferences(update, persist)
+                },
+              )
             }
             orientation="horizontal"
-            value={preferences.bottomPanelHeight}
+            value={outputHeight}
           />
           <Panel className="bottom-panel" label="Analysis output">
             <div className="bottom-panel__header">
@@ -5223,12 +5337,13 @@ function WorkbenchRuntime({
                 items={bottomTabs}
                 label="Analysis output sections"
                 onSelect={(tab) => {
+                  if (tab === 'histogram' && compactOutput) setShowEmptyHistogram(true)
                   setBottomTab(tab)
                 }}
                 selectedId={bottomTab}
               />
               <IconButton
-                disabled={preferences.bottomPanelHeight <= COLLAPSED_BOTTOM_PANEL_HEIGHT}
+                disabled={outputHeight <= COLLAPSED_BOTTOM_PANEL_HEIGHT}
                 label="Collapse results panel"
                 onClick={() => {
                   updatePreferences({
@@ -5242,6 +5357,10 @@ function WorkbenchRuntime({
               <IconButton
                 label="Expand results panel"
                 onClick={() => {
+                  if (compactOutput) {
+                    setShowEmptyHistogram(true)
+                    if (preferences.bottomPanelHeight > COLLAPSED_BOTTOM_PANEL_HEIGHT) return
+                  }
                   updatePreferences({
                     bottomPanelHeight:
                       preferences.bottomPanelHeight < DEFAULT_PREFERENCES.bottomPanelHeight
@@ -5254,7 +5373,7 @@ function WorkbenchRuntime({
                 <Icon name="expand" size={16} />
               </IconButton>
             </div>
-            <div className="bottom-content">
+            <div className="bottom-content" hidden={outputHeight <= COLLAPSED_BOTTOM_PANEL_HEIGHT}>
               <BottomContent
                 analysisResults={analysisResults}
                 analysisState={analysisState}
@@ -5282,11 +5401,13 @@ function WorkbenchRuntime({
               : `${source.source.name} · ${sourceLocatorDetail(source.source.kind)}`}
           </StatusItem>
           <span className="status-spacer" />
-          <StatusItem label="Calibration">
-            {activeCalibration === undefined
-              ? `${calibrationLabel(opened)} · file metadata`
-              : `${activeCalibration.unitsPerPixel[0]} × ${activeCalibration.unitsPerPixel[1]} ${activeCalibration.unit}/px · project ${activeCalibration.source} override`}
-          </StatusItem>
+          {hasDataset ? (
+            <StatusItem label="Calibration">
+              {activeCalibration === undefined
+                ? `${calibrationLabel(opened)} · file metadata`
+                : `${activeCalibration.unitsPerPixel[0]} × ${activeCalibration.unitsPerPixel[1]} ${activeCalibration.unit}/px · project ${activeCalibration.source} override`}
+            </StatusItem>
+          ) : null}
           <StatusItem label="Privacy">Files stay on this device</StatusItem>
         </div>
       </WorkbenchShell>
@@ -5433,12 +5554,13 @@ function WorkbenchRuntime({
           </section>
         </div>
       )}
-      {exampleGalleryOpen ? (
+      {galleryQuery !== undefined ? (
         <ExampleGallery
           enabledScenarios={enabledExamples}
-          onClose={() => setExampleGalleryOpen(false)}
+          initialQuery={galleryQuery}
+          onClose={() => setGalleryQuery(undefined)}
           onInspectWorkflow={(workflow) => {
-            setExampleGalleryOpen(false)
+            setGalleryQuery(undefined)
             setScriptRecipe(undefined)
             setScriptArtifactId(workflow.artifactId)
             setScriptStudioOpen(true)

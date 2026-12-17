@@ -6,7 +6,7 @@
       "path": "/",
       "id": "science-workbench",
       "component": "WorkbenchApp",
-      "title": "Materials Workbench",
+      "title": "PureJsImage Lab · Scientific image analysis",
       "readyAttribute": "data-workbench-ready"
     },
     {

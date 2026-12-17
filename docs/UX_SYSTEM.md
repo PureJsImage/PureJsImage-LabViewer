@@ -33,8 +33,9 @@ Attributes:
 
 The V2 shell adds a compact mode rail before the navigator. Browse, ROI, Analyze, Results,
 Examples, Scripts, and Agent always have a stable location; modes without an implemented safe
-workflow are visibly disabled. Examples opens a local-only empty gallery and performs no network
-request.
+workflow are visibly disabled. Examples opens the searchable library of generated and bundled scenarios. The two
+featured specimens use the same manifest and open the library with a search already applied.
+Planned datasets cannot be opened. See [the corpus audit](CORPUS_AUDIT.md).
 
 ### App bar
 
@@ -132,24 +133,15 @@ The status strip remains visible and shows:
 
 ## First-run experience
 
-The empty state should offer:
+The start screen offers local files, drag and drop, the example library and a calibrated
+particle sample. The app bar contains projects, remote URLs and an OME-Zarr menu for
+stores, directories and ZIP files. Use the empty navigator to check supported extensions.
 
-- **Open local file**
-- **Open remote URL**
-- **Try a sample SEM image**
-- **Open a saved project**
-
-Below that, show supported scientific reader categories and the privacy statement:
-
-> Local files are processed in this browser unless you explicitly choose a remote service.
-
-The sample workflow should open immediately and guide the user through:
-
-1. draw an ROI;
-2. adjust threshold;
-3. count particles;
-4. inspect the table;
-5. ask the agent to explain the result.
+The empty histogram starts collapsed without changing the user's saved panel height. Opening
+a dataset restores that height. On narrow screens, the mode rail opens the inspector above
+the viewport. Close it with its close button or Escape to return focus to the trigger.
+The inspector lists sample counts and coordinate units separately. The viewport stays dark
+in both themes so its readout needs a contrasting background.
 
 ## Analysis interaction model
 
@@ -174,29 +166,14 @@ Output: labels + object table
 
 ## Agent UX
 
-The agent is not a magic chat overlay obscuring the image.
+The agent shares the inspector and can expand into a larger view. Show the request,
+active step, estimated cost when available, and a result summary with units. Keep tool
+details and links to relevant regions and results available for review.
 
-The agent panel should show:
-
-- user request;
-- assumptions derived from calibration/metadata;
-- proposed operation steps;
-- validation issues;
-- estimated execution cost;
-- approval controls;
-- live tool activity;
-- bounded result summary with units;
-- links that select the relevant graph node, ROI, or result.
-
-Approval levels:
-
-- read-only inspection: automatic;
-- project proposal: automatic but not applied;
-- reversible graph/ROI mutation: one-click approval;
-- expensive compute or large remote access: explicit cost approval;
-- export, upload, external network action, plugin installation: explicit approval every time.
-
-The user can always switch to the normal operation inspector and edit the proposed graph.
+When connected, Lab can run bounded local operations and sandboxed scripts automatically.
+It can send rendered specimen previews to the model without another prompt. Atlas has
+its own approval controls for catalog access, remote work, previews and exports.
+See [the current agent policy](AGENT_V2.md#product-policy-profiles).
 
 ## Command palette
 

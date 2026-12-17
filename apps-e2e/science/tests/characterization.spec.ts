@@ -8,7 +8,7 @@ const LOCAL_PNG = Buffer.from(
 
 test('boots the science workbench and serves the UI lab route', async ({ page }) => {
   await openWorkbench(page)
-  await expect(page).toHaveTitle('Materials Workbench')
+  await expect(page).toHaveTitle('PureJsImage Lab · Scientific image analysis')
   await expect(page.getByRole('heading', { level: 1, name: 'PureJsImage Lab' })).toBeVisible()
   await expect(page.locator('[data-workbench-ready]')).toHaveAttribute(
     'data-workbench-ready',

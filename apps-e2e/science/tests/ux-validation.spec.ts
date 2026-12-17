@@ -169,7 +169,7 @@ test('@a11y remains usable at a 200-percent-equivalent CSS viewport', async ({ p
   await page.setViewportSize({ width: 640, height: 450 })
   await page.reload()
   await waitForWorkbenchSettled(page)
-  await expect(page.getByRole('heading', { name: /Start with an original file/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Open a scientific image' })).toBeVisible()
   const overflow = await page.evaluate(() => ({
     clientWidth: document.documentElement.clientWidth,
     scrollWidth: document.documentElement.scrollWidth,

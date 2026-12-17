@@ -1,78 +1,74 @@
-# PureJsImage Lab Viewer
+<p align="center">
+  <img src="apps/science/public/purejsimage.png" width="88" height="88" alt="" />
+</p>
 
-This repository is the **product showcase** for [PureJsImage](https://www.npmjs.com/package/purejsimage): browser-native, local-first imaging apps. It is not the library itself.
+<h1 align="center">PureJsImage Lab</h1>
 
-The library (`purejsimage@0.16.0`) owns codecs, scientific rasters, GeoTIFF/COG and GeoZarr reading, OME-Zarr, and analysis. These apps consume it only through public package exports and turn that into end-user workflows. Original files stay in the browser unless you deliberately choose a network action.
+<p align="center">
+  Inspect scientific images, measure regions and count particles in your browser.
+</p>
 
-| What | Link |
-| --- | --- |
-| npm package | [purejsimage](https://www.npmjs.com/package/purejsimage) |
-| Library site and docs | [purejsimage.com](https://purejsimage.com) |
-| Library source | [github.com/a-r-d/PureJsImage](https://github.com/a-r-d/PureJsImage) |
+<p align="center">
+  <a href="https://lab.purejsimage.com/"><strong>Open Lab</strong></a> ·
+  <a href="https://geo.purejsimage.com/">Open Atlas</a> ·
+  <a href="https://purejsimage.com/">Library docs</a> ·
+  <a href="https://github.com/PureJsImage/PureJsImage">Source library</a> ·
+  <a href="https://github.com/PureJsImage/PureJsImage-corpus">Test corpus</a> ·
+  <a href="CHANGELOG.md">Changes</a>
+</p>
 
-Product changes in this repo are recorded in [`CHANGELOG.md`](CHANGELOG.md). Architecture: [`docs/adr/0001-shared-showcase-monorepo.md`](docs/adr/0001-shared-showcase-monorepo.md).
+[![PureJsImage Lab displaying a scanning electron micrograph of E. coli with a segmentation overlay, particle controls and measurement distributions](docs/images/lab-ecoli.png)](https://lab.purejsimage.com/)
 
-## AI-enabled particle counting
+*E. coli colony, CDC / Janice Haney Carr, PHIL 10071. Lab displays the [public-domain micrograph](https://commons.wikimedia.org/wiki/File:Scanning_electron_micrograph_of_an_E._coli_colony.jpg) as a grayscale image with a colored analysis overlay.*
 
-![AI-enabled particle counting in PureJsImage Lab, showing calibrated labeled particles, quantitative results, and the Lab Assistant conversation](docs/images/ai-enabled-particle-counting.png)
+## Try a measurement
 
-Ask the Lab Assistant to count and measure particles in plain language. The agent reads the current
-calibration and analysis settings, prepares a bounded dry-run, requests approval for the scientific
-operation, and executes it through the same versioned semantic actions used by the normal UI. It can
-then inspect an approved, bounded viewport preview, assess the labeled detections, explain the
-measurements and units, and iteratively tune the parameters when the segmentation needs work.
+1. Open [Lab](https://lab.purejsimage.com/) and choose **E. coli colony**. Select **Open analyzed example** on the **E. coli colony (real SEM)** card.
+2. Compare the colored regions with the cell edges and the instrument labels. The preset finds **152 connected regions** in this image. Several are parts of a single cell or bits of text. Use this result to review the segmentation. It does not measure the number of bacteria.
+3. Expand **Results** to inspect the area distribution, select an object or export a table. The original image contains a visible scale bar but no machine-readable pixel spacing. Measurements stay in pixels.
+4. To try a calibrated measurement, open **Examples** from the left rail and search for **Calibrated particle field**. In **ROI**, draw a line and check the length in nanometers. The synthetic image has a known pixel size of **0.42 nm/px**.
 
-The screenshot above shows the generated calibrated SEM fixture with **10 detected particles**,
-linked label overlays, per-particle measurements, aggregate ROI statistics, and the agent's analysis
-in one workspace. Raw source pixels, credentials, Workers, and application stores are never exposed
-as agent tools; sharing a bounded viewport image and running analysis remain approval-gated.
+The [example library](docs/CORPUS_AUDIT.md) has 12 ready scenarios. Six use generated data and six use four public-domain micrographs. The HeLa and E. coli entries let you compare the original JPEG with a grayscale GSF derivative. The gallery lists attribution, calibration and delivery size for each choice.
 
-The Science app supports a configurable OpenRouter model and keeps the ordinary workbench fully
-usable without an API key. See [`docs/AGENT_V2.md`](docs/AGENT_V2.md) for the agent boundary and
-[`docs/SEGMENTATION_PARTICLE_ANALYSIS.md`](docs/SEGMENTATION_PARTICLE_ANALYSIS.md) for the numerical
-workflow.
+## Choose a workspace
 
-## Demo apps
+| Workspace | Use it for | Run locally |
+| --- | --- | --- |
+| [Lab](https://lab.purejsimage.com/) | Microscopy, particle analysis, line profiles, FFTs, surface measurements and image stacks | `pnpm dev` |
+| [Atlas](https://geo.purejsimage.com/) | [Geospatial raster analysis](docs/GEO_RASTER_ANALYSIS.md), including GeoTIFF, cloud optimized GeoTIFF, GeoZarr, band math and terrain profiles | `pnpm dev:geo` |
+| Gallery | A local directory of the two apps and a planned medical workspace | `pnpm dev:gallery` |
 
-Each app is a **separate Vite build and Cloudflare deploy**. They do not share one bundle or one imaging Worker. Medical is planned and has no application yet.
+Both workspaces use the public exports of [purejsimage 0.26.0](https://www.npmjs.com/package/purejsimage/v/0.26.0). Each app has its own Vite build and Cloudflare configuration.
 
-| App | Live URL | Local command | What it is |
-| --- | --- | --- | --- |
-| Science (Materials Workbench) | [lab.purejsimage.com](https://lab.purejsimage.com) | `pnpm dev` or `pnpm dev:science` | Electron microscopy and materials imaging: open a local file, inspect calibration, draw ROIs, filter/segment/analyze, save and replay work. |
-| Geo (PureJsImage Atlas) | [geo.purejsimage.com](https://geo.purejsimage.com) | `pnpm dev:geo` | Geospatial rasters: search Kentucky From Above, open a local/remote COG, and evaluate virtual band math, band stacks, terrain, statistics, and profiles as bounded Worker tiles. See [geo raster analysis](docs/GEO_RASTER_ANALYSIS.md). |
-| Gallery | local only | `pnpm dev:gallery` | Lightweight linker to the domain apps. It does not load imaging Workers. Not bound to `purejsimage.com`. |
+### Open your own files
 
-`purejsimage.com` is the **library homepage**, published from the core-library repo (GitHub Pages), not from this monorepo.
+Drop a file onto the viewport or use **Open files**. Select all required companion files together. Choose **Open URL** for an HTTPS source that permits browser access and range reads. The **OME-Zarr** menu accepts a directory, ZIP archive or store URL.
 
-## Get started
+Lab registers [34 readers](docs/IMAGING_WORKER.md#public-purejsimage-imports), including OME-TIFF, DM3/DM4, EMD, Delmic Odemis HDF5, generic HDF5, GSF, MRC, NRRD, FITS and NumPy. Expand **Supported formats** in an empty workspace for the file extensions. The viewport needs a two-dimensional plane. Some containers, compression schemes and data types are unsupported.
 
-Requires Node.js 24 LTS (see `.nvmrc`) and pnpm 11.21.0 via Corepack.
+Scroll to zoom, hold **Space** and drag to pan, or open the command palette with **Ctrl+K**. **Display** changes how the image looks. **Analysis** runs operations on scientific data. [Script Studio](docs/SCRIPTING_PLUGIN_V2.md) lets you inspect and replay workflows.
+
+### What stays on your device
+
+Opening a local file and running ordinary analysis require no account, upload or API key. Projects live in the current browser profile. Export a project for safekeeping and keep its original files available for rebinding. Remote sources and catalog searches contact the servers you select.
+
+**The AI assistant is optional.** Connecting OpenRouter and using the assistant sends messages and tool results to the selected model through OpenRouter. Lab can automatically share bounded image previews, run local analyses and execute sandboxed scripts during a task. The model has no direct access to raw files or credentials. Leave the assistant disconnected for sensitive specimens. **Remember on this browser** is on by default. Clear it to keep the key in the current tab only.
+
+Atlas uses separate approvals for remote requests, previews and exports. See [agent permissions](docs/AGENT_V2.md#product-policy-profiles), [Atlas controls](docs/ATLAS_AGENT.md) and [particle analysis](docs/SEGMENTATION_PARTICLE_ANALYSIS.md).
+
+## Develop locally
+
+Use Node.js 24 from [`.nvmrc`](.nvmrc) and the pinned pnpm version through Corepack.
 
 ```sh
+git clone https://github.com/PureJsImage/PureJsImage-LabViewer.git
+cd PureJsImage-LabViewer
 corepack enable
-corepack prepare pnpm@11.21.0 --activate
 pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-Then start the app you want. Vite prints the local URL (usually `http://127.0.0.1:5173`; a second app uses the next free port).
-
-```sh
-pnpm dev:science    # Materials Workbench
-pnpm dev:geo        # Atlas
-pnpm dev:gallery    # Showcase linker
-```
-
-`pnpm dev` and `pnpm dev:workbench` are aliases for `pnpm dev:science`. Do not put secrets in `VITE_` variables.
-
-Useful while you work:
-
-```sh
-pnpm lint           # biome check + architecture/security (this is what CI runs after format)
-pnpm format:check   # formatting only — not a substitute for pnpm lint
-pnpm test           # Vitest
-pnpm check          # reliable local gate with a deterministic Chromium browser sample
-pnpm check:full     # exhaustive cross-browser gate for release/CI investigation
-```
+Open the URL Vite prints. Keep credentials out of `VITE_` variables, which are visible to the browser. Run `pnpm check` before handing off a change. The browser tests use Google Chrome on Linux. See [quality gates](docs/QUALITY_GATES.md) for the full browser matrix and visual review process.
 
 ## Commands
 
@@ -88,7 +84,7 @@ pnpm check:full     # exhaustive cross-browser gate for release/CI investigation
 | `pnpm check` | Run code/build gates, the reliable Chromium E2E sample, and deployment dry-runs |
 | `pnpm check:full` | Run code/build gates and every Science/Geo browser project before deployment dry-runs |
 | `pnpm typecheck` | Type-check every workspace project |
-| `pnpm lint` | Run `biome check`, architecture boundaries, and static security checks. This is not `format:check`. |
+| `pnpm lint` | Run `biome check`, architecture boundaries, and static security checks. |
 | `pnpm format` | Format the repository with Biome |
 | `pnpm format:check` | Check formatting without writing |
 | `pnpm test` | Run all Vitest projects |
@@ -100,8 +96,8 @@ pnpm check:full     # exhaustive cross-browser gate for release/CI investigation
 | `pnpm test:e2e:geo` | Run the geo Atlas Playwright suite |
 | `pnpm test:a11y` | Run accessibility-tagged Chromium checks |
 | `pnpm test:visual` | Run deterministic visual-invariant checks for science and geo |
-| `pnpm test:corpus` | Validate the generated-corpus package skeleton |
-| `pnpm test:performance` | Run the initial browser performance budget |
+| `pnpm test:corpus` | Validate the example manifest, pinned assets and generated fixtures |
+| `pnpm test:performance` | Check interactive latency and tile budgets |
 | `pnpm deploy:dry-run` | Validate science, geo, and gallery Cloudflare uploads without deploying |
 | `pnpm clean` | Remove generated workspace output |
 
@@ -109,7 +105,7 @@ pnpm check:full     # exhaustive cross-browser gate for release/CI investigation
 
 ```text
 apps/gallery               Lightweight linker (Science, Geo, planned Medical)
-apps/science               Materials workbench → lab.purejsimage.com
+apps/science               PureJsImage Lab     → lab.purejsimage.com
 apps/geo                   PureJsImage Atlas → geo.purejsimage.com
 apps-e2e/science           Playwright product tests for the science app
 apps-e2e/geo               Playwright tests for Atlas catalog, remote COG, and X-ray
@@ -119,12 +115,12 @@ packages/workbench-core    Headless shared runtime and profile types
 packages/workbench-react   Shared React workbench shell
 packages/contracts         JSON-safe cross-runtime contracts
 packages/workspace         Immutable semantic workspace foundations
-packages/imaging           Sole PureJsImage runtime integration boundary
+packages/imaging           Imaging Worker, readers and raster integration
 packages/viewport          Framework-neutral camera/render contracts
 packages/agent             Agent policy and deterministic tool-host foundations
 packages/plugin-sdk        Declarative plugin and recipe contracts
 packages/ui                Generic accessible React UI primitives
-packages/test-corpus       Scientific corpus manifest foundations
+packages/test-corpus       Generated and bundled examples, integrity checks and expected results
 packages/materials-analysis  Trusted science/materials algorithm package
 tooling/typescript         Shared strict TypeScript configuration
 tooling/vitest             Shared unit-test configuration
@@ -133,44 +129,10 @@ tooling/scripts            Boundary, security, and bundle-budget checks
 services                   Documented future backend boundary only
 ```
 
-## Package boundaries
+## Architecture and deployment
 
-Applications compose packages; packages never import applications. `packages/imaging` is
-the only package allowed to import the PureJsImage runtime. Packages expose only their root
-entry point, and direct `src` deep imports are rejected by the architecture check. Contracts,
-workspace, agent, and plugin core remain framework and DOM independent.
+Applications compose packages through public entry points. `packages/imaging` owns the live imaging Worker. `packages/materials-analysis` supplies the trusted materials extension. Contracts, workspace state, agent policy and the plugin SDK stay independent of React and the DOM. Read the [architecture](docs/ARCHITECTURE.md) and [shared workspace decision](docs/adr/0001-shared-showcase-monorepo.md) before changing package boundaries.
 
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the complete dependency and runtime
-model.
+The Lab and Atlas Cloudflare Workers are `purejsimage-materials-workbench` and `purejsimage-geo`. Each app has its own `wrangler.jsonc`. Use `pnpm deploy:dry-run` to validate all three builds. For an authorized production release, build first and use `pnpm deploy:science` or `pnpm deploy:geo` for the intended site. The [library repository](https://github.com/PureJsImage/PureJsImage) publishes the main site at [purejsimage.com](https://purejsimage.com/).
 
-## Hosts and Cloudflare deploy
-
-| Host | What | This repo? |
-| --- | --- | --- |
-| [purejsimage.com](https://purejsimage.com) | PureJsImage library site | No. GitHub Pages from [a-r-d/PureJsImage](https://github.com/a-r-d/PureJsImage). |
-| [lab.purejsimage.com](https://lab.purejsimage.com) | Science workbench | Yes. Worker `purejsimage-materials-workbench`. |
-| [geo.purejsimage.com](https://geo.purejsimage.com) | Geo Atlas | Yes. Worker `purejsimage-geo`. |
-
-Gallery is separately built (`@pji-workbench/gallery`) and is **not** bound to apex
-`purejsimage.com`.
-
-```sh
-pnpm --filter @pji-workbench/science exec wrangler deploy   # lab.purejsimage.com
-pnpm --filter @pji-workbench/geo exec wrangler deploy       # geo.purejsimage.com
-pnpm deploy:dry-run                                         # all apps, no remote resources
-```
-
-Each app has its own `wrangler.jsonc`.
-
-## Testing philosophy
-
-Tests begin at public package boundaries, use deterministic local fixtures, and add browser,
-corpus, accessibility, visual, security, and performance coverage as behavior is implemented.
-No normal test uses a live API key, live model, or uncontrolled external dataset. Checks never
-regenerate scientific or visual goldens automatically.
-
-## Backend status
-
-Backend services are not implemented. Local file viewing, analysis, projects, and future BYOK
-agent use must remain complete browser-local workflows. [`services/README.md`](services/README.md)
-records the optional future service boundary without speculative CRUD code.
+The apps run without a project backend. See [services](services/README.md) for the optional service boundary. Normal CI uses local fixtures and fake model responses. Paid evaluations and live catalogs are separate, opt-in checks.

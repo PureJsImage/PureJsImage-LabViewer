@@ -24,7 +24,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     if (this.state.failed) {
       return (
         <main className="fatal-error" aria-labelledby="fatal-error-title">
-          <h1 id="fatal-error-title">Materials Workbench could not start</h1>
+          <h1 id="fatal-error-title">PureJsImage Lab could not start</h1>
           <p>Your files and project data were left unchanged. Reload the page to try again.</p>
         </main>
       )

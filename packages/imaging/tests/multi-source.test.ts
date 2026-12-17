@@ -435,6 +435,42 @@ describe('multi-source imaging Worker', () => {
     client.dispose()
   })
 
+  it('keeps the active image and releases a replacement that has only a spectrum', async () => {
+    const host = new ImagingWorkerHost()
+    const client = new ImagingWorkerClient({
+      sourcePolicy: 'replace-one',
+      workerFactory: () => new HostBackedWorker(host) as unknown as Worker,
+    })
+    try {
+      await client.initialize()
+      const first = await client.openSample(1, undefined, 'generated.calibrated-particles')
+      const spectrum = new File(
+        [
+          `#FORMAT      : EMSA/MAS Spectral Data File
+#VERSION     : 1.0
+#TITLE       : Spectrum
+#NPOINTS     : 4
+#NCOLUMNS    : 1
+#XUNITS      : eV
+#YUNITS      : counts
+#DATATYPE    : Y
+#XPERCHAN    : 1
+#OFFSET      : 0
+#SPECTRUM    : Spectral Data Starts Here
+1, 2, 3, 4
+#ENDOFDATA   : End of Data
+`,
+        ],
+        'trace.msa',
+      )
+      await expect(client.openLocal([spectrum], spectrum, 2)).rejects.toThrow(/one-dimensional/)
+      expect(host.diagnostics().sources.map(({ id }) => id)).toEqual([first.sourceId])
+      expect(host.diagnostics().releases.documents).toBe(1)
+    } finally {
+      client.dispose()
+    }
+  })
+
   it('keeps a replace-one open when the previous worker source is already gone', async () => {
     const host = new ImagingWorkerHost()
     const client = new ImagingWorkerClient({

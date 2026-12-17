@@ -1,12 +1,27 @@
 import type { DomainUiContributions } from '@pji-workbench/workbench-core'
 
+export const scienceFeaturedExamples = Object.freeze([
+  {
+    id: 'nih.hela-cells-3709-jpeg',
+    name: 'Dividing HeLa cells',
+    credit: 'NIH · Electron microscopy',
+    query: 'HeLa',
+  },
+  {
+    id: 'cdc.ecoli-sem-jpeg',
+    name: 'E. coli colony',
+    credit: 'CDC · Scanning electron microscopy',
+    query: 'E. coli',
+  },
+])
+
 export const scienceUiContributions: DomainUiContributions = Object.freeze({
-  applicationTitle: 'Materials Workbench',
+  applicationTitle: 'PureJsImage Lab · Scientific image analysis',
   shellHeading: 'PureJsImage Lab',
   emptyState: Object.freeze({
-    kicker: 'Local-first scientific imaging',
-    heading: 'Start with an original file or a verified example',
-    body: 'Inspect calibration, measure regions, and replay analysis without uploading local source pixels.',
+    kicker: 'PureJsImage Lab',
+    heading: 'Open a scientific image',
+    body: 'Drop files here to inspect pixels, check calibration and measure regions.',
     primaryActionId: 'source.open-local',
     secondaryAction: 'browse-examples',
   }),
@@ -36,7 +51,7 @@ export const scienceUiContributions: DomainUiContributions = Object.freeze({
       path: '/',
       id: 'science-workbench',
       component: 'WorkbenchApp',
-      title: 'Materials Workbench',
+      title: 'PureJsImage Lab · Scientific image analysis',
       readyAttribute: 'data-workbench-ready',
     }),
     Object.freeze({

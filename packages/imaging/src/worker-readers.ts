@@ -18,6 +18,8 @@ type ReaderKey =
   | 'tia-emi'
   | 'ncem-emd'
   | 'velox-emd'
+  | 'delmic'
+  | 'hdf5'
   | 'blockfile'
   | 'mib'
   | 'gsf'
@@ -56,7 +58,7 @@ const reader = (
 
 /**
  * Portable initialize-time catalog. Ordinary single-file readers keep the 1.0.0
- * catalog versions used at Worker startup. OME-Zarr matches the live 0.16.0
+ * catalog versions used at Worker startup. OME-Zarr matches the live 0.26.0
  * descriptor and is loaded only through explicit source kinds.
  */
 export const SUPPORTED_READERS = Object.freeze([
@@ -95,6 +97,13 @@ export const SUPPORTED_READERS = Object.freeze([
   ),
   reader('purejsimage/ncem-emd', 'NCEM EMD 0.2', ['emd'], ['application/x-hdf5']),
   reader('purejsimage/velox-emd', 'FEI/Thermo Velox EMD', ['emd'], ['application/x-hdf5']),
+  reader('purejsimage/delmic', 'Delmic Odemis HDF5', ['h5', 'hdf5'], ['application/x-hdf5']),
+  reader(
+    'purejsimage/hdf5',
+    'HDF5',
+    ['h5', 'hdf5', 'hdf', 'he5'],
+    ['application/x-hdf5', 'application/x-hdf'],
+  ),
   reader(
     'purejsimage/blockfile',
     'NanoMegas ASTAR blockfile',
@@ -185,6 +194,8 @@ const loaders: Readonly<Record<ReaderKey, () => Promise<ScientificReader>>> = {
   'ncem-emd': async () => (await import('purejsimage/scientific/readers/ncem-emd')).ncemEmdReader,
   'velox-emd': async () =>
     (await import('purejsimage/scientific/readers/velox-emd')).veloxEmdReader,
+  delmic: async () => (await import('purejsimage/scientific/readers/delmic')).delmicReader,
+  hdf5: async () => (await import('purejsimage/scientific/readers/hdf5')).hdf5Reader,
   blockfile: async () => (await import('purejsimage/scientific/readers/blockfile')).blockfileReader,
   mib: async () => (await import('purejsimage/scientific/readers/mib')).mibReader,
   gsf: async () => (await import('purejsimage/scientific/readers/gsf')).gsfReader,

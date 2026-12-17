@@ -12,11 +12,13 @@ export function App({ environment }: { readonly environment: PublicEnvironment }
         data-gallery-ready="true"
       >
         <header className="gallery-header">
-          <p className="gallery-kicker">PureJsImage showcase</p>
-          <h1>Choose a domain application</h1>
+          <p className="gallery-kicker">
+            <img src="/purejsimage.png" alt="" width="44" height="44" /> PureJsImage
+          </p>
+          <h1>Explore images in your browser</h1>
           <p>
-            Each card opens a separately built and deployed app. This gallery does not load imaging
-            Workers or domain catalogs.
+            Open a microscopy image or explore a map. You can start with an example or use your own
+            files.
           </p>
         </header>
         <ul className="gallery-grid">
@@ -42,9 +44,8 @@ export function App({ environment }: { readonly environment: PublicEnvironment }
         </ul>
         <footer className="gallery-footer">
           <p>
-            The PureJsImage library site is <a href={LIBRARY_SITE_URL}>purejsimage.com</a>. That
-            apex site is published from the core-library repository via GitHub Pages, not this
-            showcase monorepo.
+            Building an imaging tool? Read the{' '}
+            <a href={LIBRARY_SITE_URL}>PureJsImage documentation</a>.
           </p>
         </footer>
       </div>

@@ -910,7 +910,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
       workflow(
         'real.hela.jpeg.inspect',
         'Inspect original JPEG',
-        'builtin.original-jpeg-inspection',
+        'builtin.hela-jpeg-inspection',
         'script',
         'The generic ROI-first workflow keeps the original JPEG unchanged and makes no calibration claim.',
       ),
