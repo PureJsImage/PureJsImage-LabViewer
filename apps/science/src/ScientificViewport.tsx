@@ -92,6 +92,7 @@ export interface AnalysisDatasetSelection extends AnalysisOverlaySelection {
 
 interface ScientificViewportProps {
   readonly probe?: Point | undefined
+  readonly pinnedProbe?: Point | undefined
   readonly onProbe?: ((x: number, y: number) => void) | undefined
   readonly client: ImagingWorkerClient
   readonly opened: OpenedDatasetDescriptor
@@ -455,6 +456,7 @@ function roiOverlay(roi: ViewportRoi, selected: boolean) {
 
 export function ScientificViewport({
   probe,
+  pinnedProbe,
   onProbe,
   client,
   opened,
@@ -480,8 +482,9 @@ export function ScientificViewport({
   const probeCallback = useRef(onProbe)
   probeCallback.current = onProbe
   const probeMarker = useRef<HTMLSpanElement>(null)
-  const probePoint = useRef(probe)
-  probePoint.current = probe
+  const pinnedMarker = useRef<HTMLSpanElement>(null)
+  const points = useRef({ probe, pinnedProbe })
+  points.current = { probe, pinnedProbe }
   const lastView = useRef<{ key: string; viewport: Size; camera: Camera } | undefined>(undefined)
   const rendererRef = useRef<CanvasScientificRenderer | null>(null)
   const redrawRef = useRef<(() => void) | null>(null)
@@ -598,16 +601,17 @@ export function ScientificViewport({
         })),
       ],
     })
+    const placeMarker = (marker: HTMLSpanElement | null, point: Point | undefined) => {
+      if (!marker || !point) return
+      const at = worldToScreen({ x: point.x + 0.5, y: point.y + 0.5 }, camera, viewport)
+      marker.style.transform = `translate(${at.x}px,${at.y}px) translate(-50%, -50%)`
+    }
     const draw = (): void => {
       cancelAnimationFrame(frameRequest)
       frameRequest = requestAnimationFrame(() => {
         renderer.render(frame())
-        const marker = probeMarker.current
-        const point = probePoint.current
-        if (marker && point) {
-          const at = worldToScreen({ x: point.x + 0.5, y: point.y + 0.5 }, camera, viewport)
-          marker.style.transform = `translate(${at.x}px,${at.y}px) translate(-50%, -50%)`
-        }
+        placeMarker(probeMarker.current, points.current.probe)
+        placeMarker(pinnedMarker.current, points.current.pinnedProbe)
         canvas.dataset['cameraCenterX'] = String(camera.center.x)
         canvas.dataset['cameraCenterY'] = String(camera.center.y)
         canvas.dataset['cameraZoom'] = String(camera.zoom)
@@ -965,6 +969,18 @@ export function ScientificViewport({
       )
         return
       event.preventDefault()
+      if (event.shiftKey && probeCallback.current && roiTool === 'select') {
+        const current = points.current.probe ?? {
+          x: Math.floor(camera.center.x),
+          y: Math.floor(camera.center.y),
+        }
+        const dx = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+        const dy = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
+        const x = Math.max(0, Math.min(bounds.width - 1, current.x + dx))
+        const y = Math.max(0, Math.min(bounds.height - 1, current.y + dy))
+        if (!points.current.probe || x !== current.x || y !== current.y) probeCallback.current(x, y)
+        return
+      }
       measureUxNextPaint('viewport.pan')
       camera = panCamera(
         camera,
@@ -1034,8 +1050,8 @@ export function ScientificViewport({
   ])
 
   useEffect(() => {
-    if (probe) redrawRef.current?.()
-  }, [probe])
+    if (probe || pinnedProbe) redrawRef.current?.()
+  }, [probe, pinnedProbe])
   useEffect(() => {
     rendererRef.current?.selectLabel(selectedLabel)
     redrawRef.current?.()
@@ -1051,6 +1067,9 @@ export function ScientificViewport({
     <div className="mock-viewport scientific-viewport">
       <canvas
         aria-label={`Scientific image viewport for ${opened.dataset.name ?? opened.dataset.id}`}
+        aria-keyshortcuts={
+          onProbe ? 'Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown' : undefined
+        }
         data-analysis-overlay={analysisOverlay?.output ?? 'none'}
         data-analysis-overlay-view={analysisOverlay?.view ?? 'labels'}
         data-panning="false"
@@ -1058,6 +1077,9 @@ export function ScientificViewport({
         role="img"
         tabIndex={0}
       />
+      {pinnedProbe ? (
+        <span className="probe-marker probe-marker--pinned" aria-hidden="true" ref={pinnedMarker} />
+      ) : null}
       {probe ? <span className="probe-marker" aria-hidden="true" ref={probeMarker} /> : null}
       <div className="mock-viewport__readout">
         <span ref={coordinateRef}>Move over a loaded tile to inspect its source value</span>

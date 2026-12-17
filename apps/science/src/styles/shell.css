@@ -1949,6 +1949,10 @@ table,
   border-top: 1px solid var(--wb-border);
 }
 
+.series-preview .url-dialog__actions {
+  flex-wrap: wrap;
+}
+.series-preview .url-dialog__actions > button[type="button"]:not(.ui-button),
 .viewer-controls :is(button, select) {
   border-radius: 5px;
   border: 1px solid var(--wb-border);
@@ -2055,6 +2059,36 @@ table,
   box-shadow:
     0 0 0 1px black,
     inset 0 0 0 1px black;
+}
+.viewer-controls:has(.spectrum-pinned) {
+  max-height: min(48vh, 360px);
+}
+.spectrum-panel .spectrum-pinned {
+  color: var(--wb-warning);
+}
+.spectrum-heading strong:first-child {
+  color: var(--wb-accent);
+}
+.spectrum-heading .spectrum-pinned::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 16px;
+  border-top: 2px dashed currentColor;
+  margin-right: 5px;
+}
+.probe-marker--pinned {
+  width: 21px;
+  height: 21px;
+  border-radius: 3px;
+  border-color: var(--wb-warning);
+}
+.spectrum-panel output {
+  overflow-wrap: anywhere;
+}
+.spectrum-panel [role="alert"] {
+  color: var(--wb-warning);
+  margin: 0;
 }
 .series-preview {
   padding: 0;

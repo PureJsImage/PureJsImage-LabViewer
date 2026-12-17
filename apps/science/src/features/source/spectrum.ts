@@ -30,14 +30,19 @@ export function pixelSpectrum(
   axisId: string,
   x: number,
   y: number,
+  previous?: SpectrumSelection,
 ): SpectrumSelection {
+  const pinned =
+    previous?.kind === 'pixel' && previous.axisId === axisId ? previous.pinned : undefined
   const sample =
     axisId === plane.displayAxes[0]
       ? x
       : axisId === plane.displayAxes[1]
         ? y
-        : (plane.fixedIndices.find((item) => item.axisId === axisId)?.index ?? 0)
-  return { kind: 'pixel', axisId, x, y, sample }
+        : pinned && previous
+          ? previous.sample
+          : (plane.fixedIndices.find((item) => item.axisId === axisId)?.index ?? 0)
+  return { kind: 'pixel', axisId, x, y, sample, ...(pinned ? { pinned } : {}) }
 }
 
 export function seriesRequest(

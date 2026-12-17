@@ -123,7 +123,14 @@ export interface WorkspaceDatasetReference {
 
 export type SpectrumSelection =
   | Readonly<{ kind: 'series'; datasetId: string; sample: number }>
-  | Readonly<{ kind: 'pixel'; axisId: string; x: number; y: number; sample: number }>
+  | Readonly<{
+      kind: 'pixel'
+      axisId: string
+      x: number
+      y: number
+      sample: number
+      pinned?: Readonly<{ x: number; y: number }>
+    }>
 
 export interface WorkspaceSelection {
   readonly spectrum?: SpectrumSelection

@@ -527,6 +527,24 @@ function spectrumSelection(
     const [horizontal, vertical] = active.plane.displayAxes
     const length = (id: string) => image.descriptor.axes.find((a) => a.id === id)?.length ?? 0
     const reads = image.descriptor.capabilities.seriesReads
+    let pinned: { x: number; y: number } | undefined
+    if (data['pinned'] !== undefined) {
+      const candidate = record(data['pinned'], `${path}.pinned`)
+      pinned = {
+        x: integer(candidate['x'], `${path}.pinned.x`),
+        y: integer(candidate['y'], `${path}.pinned.y`),
+      }
+      if (
+        pinned.x >= length(horizontal) ||
+        pinned.y >= length(vertical) ||
+        (axisId === horizontal && pinned.x !== sample) ||
+        (axisId === vertical && pinned.y !== sample)
+      )
+        throw new WorkspaceValidationError(
+          'INVALID_PROJECT',
+          'The pinned spectrum is outside the selected plane.',
+        )
+    }
     if (
       active.plane.resolutionLevel === 0 &&
       (axisId === horizontal
@@ -540,7 +558,7 @@ function spectrumSelection(
       x < length(horizontal) &&
       y < length(vertical)
     )
-      return { kind: 'pixel', axisId, x, y, sample }
+      return { kind: 'pixel', axisId, x, y, sample, ...(pinned ? { pinned } : {}) }
   }
   throw new WorkspaceValidationError(
     'INVALID_PROJECT',

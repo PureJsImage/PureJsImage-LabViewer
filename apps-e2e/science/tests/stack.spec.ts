@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
 
@@ -94,6 +94,47 @@ test('scrubs a Raman stack, inspects a calibrated pixel and rebinds the saved se
   await expect(slice).toHaveValue('3')
 })
 
+test('compares pinned Raman samples, exports aligned values and restores both positions', async ({
+  page,
+}, info) => {
+  await openWorkbench(page)
+  const file = info.outputPath('comparison.wdf')
+  await writeFile(file, ramanMap(4))
+  await page.getByLabel('Choose local scientific files').setInputFiles(file)
+  await page.getByRole('button', { name: 'Center spectrum' }).click()
+  const panel = page.getByRole('region', { name: 'Spectrum', exact: true })
+  const canvas = page.locator('.scientific-viewport canvas')
+  await expect(panel.locator('output')).toContainText('5 counts')
+  await panel.getByRole('button', { name: 'Go to peak' }).click()
+  await expect(panel.locator('output')).toContainText('507 cm⁻¹')
+  await panel.getByRole('button', { name: 'Pin pixel' }).click()
+  await expect(panel).toContainText('Pinned (1, 1)')
+  await canvas.press('Shift+ArrowUp')
+  await expect(panel).toContainText('Pixel (1, 0)')
+  await expect(panel.locator('output')).toContainText('32 counts')
+  await expect(panel.locator('output')).toContainText('Pinned 35 counts')
+  await expect(panel.locator('output')).toContainText('Δ -3 counts')
+  await expect(panel.locator('svg path')).toHaveCount(2)
+  const downloading = page.waitForEvent('download')
+  await panel.getByRole('button', { name: 'Export CSV' }).click()
+  const csv = await readFile(await (await downloading).path(), 'utf8')
+  const [header, ...rows] = csv.trim().split(/\r?\n/)
+  expect(header).toContain('x=1 y=0')
+  expect(header).toContain('x=1 y=1')
+  expect(header).toContain('cm⁻¹')
+  expect(rows).toEqual(['0,500,2,5,-3', '1,503,12,15,-3', '2,504,22,25,-3', '3,507,32,35,-3'])
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Saved locally', { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.getByText(/must be rebound/).first()).toBeVisible()
+  await page.getByLabel('Rebind local source files').setInputFiles(file)
+  await expect(panel.locator('output')).toContainText('Δ -3 counts')
+  await expect(panel).toContainText('Pinned (1, 1)')
+  await panel.getByRole('button', { name: 'Unpin' }).click()
+  await expect(panel.locator('svg path')).toHaveCount(1)
+  await expect(panel.locator('output')).not.toContainText('Pinned')
+})
+
 test('switches FITS images and restores the chosen extension', async ({ page }, info) => {
   function image(extension: boolean) {
     const card = (key: string, value: string) =>
@@ -187,6 +228,13 @@ test('pages through long spectra while keeping the current plane', async ({ page
   await panel.getByRole('button', { name: 'Next samples' }).click()
   await expect(panel.locator('output')).toContainText('8692 cm⁻¹')
   await expect(panel.locator('output')).toContainText('40965 counts')
+  const downloading = page.waitForEvent('download')
+  await panel.getByRole('button', { name: 'Export CSV' }).click()
+  const csv = await readFile(await (await downloading).path(), 'utf8')
+  const lines = csv.trim().split(/\r?\n/)
+  expect(lines).toHaveLength(4101)
+  expect(lines[1]).toBe('0,500,5')
+  expect(lines.at(-1)).toBe('4099,8699,40995')
   await panel.getByRole('button', { name: 'Previous samples' }).click()
   await expect(panel.locator('output')).toContainText('500 cm⁻¹')
   await expect(panel.locator('output')).toContainText('5 counts')

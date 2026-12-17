@@ -155,6 +155,7 @@ export function PlaneNavigator({
                     Math.floor(
                       (image.axes.find((a) => a.id === plane.displayAxes[1])?.length ?? 1) / 2,
                     ),
+                    spectrum,
                   ),
                 )
               }
@@ -162,7 +163,14 @@ export function PlaneNavigator({
               Center spectrum
             </button>
           ) : null}
-          {pixelAxis ? <span>Click a pixel with Select to inspect its spectrum.</span> : null}
+          {pixelAxis ? (
+            <span>
+              {spectrum?.kind === 'pixel' && spectrum.pinned
+                ? 'Select a second pixel to compare.'
+                : 'Select a pixel to inspect its spectrum.'}{' '}
+              Shift + arrows move one pixel.
+            </span>
+          ) : null}
         </div>
       ) : null}
       {axis ? (

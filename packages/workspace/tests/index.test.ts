@@ -543,7 +543,7 @@ describe('history, serialization, migration, and storage', () => {
       const next: WorkspaceSelection = {
         ...selection,
         plane: { ...selection.plane, fixedIndices: [{ axisId: 'shift', index }] },
-        spectrum: { kind: 'pixel', axisId: 'shift', x: 5, y: 3, sample: 4 },
+        spectrum: { kind: 'pixel', axisId: 'shift', x: 5, y: 3, sample: 4, pinned: { x: 1, y: 2 } },
       }
       history.dispatch(
         workspaceCommand(history.state.snapshot, String(index), NOW, {
@@ -557,6 +557,8 @@ describe('history, serialization, migration, and storage', () => {
     expect(importWorkspaceProject(serializeWorkspaceProject(saved)).active).toEqual(saved.active)
     for (const invalid of [
       { x: 16 },
+      { pinned: { x: 1, y: 12 } },
+      { pinned: { x: -1, y: 0 } },
       { y: 12 },
       { sample: 5 },
       { axisId: 'y' },

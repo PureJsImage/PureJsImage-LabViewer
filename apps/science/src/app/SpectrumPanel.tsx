@@ -1,45 +1,49 @@
-import {
-  SERIES_PAGE_SIZE,
-  type SeriesPreview,
-  type SeriesReadRequest,
-} from '@pji-workbench/contracts'
+import { SERIES_PAGE_SIZE, type SeriesReadRequest } from '@pji-workbench/contracts'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import type { SpectrumSelection } from '@pji-workbench/workspace'
 import { useEffect, useState } from 'react'
-import { SeriesChart } from './SeriesPreviewDialog.js'
+import { readSpectrumPage, type SpectrumPage } from '../features/source/spectrum-data.js'
+import { SeriesChart, SpectrumTools } from './SeriesPreviewDialog.js'
 
 export function SpectrumPanel({
   client,
   request,
+  pinnedRequest,
   selection,
   onChange,
   onSlice,
 }: {
   readonly client: ImagingWorkerClient
   readonly request: SeriesReadRequest
+  readonly pinnedRequest: SeriesReadRequest | undefined
   readonly selection: SpectrumSelection
   readonly onChange: (selection?: SpectrumSelection, gesture?: symbol) => void
   readonly onSlice: ((axisId: string, index: number) => void) | undefined
 }) {
-  // The parent keys the panel by Worker request, so cursor motion within
-  // the same page reuses its data and a changed pixel cannot show stale data.
-  const [page] = useState(request)
-  const [preview, setPreview] = useState<SeriesPreview>()
+  // Keyed by both requests. Cursor moves inside a page never trigger I/O.
+  const [inputs] = useState({ request, pinnedRequest })
+  const [page, setPage] = useState<SpectrumPage>()
   const [error, setError] = useState<string>()
   useEffect(() => {
     const controller = new AbortController()
-    void client
-      .readSeries(page, controller.signal)
+    void readSpectrumPage(client, inputs.request, inputs.pinnedRequest, controller.signal)
       .then((result) => {
-        if (!controller.signal.aborted) setPreview(result)
+        if (!controller.signal.aborted) setPage(result)
       })
       .catch((e: unknown) => {
         if (!controller.signal.aborted)
           setError(e instanceof Error ? e.message : 'Unable to read spectrum.')
       })
     return () => controller.abort()
-  }, [client, page])
+  }, [client, inputs])
   const select = (sample: number, gesture?: symbol) => onChange({ ...selection, sample }, gesture)
+  const pinned = selection.kind === 'pixel' ? selection.pinned : undefined
+  function togglePin() {
+    if (selection.kind !== 'pixel') return
+    const { pinned: reference, ...pixel } = selection
+    onChange(reference ? pixel : { ...pixel, pinned: { x: pixel.x, y: pixel.y } })
+  }
+  const preview = page?.current
   return (
     <section aria-label="Spectrum" className="spectrum-panel">
       <div className="spectrum-heading">
@@ -48,30 +52,46 @@ export function SpectrumPanel({
             ? `Pixel (${selection.x}, ${selection.y})`
             : 'Companion spectrum'}
         </strong>
-        <span title={preview?.name}>{preview?.name}</span>
+        {pinned ? (
+          <strong className="spectrum-pinned">
+            Pinned ({pinned.x}, {pinned.y})
+          </strong>
+        ) : null}
+        <span title={preview?.name}>{pinned ? '' : preview?.name}</span>
         {preview && preview.length > SERIES_PAGE_SIZE ? (
           <>
             <button
               type="button"
-              disabled={!page.start}
-              onClick={() => select(page.start - SERIES_PAGE_SIZE)}
+              disabled={!request.start}
+              onClick={() => select(request.start - SERIES_PAGE_SIZE)}
             >
               Previous samples
             </button>
             <button
               type="button"
-              disabled={page.start + preview.x.length >= preview.length}
-              onClick={() => select(page.start + preview.x.length)}
+              disabled={request.start + preview.x.length >= preview.length}
+              onClick={() => select(request.start + preview.x.length)}
             >
               Next samples
             </button>
           </>
+        ) : null}
+        {selection.kind === 'pixel' ? (
+          <button
+            type="button"
+            aria-pressed={!!pinned}
+            onClick={togglePin}
+            title="Compare two pixels on the current plane"
+          >
+            {pinned ? 'Unpin' : 'Pin pixel'}
+          </button>
         ) : null}
         {selection.kind === 'pixel' && onSlice ? (
           <button type="button" onClick={() => onSlice(selection.axisId, selection.sample)}>
             Show slice
           </button>
         ) : null}
+        {page ? <SpectrumTools client={client} page={page} onSample={select} /> : null}
         <button
           type="button"
           aria-label="Close spectrum"
@@ -81,11 +101,12 @@ export function SpectrumPanel({
           ×
         </button>
       </div>
-      {preview ? (
+      {page ? (
         <SeriesChart
-          preview={preview}
+          preview={page.current}
+          pinned={page.pinned}
           sample={selection.sample}
-          start={page.start}
+          start={request.start}
           onSample={select}
         />
       ) : (

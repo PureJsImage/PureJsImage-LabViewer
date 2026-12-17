@@ -61,7 +61,9 @@ Open **Drifting calibrated stack** in the example library to try playback. Use t
 - Switch images or channels with the menus under the viewport. The slider counts from 1 and shows physical coordinates when the file provides them.
 - In a mixed DM3 or DM4 document, select a companion spectrum in **Datasets**. Its graph stays open under the image. Click the trace or move the sample slider to inspect the original values.
 - For a spectral map with pixel reads, choose **Select** and click a pixel, or use **Center spectrum**. If the spectrum runs along a stack axis, move the cursor and choose **Show slice** to view that band across the image. A separate companion spectrum describes its own dataset.
-- **Save** remembers the image, channel, plane and spectrum selection. After reopening a local project, choose the original files to restore the view. Playback starts paused.
+- Choose **Pin pixel**, then select a second pixel to compare their spectra. With the image focused, **Shift + arrow keys** moves one pixel at a time. The dashed trace is the pinned pixel. The difference is the current value minus the pinned value.
+- Use **Go to peak** to select the highest finite value. For long spectra, **Page peak** searches the current page. **Export CSV** includes calibrated coordinates and both traces when a pixel is pinned. **Page CSV** exports only the visible page.
+- **Save** remembers the image, channel, plane, pinned pixel and spectrum selection. After reopening a local project, choose the original files to restore the view. Playback starts paused.
 
 See [spectrum support and limits](docs/IMAGING_WORKER.md#stacks-and-spectra) for details.
 

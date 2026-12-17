@@ -171,6 +171,7 @@ import {
   type ScienceAgentCredentialStore,
 } from '../features/agent/science-agent-credentials.js'
 import { ExampleGallery } from '../features/examples/ExampleGallery.js'
+import { downloadBlob, MAX_EXPORT_BYTES, MAX_EXPORT_ROWS } from '../features/export.js'
 import {
   InspectorContent,
   type InspectorTab,
@@ -239,8 +240,6 @@ import { WorkbenchProviders, type WorkbenchServices } from './WorkbenchProviders
 import { WorkbenchShell } from './WorkbenchShell.js'
 
 type OpenStatus = 'ready' | 'opening' | 'crashed'
-const MAX_EXPORT_ROWS = 100_000
-const MAX_EXPORT_BYTES = 16 * 1_024 * 1_024
 const PARTICLE_WHOLE_PLANE_ID = 'particle-whole-plane'
 
 function wholePlaneRoi(opened: OpenedDatasetDescriptor, selection: PlaneSelection): ViewportRoi {
@@ -2513,12 +2512,7 @@ function WorkbenchRuntime({
       const blob = new Blob(parts, {
         type: format === 'csv' ? 'text/csv;charset=utf-8' : 'application/json',
       })
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = `purejsimage-analysis.${format}`
-      anchor.click()
-      URL.revokeObjectURL(url)
+      downloadBlob(blob, `purejsimage-analysis.${format}`)
       appendLog(`Exported ${scope} analysis rows as ${format.toUpperCase()}`)
     },
     [
@@ -3447,6 +3441,13 @@ function WorkbenchRuntime({
     spectrum && opened && selection && source
       ? seriesRequest(source, opened.dataset, selection, component, spectrum)
       : undefined
+  const pinnedRequest =
+    spectrum?.kind === 'pixel' && spectrum.pinned && opened && selection && source
+      ? seriesRequest(source, opened.dataset, selection, component, {
+          ...spectrum,
+          ...spectrum.pinned,
+        })
+      : undefined
   const probeAxes =
     opened && selection && !analysisDataset ? spectralAxes(opened.dataset, selection) : []
   const probeAxis =
@@ -3460,8 +3461,18 @@ function WorkbenchRuntime({
       // In a wavelength-by-position image the sample cursor is also one
       // coordinate of the marker on the image.
       if (next?.kind === 'pixel') {
-        if (next.axisId === active.plane.displayAxes[0]) next = { ...next, x: next.sample }
-        else if (next.axisId === active.plane.displayAxes[1]) next = { ...next, y: next.sample }
+        const coordinate =
+          next.axisId === active.plane.displayAxes[0]
+            ? 'x'
+            : next.axisId === active.plane.displayAxes[1]
+              ? 'y'
+              : undefined
+        if (coordinate)
+          next = {
+            ...next,
+            [coordinate]: next.sample,
+            ...(next.pinned ? { pinned: { ...next.pinned, [coordinate]: next.sample } } : {}),
+          }
       }
       applyProjectMutation(
         { kind: 'dataset.select', selection: next ? { ...base, spectrum: next } : base },
@@ -5344,9 +5355,13 @@ function WorkbenchRuntime({
                 ) : hasDataset && opened !== undefined && selection !== undefined ? (
                   <ScientificViewport
                     probe={probeAxis && spectrum?.kind === 'pixel' ? spectrum : undefined}
+                    pinnedProbe={
+                      probeAxis && spectrum?.kind === 'pixel' ? spectrum.pinned : undefined
+                    }
                     onProbe={
                       probeAxis
-                        ? (x, y) => changeSpectrum(pixelSpectrum(selection, probeAxis.id, x, y))
+                        ? (x, y) =>
+                            changeSpectrum(pixelSpectrum(selection, probeAxis.id, x, y, spectrum))
                         : undefined
                     }
                     analysisDataset={analysisDataset}
@@ -5485,7 +5500,8 @@ function WorkbenchRuntime({
                   />
                   {pageRequest && spectrum ? (
                     <SpectrumPanel
-                      key={JSON.stringify(pageRequest)}
+                      key={JSON.stringify([pageRequest, pinnedRequest])}
+                      pinnedRequest={pinnedRequest}
                       client={client}
                       request={pageRequest}
                       selection={spectrum}

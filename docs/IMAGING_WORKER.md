@@ -133,6 +133,30 @@ show 16 counts at 503 cm⁻¹ for pixel (2, 1). The stack tests also cover a
 five-dimensional NRRD, switching between FITS images, paging a 4,100-point
 spectrum and restoring saved selections after a reload.
 
+### Comparing and exporting spectra
+
+**Pin pixel** keeps a second position on the same dataset. Both traces use
+the current component, time and other fixed indices. Moving through a stack
+updates both together. For a spectral row or column, both markers follow the
+sample cursor. The project saves the two positions and sample index. Reopening
+the file reads the data again.
+
+The solid trace shows the current pixel. The dashed trace shows the pinned
+pixel on the same scale. The viewer requires identical coordinates, units and
+lengths. It subtracts the pinned value from the current value at the selected
+sample. Missing or non-finite values leave gaps. The peak button selects the
+first highest finite value with a finite coordinate on the visible page.
+It does not fit a model or subtract a baseline.
+
+**Export CSV** writes zero-based sample indices, coordinates, values and, for
+a comparison, the reference values and differences. Headers include units,
+dataset ID, fixed axis indices and component where available. Missing values
+and undefined differences are empty cells. The export reads one page at a
+time and reuses the visible page. Lab applies its existing limits of 100,000
+rows and 16 MiB. Above the row limit, or for a truncated standalone preview,
+**Page CSV** downloads just the visible samples with their original indices.
+Cancelling or moving to another pixel during export discards the partial file.
+
 ### Offline numerical check
 
 Run the Science Worker against the pinned corpus with Node 24. Keep the Lab,
