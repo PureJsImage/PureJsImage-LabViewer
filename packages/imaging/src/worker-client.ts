@@ -152,6 +152,7 @@ export class ImagingWorkerClient {
     generation: number,
     signal?: AbortSignal,
     selection?: LocalReaderSelection,
+    seriesMode?: 'paged',
   ): Promise<OpenedSourceDescriptor> {
     const attachments = files.map((file, index) => ({
       id: `file-${index}`,
@@ -172,6 +173,7 @@ export class ImagingWorkerClient {
         ),
         'source.opened',
       ),
+      seriesMode,
     )
   }
 
@@ -198,12 +200,14 @@ export class ImagingWorkerClient {
     url: string,
     generation: number,
     signal?: AbortSignal,
+    seriesMode?: 'paged',
   ): Promise<OpenedSourceDescriptor> {
     return this.#opened(
       this.#payload(
         await this.#call('source.open-remote', { generation, url }, signal),
         'source.opened',
       ),
+      seriesMode,
     )
   }
 
@@ -596,8 +600,13 @@ export class ImagingWorkerClient {
     }
   }
 
-  async #opened(source: OpenedSourceDescriptor): Promise<OpenedSourceDescriptor> {
-    // The science viewport needs a plane. Reject spectra before discarding the current image.
+  async #opened(
+    source: OpenedSourceDescriptor,
+    seriesMode?: 'paged',
+  ): Promise<OpenedSourceDescriptor> {
+    // A paged preview owns its own handle until dismissal. It never replaces
+    // the current image. Background callers retain the single-page policy.
+    if (seriesMode === 'paged' && source.seriesPreview) return source
     if (
       this.#sourcePolicy === 'replace-one' &&
       !source.datasets.some(({ capabilities }) => capabilities.planeReads.kind !== 'none')

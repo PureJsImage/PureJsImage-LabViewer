@@ -1,0 +1,239 @@
+import { readFile } from 'node:fs/promises'
+import { gunzipSync } from 'node:zlib'
+import { expect, type Page, test } from '@playwright/test'
+import {
+  centerViewportReadout,
+  openSample,
+  openWorkbench,
+  waitForWorkbenchSettled,
+} from './support/workbench.js'
+
+test.beforeEach(async ({ page }) => {
+  await openWorkbench(page)
+})
+
+async function openStack(page: Page, planes: readonly Buffer[]) {
+  const header = Buffer.from(`NRRD0005
+type: uint8
+dimension: 3
+sizes: 128 96 ${planes.length}
+kinds: space space space
+labels: "X" "Y" "Depth"
+encoding: raw
+
+`)
+  await page.getByLabel('Choose local scientific files').setInputFiles({
+    name: 'planes.nrrd',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.concat([header, ...planes]),
+  })
+  await expect(page.getByRole('region', { name: 'Dataset navigation' })).toBeVisible()
+  await waitForWorkbenchSettled(page)
+}
+async function measure(page: Page) {
+  await openStack(
+    page,
+    [11, 117, 221].map((n) => Buffer.alloc(128 * 96, n)),
+  )
+  await page.getByRole('tab', { name: 'ROI' }).click()
+  await page.getByRole('button', { name: 'Rectangle', exact: true }).click()
+  const box = await page.locator('.scientific-viewport canvas').boundingBox()
+  if (!box) throw Error('Missing viewport')
+  await page.mouse.move(box.x + box.width * 0.44, box.y + box.height * 0.44)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.6)
+  await page.mouse.up()
+  await page.getByRole('button', { name: 'Statistics' }).click()
+  await expect(page.getByTestId('analysis-results')).toContainText('mean 11.00')
+}
+
+async function download(page: Page, name: string) {
+  const promise = page.waitForEvent('download', { timeout: 6000 })
+  await page.getByRole('button', { name, exact: true }).click()
+  return readFile(await (await promise).path(), 'utf8')
+}
+
+test('exports complete ROI statistics as CSV and JSON', async ({ page }) => {
+  await measure(page)
+  const csv = await download(page, 'Export selected CSV')
+  expect(await download(page, 'Export all CSV')).toBe(csv)
+  const [header, data] = csv.trim().split(/\r?\n/)
+  const names = header?.replaceAll('"', '').split(',') ?? []
+  const values = data?.split(',') ?? []
+  expect(names.length).toBe(values.length)
+  const stats = Object.fromEntries(names.map((name, i) => [name, Number(values[i])]))
+  expect(stats).toMatchObject({
+    minimum: 11,
+    maximum: 11,
+    mean: 11,
+    populationStandardDeviation: 0,
+    invalidCount: 0,
+    p50: 11,
+  })
+  expect(stats['count']).toBeGreaterThan(0)
+  expect(stats['count']).toBe(stats['finiteCount'])
+  expect(JSON.parse(await download(page, 'Export JSON'))).toEqual([stats])
+})
+
+test('keeps an ROI on its own slice and clears stale measurements', async ({ page }) => {
+  await measure(page)
+  const result = page.getByTestId('analysis-results')
+  const statistics = page.getByRole('button', { name: 'Statistics', exact: true })
+  const regions = page.getByRole('list', { name: 'Regions of interest' }).getByRole('listitem')
+  await page.getByRole('button', { name: 'Next slice' }).click()
+  await waitForWorkbenchSettled(page)
+  await expect(result).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Pin result' })).toHaveCount(0)
+  await expect(page.getByRole('list', { name: 'Regions of interest' })).toContainText('No ROIs yet')
+  await expect(statistics).toBeDisabled()
+  await page.getByRole('button', { name: 'Copy ROI to this slice' }).click()
+  await expect(regions).toHaveCount(1)
+  await statistics.click()
+  await expect(result).toContainText('mean 117.0')
+  await page.getByRole('button', { name: 'Previous slice' }).click()
+  await waitForWorkbenchSettled(page)
+  await expect(result).toHaveCount(0)
+  await expect(regions).toHaveCount(1)
+  await regions.first().getByRole('button').first().click()
+  await statistics.click()
+  await expect(result).toContainText('mean 11.00')
+})
+
+test('includes both intensity extremes and refreshes the tile histogram under manual range', async ({
+  page,
+}) => {
+  const n = 128 * 96
+  await openStack(page, [
+    Buffer.from(Array.from({ length: n }, (_, i) => (i % 2 ? 11 : 221))),
+    Buffer.from(Array.from({ length: n }, (_, i) => i % 256)),
+  ])
+  const bins = page.locator('.mock-histogram span')
+  const nonzero = () =>
+    bins.evaluateAll(
+      (nodes) =>
+        nodes.filter((el) => el instanceof HTMLElement && parseFloat(el.style.height) > 0).length,
+    )
+  await expect.poll(nonzero).toBe(2)
+  await page.getByRole('tab', { name: 'Display', exact: true }).click()
+  await page.getByLabel('Display range').selectOption('manual')
+  await page.getByLabel('Minimum', { exact: true }).fill('0')
+  await page.getByLabel('Maximum', { exact: true }).fill('255')
+  await page.getByRole('button', { name: 'Next slice' }).click()
+  await expect.poll(nonzero).toBe(64)
+  await expect(page.getByLabel('Display range')).toHaveValue('manual')
+  await expect(page.getByLabel('Maximum', { exact: true })).toHaveValue('255')
+})
+
+test('allows manual display on a flat plane without changing native samples', async ({ page }) => {
+  await openStack(page, [Buffer.alloc(128 * 96, 11), Buffer.alloc(128 * 96, 117)])
+  await page.getByRole('tab', { name: 'Display', exact: true }).click()
+  const range = page.getByLabel('Display range')
+  await range.selectOption('manual')
+  await expect(range).toHaveValue('manual')
+  const minimum = page.getByLabel('Minimum', { exact: true })
+  const maximum = page.getByLabel('Maximum', { exact: true })
+  expect(Number(await maximum.inputValue())).toBeGreaterThan(Number(await minimum.inputValue()))
+  await page.locator('.scientific-viewport canvas').hover()
+  await expect(page.locator('.mock-viewport__readout span').first()).toHaveText(/px · 11\.000$/)
+})
+
+// Synthetic HDF5 files made with h5py. /Experiments/Energy test/data contains
+// [4066,3996,3932,4217]. axis-0 has name Energy, units eV, size 4, scale 3.1,
+// offset 520.13. Legacy files carry mapped_parameters and original_parameters
+// groups in place of the root HyperSpy file_format and version 1.2 attributes.
+const hyperSpy = [
+  'H4sIAAAAAAACA+1ZP2/TQBS/s9PUCkakIqpCBJVhYgG1qEMXhCsayIBoRBFiayxwqKXGiWK3apg6ho2PgMTSCRg7MjB0gJmvwEdgC76791yf25CoqhBS3295es/33v3Ru9/53r1rrD26XKqVmIBlsQIrsyxGgA+3dB2/t0BykEOQBwbaZ+S3KtjLEN8xlb4F9ufP6nXRepQD9nM4r6TFCBcRjfpqU8iXoGM+HRl6u/pez+8HHT+MIy0v3TP2i/k6vKr0Htht1oD4NqskWdkOtv3Ndrff8WJpv8aZ9CynY7C08QhtaB7vnccP159wBg65dnL+g2ReG70BThdc2dLde5pexHUI/f6bAUv2swL6+S/0+b2/QrlFIBAIBAKBQCAQCATCv8Ic1hlAx/qZzZpQD6jk6wybu34/CrrhVPUGM1NvMKSda3U57N+pKN2FetukutzXml6nIFwsjKvLteb1dqoe5cR+FGt56Z6x342n62sigzHvfkN9DuPm85hwOsbxwG0wNGrT8UD1BvEA8cBJHtiq6e1ee7EnpLcXRHcWz58HsGOMm89jwjgeUO90uHAcFpJzZcB3hEL6P1GVTeecB7D2Llu+xJZH8I8xk1jFd8MwuOIFFc/krQVg6NwIhv/Veqi8MtLX0P0FPa8OQD9ydN6zrlMuncC3z2p7r4A8/KTk4IvL2eyp78PuTfiP4Nnzh409fwh0/mTPH9yPv5w8zyk0z/nelucDG040wavi3hZ6HX+ae1oxc08ztThFGWcnDOTL9qQ4RiZOQcZZTMdjJ22j4K0cT9liKX9n/ZHnbbai9R+98rb9v/A++v/4LmC5x/6z0r/bbkd+PNn/58fe/dLqvvsHu+LAc6AiAAA=',
+  'H4sIAAAAAAACA+1aPWzTQBS+c+LGSRo1VikqTJmgC1KGDlkqXNFABkQrQKgbsei1WGpcyzZSytQxbB0ZkViYgJGRgYEBZlbGjoxswed7Z/sOQtuolYp43/Ly7t/x977cvcuL3trtRu1qjXBYFimTJiliDOhfV31Z3wdLwY7AvjFkOU3rFqHchvH1dg/vd7u89ViDnOe7KaxFEP8jet3VDW43wZd8+myo7brDgIXegPlxpPDSmXLeSfztlYT/1DwZf4+qyF/k7+/8HZkaf30W7uy3YhbFZ8LfB/fW1ziDJe9aJVWvdR4jTqcDGxXhB9WT6cCPBrwH/EpRB7gP9rCqthu4QcC2Hgdu6A5YzMIIyvdCb8fz3V29ZsuNXW7doRfdaOfx3ZygA0sVVQd0HiNOpwObdeEPG0UdIBN1AIE6UNQBGZcvGzrfID7PaF6hA+VsP7E0r80DfrAgbAfKf9p/H1euv11Xx9PjQv7udebUdn3wD+x/Wwf050AdQEyjA6/s89UBSkwxJpW+YDKloqAM7aQtJfW8xm7dhDU6ZLlOlsdwfjCTUl5vGAYVzyHGK1Fr/s873tHFexmf3glZ7ID98FbY/fcOhedbzPZVIt6PQCf7BOMdMX28Hy6cb7xLvvauQf4BJpiFnQDXg0vJavzkUMH9K1ScHZrZWixlXTN8rMv5Wu/cWr9LCweOYrs8r5HoA/jSskfqOj/OIUcQCAQCgUAgEAgEAoG4qMjuw7X7gzy/MJPmF575XvrPnOPyC0Yhv2Ck47Sh3kw+WyTynqd5iqZFsnxksb/MW87CDYacP3ri7vKOk/KYsv/XLxyWk/evpP33trcjFh/f/9vrYKW2euD8AjTWJEZgJwAA',
+] as const
+
+test('automatic HyperSpy HDF5 detection preserves physical coordinates in the chart and export', async ({
+  page,
+}) => {
+  for (const encoded of hyperSpy) {
+    await page.getByLabel('Choose local scientific files').setInputFiles({
+      name: 'data.hdf5',
+      mimeType: 'application/octet-stream',
+      buffer: gunzipSync(Buffer.from(encoded, 'base64')),
+    })
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.locator('output')).toContainText('520.13 eV')
+    const csv = await download(page, 'Export CSV')
+    expect(csv).toContain('Energy [eV]')
+    expect(csv).toContain('0,520.13,4066')
+    expect(csv.trim().split(/\r?\n/).at(-1)).toBe('3,529.43,4217')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+  }
+})
+
+test('keeps generic HDF5 for other experiments and explicit reader choices', async ({ page }) => {
+  const original = gunzipSync(Buffer.from(hyperSpy[0], 'base64'))
+  const other = Buffer.from(original)
+  const format = other.indexOf('HyperSpy')
+  expect(format).toBeGreaterThan(0)
+  other.write('OtherApp', format)
+  const input = { name: 'data.hdf5', mimeType: 'application/octet-stream' }
+  await page.getByLabel('Choose local scientific files').setInputFiles({ ...input, buffer: other })
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  const generic = await download(page, 'Export CSV')
+  expect(generic).toContain('Sample index')
+  expect(generic).toContain('0,0,4066')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+
+  await page.getByText('Supported formats (106)').click()
+  await page.getByRole('searchbox', { name: 'Search readers' }).fill('hdf5')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Open files as HDF5', exact: true }).press('Enter')
+  await (await chooser).setFiles({ ...input, buffer: original })
+  await expect(dialog).toBeVisible()
+  expect(await download(page, 'Export CSV')).toBe(generic)
+})
+
+test('pages and exports a standalone spectrum, then resumes the image', async ({ page }) => {
+  await openSample(page)
+  const before = await centerViewportReadout(page)
+  const buffer = Buffer.from(`#FORMAT      : EMSA/MAS Spectral Data File
+#VERSION     : 1.0
+#TITLE       : Long spectrum
+#NPOINTS     : 8192
+#NCOLUMNS    : 1
+#XUNITS      : eV
+#YUNITS      : counts
+#DATATYPE    : Y
+#XPERCHAN    : 0.5
+#OFFSET      : 12
+#SPECTRUM    : Spectral Data Starts Here
+${Array.from({ length: 8192 }, (_, i) => (i === 5999 ? 30000 : i)).join(', ')}
+#ENDOFDATA   : End of Data
+`)
+  await page
+    .getByLabel('Choose local scientific files')
+    .setInputFiles({ name: 'long.msa', mimeType: 'application/octet-stream', buffer })
+  const d = page.getByRole('dialog', { name: 'Long spectrum' })
+  await d.getByRole('button', { name: 'Next samples' }).click()
+  await expect(d.locator('output')).toContainText('2060 eV')
+  await d.getByRole('button', { name: 'Page peak' }).click()
+  await expect(d.locator('output')).toContainText('3011.5 eV')
+  await expect(d.locator('output')).toContainText('30000 counts')
+  const rows = (await download(page, 'Export CSV')).trim().split(/\r?\n/)
+  expect(rows).toHaveLength(8193)
+  expect(rows[1]).toBe('0,12,0')
+  expect(rows[6000]).toBe('5999,3011.5,30000')
+  expect(rows.at(-1)).toBe('8191,4107.5,8191')
+  await d.getByRole('button', { name: 'Previous samples' }).click()
+  await expect(d.locator('output')).toContainText('12 eV')
+  await d.getByRole('button', { name: 'Close preview' }).click()
+  await expect(d).toHaveCount(0)
+  // Exceed the eight-source worker limit if a dismissed preview leaks its handle.
+  for (let attempt = 0; attempt < 8; attempt++) {
+    await page
+      .getByLabel('Choose local scientific files')
+      .setInputFiles({ name: 'long.msa', mimeType: 'application/octet-stream', buffer })
+    await expect(d).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(d).toHaveCount(0)
+  }
+  expect(await centerViewportReadout(page)).toBe(before)
+})

@@ -38,6 +38,12 @@ registry then probes the input. The [catalog test](../packages/imaging/tests/rea
 compares all reader IDs and formats with the published readers and loads each module.
 Only the test imports the full reader collection.
 
+When automatic detection finds a generic HDF5 dataset at
+`/Experiments/<name>/data`, Lab asks the HyperSpy reader to validate the experiment
+and its axes. This preserves calibrated coordinates in charts and CSV files even
+when the filename ends in `.hdf5`. A file that fails HyperSpy input validation
+keeps its generic HDF5 data. An explicit reader selection skips this step.
+
 Lab and Atlas [install one handler per Worker](../packages/imaging/src/worker-scope.ts).
 In WebKit a lazy reader can load shared exports from the entry module and run its
 initialization again. A second host would answer the same requests without the
@@ -84,11 +90,16 @@ the chart cancels outstanding reads. Moving within a page uses the same arrays.
 The project stores the dataset or probe coordinates and the sample index.
 Lab reads the values again after the original source passes its identity check.
 
-If the document has no plane, the Worker can preview
-the first component of a one-axis series with `readSeries`. The preview shows up to the
-first 4,096 samples. Linear and lookup coordinates retain the axis units. Other axes
-show the sample index. The Worker closes the preview source and keeps the current
-image bound. The preview is read-only and is not saved in the project.
+If a document has no image plane, Lab previews the first component of the first
+readable one-axis series. Linear and lookup coordinates retain the axis units.
+Other axes show the sample index. The Worker closes the source after reading a
+single-page spectrum. For longer spectra it keeps a separate handle until the
+dialog closes. The current image stays open throughout. Projects omit the preview.
+
+**Page peak** searches the visible page. **Export CSV** reads all pages in order
+for spectra of up to 100,000 samples. Above that limit, **Page CSV** exports
+the current page with its original sample indices. The 16 MiB CSV size limit
+applies to both modes.
 
 JPEG, PNG, WebP, BMP and JP2 adapters cache one decoded plane to support interior
 tile requests. No `purejsimage/src` path is permitted. The boundary check in
@@ -302,6 +313,16 @@ selected component into a bounded typed array, derives a 64-bin histogram and an
 owns small canvas uploads and quantitative arrays only. It never stores a complete plane in React
 state. Camera and pointer updates remain outside broad React subscriptions. Cursor readout uses the
 numeric values, while the canvas uses the mapped RGBA values.
+
+The histogram panel uses the first tile rendered for the view. Manual display
+limits stay fixed when the histogram changes. A constant tile gets a nonzero
+display range so it can switch to manual mode without changing the source values.
+
+The displayed ROIs must match both display axes and every fixed axis index.
+**Copy ROI to this slice** creates a separate pixel ROI when the display axes
+match. Changing slices or channels clears transient results and cancels pending
+analysis. A statistics export contains one row, including the named scalars and
+percentiles.
 
 ## Debugging remote range reads
 

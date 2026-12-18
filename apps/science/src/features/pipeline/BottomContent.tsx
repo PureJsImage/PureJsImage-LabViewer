@@ -15,7 +15,7 @@ export const bottomTabs: readonly TabItem<BottomTab>[] = [
   { id: 'log', label: 'Log' },
 ]
 
-const HISTOGRAM_BIN_IDS = Array.from({ length: 32 }, (_value, index) => `histogram-${index}`)
+const HISTOGRAM_BIN_IDS = Array.from({ length: 64 }, (_value, index) => `histogram-${index}`)
 
 export interface BottomContentProps {
   readonly tab: BottomTab
@@ -112,7 +112,12 @@ export function BottomContent({
   if (tab === 'histogram') {
     const maximum = Math.max(1, ...histogram)
     return (
-      <div className="mock-histogram" aria-label="Histogram of the latest numeric tile" role="img">
+      <div
+        className="mock-histogram"
+        aria-label="Histogram of the first visible tile"
+        title="First visible tile"
+        role="img"
+      >
         {HISTOGRAM_BIN_IDS.map((id, index) => (
           <span key={id} style={{ height: `${((histogram[index] ?? 0) / maximum) * 72}px` }} />
         ))}

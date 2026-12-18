@@ -17,6 +17,7 @@ import type {
   RenderTile,
   RpcJsonObject,
   SeriesPreview,
+  SeriesReadRequest,
   SourceRangeDiagnostics,
 } from '@pji-workbench/contracts'
 import {
@@ -241,6 +242,16 @@ import { WorkbenchShell } from './WorkbenchShell.js'
 
 type OpenStatus = 'ready' | 'opening' | 'crashed'
 const PARTICLE_WHOLE_PLANE_ID = 'particle-whole-plane'
+
+function matchesRoiPlane(roi: ViewportRoi, plane: PlaneSelection) {
+  return (
+    roi.axisIds.every((axis, i) => axis === plane.displayAxes[i]) &&
+    roi.fixedIndices.length === plane.fixedIndices.length &&
+    roi.fixedIndices.every(({ axisId, index }) =>
+      plane.fixedIndices.some((f) => f.axisId === axisId && f.index === index),
+    )
+  )
+}
 
 function wholePlaneRoi(opened: OpenedDatasetDescriptor, selection: PlaneSelection): ViewportRoi {
   const level = opened.dataset.levels.find(({ level }) => level === selection.resolutionLevel)
@@ -615,12 +626,32 @@ function WorkbenchRuntime({
   const [sourceDiagnostics, setSourceDiagnostics] = useState<SourceRangeDiagnostics>()
   const [opened, setOpened] = useState<OpenedDatasetDescriptor>()
   const [selection, setSelection] = useState<PlaneSelection>()
+  const planeRois = useMemo(
+    () =>
+      workspace.analysis.roiSet.rois.filter((roi) => selection && matchesRoiPlane(roi, selection)),
+    [selection, workspace.analysis.roiSet.rois],
+  )
+  const selectedRegion = workspace.analysis.roiSet.rois.find(
+    (r) => r.id === workspace.workflow.selectedRoiId,
+  )
+  const selectedOnPlane =
+    selectedRegion && planeRois.includes(selectedRegion) ? selectedRegion : undefined
   const [component, setComponent] = useState(0)
   const [mapping, setMapping] = useState<DisplayMapping>({ mode: 'linear', range: 'auto' })
   const [histogram, setHistogram] = useState<readonly number[]>([])
   const [status, setStatus] = useState<OpenStatus>('ready')
   const [workerReady, setWorkerReady] = useState(false)
-  const [seriesPreview, setSeriesPreview] = useState<SeriesPreview>()
+  const [seriesPreview, setSeriesPreview] = useState<{
+    preview: SeriesPreview
+    request?: SeriesReadRequest
+  }>()
+  useEffect(() => {
+    const request = seriesPreview?.request
+    return () => {
+      if (request)
+        void client.closeSource(request.sourceId, request.generation).catch(() => undefined)
+    }
+  }, [client, seriesPreview])
   const [error, setError] = useState<string>()
   const [urlDialog, setUrlDialog] = useState(false)
   const [urlDialogKind, setUrlDialogKind] = useState<'remote' | 'ome-zarr'>('remote')
@@ -869,6 +900,28 @@ function WorkbenchRuntime({
     [appendLog, client, opened],
   )
 
+  const discardPlaneResults = useCallback(() => {
+    activity.current.cancelAnalysis('The active plane changed.')
+    activity.current.clearAnalysis()
+    const handles = new Set([previewResult.current, activeResult.current])
+    previewResult.current = undefined
+    activeResult.current = undefined
+    for (const id of handles) if (id !== undefined) void releaseAnalysisHandle(id)
+    setPreviewEnabled(false)
+    setAnalysisOverlay(undefined)
+    setAnalysisDataset(undefined)
+    setAnalysisState({ busy: false, tableOffset: 0 })
+    setTableFilter(undefined)
+    setTableSort(undefined)
+    setConnectedPlanReady(false)
+    setAdvancedPlan(undefined)
+    setAdvancedMessage(undefined)
+    setParticleMessage(undefined)
+    setParticleDryRun(undefined)
+    setParticleDryRunIdentity(undefined)
+    priorParticleRun.current = undefined
+  }, [releaseAnalysisHandle])
+
   const cancelPreview = useCallback(async (): Promise<void> => {
     setPreviewEnabled(false)
     activity.current.analysis?.abort(new DOMException('Threshold preview cancelled', 'AbortError'))
@@ -877,12 +930,12 @@ function WorkbenchRuntime({
     previewResult.current = undefined
     setAnalysisOverlay((current) => (current?.resultHandleId === handle ? undefined : current))
     setAnalysisDataset((current) => (current?.resultHandleId === handle ? undefined : current))
-    await releaseAnalysisHandle(handle)
     setAnalysisState((current) => ({
       ...current,
       busy: false,
       message: 'Preview cancelled. The committed project is unchanged.',
     }))
+    await releaseAnalysisHandle(handle)
   }, [releaseAnalysisHandle])
 
   const previewThreshold = useCallback(async (): Promise<void> => {
@@ -894,7 +947,6 @@ function WorkbenchRuntime({
     activity.current.analysis = controller
     const previous = previewResult.current
     previewResult.current = undefined
-    if (previous !== undefined) await releaseAnalysisHandle(previous)
     const graph = thresholdGraph({ component, threshold, mode: thresholdMode })
     setAnalysisState((current) => ({
       ...current,
@@ -902,6 +954,8 @@ function WorkbenchRuntime({
       message: 'Validating a bounded threshold preview…',
     }))
     try {
+      if (previous !== undefined) await releaseAnalysisHandle(previous)
+      controller.signal.throwIfAborted()
       const normalized = await client.normalizeAnalysisParameters(
         {
           datasetHandleId: opened.handleId,
@@ -911,6 +965,7 @@ function WorkbenchRuntime({
         },
         controller.signal,
       )
+      controller.signal.throwIfAborted()
       if (!normalized.valid) {
         setAnalysisState((current) => ({
           ...current,
@@ -928,6 +983,7 @@ function WorkbenchRuntime({
         },
         controller.signal,
       )
+      controller.signal.throwIfAborted()
       setAnalysisState((current) => ({ ...current, dryRun }))
       if (!dryRun.valid) {
         setAnalysisState((current) => ({
@@ -946,6 +1002,10 @@ function WorkbenchRuntime({
         },
         controller.signal,
       )
+      if (controller.signal.aborted) {
+        await releaseAnalysisHandle(execution.resultHandleId)
+        return
+      }
       previewResult.current = execution.resultHandleId
       setAnalysisOverlay({ resultHandleId: execution.resultHandleId, output: 'mask' })
       setAnalysisState((current) => ({
@@ -1076,7 +1136,7 @@ function WorkbenchRuntime({
           throw new Error('No opened dataset is available for analysis.')
         return undefined
       }
-      await cancelPreview()
+      const cancellation = cancelPreview()
       const controller = new AbortController()
       const externalSignal = abortSignal(options.signal)
       externalSignal?.throwIfAborted()
@@ -1098,6 +1158,8 @@ function WorkbenchRuntime({
         setAnalysisState((current) => ({ ...current, busy: true, message: 'Planning analysis…' }))
       }
       try {
+        await cancellation
+        controller.signal.throwIfAborted()
         const request = {
           datasetHandleId: target.handleId,
           generation: target.generation,
@@ -1106,6 +1168,7 @@ function WorkbenchRuntime({
           ...(options.roi === undefined ? {} : { roi: options.roi as unknown as RpcJsonObject }),
         }
         const dryRun = await targetClient.dryRunAnalysis(request, controller.signal)
+        controller.signal.throwIfAborted()
         setAnalysisState((current) => ({ ...current, dryRun }))
         if (!dryRun.valid) {
           const validationMessage =
@@ -1121,6 +1184,7 @@ function WorkbenchRuntime({
         }
         const execution = await targetClient.executeAnalysis(request, controller.signal)
         uncommittedResult = execution.resultHandleId
+        controller.signal.throwIfAborted()
         const table = await loadTablePage(execution, 0, undefined, undefined, target, targetClient)
         const tableOutput = execution.outputs.find(
           (candidate) => candidate.kind === 'result' && candidate.summary['kind'] === 'table',
@@ -1157,11 +1221,13 @@ function WorkbenchRuntime({
         const distribution = seriesExports.find(
           ({ name }) => name === 'sizeDistribution' || name === 'distribution',
         )?.data
+        controller.signal.throwIfAborted()
         const previous = options.preview === true ? previewResult.current : activeResult.current
         if (options.preview === true) previewResult.current = execution.resultHandleId
         else activeResult.current = execution.resultHandleId
         uncommittedResult = undefined
         if (previous !== undefined) await releaseAnalysisHandle(previous, target, targetClient)
+        controller.signal.throwIfAborted()
         if (options.commit === true) applyProjectMutation({ kind: 'analysis.set-graph', graph })
         const derivedDataset =
           options.overlay === undefined
@@ -1489,7 +1555,7 @@ function WorkbenchRuntime({
 
   const particleRoi = useMemo(() => {
     if (opened === undefined || selection === undefined) return undefined
-    const selected = workspace.analysis.roiSet.rois.find(({ id }) => id === particleSettings.roiId)
+    const selected = planeRois.find(({ id }) => id === particleSettings.roiId)
     if (
       selected !== undefined &&
       selected.geometry.kind !== 'point' &&
@@ -1498,12 +1564,15 @@ function WorkbenchRuntime({
     )
       return selected
     return wholePlaneRoi(calibratedOpened ?? opened, selection)
-  }, [calibratedOpened, opened, particleSettings.roiId, selection, workspace.analysis.roiSet.rois])
+  }, [calibratedOpened, opened, particleSettings.roiId, selection, planeRois])
 
   useEffect(() => {
     const selectedId = workspace.workflow.selectedRoiId
+    if (particleSettings.roiId && !planeRois.some((r) => r.id === particleSettings.roiId)) {
+      setParticleSettings(({ roiId: _removed, ...rest }) => rest)
+    }
     if (selectedId === undefined) return
-    const selected = workspace.analysis.roiSet.rois.find(({ id }) => id === selectedId)
+    const selected = planeRois.find(({ id }) => id === selectedId)
     if (
       selected === undefined ||
       selected.geometry.kind === 'point' ||
@@ -1519,7 +1588,7 @@ function WorkbenchRuntime({
     }))
     setParticleDryRun(undefined)
     setParticleDryRunIdentity(undefined)
-  }, [particleSettings.roiId, workspace.analysis.roiSet.rois, workspace.workflow.selectedRoiId])
+  }, [particleSettings.roiId, planeRois, workspace.workflow.selectedRoiId])
 
   const particleGraph = useMemo(() => {
     if (selection === undefined) return undefined
@@ -1566,7 +1635,11 @@ function WorkbenchRuntime({
         throw new Error('Minimum solidity cannot exceed maximum solidity.')
       if (merged.roiId !== undefined) {
         const roi = latestWorkspace.analysis.roiSet.rois.find(({ id }) => id === merged.roiId)
-        if (roi === undefined)
+        if (
+          roi === undefined ||
+          !latestWorkspace.active ||
+          !matchesRoiPlane(roi, latestWorkspace.active.plane)
+        )
           throw new Error(
             'The requested particle ROI is unavailable. Read roi.list or particle settings and retry with an exact current area ROI ID. If the user requested a crop or exclusion, do not omit roiId or substitute the whole plane.',
           )
@@ -1956,9 +2029,9 @@ function WorkbenchRuntime({
     (roiId: string): ViewportRoi | undefined => {
       if (opened === undefined || selection === undefined) return undefined
       if (roiId === 'whole-plane') return wholePlaneRoi(calibratedOpened ?? opened, selection)
-      return workspace.analysis.roiSet.rois.find(({ id }) => id === roiId)
+      return planeRois.find(({ id }) => id === roiId)
     },
-    [calibratedOpened, opened, selection, workspace.analysis.roiSet.rois],
+    [calibratedOpened, opened, selection, planeRois],
   )
 
   const planAdvanced = useCallback(
@@ -1986,6 +2059,7 @@ function WorkbenchRuntime({
           },
           controller.signal,
         )
+        controller.signal.throwIfAborted()
         setAdvancedPlan({ kind, identity, dryRun })
         setAdvancedMessage(
           dryRun.valid
@@ -2092,9 +2166,7 @@ function WorkbenchRuntime({
       }
       if (opened === undefined || selection === undefined)
         throw new Error('Open a dataset before running this analysis.')
-      const selectedRoi = workspace.analysis.roiSet.rois.find(
-        ({ id }) => id === workspace.workflow.selectedRoiId,
-      )
+      const selectedRoi = planeRois.find(({ id }) => id === workspace.workflow.selectedRoiId)
       const roi = selectedRoi ?? wholePlaneRoi(calibratedOpened ?? opened, selection)
       const roiId = selectedRoi?.id ?? 'whole-plane'
       if (kind === 'roi-statistics' || kind === 'histogram' || kind === 'line-profile') {
@@ -2184,7 +2256,7 @@ function WorkbenchRuntime({
       selection,
       stackGraphFor,
       surfaceGraphFor,
-      workspace.analysis.roiSet.rois,
+      planeRois,
       workspace.workflow.selectedRoiId,
     ],
   )
@@ -2317,9 +2389,7 @@ function WorkbenchRuntime({
   const measureSelectedRoi = useCallback(
     (kind: 'statistics' | 'histogram' | 'profile'): void => {
       if (selection === undefined) return
-      const roi = workspace.analysis.roiSet.rois.find(
-        ({ id }) => id === workspace.workflow.selectedRoiId,
-      )
+      const roi = planeRois.find(({ id }) => id === workspace.workflow.selectedRoiId)
       if (roi === undefined) return
       const graph =
         kind === 'statistics'
@@ -2353,22 +2423,42 @@ function WorkbenchRuntime({
       executeAnalysisGraph,
       selection,
       workspace.analysis.graph,
-      workspace.analysis.roiSet.rois,
+      planeRois,
       workspace.workflow.selectedRoiId,
     ],
+  )
+
+  const showTablePage = useCallback(
+    async (
+      execution: AnalysisExecutionResponse,
+      offset: number,
+      filter?: AnalysisTableFilter,
+      sort?: AnalysisTableSort,
+    ) => {
+      const id = execution.resultHandleId
+      try {
+        const table = await loadTablePage(execution, offset, filter, sort)
+        if (table === undefined) return
+        setAnalysisState((current) =>
+          current.execution?.resultHandleId === id
+            ? { ...current, table, tableOffset: table.offset }
+            : current,
+        )
+      } catch (error: unknown) {
+        if (activeResult.current === id || previewResult.current === id)
+          setError(error instanceof Error ? error.message : 'Failed to load the result table.')
+      }
+    },
+    [loadTablePage],
   )
 
   const changeTablePage = useCallback(
     (offset: number): void => {
       const execution = analysisState.execution
       if (execution === undefined) return
-      void loadTablePage(execution, offset).then((table) => {
-        if (table !== undefined) {
-          setAnalysisState((current) => ({ ...current, table, tableOffset: table.offset }))
-        }
-      })
+      void showTablePage(execution, offset)
     },
-    [analysisState.execution, loadTablePage],
+    [analysisState.execution, showTablePage],
   )
 
   const changeTableSort = useCallback(
@@ -2380,12 +2470,9 @@ function WorkbenchRuntime({
           ? { column, direction: 'descending' }
           : { column, direction: 'ascending' }
       setTableSort(next)
-      void loadTablePage(execution, 0, tableFilter, next).then((table) => {
-        if (table !== undefined)
-          setAnalysisState((current) => ({ ...current, table, tableOffset: 0 }))
-      })
+      void showTablePage(execution, 0, tableFilter, next)
     },
-    [analysisState.execution, loadTablePage, tableFilter, tableSort],
+    [analysisState.execution, showTablePage, tableFilter, tableSort],
   )
 
   const changeTableFilter = useCallback(
@@ -2394,12 +2481,9 @@ function WorkbenchRuntime({
       if (execution === undefined) return
       const next = minimum === undefined ? undefined : { column, minimum }
       setTableFilter(next)
-      void loadTablePage(execution, 0, next, tableSort).then((table) => {
-        if (table !== undefined)
-          setAnalysisState((current) => ({ ...current, table, tableOffset: 0 }))
-      })
+      void showTablePage(execution, 0, next, tableSort)
     },
-    [analysisState.execution, loadTablePage, tableSort],
+    [analysisState.execution, showTablePage, tableSort],
   )
 
   const analysisPageRows = useCallback((page: AnalysisTablePage) => {
@@ -2442,6 +2526,7 @@ function WorkbenchRuntime({
             output: resultOutput.name,
             maxRows: MAX_EXPORT_ROWS,
           })
+          if (series.truncated) throw new Error('The result exceeds the series export limit.')
           const headers = series.columns.map(({ name, unit }) =>
             unit === undefined ? name : `${name} (${unit})`,
           )
@@ -2509,6 +2594,11 @@ function WorkbenchRuntime({
         )
         return
       }
+      if (
+        activeResult.current !== execution.resultHandleId &&
+        previewResult.current !== execution.resultHandleId
+      )
+        return
       const blob = new Blob(parts, {
         type: format === 'csv' ? 'text/csv;charset=utf-8' : 'application/json',
       })
@@ -2711,6 +2801,32 @@ function WorkbenchRuntime({
       try {
         const openedResult = await opener(nextGeneration, signal)
         const nextSource = 'dataset' in openedResult ? openedResult.source : openedResult
+        if (nextSource.seriesPreview) {
+          const { sourceId, documentId, generation, seriesPreview: preview } = nextSource
+          const series = nextSource.datasets.find(isCompanion)
+          const axis = series?.axes[0]
+          if (signal.aborted || !series || !axis || preview.x.length === preview.length) {
+            await workerClient.closeSource(sourceId, generation)
+            signal.throwIfAborted()
+            setSeriesPreview({ preview })
+          } else {
+            setSeriesPreview({
+              preview,
+              request: {
+                sourceId,
+                documentId,
+                generation,
+                datasetId: series.id,
+                axisId: axis.id,
+                component: 0,
+                fixedIndices: [],
+                start: 0,
+              },
+            })
+          }
+          setStatus('ready')
+          return undefined
+        }
         const preparedDataset = 'dataset' in openedResult ? openedResult.dataset : undefined
         const resolvedLocator = typeof locator === 'function' ? locator(nextSource) : locator
         const nextDataset = await finishOpen(
@@ -2731,7 +2847,7 @@ function WorkbenchRuntime({
         if (signal.aborted) {
           appendLog('Source opening cancelled; the previous workspace was retained')
         } else if (openError instanceof NoImagePlaneError && !throwOnError) {
-          setSeriesPreview(openError.preview)
+          setSeriesPreview({ preview: openError.preview })
         } else {
           const message = formatOpenSourceError(openError)
           const hint =
@@ -2920,7 +3036,7 @@ function WorkbenchRuntime({
       if (primary === undefined) return
       void runOpen(
         (nextGeneration, signal) =>
-          client.openLocal(files, primary, nextGeneration, signal, selection),
+          client.openLocal(files, primary, nextGeneration, signal, selection, 'paged'),
         localSourceLocator(files),
         false,
         client,
@@ -3557,7 +3673,8 @@ function WorkbenchRuntime({
     (next: PlaneSelection, gesture?: symbol, fromSlider = false): void => {
       if (!opened) return
       const sequence = ++planeSequence.current
-      setConnectedPlanReady(false)
+      discardPlaneResults()
+      setHistogram([])
       setRenderSettled(false)
       // Keep keyboard repeats and fast pointer moves in sync while the Worker
       // acknowledges the latest plane. Only accepted planes enter history.
@@ -3607,6 +3724,7 @@ function WorkbenchRuntime({
       applyProjectMutation,
       client,
       currentSnapshot,
+      discardPlaneResults,
       mapping.range,
       opened,
       runtime,
@@ -3632,8 +3750,9 @@ function WorkbenchRuntime({
   )
 
   const onTile = useCallback((tile: RenderTile, first: boolean): void => {
-    if (first && !autoRangeLocked.current) {
-      setHistogram(tile.histogram)
+    if (!first) return
+    setHistogram(tile.histogram)
+    if (!autoRangeLocked.current) {
       autoRangeLocked.current = true
       const displayRange = displayRangeFromTile(
         quantitativeRangeFromValues(tile.values),
@@ -3660,20 +3779,24 @@ function WorkbenchRuntime({
 
   const changeComponent = useCallback(
     (next: number): void => {
+      discardPlaneResults()
+      setHistogram([])
       if (workspace.active !== undefined) {
         applyProjectMutation({
           kind: 'dataset.select',
           selection: { ...workspace.active, component: next },
         })
       }
-      autoRangeLocked.current = false
+      autoRangeLocked.current = mapping.range === 'manual'
       setMapping((current) =>
-        current.omeZarrChannels === undefined ? { mode: 'linear', range: 'auto' } : current,
+        current.omeZarrChannels === undefined && current.range === 'auto'
+          ? { mode: 'linear', range: 'auto' }
+          : current,
       )
       setComponent(next)
       setConnectedPlanReady(false)
     },
-    [applyProjectMutation, workspace.active],
+    [applyProjectMutation, workspace.active, mapping.range, discardPlaneResults],
   )
 
   const changeMapping = useCallback(
@@ -3881,7 +4004,7 @@ function WorkbenchRuntime({
               revision: workspace.revision,
               sourceCount: workspace.sources.length,
               datasetCount: workspace.datasets.length,
-              roiCount: workspace.analysis.roiSet.rois.length,
+              roiCount: planeRois.length,
               pinnedResultCount: workspace.pinnedResults.length,
               active: workspace.active ?? null,
             }),
@@ -3908,14 +4031,19 @@ function WorkbenchRuntime({
           roiList: () => {
             const latestWorkspace = currentSnapshot()
             return json(
-              latestWorkspace.analysis.roiSet.rois.slice(0, 256).map((roi) => ({
-                id: roi.id,
-                name: roi.name ?? null,
-                kind: roi.geometry.kind,
-                geometry: roi.geometry,
-                coordinateSpace: roi.coordinateSpace,
-                selected: latestWorkspace.workflow.selectedRoiId === roi.id,
-              })),
+              latestWorkspace.analysis.roiSet.rois
+                .filter(
+                  (r) => latestWorkspace.active && matchesRoiPlane(r, latestWorkspace.active.plane),
+                )
+                .slice(0, 256)
+                .map((roi) => ({
+                  id: roi.id,
+                  name: roi.name ?? null,
+                  kind: roi.geometry.kind,
+                  geometry: roi.geometry,
+                  coordinateSpace: roi.coordinateSpace,
+                  selected: latestWorkspace.workflow.selectedRoiId === roi.id,
+                })),
             )
           },
           analysisCatalogSummary: (input) => {
@@ -3988,7 +4116,7 @@ function WorkbenchRuntime({
               selection: selection ?? null,
               component,
               displayMapping: mappingRef.current,
-              roiId: workspace.workflow.selectedRoiId ?? null,
+              roiId: selectedOnPlane?.id ?? null,
               overlay: analysisOverlay ?? null,
               camera: { available: false, reason: 'Camera coordinates are viewport-local.' },
             }),
@@ -4005,6 +4133,10 @@ function WorkbenchRuntime({
                 wholePlaneInputRule:
                   'Use settings.roiId particle-whole-plane. The action normalizes this reserved ID to the whole active plane.',
                 availableAreaRois: latestWorkspace.analysis.roiSet.rois
+                  .filter(
+                    (r) =>
+                      latestWorkspace.active && matchesRoiPlane(r, latestWorkspace.active.plane),
+                  )
                   .filter(
                     ({ geometry }) =>
                       geometry.kind !== 'point' &&
@@ -4126,9 +4258,7 @@ function WorkbenchRuntime({
             )
               throw new Error('Analysis dry-run input is invalid.')
             const roi =
-              typeof roiId === 'string'
-                ? workspace.analysis.roiSet.rois.find(({ id }) => id === roiId)
-                : undefined
+              typeof roiId === 'string' ? planeRois.find(({ id }) => id === roiId) : undefined
             if (typeof roiId === 'string' && roi === undefined)
               throw new Error('The requested analysis ROI is unavailable.')
             return json(
@@ -4148,20 +4278,14 @@ function WorkbenchRuntime({
           },
           selectRoi: (input) => {
             const roiId = rpcObject(input)?.['roiId']
-            if (
-              typeof roiId !== 'string' ||
-              !workspace.analysis.roiSet.rois.some(({ id }) => id === roiId)
-            )
+            if (typeof roiId !== 'string' || !planeRois.some(({ id }) => id === roiId))
               throw new Error('The requested ROI is unavailable.')
             selectRoi(roiId)
             return { selected: true, roiId }
           },
           removeRoi: (input) => {
             const roiId = rpcObject(input)?.['roiId']
-            if (
-              typeof roiId !== 'string' ||
-              !workspace.analysis.roiSet.rois.some(({ id }) => id === roiId)
-            )
+            if (typeof roiId !== 'string' || !planeRois.some(({ id }) => id === roiId))
               throw new Error('The requested ROI is unavailable.')
             deleteRoi(roiId)
             return { removed: true, roiId }
@@ -4246,7 +4370,7 @@ function WorkbenchRuntime({
             const request = rpcObject(input)
             const roiId = request?.['roiId']
             const name = rpcObject(request?.['patch'])?.['name']
-            const roi = workspace.analysis.roiSet.rois.find(({ id }) => id === roiId)
+            const roi = planeRois.find(({ id }) => id === roiId)
             if (roi === undefined || typeof name !== 'string')
               throw new Error('ROI update input is invalid.')
             if ((await updateRoi({ ...roi, name }, abortSignal(actionSignal))) === undefined)
@@ -4309,6 +4433,8 @@ function WorkbenchRuntime({
       updatePreferences,
       visibleWorkspace,
       workspace,
+      planeRois,
+      selectedOnPlane,
       currentSnapshot,
     ],
   )
@@ -4329,7 +4455,7 @@ function WorkbenchRuntime({
           })),
           datasets: workspace.datasets.slice(0, 32).map(modelDatasetSummary),
           selection: workspace.active ?? null,
-          rois: workspace.analysis.roiSet.rois.slice(0, 128).map((roi) => ({
+          rois: planeRois.slice(0, 128).map((roi) => ({
             id: roi.id,
             name: roi.name ?? null,
             kind: roi.geometry.kind,
@@ -4366,7 +4492,15 @@ function WorkbenchRuntime({
           locator: reference.locator,
         })),
       }),
-    [analysisOverlay?.output, analysisState, component, mapping, particleSettings, workspace],
+    [
+      analysisOverlay?.output,
+      analysisState,
+      component,
+      mapping,
+      particleSettings,
+      planeRois,
+      workspace,
+    ],
   )
   const agentStateRef = useRef({ actionHost, commandContext, workspace, agentModelContext })
   agentStateRef.current = { actionHost, commandContext, workspace, agentModelContext }
@@ -4544,61 +4678,78 @@ function WorkbenchRuntime({
       )
       return
     }
-    void runOpen((nextGeneration, signal) => client.openRemote(url, nextGeneration, signal), {
-      ...remoteSourceLocator(url),
-    })
+    void runOpen(
+      (nextGeneration, signal) => client.openRemote(url, nextGeneration, signal, 'paged'),
+      {
+        ...remoteSourceLocator(url),
+      },
+    )
   }
 
   const themeIcon = preferences.theme === 'dark' ? 'sun' : 'moon'
   const oppositeTheme: ThemeName = preferences.theme === 'dark' ? 'light' : 'dark'
   const datasetName = opened?.dataset.name ?? opened?.dataset.id
   const visibleRois = useMemo(
-    () =>
-      workspace.analysis.roiSet.rois.filter(
-        (roi) => roi.presentation?.style?.['visible'] !== false,
-      ),
-    [workspace.analysis.roiSet.rois],
+    () => planeRois.filter((roi) => roi.presentation?.style?.['visible'] !== false),
+    [planeRois],
   )
   const workbenchReady = workerReady && status === 'ready'
   const analysisSettled = !analysisState.busy
   const roiContent =
     opened === undefined ? null : (
-      <RoiInspector
-        analysisBusy={analysisState.busy}
-        {...(analysisState.message === undefined ? {} : { analysisMessage: analysisState.message })}
-        {...(activeCalibration === undefined ? {} : { calibration: activeCalibration })}
-        onCalibration={(calibration) => {
-          const datasetReferenceId = workspace.active?.datasetReferenceId
-          if (datasetReferenceId === undefined) return
-          applyProjectMutation(
-            calibration === undefined
-              ? { kind: 'calibration.remove', datasetReferenceId }
-              : { kind: 'calibration.set', calibration: { ...calibration, datasetReferenceId } },
-          )
-        }}
-        onDelete={deleteRoi}
-        onMeasure={measureSelectedRoi}
-        onRename={(roi, name) => {
-          void updateRoi({ ...roi, name: name.trim() || roi.id })
-        }}
-        onSelect={selectRoi}
-        onTool={setRoiTool}
-        onVisibility={(roi, visible) => {
-          void updateRoi({
-            ...roi,
-            presentation: {
-              ...roi.presentation,
-              style: { ...roi.presentation?.style, visible },
-            },
-          })
-        }}
-        opened={calibratedOpened ?? opened}
-        rois={workspace.analysis.roiSet.rois}
-        {...(workspace.workflow.selectedRoiId === undefined
-          ? {}
-          : { selectedRoiId: workspace.workflow.selectedRoiId })}
-        tool={roiTool}
-      />
+      <>
+        {selectedRegion &&
+        !selectedOnPlane &&
+        selection &&
+        selectedRegion.coordinateSpace === 'pixel' &&
+        selectedRegion.axisIds.every((id, i) => selection.displayAxes[i] === id) ? (
+          <div className="panel-note">
+            <p>{selectedRegion.name ?? 'Selected ROI'} belongs to a different slice.</p>
+            <Button
+              disabled={analysisState.busy}
+              onClick={() => void createRoi(selectedRegion.geometry, selectedRegion.name)}
+            >
+              Copy ROI to this slice
+            </Button>
+          </div>
+        ) : null}
+        <RoiInspector
+          analysisBusy={analysisState.busy}
+          {...(analysisState.message === undefined
+            ? {}
+            : { analysisMessage: analysisState.message })}
+          {...(activeCalibration === undefined ? {} : { calibration: activeCalibration })}
+          onCalibration={(calibration) => {
+            const datasetReferenceId = workspace.active?.datasetReferenceId
+            if (datasetReferenceId === undefined) return
+            applyProjectMutation(
+              calibration === undefined
+                ? { kind: 'calibration.remove', datasetReferenceId }
+                : { kind: 'calibration.set', calibration: { ...calibration, datasetReferenceId } },
+            )
+          }}
+          onDelete={deleteRoi}
+          onMeasure={measureSelectedRoi}
+          onRename={(roi, name) => {
+            void updateRoi({ ...roi, name: name.trim() || roi.id })
+          }}
+          onSelect={selectRoi}
+          onTool={setRoiTool}
+          onVisibility={(roi, visible) => {
+            void updateRoi({
+              ...roi,
+              presentation: {
+                ...roi.presentation,
+                style: { ...roi.presentation?.style, visible },
+              },
+            })
+          }}
+          opened={calibratedOpened ?? opened}
+          rois={planeRois}
+          {...(selectedOnPlane === undefined ? {} : { selectedRoiId: selectedOnPlane.id })}
+          tool={roiTool}
+        />
+      </>
     )
   const analysisContent = (
     <div className="analysis-surfaces">
@@ -4635,7 +4786,7 @@ function WorkbenchRuntime({
           onPreview={previewParticleThreshold}
           onRun={runParticleAnalysis}
           onSaveRecipe={() => void saveParticleRecipe()}
-          rois={workspace.analysis.roiSet.rois}
+          rois={planeRois}
           settings={particleSettings}
         />
       )}
@@ -4712,7 +4863,7 @@ function WorkbenchRuntime({
           planeWidth={
             opened.dataset.axes.find(({ id }) => id === selection.displayAxes[0])?.length ?? 1
           }
-          rois={workspace.analysis.roiSet.rois}
+          rois={planeRois}
           selection={selection}
         />
       )}
@@ -4760,7 +4911,13 @@ function WorkbenchRuntime({
   )
   const analysisResults = (
     <AnalysisResults
-      onExport={(scope, format) => void downloadAnalysis(scope, format)}
+      onExport={(scope, format) => {
+        void downloadAnalysis(scope, format).catch((error: unknown) =>
+          setError(
+            error instanceof Error ? `Export failed. ${error.message}` : 'Analysis export failed.',
+          ),
+        )
+      }}
       onFilter={changeTableFilter}
       onPage={changeTablePage}
       onPin={pinAnalysisResult}
@@ -5213,10 +5370,10 @@ function WorkbenchRuntime({
                       ))
                     )}
                     <p className="tree-group">ROIs</p>
-                    {workspace.analysis.roiSet.rois.length === 0 ? (
+                    {planeRois.length === 0 ? (
                       <TreeRow depth={1} label="No regions yet" />
                     ) : (
-                      workspace.analysis.roiSet.rois.map((roi) => (
+                      planeRois.map((roi) => (
                         <TreeRow
                           depth={1}
                           detail={roi.geometry.kind}
@@ -5381,7 +5538,7 @@ function WorkbenchRuntime({
                     roiTool={roiTool}
                     rois={visibleRois}
                     selectedLabel={analysisState.selectedLabel}
-                    selectedRoiId={workspace.workflow.selectedRoiId}
+                    selectedRoiId={selectedOnPlane?.id}
                     selection={selection}
                   />
                 ) : workspace.sources.length > 0 ? (
@@ -5675,7 +5832,11 @@ function WorkbenchRuntime({
       </WorkbenchShell>
 
       {seriesPreview ? (
-        <SeriesPreviewDialog preview={seriesPreview} onClose={() => setSeriesPreview(undefined)} />
+        <SeriesPreviewDialog
+          client={client}
+          {...seriesPreview}
+          onClose={() => setSeriesPreview(undefined)}
+        />
       ) : null}
       {urlDialog ? (
         <div className="url-dialog-backdrop">

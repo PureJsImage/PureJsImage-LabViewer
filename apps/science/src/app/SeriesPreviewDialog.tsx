@@ -1,4 +1,8 @@
-import type { SeriesPreview } from '@pji-workbench/contracts'
+import {
+  SERIES_PAGE_SIZE,
+  type SeriesPreview,
+  type SeriesReadRequest,
+} from '@pji-workbench/contracts'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import { Button } from '@pji-workbench/ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -6,6 +10,7 @@ import { downloadBlob, MAX_EXPORT_ROWS } from '../features/export.js'
 import {
   difference,
   peakSample,
+  readSpectrumPage,
   type SpectrumPage,
   spectrumCsv,
 } from '../features/source/spectrum-data.js'
@@ -129,29 +134,101 @@ export function SpectrumTools({
   )
 }
 
+export function SamplePages({
+  start,
+  count,
+  length,
+  onPage,
+}: {
+  readonly start: number
+  readonly count: number
+  readonly length: number
+  readonly onPage: (start: number) => void
+}) {
+  if (length <= SERIES_PAGE_SIZE) return null
+  return (
+    <>
+      <button type="button" disabled={!start} onClick={() => onPage(start - SERIES_PAGE_SIZE)}>
+        Previous samples
+      </button>
+      <button
+        type="button"
+        disabled={start + count >= length}
+        onClick={() => onPage(start + count)}
+      >
+        Next samples
+      </button>
+    </>
+  )
+}
+
 export function SeriesPreviewDialog({
+  client,
+  request,
   preview,
   onClose,
 }: {
+  readonly client: ImagingWorkerClient
+  readonly request?: SeriesReadRequest
   readonly preview: SeriesPreview
   readonly onClose: () => void
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [sample, setSample] = useState(0)
+  const [page, setPage] = useState<SpectrumPage>({
+    current: preview,
+    ...(request ? { request } : {}),
+  })
+  const [error, setError] = useState<string>()
+  const start = page.request?.start ?? 0
+  const target = Math.floor(sample / SERIES_PAGE_SIZE) * SERIES_PAGE_SIZE
   useEffect(() => {
     ref.current?.showModal()
   }, [])
+  useEffect(() => {
+    if (!request || target === start) return
+    const controller = new AbortController()
+    void readSpectrumPage(client, { ...request, start: target }, undefined, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setPage(result)
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return
+        setSample(start)
+        setError(error instanceof Error ? error.message : 'Unable to read spectrum.')
+      })
+    return () => controller.abort()
+  }, [client, request, target, start])
+  const ready = target === start
   return (
     <dialog ref={ref} className="series-preview" aria-labelledby="series-name" onClose={onClose}>
       <div className="url-dialog">
         <h2 id="series-name">{preview.name}</h2>
-        <p>
-          Series preview · First {preview.x.length} of {preview.length} samples. Your workspace
-          stays open.
+        <p role="status">
+          {ready
+            ? `Series preview · Samples ${start + 1}–${start + page.current.x.length} of ${preview.length}.`
+            : 'Reading spectrum…'}{' '}
+          Your workspace stays open.
         </p>
-        <SeriesChart preview={preview} sample={sample} start={0} onSample={setSample} />
+        {error ? <p role="alert">{error}</p> : null}
+        {ready ? (
+          <SeriesChart preview={page.current} sample={sample} start={start} onSample={setSample} />
+        ) : null}
         <div className="url-dialog__actions">
-          <SpectrumTools page={{ current: preview }} onSample={setSample} />
+          {ready && request ? (
+            <SamplePages
+              start={start}
+              count={page.current.x.length}
+              length={preview.length}
+              onPage={(index) => {
+                setError(undefined)
+                setSample(index)
+              }}
+            />
+          ) : null}
+          {ready ? (
+            <SpectrumTools key={start} client={client} page={page} onSample={setSample} />
+          ) : null}
           <Button onClick={() => ref.current?.close()}>Close preview</Button>
         </div>
       </div>

@@ -57,6 +57,14 @@ export function displayRangeFromTile(
   histogram: readonly number[],
 ): Readonly<{ minimum: number; maximum: number }> {
   const { minimum, maximum } = range
+  if (maximum === minimum) {
+    // Keep the original sample at the low end of a nonempty display window.
+    // A unit step can round back to the same large floating-point value.
+    const step = Math.max(1, Math.abs(minimum) * Number.EPSILON)
+    return Number.isFinite(minimum + step)
+      ? { minimum, maximum: minimum + step }
+      : { minimum: minimum - step, maximum }
+  }
   if (!(maximum > minimum) || histogram.length === 0) return range
   const total = histogram.reduce((sum, count) => sum + count, 0)
   if (total === 0) return range

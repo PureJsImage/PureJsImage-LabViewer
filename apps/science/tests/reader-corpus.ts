@@ -171,10 +171,7 @@ async function checkCase(c: Case) {
   try {
     const start = performance.now()
     const ome = c.readerId === 'purejsimage/ome-zarr'
-    const hint =
-      c.readerId === 'purejsimage/hspy' ||
-      c.id.includes('angle-resolved-pol-spot') ||
-      c.readerId === 'purejsimage/astro-zarr'
+    const hint = c.id.includes('angle-resolved-pol-spot') || c.readerId === 'purejsimage/astro-zarr'
     const opened = await rpc(
       !ome
         ? 'source.open-local'

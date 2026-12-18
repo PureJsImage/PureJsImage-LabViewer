@@ -201,6 +201,16 @@ describe('materials analysis UI contracts', () => {
     ).toBe('Rq 1.500 nm · Ra 1.250 nm · Rz 4.000 nm')
   })
 
+  it('keeps a finite display window around a single intensity', () => {
+    for (const value of [0, 11, -6, 1e25, Number.MAX_VALUE, -Number.MAX_VALUE]) {
+      const { minimum, maximum } = displayRangeFromTile({ minimum: value, maximum: value }, [100])
+      expect(Number.isFinite(minimum) && Number.isFinite(maximum)).toBe(true)
+      expect(minimum).toBeLessThanOrEqual(value)
+      expect(maximum).toBeGreaterThanOrEqual(value)
+      expect(maximum).toBeGreaterThan(minimum)
+    }
+  })
+
   it('drops a singleton DC/hot-pixel bin from display auto-range', () => {
     const histogram = Array.from({ length: 64 }, (_value, index) => (index === 63 ? 1 : 40))
     histogram[20] = 400

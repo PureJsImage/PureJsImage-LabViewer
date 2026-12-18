@@ -39,7 +39,6 @@ import {
 } from 'purejsimage/analysis/runtime'
 import { createExtensionHost, type PureJsImageExtension } from 'purejsimage/extensions'
 import {
-  createScientificLibrary,
   type NumericTile,
   normalizeScientificPlaneReadRequest,
   normalizeScientificRelativeName,
@@ -132,7 +131,7 @@ import {
   mapTile,
   numericValue,
 } from './worker-host/view-rpc.js'
-import { loadReadersForSource, SUPPORTED_READERS } from './worker-readers.js'
+import { loadReadersForSource, openScientificSource, SUPPORTED_READERS } from './worker-readers.js'
 
 export type { WorkerHostResult } from './worker-host/protocol.js'
 
@@ -745,7 +744,7 @@ export class ImagingWorkerHost {
           arrayPath,
         )
         try {
-          const opened = await createScientificLibrary({ readers }).open(context)
+          const opened = await openScientificSource(readers, context)
           document = { kind: 'scientific', value: opened }
         } catch (error) {
           throw await this.#enrichTiffOpenFailure(
@@ -859,7 +858,7 @@ export class ImagingWorkerHost {
       } else {
         const readers = await loadReadersForSource(name, primary, signal)
         try {
-          const opened = await createScientificLibrary({ readers }).open(context)
+          const opened = await openScientificSource(readers, context)
           document = { kind: 'scientific', value: opened }
         } catch (error) {
           throw await this.#enrichTiffOpenFailure(error, primary, name, signal)
@@ -2024,6 +2023,41 @@ export class ImagingWorkerHost {
         if (typeof value === 'number') return Number.isFinite(value) ? value : null
         const converted = Number(value)
         return Number.isSafeInteger(converted) ? converted : null
+      }
+      if (result.kind === 'collection' && request.payload.output === 'statistics') {
+        // Statistics are a row of named scalars and a small percentile profile.
+        const columns: { name: string; unit?: string; values: (number | null)[] }[] = []
+        const add = (name: string, value: number | bigint, unit?: string) => {
+          if (
+            columns.length >= RPC_LIMITS.maxTablePageColumns ||
+            columns.some((c) => c.name === name)
+          )
+            throw new RpcValidationError('INVALID_PAYLOAD', 'Invalid statistics columns.')
+          columns.push({ name, ...(unit === undefined ? {} : { unit }), values: [numeric(value)] })
+        }
+        for (const { name, result: entry } of result.results) {
+          if (entry.kind === 'scalar') {
+            add(name, entry.value, entry.unit)
+          } else if (
+            entry.kind === 'profile' &&
+            name === 'percentiles' &&
+            entry.series.length === 1 &&
+            entry.series[0]
+          ) {
+            const series = entry.series[0]
+            for (const [i, percentile] of entry.axis.values.entries()) {
+              const value = series.values[i]
+              if (value === undefined)
+                throw new RpcValidationError('INVALID_PAYLOAD', 'Missing percentile value.')
+              add(`p${percentile}`, value, series.unit)
+            }
+          } else throw new RpcValidationError('INVALID_PAYLOAD', 'Unsupported statistics output.')
+        }
+        return success(request.requestId, 'analysis.series-export', {
+          rowCount: 1,
+          truncated: false,
+          columns,
+        })
       }
       if (result.kind === 'histogram') {
         const rowCount = boundedSeriesRows(limit, result.counts.length, 3)

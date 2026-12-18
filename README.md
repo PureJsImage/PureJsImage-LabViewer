@@ -48,7 +48,7 @@ Lab uses all [106 scientific browser readers](docs/IMAGING_WORKER.md#scientific-
 
 - For a Zarr array, N5 dataset or Neuroglancer volume, choose the reader and select the folder that contains its root metadata. For Astronomy Zarr, enter the array path first. It defaults to `SKY`.
 - For a file pair such as `.imzML` and `.ibd`, choose both together. Lab accepts up to 256 local files. The dedicated **OME-Zarr** directory picker accepts up to 4,096.
-- For a spectrum without an image plane, Lab previews up to 4,096 samples from the first readable one-dimensional series. Use the slider to inspect values. Closing the preview returns to your image.
+- For a file with only spectra, Lab opens the first readable series. Use **Next samples** and **Previous samples** to move through 4,096 samples at a time. Closing the preview returns to your image.
 
 Each reader supports specific data types, layouts and compression methods. See the [browser checks and known limits](docs/IMAGING_WORKER.md#browser-checks).
 
@@ -59,10 +59,12 @@ Scroll to zoom, hold **Space** and drag to pan, or open the command palette with
 Open **Drifting calibrated stack** in the example library to try playback. Use the controls under the image to step through slices, drag the slider or choose a playback speed. If the file has several axes, choose which one to move through. The other positions stay fixed. **Display** has the exact zero-based indices.
 
 - Switch images or channels with the menus under the viewport. The slider counts from 1 and shows physical coordinates when the file provides them.
+- Draw a rectangle in **ROI** and choose **Statistics**. Export the measurements as CSV or JSON before changing slices. To measure the same area on another slice, select the rectangle, move to that slice and choose **Copy ROI to this slice**. The original stays on its slice.
+- The histogram shows all 64 bins of the first tile Lab renders for the view. Changing slices updates the histogram even when you set a manual display range.
 - In a mixed DM3 or DM4 document, select a companion spectrum in **Datasets**. Its graph stays open under the image. Click the trace or move the sample slider to inspect the original values.
 - For a spectral map with pixel reads, choose **Select** and click a pixel, or use **Center spectrum**. If the spectrum runs along a stack axis, move the cursor and choose **Show slice** to view that band across the image. A separate companion spectrum describes its own dataset.
 - Choose **Pin pixel**, then select a second pixel to compare their spectra. With the image focused, **Shift + arrow keys** moves one pixel at a time. The dashed trace is the pinned pixel. The difference is the current value minus the pinned value.
-- Use **Go to peak** to select the highest finite value. For long spectra, **Page peak** searches the current page. **Export CSV** includes calibrated coordinates and both traces when a pixel is pinned. **Page CSV** exports only the visible page.
+- Use **Go to peak** to select the highest finite value. For long spectra, **Page peak** searches the current page. **Export CSV** includes calibrated coordinates and both traces when a pixel is pinned. For spectra longer than 100,000 samples, **Page CSV** exports the visible page. CSV exports have a 16 MiB limit.
 - **Save** remembers the image, channel, plane, pinned pixel and spectrum selection. After reopening a local project, choose the original files to restore the view. Playback starts paused.
 
 See [spectrum support and limits](docs/IMAGING_WORKER.md#stacks-and-spectra) for details.

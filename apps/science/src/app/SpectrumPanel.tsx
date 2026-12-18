@@ -1,9 +1,9 @@
-import { SERIES_PAGE_SIZE, type SeriesReadRequest } from '@pji-workbench/contracts'
+import type { SeriesReadRequest } from '@pji-workbench/contracts'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import type { SpectrumSelection } from '@pji-workbench/workspace'
 import { useEffect, useState } from 'react'
 import { readSpectrumPage, type SpectrumPage } from '../features/source/spectrum-data.js'
-import { SeriesChart, SpectrumTools } from './SeriesPreviewDialog.js'
+import { SamplePages, SeriesChart, SpectrumTools } from './SeriesPreviewDialog.js'
 
 export function SpectrumPanel({
   client,
@@ -58,23 +58,13 @@ export function SpectrumPanel({
           </strong>
         ) : null}
         <span title={preview?.name}>{pinned ? '' : preview?.name}</span>
-        {preview && preview.length > SERIES_PAGE_SIZE ? (
-          <>
-            <button
-              type="button"
-              disabled={!request.start}
-              onClick={() => select(request.start - SERIES_PAGE_SIZE)}
-            >
-              Previous samples
-            </button>
-            <button
-              type="button"
-              disabled={request.start + preview.x.length >= preview.length}
-              onClick={() => select(request.start + preview.x.length)}
-            >
-              Next samples
-            </button>
-          </>
+        {preview ? (
+          <SamplePages
+            start={request.start}
+            count={preview.x.length}
+            length={preview.length}
+            onPage={select}
+          />
         ) : null}
         {selection.kind === 'pixel' ? (
           <button

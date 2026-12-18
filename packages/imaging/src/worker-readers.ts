@@ -1,6 +1,11 @@
 import type { ReaderDescriptor } from '@pji-workbench/contracts'
 import type { ImageSource } from 'purejsimage'
-import type { ScientificReader } from 'purejsimage/scientific'
+import {
+  createScientificLibrary,
+  type ScientificDocument,
+  type ScientificOpenContext,
+  type ScientificReader,
+} from 'purejsimage/scientific'
 import {
   candidateScientificBrowserReaders,
   loadScientificBrowserReader,
@@ -55,6 +60,43 @@ export function readerIdsForSource(
   return candidateScientificBrowserReaders({ name, header, companionNames })
     .map(({ id }) => id)
     .filter((id) => id !== 'purejsimage/ome-zarr')
+}
+
+// A .hdf5 file can be a HyperSpy experiment even without a .hspy suffix.
+// Only retry generic HDF5 with the experiment layout. Let the public HSpy
+// reader validate the format and axes, including pre-versioned files.
+export async function openScientificSource(
+  readers: readonly ScientificReader[],
+  context: ScientificOpenContext,
+): Promise<ScientificDocument> {
+  const document = await createScientificLibrary({ readers }).open(context)
+  if (
+    context.readerId !== undefined ||
+    document.reader.id !== 'purejsimage/hdf5' ||
+    !document.datasets.some(({ id }) => /^\/Experiments\/[^/]+\/data$/u.test(id))
+  )
+    return document
+  let specialized: ScientificDocument
+  try {
+    const reader = await loadScientificBrowserReader('purejsimage/hspy')
+    specialized = await createScientificLibrary({ readers: [reader] }).open({
+      ...context,
+      readerId: reader.descriptor.id,
+    })
+  } catch (error: unknown) {
+    // An unrelated experiment may use the same path. Keep its generic data.
+    if (
+      !context.signal?.aborted &&
+      error instanceof Error &&
+      'code' in error &&
+      error.code === 'INVALID_INPUT'
+    )
+      return document
+    await document.close?.()
+    throw error
+  }
+  await document.close?.()
+  return specialized
 }
 
 export async function loadReadersForSource(
