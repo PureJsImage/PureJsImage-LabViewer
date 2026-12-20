@@ -1,0 +1,63 @@
+packages/scripts/tests/examples.test.ts
+  s_3ff65564f1c3bc::t_a77ec8bea2c67e 19,35
+packages/domain-science/src/profile.ts
+  s_3ff65564f1c3bc::t_1b46152e910370 20
+apps/science/tests/characterization.test.ts
+  s_3ff65564f1c3bc::t_a77ec8bea2c67e 239,253
+packages/test-corpus/tests/index.test.ts
+  s_3ff65564f1c3bc::t_0e757e4a3ae6b1 34,37,85,162-163,188-209
+  s_3ff65564f1c3bc::t_d1f6c58352d6ae 210-211
+docs/EXAMPLE_LIBRARY_AND_CORPUS.md
+  s_3ff65564f1c3bc::t_3b04c32aa01aef 13-17
+packages/imaging/tests/fixtures/characterization/science-analysis-operations.json
+  s_3ff65564f1c3bc::t_a77ec8bea2c67e 60,76
+packages/test-corpus/src/manifest.ts
+  s_3ff65564f1c3bc::t_a77ec8bea2c67e 905,918-919,923,1348
+  s_3ff65564f1c3bc::t_6c39ee4ffa3ebd 135-141,276,577-585,931-938,941
+  s_3ff65564f1c3bc::t_1b46152e910370 268-275,277-282,514,900-902,904,906-917,920-922,924-925,928-930,939-940,942-951
+  s_3ff65564f1c3bc::t_4ea67c2148706f 903,926-927
+  s_3ff65564f1c3bc::t_c01b62c2ba8aac 586,952
+packages/domain-science/src/workflows.ts
+  s_3ff65564f1c3bc::t_1b46152e910370 91-95
+  s_474a22b7657aed::t_01450014e4026b 90
+apps-e2e/science/tests/surface-stack.spec.ts
+  s_3ff65564f1c3bc::t_d2a7382189a1af 2,12-21,23-37,39,41-42,44,49-83
+  s_3ff65564f1c3bc::t_0e757e4a3ae6b1 22
+apps/science/public/examples/real/README.md
+  s_3ff65564f1c3bc::t_4ea67c2148706f 42-45
+  s_3ff65564f1c3bc::t_3b04c32aa01aef 17-41,46-52
+apps-e2e/science/tests/examples.spec.ts
+  s_3ff65564f1c3bc::t_0e757e4a3ae6b1 66,125
+  s_3ff65564f1c3bc::t_6c39ee4ffa3ebd 1,108-124
+  s_3ff65564f1c3bc::t_43dba6759e6c15 126
+README.md
+  s_3ff65564f1c3bc::t_3b04c32aa01aef 31
+packages/scripts/src/examples.ts
+  s_3ff65564f1c3bc::t_1b46152e910370 273-300
+docs/CORPUS_AUDIT.md
+  s_3ff65564f1c3bc::t_3b04c32aa01aef 3,13,32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a9d1674f49400ec8f28a9242c3a81fda03197e6d",
+  "prompts": {},
+  "sessions": {
+    "s_3ff65564f1c3bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2952c-38cf-7d02-99ad-675aebd97cc5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    },
+    "s_474a22b7657aed": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a14fac-0c9c-7e53-a273-d21ee2b37c88",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
