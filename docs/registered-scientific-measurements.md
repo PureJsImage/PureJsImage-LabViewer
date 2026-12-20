@@ -9,7 +9,9 @@ Changing the display contrast cannot change either sum.
 
 ## Start from sibling checkouts
 
-Use the matching development branches. Install the normal dependencies in both
+Use the library from [PureJsImage #107](https://github.com/PureJsImage/PureJsImage/pull/107).
+The [tested implementation](https://github.com/PureJsImage/PureJsImage/commit/13226d4a1f28fa7118c7467afcbf00fb988f8748)
+has the required public exports. Install the usual dependencies in both
 repositories first. These commands start in PureJsImage-LabViewer. They use
 Node 26.15.0 for PureJsImage, Node 24.16.0 for Lab and Corepack with pnpm 11.21.0.
 
@@ -71,7 +73,7 @@ Open the local GSF image first. Keep component zero on the original XY plane
 with the file calibration. Under **Analysis → Choose EDAX files**, select
 one SPD map, the exact SPC and IPR companions used if applicable, and one
 registered request JSON or saved job ZIP. Prepare the alignment in the
-library's [registration example](https://github.com/PureJsImage/PureJsImage/blob/codex/registered-scientific-measurements/docs/measurement-registered.md)
+library's [registration example](https://github.com/PureJsImage/PureJsImage/blob/13226d4a1f28fa7118c7467afcbf00fb988f8748/docs/measurement-registered.md)
 or CLI. A matching filename, grid size or scale cannot supply it.
 Missing alignment and a changed map give separate diagnostics.
 
@@ -113,6 +115,12 @@ with the same lazy Worker import used by the [local launcher](../tooling/scripts
 after the ordinary workspace pins support the public exports. No new reader
 or numerical implementation lives in Lab.
 
-Follow [the library checklist](https://github.com/PureJsImage/PureJsImage/blob/codex/registered-scientific-measurements/docs/registered-scientific-measurements.md).
-Before publication, open `../PureJsImage/docs/registered-scientific-measurements.md`
-from this checkout on the matching local branch.
+To check the example outside Lab, unpack the ZIP and follow the
+[independent replay steps](https://github.com/PureJsImage/PureJsImage-corpus/blob/25181649cf8b8389e5f41da6be096f9a75b310e4/docs/measurement-checks.md#compare-a-cli-job-or-a-browser-export)
+from [corpus #4](https://github.com/PureJsImage/PureJsImage-corpus/pull/4).
+Use case `A` with the original example region. The verifier checks the
+four detector indices, both window totals and the 12 overlapping patches.
+A hand-drawn region needs its own reference values.
+
+See [the library checklist](https://github.com/PureJsImage/PureJsImage/blob/codex/registered-scientific-measurements/docs/registered-scientific-measurements.md)
+for the test data and limits.
