@@ -1,0 +1,24 @@
+apps-e2e/science/local/registered-local.spec.ts
+  s_22743e60985eff::t_981387c41b81f5 11-16,104,203-204,213-217
+  s_22743e60985eff::t_ddc5e0e900e0c2 205-212
+docs/registered-scientific-measurements.md
+  s_22743e60985eff::t_0adbc4412ff31e 83-85,106-108
+packages/imaging/local/registered-worker.ts
+  s_22743e60985eff::t_0adbc4412ff31e 178-179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3d7d8d5f80609e4b0eb4826bf81406371136e039",
+  "prompts": {},
+  "sessions": {
+    "s_22743e60985eff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2911a-8933-7c80-98ba-5a1e174f6b0d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
