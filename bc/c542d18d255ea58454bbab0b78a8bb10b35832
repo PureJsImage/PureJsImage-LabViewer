@@ -1,0 +1,94 @@
+apps-e2e/science/tests/registered.spec.ts
+  s_22743e60985eff::t_93dd0b565f4229 1-234
+packages/imaging/src/registered-worker.ts
+  s_22743e60985eff::t_93dd0b565f4229 1-240
+packages/imaging/tests/registered-reference.ts
+  s_22743e60985eff::t_93dd0b565f4229 1-40
+apps-e2e/science/tests/fixtures/registered-b/request.json
+  s_22743e60985eff::t_26b71ae448cb10 1-62
+README.md
+  s_22743e60985eff::t_93dd0b565f4229 41,47
+  s_22743e60985eff::t_9275343e6d83e7 96,98
+packages/imaging/package.json
+  s_22743e60985eff::t_93dd0b565f4229 24
+apps/science/src/imaging-worker-entry.ts
+  s_22743e60985eff::t_93dd0b565f4229 1,9
+CHANGELOG.md
+  s_22743e60985eff::t_93dd0b565f4229 12-14,56
+  s_22743e60985eff::t_513dd8d4b47bf5 57-58
+packages/imaging/tests/fixtures/characterization/science-reader-registry.json
+  s_22743e60985eff::t_93dd0b565f4229 2,4,326-332,702,743-756,791-993
+packages/workspace/src/model.ts
+  s_22743e60985eff::t_93dd0b565f4229 234
+packages/imaging/tests/index.test.ts
+  s_22743e60985eff::t_93dd0b565f4229 969,1019,1051
+  s_22743e60985eff::t_4eb3c0b7b43d97 982-994,1006-1007
+packages/imaging/tests/readers.test.ts
+  s_22743e60985eff::t_93dd0b565f4229 460
+apps-e2e/science/tests/scientific-integrity.spec.ts
+  s_22743e60985eff::t_93dd0b565f4229 185
+packages/imaging/tests/ome-zarr.test.ts
+  s_22743e60985eff::t_93dd0b565f4229 420,425-426
+packages/imaging/tests/derived-raster.test.ts
+  s_22743e60985eff::t_93dd0b565f4229 726
+packages/imaging/src/worker-host.ts
+  s_22743e60985eff::t_93dd0b565f4229 67,257,330,343,452,462,465,806
+packages/materials-analysis/package.json
+  s_22743e60985eff::t_93dd0b565f4229 23
+packages/imaging/src/package-version.ts
+  s_22743e60985eff::t_93dd0b565f4229 8
+packages/imaging/tests/science-host.ts
+  s_22743e60985eff::t_93dd0b565f4229 7,13
+packages/imaging/src/registered-handler.ts
+  s_22743e60985eff::t_93dd0b565f4229 11-13
+docs/registered-scientific-measurements.md
+  s_22743e60985eff::t_9275343e6d83e7 3,10,12,15-16,19-20,24-31,84,96-98,101,104-110,119
+apps-e2e/science/tests/readers.spec.ts
+  s_22743e60985eff::t_93dd0b565f4229 35,58
+packages/contracts/src/spatial-reference.ts
+  s_22743e60985eff::t_93dd0b565f4229 35
+apps/science/src/app/useRegisteredMeasurement.tsx
+  s_22743e60985eff::t_93dd0b565f4229 8,15,112,120
+apps-e2e/science/tests/shell.spec.ts
+  s_22743e60985eff::t_93dd0b565f4229 144
+apps/science/public/registered-control/request.json
+  s_22743e60985eff::t_26b71ae448cb10 1-115
+docs/IMAGING_WORKER.md
+  s_22743e60985eff::t_93dd0b565f4229 19
+  s_22743e60985eff::t_9275343e6d83e7 27-29
+  s_22743e60985eff::t_0cf356fa065d61 10-13
+packages/imaging/src/index.ts
+  s_22743e60985eff::t_93dd0b565f4229 27
+docs/ARCHITECTURE.md
+  s_22743e60985eff::t_93dd0b565f4229 119
+packages/workspace/package.json
+  s_22743e60985eff::t_93dd0b565f4229 24
+packages/imaging/src/worker-client.ts
+  s_22743e60985eff::t_3f6ef3e6c652bb 78-79,110,115,677
+packages/imaging/tests/cog-atlas.test.ts
+  s_22743e60985eff::t_94476978639a44 337
+packages/imaging/tests/geotiff-fixture.ts
+  s_22743e60985eff::t_020c031a937940 327-328
+pnpm-lock.yaml
+  s_22743e60985eff::t_07201a4870482d 377-378,396-397,551-552,1592-1593,1595,2570
+tooling/scripts/bundle-sizes.test.ts
+  s_22743e60985eff::t_c03f14d5f91225 17-18,63-64,90,115,117
+tooling/scripts/check-bundle-budget.mjs
+  s_22743e60985eff::t_f21b6781a7ea09 9-10,15,60-61,75-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bcc542d18d255ea58454bbab0b78a8bb10b35832",
+  "prompts": {},
+  "sessions": {
+    "s_22743e60985eff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2911a-8933-7c80-98ba-5a1e174f6b0d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
