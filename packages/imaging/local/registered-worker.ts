@@ -175,8 +175,8 @@ export async function measure(
   // Original replay checks the exact plan, including its read and working limits.
   // Selecting a new ROI starts a new job with the normal viewer defaults.
   const replay = request.roi ? undefined : saved
-  // A renamed IPR is valid only when its bytes match the archived original.
-  const parameters = replay?.prepared.job.detector.identity.resources.find(
+  // A new ROI still uses the same exact calibration, even after renaming the IPR.
+  const parameters = saved?.prepared.job.detector.identity.resources.find(
     (resource) => resource.id === 'parameters',
   )?.identity
   const selection = request.roi

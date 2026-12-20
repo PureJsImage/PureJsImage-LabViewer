@@ -80,8 +80,9 @@ the contents before sharing. This export is separate from a Lab project.
 Use **Reopen job** with the original files still attached, then **Inspect pair**
 and **Verify originals**. Opening another image releases the attachments.
 Select them again after reloading. Original replay uses the saved read limits.
-A renamed IPR must match its recorded content digest. A different ROI creates
-a new measurement and uses the usual read limits.
+A renamed IPR must match its recorded content digest. Drawing a different
+ROI keeps this calibration check and starts a new measurement with the
+usual read limits.
 
 This local workflow accepts up to 64 MiB combined, including at most 1 MiB
 of request JSON or an 8 MiB ZIP. A job supports up to 256 polygon vertices,
@@ -102,8 +103,9 @@ Run the commands separately with Google Chrome installed and port 4173
 free. The first checks the staged package, type-checks the Science projects
 and runs the built app in Chrome. It compares the complete browser ZIP to
 the one produced through the Node API, reopens it, checks a swapped map and
-a changed image, tests renamed and changed IPR files, cancels a run and draws a region. The second checks the
-normal workspace with its published dependency.
+a changed image, tests renamed and changed IPR files, cancels a run and
+draws a region. The second checks the normal workspace with its published
+dependency.
 
 The default package still uses PureJsImage 0.26.0. For a future published
 upgrade, enable the [imaging provider](../packages/imaging/src/registered-support.ts)

@@ -8,6 +8,12 @@ const controls = resolve('controls')
 const inputs = (id: string) =>
   ['map.spd', 'map.spc', 'field.ipr', 'request.json'].map((name) => resolve(controls, id, name))
 
+const upload = async (path: string, name = basename(path)) => ({
+  name,
+  mimeType: 'application/octet-stream',
+  buffer: await readFile(resolve(controls, path)),
+})
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: /Open linked EDS example/ }).click()
@@ -95,13 +101,8 @@ test('links native centers to the viewport and verifies the packed Node export',
   }
 })
 
-test('accepts a renamed IPR only when replaying the exact saved sidecar', async ({ page }) => {
+test('accepts a renamed IPR only with its exact archived identity', async ({ page }) => {
   const panel = page.getByRole('region', { name: 'Linked EDS', exact: true })
-  const upload = async (path: string, name = basename(path)) => ({
-    name,
-    mimeType: 'application/octet-stream',
-    buffer: await readFile(resolve(controls, path)),
-  })
   const renamed = await upload('A/field.ipr', 'renamed.ipr')
   const files = [await upload('A/map.spd'), await upload('A/map.spc'), renamed]
   const inspect = async (job: string) => {
@@ -199,6 +200,21 @@ test('remaps a drawn ROI, discards stale numbers on undo and reuses the ROI on r
   await page.getByRole('button', { name: 'Redo project change' }).click()
   await expect(roi).toHaveValue(id)
   await expect(results).toHaveCount(0)
+
+  // Reuse the calibration from a ZIP on the selected ROI without replaying its old result.
+  await page
+    .getByLabel('Choose EDAX files')
+    .setInputFiles([
+      await upload('A/map.spd'),
+      await upload('A/map.spc'),
+      await upload('A/field.ipr', 'renamed.ipr'),
+      await upload('expected.zip'),
+    ])
+  await page.getByRole('button', { name: 'Inspect pair' }).click()
+  await expect(page.getByText('2 native pixels')).toBeVisible()
+  await page.getByRole('button', { name: 'Measure counts' }).click()
+  await expect(results.locator('dd')).toHaveText(['252', '17'])
+  await expect(results).not.toContainText('Verified with originals')
   await roi.selectOption('')
   await page.getByRole('button', { name: 'Inspect pair' }).click()
   await expect(page.getByText('4 native pixels')).toBeVisible()
