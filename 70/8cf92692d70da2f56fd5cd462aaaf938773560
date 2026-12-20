@@ -1,0 +1,24 @@
+apps/science/src/app/WorkbenchApp.tsx
+  s_3ff65564f1c3bc::t_b8b4a8b18b60e4 555
+  s_3ff65564f1c3bc::t_709427c4a21612 539-542,550-554,556-558,738-740,1254,1273,3205,5519
+apps/science/public/examples/real/README.md
+  s_3ff65564f1c3bc::t_8271ecb9bd8a2e 49-53
+apps-e2e/science/tests/surface-stack.spec.ts
+  s_3ff65564f1c3bc::t_c6a8103a6b76c2 36-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "708cf92692d70da2f56fd5cd462aaaf938773560",
+  "prompts": {},
+  "sessions": {
+    "s_3ff65564f1c3bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2952c-38cf-7d02-99ad-675aebd97cc5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
