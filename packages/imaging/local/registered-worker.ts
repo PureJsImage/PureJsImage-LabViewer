@@ -172,6 +172,13 @@ export async function measure(
   const saved = archive ? await openRegisteredBundle(archive, { signal }) : undefined
   const raw: unknown = json ? JSON.parse(await json.text()) : saved?.prepared.job.request
   const original = parseRegisteredRequest(raw)
+  // Original replay checks the exact plan, including its read and working limits.
+  // Selecting a new ROI starts a new job with the normal viewer defaults.
+  const replay = request.roi ? undefined : saved
+  // A renamed IPR is valid only when its bytes match the archived original.
+  const parameters = replay?.prepared.job.detector.identity.resources.find(
+    (resource) => resource.id === 'parameters',
+  )?.identity
   const selection = request.roi
     ? { ...original, recipe: { ...original.recipe, roi: request.roi } }
     : original
@@ -182,17 +189,24 @@ export async function measure(
       source: new BlobSource(map),
       image: { reader: gsfReader, source: new BlobSource(image) },
       ...(spc ? { spectrum: new BlobSource(spc) } : {}),
-      ...(ipr ? { imageParameters: { name: ipr.name, source: new BlobSource(ipr) } } : {}),
+      ...(ipr
+        ? {
+            imageParameters: {
+              name: ipr.name,
+              source: new BlobSource(ipr),
+              ...(parameters?.kind === 'content' ? { sha256: parameters.digest } : {}),
+            },
+          }
+        : {}),
     },
-    { signal },
+    { signal, ...(replay ? { limits: replay.prepared.job.limits } : {}) },
   )
   try {
     const job = await session.plan(selection, { signal })
     const plan = overview(job, session.inspection.costs.identity.bytes)
     if (request.operation === 'plan') return { kind: 'plan', plan }
-    const replay = archive && saved && !request.roi
     if (replay) {
-      const status = await verifyRegisteredMeasurement(archive, {
+      const status = await verifyRegisteredMeasurement(replay.files, {
         mode: 'original',
         source: session,
         signal,
@@ -200,7 +214,7 @@ export async function measure(
       if (!status.verified)
         throw new Error('The saved measurement differs from these original files.')
     }
-    const result = replay ? saved : await session.run(job, { embedSubset: true, signal })
+    const result = replay ?? (await session.run(job, { embedSubset: true, signal }))
     const { files, summary } =
       'files' in result ? result : await createRegisteredBundle(result, { signal })
     const { arrays } = result

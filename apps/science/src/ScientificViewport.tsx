@@ -889,14 +889,15 @@ export function ScientificViewport({
       const { world } = sampleViewportPointer(point, camera, viewport, adapter)
       if (coordinateRef.current !== null) {
         const value = renderer.valueAt(world)
+        // World coordinates start at the outer boundary. Each linear origin is the first center.
         const physicalX =
           horizontalCalibration === undefined
             ? undefined
-            : horizontalCalibration.origin + world.x * horizontalCalibration.unitsPerPixel
+            : horizontalCalibration.origin + (world.x - 0.5) * horizontalCalibration.unitsPerPixel
         const physicalY =
           verticalCalibration === undefined
             ? undefined
-            : verticalCalibration.origin + world.y * verticalCalibration.unitsPerPixel
+            : verticalCalibration.origin + (world.y - 0.5) * verticalCalibration.unitsPerPixel
         const physical =
           horizontalCalibration === undefined || verticalCalibration === undefined
             ? ''
