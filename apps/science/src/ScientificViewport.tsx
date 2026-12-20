@@ -30,6 +30,7 @@ import {
   zoomCameraAtScreenPoint,
 } from '@pji-workbench/viewport'
 import { useEffect, useRef } from 'react'
+import { PendingTiles } from './pending-tiles.js'
 import { measureUxNextPaint } from './ux-instrumentation.js'
 
 export type { RoiTool, ViewportRoi }
@@ -269,6 +270,10 @@ class CanvasScientificRenderer implements ViewportRenderer {
     if (label === this.#selectedLabel) return
     this.#selectedLabel = label
     for (const { tile } of [...this.#overlays.values()]) this.uploadOverlay(tile)
+  }
+
+  get tileCount(): number {
+    return this.#tiles.size
   }
 
   has(tileId: string): boolean {
@@ -574,7 +579,7 @@ export function ScientificViewport({
     let drawingStart: Point | undefined
     let spacePressed = false
     let previousPointer: Point = { x: 0, y: 0 }
-    const pending = new Map<string, AbortController>()
+    const pending = new PendingTiles()
 
     const frequencyWorkspace =
       analysisDataset?.output === 'magnitude' || analysisDataset?.output === 'power'
@@ -589,7 +594,7 @@ export function ScientificViewport({
       camera,
       viewport,
       imageBounds: bounds,
-      tiles: [...rendererTileIds].map((id) => ({
+      tiles: [...requiredTileIds].map((id) => ({
         id,
         bounds: { x: 0, y: 0, width: 1, height: 1 },
         opacity: 1,
@@ -640,11 +645,21 @@ export function ScientificViewport({
         if (zoomRef.current !== null)
           zoomRef.current.textContent = `${Math.round(camera.zoom * 100)}%`
         window.__PJI_WORKBENCH_METRICS__.viewportFrames += 1
-        if (rendererTileIds.size > 0) onRenderSettled?.(true)
+        if (renderer.tileCount > 0) onRenderSettled?.(true)
       })
     }
     redrawRef.current = draw
-    let rendererTileIds = new Set<string>()
+    let requiredTileIds = new Set<string>()
+
+    const finishRequest = (id: string, signal: AbortSignal): void => {
+      pending.finish(id, signal)
+      if (!retryWhenIdle || !pending.idle || scheduleTilesRef.current !== scheduleTiles) return
+      retryWhenIdle = false
+      window.clearTimeout(rescheduleTimer)
+      rescheduleTimer = window.setTimeout(() => {
+        if (scheduleTilesRef.current === scheduleTiles) scheduleTiles()
+      }, 0)
+    }
 
     const scheduleTiles = (): void => {
       onRenderSettled?.(false)
@@ -673,9 +688,8 @@ export function ScientificViewport({
         const mappingKey = `${currentMapping.range}:${currentMapping.minimum ?? 'pending'}:${currentMapping.maximum ?? 'pending'}`
         const tileId = `${opened.generation}:${analysisDataset?.resultHandleId ?? 'source'}:${requestGeneration}:${renderedSelection.displayAxes.join('-')}:${renderedSelection.resolutionLevel}:${component}:${mappingKey}:${candidate.column}:${candidate.row}`
         required.add(tileId)
-        if (!renderer.has(tileId) && !pending.has(tileId)) {
-          const controller = new AbortController()
-          pending.set(tileId, controller)
+        const signal = renderer.has(tileId) ? undefined : pending.start(tileId)
+        if (signal) {
           const currentGeneration = requestGeneration
           const requestId = tileSequence
           tileSequence += 1
@@ -693,21 +707,19 @@ export function ScientificViewport({
           }
           const requested =
             analysisDataset === undefined
-              ? client.requestTile(tileRequest, controller.signal)
+              ? client.requestTile(tileRequest, signal)
               : client.requestAnalysisDatasetTile(
                   {
                     ...tileRequest,
                     resultHandleId: analysisDataset.resultHandleId,
                     output: analysisDataset.output,
                   },
-                  controller.signal,
+                  signal,
                 )
-          let retryableFailure = false
           void requested
             .then((tile) => {
-              if (currentGeneration !== requestGeneration || controller.signal.aborted) return
+              if (currentGeneration !== requestGeneration || signal.aborted) return
               renderer.upload(tile)
-              rendererTileIds.add(tile.tileId)
               window.__PJI_WORKBENCH_METRICS__.tilesTransferred += 1
               window.__PJI_WORKBENCH_METRICS__.tileBytesTransferred +=
                 tile.rgba.byteLength + tile.values.byteLength
@@ -717,50 +729,33 @@ export function ScientificViewport({
                 tile.width * tile.height,
               )
               if (tileStatusRef.current !== null) {
-                tileStatusRef.current.textContent = `${rendererTileIds.size} bounded tiles`
+                tileStatusRef.current.textContent = `${renderer.tileCount} bounded tiles`
               }
               onTile(tile, firstTile)
               firstTile = false
               draw()
             })
             .catch((error: unknown) => {
-              retryableFailure =
-                !controller.signal.aborted &&
+              const retryableFailure =
+                !signal.aborted &&
                 error instanceof ImagingRpcError &&
                 (error.detail.code === 'ABORTED' || error.detail.code === 'LIMIT_EXCEEDED')
               if (retryableFailure) retryWhenIdle = true
-              if (
-                !controller.signal.aborted &&
-                !retryableFailure &&
-                tileStatusRef.current !== null
-              ) {
+              if (!signal.aborted && !retryableFailure && tileStatusRef.current !== null) {
                 tileStatusRef.current.textContent =
                   error instanceof Error ? error.message : `Tile ${requestId} failed`
               }
             })
-            .finally(() => {
-              pending.delete(tileId)
-              if (
-                retryWhenIdle &&
-                pending.size === 0 &&
-                scheduleTilesRef.current === scheduleTiles
-              ) {
-                retryWhenIdle = false
-                window.clearTimeout(rescheduleTimer)
-                rescheduleTimer = window.setTimeout(() => {
-                  if (scheduleTilesRef.current !== scheduleTiles) return
-                  scheduleTiles()
-                }, 0)
-              }
-            })
+            .finally(() => finishRequest(tileId, signal))
         }
 
         if (analysisOverlay !== undefined) {
           const overlayTileId = `overlay:${analysisOverlay.resultHandleId}:${analysisOverlay.output}:${analysisOverlay.view ?? 'labels'}:${analysisOverlay.tableOutput ?? 'none'}:${candidate.column}:${candidate.row}`
           requiredOverlays.add(overlayTileId)
-          if (!renderer.hasOverlay(overlayTileId) && !pending.has(overlayTileId)) {
-            const overlayController = new AbortController()
-            pending.set(overlayTileId, overlayController)
+          const overlaySignal = renderer.hasOverlay(overlayTileId)
+            ? undefined
+            : pending.start(overlayTileId)
+          if (overlaySignal) {
             void client
               .requestAnalysisOverlay(
                 {
@@ -777,27 +772,25 @@ export function ScientificViewport({
                   component: 0,
                   region,
                 },
-                overlayController.signal,
+                overlaySignal,
               )
               .then((tile) => {
-                if (overlayController.signal.aborted) return
+                if (overlaySignal.aborted) return
                 renderer.uploadOverlay(tile)
                 draw()
               })
               .catch((error: unknown) => {
-                if (!overlayController.signal.aborted && tileStatusRef.current !== null) {
+                if (!overlaySignal.aborted && tileStatusRef.current !== null) {
                   tileStatusRef.current.textContent =
                     error instanceof Error ? error.message : 'Analysis overlay failed'
                 }
               })
-              .finally(() => pending.delete(overlayTileId))
+              .finally(() => finishRequest(overlayTileId, overlaySignal))
           }
         }
       }
-      for (const [tileId, controller] of pending) {
-        if (!required.has(tileId) && !requiredOverlays.has(tileId)) controller.abort()
-      }
-      rendererTileIds = required
+      pending.retain(required, requiredOverlays)
+      requiredTileIds = required
       renderer.retain(required)
       renderer.retainOverlays(requiredOverlays)
       draw()
@@ -1037,7 +1030,6 @@ export function ScientificViewport({
       window.clearTimeout(rescheduleTimer)
       onReady(null)
       onRenderSettled?.(false)
-      for (const controller of pending.values()) controller.abort()
       pending.clear()
       cancelAnimationFrame(frameRequest)
       resizeObserver.disconnect()
