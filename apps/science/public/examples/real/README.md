@@ -14,6 +14,42 @@ as grayscale samples. Neither file applies contrast adjustment or resampling.
 The [independent corpus case](https://github.com/PureJsImage/PureJsImage-corpus/blob/395ce216/catalog/cases/scientific/scientific-lif-project007-lif.json)
 gives 85, 57, 98 and 117 from (256, 256) to (259, 256).
 
+## HeLa cell section topography
+
+Florina Marxer, Carlos Sanchez-Cano, Marta Gallego, Tomasz Wrobel, Wolfgang J. Parak,
+Rainer Hillenbrand and Martin Schnell, [*Infrared nano-spectroscopy of single cell sections
+at the ultrastructural level*](https://doi.org/10.5281/zenodo.15789575), Zenodo, v1 (2025).
+The original GSF and Lab's grayscale preview are available under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+`hela-z.gsf` is the unmodified Z channel of one neaSNOM scan. Its original name in
+[SNOM - HeLa.zip](https://zenodo.org/records/15789575/files/SNOM%20-%20HeLa.zip?download=1) is
+`SNOM - HeLa/Hela1/SNOM/1660wavenumber/2021-10-26 153525 PH cellfound/2021-10-26 153525 PH cellfound Z raw.gsf`.
+We verified bytes 226757905 through 227004965 inclusive, covering the member's local ZIP header,
+name and compressed data. The SHA-256 of that range is
+`d90f526342ee15e3b4de6d03d3708558bdc26903fe7d829ca93859ff335c1be1`.
+The member inflates to 360,324 bytes with CRC32 `57a14f54` and SHA-256
+`78606caae4d42d2d9cdb00ff7f84251f5f6f9b8cabc0851354dcb9028a2968a8`.
+The header contains scan settings and offsets. The field shows a cell line section with no
+personal identifiers or embedded annotations.
+
+The record describes height in nanometres. The file stores both lateral coordinates and height
+in metres (`XYUnits=m`, `ZUnits=m`). Each axis spans 25 µm over 300 pixels. The field starts
+at (39.08, 26.87) µm and the first sample centre lies half a pixel inside each edge.
+Read 90,000 little-endian float32 values from byte 324 with X varying fastest. With zero-based
+coordinates, (144, 81) is 1,366.1323 nm high and (81, 144) is 1,358.3224 nm high.
+
+Choose **Open example**. In **Analysis** (the flask icon on a phone), expand
+**AFM/SPM surface workspace**. Keep **Whole active plane** and change **Correction** from
+**First-order plane leveling** to **None**. Select **Plan AFM surface**, then **Run AFM surface**.
+On a phone, close the inspector to see the results.
+NumPy 2.5.5 gives a mean absolute deviation of 4.332 nm, an RMS deviation of 6.230 nm and
+a maximum minus minimum of 141.597 nm. Lab reports these values in metres.
+
+The PNG maps the full height range linearly to grayscale. For each height `z`, round
+`255 * (z - min) / (max - min)` to the nearest integer. Encode the 300 × 300 `gray8`
+array with PureJsImage 0.28.0. The preview preserves the sample order and dimensions.
+
 ## Electron micrographs
 
 Each JPEG is the exact public-domain source image used for the gallery preview. E. coli, HeLa, and

@@ -132,6 +132,13 @@ const WORKFLOW_ACTIONS: Readonly<Record<string, readonly ExampleWorkflowStepActi
     'accessibility.scan',
   ],
   'real.leica.inspect': ['gallery.open', 'source.inspect', 'viewport.inspect'],
+  'real.hela-z.inspect': [
+    'gallery.open',
+    'source.inspect',
+    'viewport.inspect',
+    'analysis.surface',
+    'script.test',
+  ],
   'real.ecoli.jpeg.inspect': ['gallery.open', 'source.inspect', 'viewport.inspect'],
   'real.hela.jpeg.inspect': ['gallery.open', 'source.inspect', 'viewport.inspect'],
   'real.hela.inspect': ['gallery.open', 'source.inspect', 'viewport.inspect', 'project.replay'],
@@ -252,6 +259,21 @@ const BUNDLED_TEST_PLANS: Readonly<Record<string, ExampleTestPlanV1>> = {
       'source.reader-dataset',
       'source.first-useful-tile',
       'viewport.navigation-value-readout',
+    ],
+    screenshotStates: ['opened'],
+    accessibility: false,
+    projectReplay: false,
+    agentEvalCaseIds: [],
+  },
+  'zenodo.hela-z': {
+    tier: 'pr',
+    capabilities: [
+      'source.reader-dataset',
+      'source.axes-components-calibration-metadata',
+      'source.first-useful-tile',
+      'viewport.navigation-value-readout',
+      'analysis.afm-leveling-roughness',
+      'scripts.sandbox-recipe-replay',
     ],
     screenshotStates: ['opened'],
     accessibility: false,
@@ -489,7 +511,7 @@ function bundled(
         throw new Error(`Missing bundled test plan for ${id}.`)
       })(),
     testTags: ['pr', 'offline', 'bundled', 'real-data'],
-    verifiedAt: CORPUS_VERIFICATION_DATE,
+    verifiedAt: license.verifiedAt ?? CORPUS_VERIFICATION_DATE,
   }
 }
 
@@ -551,6 +573,16 @@ function external(
     testTags: status === 'scheduled' ? ['scheduled', 'network'] : ['audit-only'],
   }
 }
+
+const HELA_HEIGHT_SPAN: ExampleScenarioV1['expected'] = [
+  {
+    id: 'real.hela-z.span',
+    level: 'exact',
+    description: 'Maximum minus minimum of all 90,000 raw heights, without leveling.',
+    value: 1.4159672900859732e-7,
+    unit: 'm',
+  },
+]
 
 const scenarios: readonly ExampleScenarioV1[] = [
   generated(
@@ -863,6 +895,59 @@ const scenarios: readonly ExampleScenarioV1[] = [
       attribution: 'Peter Zentis, University of Cologne',
       redistribution: 'approved',
       verifiedAt: '2026-12-17',
+    },
+  ),
+  bundled(
+    'zenodo.hela-z',
+    'HeLa cell section topography',
+    'Measure the height range across this 25 × 25 µm scan. In Analysis, open the AFM/SPM surface workspace and set Correction to None. Plan and run the whole plane. Rz is 1.416e-7 m (141.6 nm).',
+    's-SNOM topography',
+    'attocube Systems GmbH',
+    'GSF',
+    '83.3333333333 nm/px · height in metres',
+    'https://zenodo.org/records/15789575',
+    {
+      path: 'examples/real/hela-z.gsf',
+      sizeBytes: 360_324,
+      sha256: '78606caae4d42d2d9cdb00ff7f84251f5f6f9b8cabc0851354dcb9028a2968a8',
+      mediaType: 'application/octet-stream',
+      delivery: 'bundled',
+    },
+    {
+      path: 'examples/real/hela-z.png',
+      sizeBytes: 32_369,
+      sha256: '0f72ec2848d53ed2bc06764d7a798e0de6df53f9080fef9cd3f302eeec888d20',
+      mediaType: 'image/png',
+      delivery: 'bundled',
+    },
+    'Florina Marxer, Carlos Sanchez-Cano, Marta Gallego, Tomasz Wrobel, Wolfgang J. Parak, Rainer Hillenbrand and Martin Schnell. Zenodo, doi:10.5281/zenodo.15789575. Original Z field with a grayscale preview by Lab.',
+    ['real-data', 'HeLa', 'AFM', 'roughness', 'height', 'inspection'],
+    [
+      'On desktop, point to (144, 81) and (81, 144). The last cursor value is height in metres. The raw heights differ by 7.81 nm.',
+      'Compare the RMS deviation Rq (6.230 nm) with the full height range Rz (141.6 nm).',
+    ],
+    [
+      {
+        ...workflow(
+          'real.hela-z.inspect',
+          'Inspect the HeLa height grid',
+          'builtin.hela-z-inspection',
+          'script',
+          'Check the 300 × 300 float32 surface and both axis units before measuring roughness.',
+        ),
+        expected: HELA_HEIGHT_SPAN,
+      },
+    ],
+    HELA_HEIGHT_SPAN,
+    undefined,
+    BUNDLED_BUDGETS,
+    {
+      id: 'CC-BY-4.0',
+      name: 'Creative Commons Attribution 4.0 International',
+      url: 'https://creativecommons.org/licenses/by/4.0/',
+      attribution: 'Florina Marxer and coauthors',
+      redistribution: 'approved',
+      verifiedAt: '2026-12-20',
     },
   ),
   bundled(
@@ -1260,7 +1345,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
 
 export const corpusManifest: CorpusManifestV1 = normalizeCorpusManifest({
   schemaVersion: CORPUS_SCHEMA_VERSION,
-  generatedAt: CORPUS_VERIFICATION_DATE,
+  generatedAt: '2026-12-20',
   scenarios,
 })
 
