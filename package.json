@@ -19,7 +19,7 @@
     "build": "turbo run build && node tooling/scripts/check-bundle-budget.mjs",
     "build:science": "corepack pnpm --filter @pji-workbench/science build",
     "build:gallery": "corepack pnpm --filter @pji-workbench/gallery build",
-    "build:geo": "corepack pnpm --filter @pji-workbench/geo build && node tooling/scripts/geo-preview.ts",
+    "build:geo": "corepack pnpm --filter @pji-workbench/geo build",
     "check:base": "corepack pnpm format:check && corepack pnpm lint && corepack pnpm typecheck && corepack pnpm test && corepack pnpm build",
     "check": "corepack pnpm check:base && corepack pnpm test:e2e:quick && corepack pnpm deploy:dry-run",
     "check:full": "corepack pnpm check:base && corepack pnpm test:e2e:full && corepack pnpm deploy:dry-run",
