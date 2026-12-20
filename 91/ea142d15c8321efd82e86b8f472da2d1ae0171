@@ -1,0 +1,23 @@
+package.json
+  s_22743e60985eff::t_d15fba099fcf65 22
+tooling/scripts/geo-preview.ts
+  s_22743e60985eff::t_c3e41e8ed737d0 1-24
+tooling/scripts/geo-preview.test.ts
+  s_22743e60985eff::t_c3e41e8ed737d0 1-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "91ea142d15c8321efd82e86b8f472da2d1ae0171",
+  "prompts": {},
+  "sessions": {
+    "s_22743e60985eff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2911a-8933-7c80-98ba-5a1e174f6b0d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
