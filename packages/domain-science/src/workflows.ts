@@ -88,6 +88,12 @@ export const SCIENCE_WORKFLOW_RECIPES: readonly DomainWorkflowRecipe[] = Object.
     kind: 'script',
   },
   {
+    id: 'builtin.hela-z-inspection',
+    title: 'HeLa topography grid',
+    summary: 'Check the shape and axis units of the HeLa height map.',
+    kind: 'script',
+  },
+  {
     id: 'builtin.original-jpeg-inspection',
     title: 'Original JPEG inspection',
     summary: 'Generic ROI-first inspection of an uncalibrated bundled source JPEG.',

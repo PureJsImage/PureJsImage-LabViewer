@@ -28,7 +28,7 @@
 3. Expand **Results** to inspect the area distribution, select an object or export a table. The original image contains a visible scale bar but no machine-readable pixel spacing. Measurements stay in pixels.
 4. To try a calibrated measurement, open **Examples** from the left rail and search for **Calibrated particle field**. In **ROI**, draw a line and check the length in nanometers. The synthetic image has a known pixel size of **0.42 nm/px**.
 
-The [example library](docs/CORPUS_AUDIT.md) has 13 ready scenarios. Inspect a branch in a calibrated Leica slice, open six generated datasets or explore six examples drawn from four public-domain micrographs. The HeLa and E. coli entries let you compare the original JPEG with a grayscale GSF derivative. The gallery lists attribution, calibration and delivery size for each choice.
+The [example library](docs/CORPUS_AUDIT.md) has 14 ready scenarios. Search for **topography** to measure height on a 25 × 25 µm HeLa cell section. The [surface walkthrough](apps/science/public/examples/real/README.md#hela-cell-section-topography) shows how to check its 141.6 nm height range. You can also inspect a calibrated Leica slice, open six generated datasets or explore six examples from four public-domain micrographs. The HeLa and E. coli micrographs each have an original JPEG and a grayscale GSF intensity image.
 
 ## Choose a workspace
 

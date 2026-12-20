@@ -17,6 +17,7 @@ export const SCIENCE_EXAMPLE_SCENARIO_IDS = Object.freeze([
   'cdc.ecoli-sem',
   'cdc.staph-aureus-sem',
   'zenodo.leica-branching',
+  'zenodo.hela-z',
   'cdc.ecoli-sem-jpeg',
   'nih.hela-cells-3709',
   'nih.hela-cells-3709-jpeg',

@@ -10,11 +10,11 @@ The example system serves three purposes simultaneously:
 
 Every example is a versioned scenario, not merely an image thumbnail.
 
-The current baseline implements this contract in `packages/test-corpus`. Six deterministic
-scientific scenarios and four exact public-domain real electron micrographs are enabled offline.
-The real files are exposed through six openable source/derivative scenarios so users can choose
-the exact original JPEG or a bounded scientific-workspace derivative where both are useful. The
-same descriptors drive the workbench gallery, fixture resolver, workflow buttons, optional
+The manifest in `packages/test-corpus` enables 14 offline examples. Six are generated,
+six come from four public-domain electron micrographs, and two use calibrated data from
+Zenodo. The Leica slice records intensity. The HeLa GSF records height in metres and
+supports surface roughness measurements. The same descriptors drive the workbench
+gallery, fixture resolver, workflow buttons, optional
 initial-analysis presets, project replay, and tests. Other researched datasets remain in a
 separate planned/candidate/scheduled/excluded queue until every gate below is satisfied. See
 `docs/CORPUS_AUDIT.md` for the per-entry evidence and remaining blockers.

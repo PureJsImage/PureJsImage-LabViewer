@@ -1,4 +1,4 @@
-import { scenarioTestArtifacts } from '@pji-workbench/test-corpus'
+import { scenarioArtifact, scenarioTestArtifacts } from '@pji-workbench/test-corpus'
 import { expect, test } from '@playwright/test'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
 import {
@@ -63,7 +63,7 @@ for (const artifact of prScenarios) {
           }),
         ).toBeVisible()
       await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText(
-        artifact.fixture.kind === 'bundled' && artifact.scenarioId !== 'zenodo.leica-branching'
+        /no machine-readable calibration/iu.test(artifact.metadata.calibration)
           ? 'Uncalibrated'
           : (artifact.metadata.calibration.split(' · ')[0] ?? artifact.metadata.calibration),
       )
@@ -104,6 +104,25 @@ for (const artifact of prScenarios) {
     }
   })
 }
+
+test('@scenario checks the HeLa height grid in Script Studio', async ({ page }, testInfo) => {
+  const artifact = scenarioArtifact('zenodo.hela-z')
+  try {
+    await page.getByRole('button', { name: 'Examples mode' }).click()
+    const gallery = page.getByRole('dialog', { name: 'Example library' })
+    await gallery.getByRole('searchbox', { name: 'Search' }).fill('topography')
+    const card = gallery.locator('.example-card').filter({ hasText: artifact.scenarioTitle })
+    await card.getByRole('button', { name: 'Run workflow' }).click()
+    const studio = page.getByRole('dialog', { name: 'Script Studio' })
+    await expect(studio).toContainText('Tests · zenodo.hela-z')
+    await studio.getByRole('button', { name: 'Test', exact: true }).click()
+    await expect(studio).toContainText('1 deterministic test(s) passed.', { timeout: 15_000 })
+  } finally {
+    await attachScenarioEvidence(page, testInfo, artifact, {
+      capabilities: ['scripts.sandbox-recipe-replay'],
+    })
+  }
+})
 
 test('replays a bundled real source and its committed analysis after reload', async ({ page }) => {
   const artifact = prScenarios.find(({ scenarioId }) => scenarioId === 'cdc.ecoli-sem')

@@ -536,7 +536,10 @@ const ACTIVE_ACTION_SIGNAL: ActionAbortSignal = {
   throwIfAborted: () => undefined,
 }
 
-function analysisOutputLabel(output: string): string {
+function analysisOutputLabel(
+  output: string,
+  graph: WorkspaceSnapshot['analysis']['graph'],
+): string {
   switch (output) {
     case 'magnitude':
       return 'FFT magnitude'
@@ -544,8 +547,15 @@ function analysisOutputLabel(output: string): string {
       return 'FFT power'
     case 'frequencyMask':
       return 'frequency mask'
-    case 'corrected':
-      return 'leveled surface'
+    case 'corrected': {
+      const source = graph.outputs.find(({ name }) => name === output)?.source
+      if (source?.kind !== 'node') return 'surface height'
+      const parameters = graph.nodes.find(({ id }) => id === source.nodeId)?.parameters
+      if (parameters && typeof parameters === 'object' && 'correction' in parameters) {
+        return parameters['correction'] === 'none' ? 'raw surface' : 'leveled surface'
+      }
+      return 'surface height'
+    }
     case 'grainMask':
       return 'grain mask'
     default:
@@ -725,7 +735,9 @@ function WorkbenchRuntime({
   const [advancedMessage, setAdvancedMessage] = useState<string>()
   const [batchRows, setBatchRows] = useState<readonly BatchRecipeRow<unknown>[]>([])
   const [analysisOverlay, setAnalysisOverlay] = useState<AnalysisOverlaySelection>()
-  const [analysisDataset, setAnalysisDataset] = useState<AnalysisDatasetSelection>()
+  const [analysisDataset, setAnalysisDataset] = useState<
+    AnalysisDatasetSelection & { readonly label: string }
+  >()
   const [previewEnabled, setPreviewEnabled] = useState(false)
   const [tableFilter, setTableFilter] = useState<AnalysisTableFilter>()
   const [tableSort, setTableSort] = useState<AnalysisTableSort>()
@@ -1239,6 +1251,7 @@ function WorkbenchRuntime({
             ? {
                 resultHandleId: execution.resultHandleId,
                 output: derivedDataset.name,
+                label: analysisOutputLabel(derivedDataset.name, graph),
                 descriptor:
                   derivedDataset.descriptor as unknown as OpenedDatasetDescriptor['dataset'],
               }
@@ -1257,7 +1270,7 @@ function WorkbenchRuntime({
             : counted === undefined
               ? roughness === undefined
                 ? `Analysis completed in ${execution.elapsedMilliseconds.toFixed(1)} ms.`
-                : `Leveled surface · ${roughness} in ${execution.elapsedMilliseconds.toFixed(1)} ms.`
+                : `Surface roughness · ${roughness} in ${execution.elapsedMilliseconds.toFixed(1)} ms.`
               : counted === 0
                 ? 'No particles remained. If objects touch the ROI edge, set Edge objects to Include.'
                 : `Counted ${counted.toLocaleString()} particles in ${(execution.elapsedMilliseconds / 1_000).toFixed(1)} s.`
@@ -3189,6 +3202,7 @@ function WorkbenchRuntime({
                 ? {
                     resultHandleId: execution.resultHandleId,
                     output: derived.name,
+                    label: analysisOutputLabel(derived.name, snapshot.analysis.graph),
                     descriptor: derived.descriptor as unknown as OpenedDatasetDescriptor['dataset'],
                   }
                 : undefined,
@@ -5502,7 +5516,7 @@ function WorkbenchRuntime({
                       {analysisDataset === undefined ? null : (
                         <>
                           <span aria-hidden="true">/</span>
-                          <strong>{analysisOutputLabel(analysisDataset.output)}</strong>
+                          <strong>{analysisDataset.label}</strong>
                         </>
                       )}
                     </>

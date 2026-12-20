@@ -31,10 +31,10 @@ describe('generated corpus foundation', () => {
     const validation = validateCorpusManifest(corpusManifest)
     expect(validation.ok).toBe(true)
     expect(Object.isFrozen(corpusManifest)).toBe(true)
-    expect(enabledExampleScenarios()).toHaveLength(13)
+    expect(enabledExampleScenarios()).toHaveLength(14)
     expect(
       enabledExampleScenarios().filter(({ source }) => source.kind === 'bundled'),
-    ).toHaveLength(7)
+    ).toHaveLength(8)
     expect(enabledExampleScenarios().every(({ expected }) => expected.length > 0)).toBe(true)
     expect(researchExampleScenarios().length).toBeGreaterThanOrEqual(8)
     expect(new Set(corpusManifest.scenarios.map(({ id }) => id)).size).toBe(
@@ -82,7 +82,7 @@ describe('generated corpus foundation', () => {
 
   it('generates immutable PR artifacts and a complete cross-tier capability matrix', () => {
     const artifacts = scenarioTestArtifacts()
-    expect(artifacts).toHaveLength(13)
+    expect(artifacts).toHaveLength(14)
     expect(Object.isFrozen(artifacts)).toBe(true)
     expect(new Set(artifacts.map(({ fixture }) => fixture.kind))).toEqual(
       new Set(['generated', 'bundled']),
@@ -159,8 +159,8 @@ describe('generated corpus foundation', () => {
 
   it('keeps unqualified external data out of the enabled catalog with auditable reasons', () => {
     const audit = createCorpusAuditReport(corpusManifest)
-    expect(audit.counts.enabled).toBe(13)
-    expect(audit.entries.filter(({ ready }) => ready)).toHaveLength(13)
+    expect(audit.counts.enabled).toBe(14)
+    expect(audit.entries.filter(({ ready }) => ready)).toHaveLength(14)
     expect(audit.entries.find(({ id }) => id === 'zenodo.indentation-masks')).toMatchObject({
       status: 'candidate',
       ready: false,
@@ -183,6 +183,30 @@ describe('generated corpus foundation', () => {
     expect(plane.length).toBe(512 * 512)
     const start = 256 * 512 + 256
     expect([...plane.subarray(start, start + 4)]).toEqual([85, 57, 98, 117])
+  })
+
+  it('preserves the HeLa GSF calibration, row order and raw height span', async () => {
+    const bytes = await readFile(
+      new URL('../../../apps/science/public/examples/real/hela-z.gsf', import.meta.url),
+    )
+    const header = bytes.toString('ascii', 0, bytes.indexOf(0))
+    expect(header).toContain('XRes=       300\nYRes=       300')
+    expect(header).toContain('XReal=2.5E-05\nYReal=2.5E-05')
+    expect(header).toContain('XOffset=3.90800000000003E-05\nYOffset=2.68699999999997E-05')
+    expect(header).toContain('XYUnits=m\nZUnits=m')
+    const plane = bytes.subarray(324)
+    expect(plane.length).toBe(300 * 300 * 4)
+    expect(plane.readFloatLE((81 * 300 + 144) * 4)).toBe(1.3661323237101897e-6)
+    expect(plane.readFloatLE((144 * 300 + 81) * 4)).toBe(1.3583223790192278e-6)
+    let low = Infinity
+    let high = -Infinity
+    for (let offset = 0; offset < plane.length; offset += 4) {
+      const height = plane.readFloatLE(offset)
+      low = Math.min(low, height)
+      high = Math.max(high, height)
+    }
+    const scenario = enabledExampleScenarios().find(({ id }) => id === 'zenodo.hela-z')
+    expect(scenario?.expected).toMatchObject([{ value: high - low, unit: 'm' }])
   })
 
   it('pins every bundled real-data byte to the reviewed manifest', async () => {

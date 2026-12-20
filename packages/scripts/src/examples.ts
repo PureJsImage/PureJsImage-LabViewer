@@ -270,6 +270,34 @@ globalThis.__scriptMain = main
       ['analysis.dry-run'],
       { workflow: 'leica-inspection', reference: [85, 57, 98, 117] },
     ),
+    await script(
+      'builtin.hela-z-inspection',
+      'HeLa topography grid',
+      'Check the surface dimensions and axis units before measuring raw heights.',
+      `import { lab } from '@lab/api'
+
+export async function main() {
+  const surface = await lab.datasets.describe({ datasetId: 'surface' })
+  return {
+    sampleType: surface.sampleType,
+    axes: surface.axes,
+    samples: surface.axes[0].length * surface.axes[1].length
+  }
+}
+
+globalThis.__scriptMain = main
+`,
+      'zenodo.hela-z',
+      ['dataset.read-descriptor'],
+      {
+        sampleType: 'float32',
+        axes: [
+          { id: 'x', length: 300, unit: 'm' },
+          { id: 'y', length: 300, unit: 'm' },
+        ],
+        samples: 90_000,
+      },
+    ),
     await jpegInspection(
       'builtin.original-jpeg-inspection',
       'Original JPEG inspection',
