@@ -46,6 +46,11 @@ On a phone, close the inspector to see the results.
 NumPy 2.5.5 gives a mean absolute deviation of 4.332 nm, an RMS deviation of 6.230 nm and
 a maximum minus minimum of 141.597 nm. Lab reports these values in metres.
 
+The image toolbar says **raw surface** when correction is off.
+Saving and reopening the project restores the scan. The saved analysis lacks its
+region selection. If Lab reports an invalid replay plan, dismiss the notice and repeat
+the whole-plane steps above. The three measurements should match the original run.
+
 The PNG maps the full height range linearly to grayscale. For each height `z`, round
 `255 * (z - min) / (max - min)` to the nearest integer. Encode the 300 × 300 `gray8`
 array with PureJsImage 0.28.0. The preview preserves the sample order and dimensions.

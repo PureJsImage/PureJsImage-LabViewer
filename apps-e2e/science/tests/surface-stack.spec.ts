@@ -33,6 +33,9 @@ async function measureSurface(page: Page, correction: 'first-order-plane' | 'non
   await waitForWorkbenchSettled(page)
   await expect(page.getByTestId('analysis-results')).toContainText('roughness', { timeout: 15_000 })
   await expect(page.getByTestId('analysis-results')).toContainText('surfaceProfile')
+  await expect(page.locator('.dataset-breadcrumb')).toContainText(
+    correction === 'none' ? 'raw surface' : 'leveled surface',
+  )
 }
 
 test('@scenario levels and measures the generated AFM surface', async ({ page }, testInfo) => {
