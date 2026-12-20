@@ -10,7 +10,7 @@ Changing the display contrast cannot change either sum.
 ## Start from sibling checkouts
 
 Use the library from [PureJsImage #107](https://github.com/PureJsImage/PureJsImage/pull/107).
-The [tested implementation](https://github.com/PureJsImage/PureJsImage/commit/13226d4a1f28fa7118c7467afcbf00fb988f8748)
+The [tested implementation](https://github.com/PureJsImage/PureJsImage/commit/87484ecbb94283c62320bfefcd0ae1347201e626)
 has the required public exports. Install the usual dependencies in both
 repositories first. These commands start in PureJsImage-LabViewer. They use
 Node 26.15.0 for PureJsImage, Node 24.16.0 for Lab and Corepack with pnpm 11.21.0.
@@ -48,15 +48,20 @@ The GSF image is 10 × 8. The EDAX grid is 5 × 4. The image-to-detector
 transform is `u = 5 - x/2, v = y/2`. Both use continuous pixel boundaries.
 A detector center has coordinates `(i + 0.5, j + 0.5)`.
 
+The [GSF header](https://gwyddion.net/documentation/user-guide-en/gsf.html)
+stores the field edges and extents in meters. A starts at (0.5, 0.5) µm.
+Its first sample center is (1, 1) µm. B shifts the X edge and centers
+by 1 µm. The viewport displays micrometers. The saved request keeps meters.
+
 1. Expand **Calibration and transform** in Analysis. Check the axes,
    channel centers, forward matrix and pair identifier. The example has
    four fit points and one withheld point. Both RMS errors are zero.
    A fit measures coordinate agreement. It cannot prove physical alignment.
 2. In **Results**, move **Spectrum sample** with the arrow keys. Select
    **Detector pixel** 13 at index (3, 2). Its center maps to (3, 5) in
-   the image. The other contributing indices are 7, 8 and 12. The cursor
-   reports physical coordinates from the center of the first sample.
-   At the center of image A the display reads (5, 4) µm.
+   the image, or (3.5, 5.5) µm. The other contributing indices are 7, 8 and 12.
+   At the center of image A the cursor reads (5.50, 4.50) µm. At the same
+   image position in B it reads (6.50, 4.50) µm.
 3. The linked mask shows 16 positive image pixels from 12 overlapping
    patches. The threshold is 128 on the original GSF samples. The stitched
    labels and native detector counts are separate quantities.
@@ -67,13 +72,17 @@ A detector center has coordinates `(i + 0.5, j + 0.5)`.
    **Cancel EDS** stops a pending request. **Hide EDS** restores
    the normal Results panel.
 
+Try a narrower rectangle with top left (1.5, 1.5), width 3.25 and height
+4 in image pixels. This spans [2, 5.25) × [2, 6) µm in A. Only detector
+indices 8 and 13 remain. The windows give 362 and 23 counts.
+
 ## Use your own files or reopen a job
 
 Open the local GSF image first. Keep component zero on the original XY plane
 with the file calibration. Under **Analysis → Choose EDAX files**, select
 one SPD map, the exact SPC and IPR companions used if applicable, and one
 registered request JSON or saved job ZIP. Prepare the alignment in the
-library's [registration example](https://github.com/PureJsImage/PureJsImage/blob/13226d4a1f28fa7118c7467afcbf00fb988f8748/docs/measurement-registered.md)
+library's [registration example](https://github.com/PureJsImage/PureJsImage/blob/87484ecbb94283c62320bfefcd0ae1347201e626/docs/measurement-registered.md)
 or CLI. A matching filename, grid size or scale cannot supply it.
 Missing alignment and a changed map give separate diagnostics.
 
@@ -85,6 +94,11 @@ Select them again after reloading. Original replay uses the saved read limits.
 A renamed IPR must match its recorded content digest. Drawing a different
 ROI keeps this calibration check and starts a new measurement with the
 usual read limits.
+
+Original replay checks the saved calibration. If you saved an example with
+the earlier GSF reader, the [library verifier](https://github.com/PureJsImage/PureJsImage/blob/codex/registered-scientific-measurements/docs/measurement-registered.md#save-and-replay)
+can still check its embedded subset. Inspect the corrected axes and create
+a fresh request before measuring the originals again.
 
 This local workflow accepts up to 64 MiB combined, including at most 1 MiB
 of request JSON or an 8 MiB ZIP. A job supports up to 256 polygon vertices,
@@ -109,14 +123,19 @@ a changed image, tests renamed and changed IPR files, cancels a run and
 draws a region. The second checks the normal workspace with its published
 dependency.
 
-The default package still uses PureJsImage 0.26.0. For a future published
-upgrade, enable the [imaging provider](../packages/imaging/src/registered-support.ts)
+The default package still uses PureJsImage 0.26.0. Its GSF formula
+`gsf-extent-per-sample-v1` exposes raw edge offsets. Only for that formula
+does the display use the offset at the outer boundary. The corrected
+`gsf-pixel-center-v2` already places the origin at the first sample center.
+This display rule changes neither the file nor the saved measurements.
+
+For a future published upgrade, enable the [imaging provider](../packages/imaging/src/registered-support.ts)
 with the same lazy Worker import used by the [local launcher](../tooling/scripts/science-local.ts)
 after the ordinary workspace pins support the public exports. No new reader
 or numerical implementation lives in Lab.
 
 To check the example outside Lab, unpack the ZIP and follow the
-[independent replay steps](https://github.com/PureJsImage/PureJsImage-corpus/blob/25181649cf8b8389e5f41da6be096f9a75b310e4/docs/measurement-checks.md#compare-a-cli-job-or-a-browser-export)
+[independent replay steps](https://github.com/PureJsImage/PureJsImage-corpus/blob/202f52153736d66088e4c055d8fce5df7abc45a7/docs/measurement-checks.md#compare-a-cli-job-or-a-browser-export)
 from [corpus #4](https://github.com/PureJsImage/PureJsImage-corpus/pull/4).
 Use case `A` with the original example region. The verifier checks the
 four detector indices, both window totals and the 12 overlapping patches.

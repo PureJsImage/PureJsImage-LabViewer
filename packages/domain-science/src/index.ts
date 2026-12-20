@@ -49,6 +49,7 @@ export {
   thresholdGraph,
   toolboxOperationGraph,
 } from './analysis-workflows.js'
+export { displayCalibration, formatPhysical } from './calibration.js'
 export {
   AnalysisInspector,
   AnalysisResults,

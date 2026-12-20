@@ -61,6 +61,9 @@ describe('camera math', () => {
     expect(
       calculateScaleBar({ center: { x: 0, y: 0 }, zoom: 2 }, { unitsPerPixel: 0.5, unit: 'nm' }),
     ).toEqual({ worldLength: 40, screenLength: 80, label: '20 nm' })
+    expect(
+      calculateScaleBar({ center: { x: 0, y: 0 }, zoom: 64 }, { unitsPerPixel: 1e-6, unit: 'm' }),
+    ).toEqual({ worldLength: 1, screenLength: 64, label: '1e-6 m' })
   })
 
   it('hit tests the highest priority overlapping overlay', () => {

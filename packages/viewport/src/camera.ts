@@ -187,6 +187,7 @@ export function cameraLimitsForWorldLayer(
 }
 
 function formatMeasurement(value: number): string {
+  if (value < 0.01) return value.toExponential(0)
   if (value >= 100) return value.toFixed(0)
   if (value >= 10) return value.toFixed(1).replace(/\.0$/, '')
   return value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')

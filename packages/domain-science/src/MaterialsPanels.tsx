@@ -4,6 +4,7 @@ import type {
   AnalysisExecutionResponse,
   AnalysisSeriesExport,
   AnalysisTablePage,
+  AxisDescriptor,
   OpenedDatasetDescriptor,
   RpcJsonObject,
   RpcJsonValue,
@@ -13,6 +14,7 @@ import { Button, CopyButton } from '@pji-workbench/ui'
 import type { CalibrationOverride, WorkspaceSnapshot } from '@pji-workbench/workspace'
 import { useEffect, useMemo, useState } from 'react'
 
+import { displayCalibration, formatPhysical } from './calibration.js'
 import type { RoiTool, ViewportRoi } from './viewport-roi.js'
 
 export interface MaterialsPanelState {
@@ -219,11 +221,20 @@ function ParameterControl({
 
 interface RoiMetric {
   readonly label: string
-  readonly pixel: string
+  readonly native: string
   readonly physical?: string
 }
 
-function roiMeasurement(roi: ViewportRoi, opened: OpenedDatasetDescriptor): readonly RoiMetric[] {
+export function roiMeasurement(
+  roi: ViewportRoi,
+  axes: readonly AxisDescriptor[],
+): readonly RoiMetric[] {
+  // Drawn ROIs use pixel boundaries. Imported projects can already store physical values.
+  const nativeUnit = roi.coordinateSpace === 'pixel' ? 'px' : roi.units?.[0]
+  if (!nativeUnit || (roi.coordinateSpace === 'physical' && roi.units[1] !== nativeUnit))
+    return [{ label: 'Geometry', native: 'Physical axes need matching units' }]
+  const native = (value: number) =>
+    roi.coordinateSpace === 'pixel' ? value.toFixed(1) : formatPhysical(value)
   const points =
     roi.geometry.kind === 'point'
       ? [roi.geometry.point]
@@ -304,27 +315,22 @@ function roiMeasurement(roi: ViewportRoi, opened: OpenedDatasetDescriptor): read
                   2),
             }
           : undefined
-  const horizontal = opened.dataset.axes.find(({ id }) => id === roi.axisIds[0])
-  const vertical = opened.dataset.axes.find(({ id }) => id === roi.axisIds[1])
-  const calibrated =
-    horizontal?.coordinates.type === 'linear' &&
-    vertical?.coordinates.type === 'linear' &&
-    horizontal.unit !== undefined &&
-    horizontal.unit === vertical.unit
-  const scaleX = calibrated ? Math.abs(horizontal.coordinates.step) : undefined
-  const scaleY = calibrated ? Math.abs(vertical.coordinates.step) : undefined
-  const unit = calibrated ? horizontal.unit : undefined
+  const horizontal = axes.find(({ id }) => id === roi.axisIds[0])
+  const vertical = axes.find(({ id }) => id === roi.axisIds[1])
+  const calibration =
+    roi.coordinateSpace === 'pixel' ? displayCalibration(horizontal, vertical) : undefined
+  const { stepX: scaleX, stepY: scaleY, unit } = calibration ?? {}
   const metrics: RoiMetric[] = []
-  const addMetric = (label: string, pixel: string, physical?: string): void => {
-    metrics.push(physical === undefined ? { label, pixel } : { label, pixel, physical })
+  const addMetric = (label: string, native: string, physical?: string): void => {
+    metrics.push(physical === undefined ? { label, native } : { label, native, physical })
   }
   if (pixelArea !== undefined) {
     addMetric(
       'Area',
-      `${pixelArea.toFixed(1)} px²`,
+      `${native(pixelArea)} ${nativeUnit}²`,
       scaleX === undefined || scaleY === undefined || unit === undefined
         ? undefined
-        : `${(pixelArea * scaleX * scaleY).toFixed(2)} ${unit}²`,
+        : `${formatPhysical(pixelArea * scaleX * scaleY)} ${unit}²`,
     )
   }
   if (pixelPerimeter !== undefined) {
@@ -350,10 +356,10 @@ function roiMeasurement(roi: ViewportRoi, opened: OpenedDatasetDescriptor): read
               : undefined
     addMetric(
       'Perimeter',
-      `${pixelPerimeter.toFixed(1)} px`,
+      `${native(pixelPerimeter)} ${nativeUnit}`,
       physicalPerimeter === undefined || unit === undefined
         ? undefined
-        : `${physicalPerimeter.toFixed(2)} ${unit}`,
+        : `${formatPhysical(physicalPerimeter)} ${unit}`,
     )
   }
   if (lineLength > 0 && pixelArea === undefined) {
@@ -368,35 +374,33 @@ function roiMeasurement(roi: ViewportRoi, opened: OpenedDatasetDescriptor): read
           }, 0)
     addMetric(
       'Length',
-      `${lineLength.toFixed(1)} px`,
+      `${native(lineLength)} ${nativeUnit}`,
       physicalLength === undefined || unit === undefined
         ? undefined
-        : `${physicalLength.toFixed(2)} ${unit}`,
+        : `${formatPhysical(physicalLength)} ${unit}`,
     )
   }
   if (pixelCentroid !== undefined) {
     addMetric(
       'Centroid',
-      `${pixelCentroid.x.toFixed(1)}, ${pixelCentroid.y.toFixed(1)} px`,
-      !calibrated || unit === undefined
-        ? undefined
-        : `${(horizontal.coordinates.origin + pixelCentroid.x * horizontal.coordinates.step).toFixed(2)}, ${(vertical.coordinates.origin + pixelCentroid.y * vertical.coordinates.step).toFixed(2)} ${unit}`,
+      `${native(pixelCentroid.x)}, ${native(pixelCentroid.y)} ${nativeUnit}`,
+      calibration?.position(pixelCentroid).label,
     )
   } else if (points[0] !== undefined && pixelArea === undefined && lineLength === 0) {
     const point = points[0]
     addMetric(
       'Point',
-      `${point.x.toFixed(1)}, ${point.y.toFixed(1)} px`,
-      !calibrated || unit === undefined
-        ? undefined
-        : `${(horizontal.coordinates.origin + point.x * horizontal.coordinates.step).toFixed(2)}, ${(vertical.coordinates.origin + point.y * vertical.coordinates.step).toFixed(2)} ${unit}`,
+      `${native(point.x)}, ${native(point.y)} ${nativeUnit}`,
+      calibration?.position(point).label,
     )
   }
   if (metrics.length === 0) {
     addMetric(
       'Geometry',
-      'pixel coordinates',
-      calibrated ? undefined : 'physical calibration unavailable',
+      `${nativeUnit} coordinates`,
+      calibration || roi.coordinateSpace === 'physical'
+        ? undefined
+        : 'physical calibration unavailable',
     )
   }
   return metrics
@@ -535,11 +539,11 @@ export function RoiInspector({
                 Visible
               </label>
               <dl className="roi-metrics">
-                {roiMeasurement(roi, opened).map((metric) => (
+                {roiMeasurement(roi, opened.dataset.axes).map((metric) => (
                   <div key={metric.label}>
                     <dt>{metric.label}</dt>
                     <dd>
-                      <span>{metric.pixel}</span>
+                      <span>{metric.native}</span>
                       {metric.physical === undefined ? null : <span>{metric.physical}</span>}
                     </dd>
                   </div>

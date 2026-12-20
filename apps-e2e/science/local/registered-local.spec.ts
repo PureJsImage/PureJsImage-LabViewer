@@ -27,9 +27,11 @@ test('links native centers to the viewport and verifies the packed Node export',
   page,
 }, info) => {
   const panel = page.getByRole('region', { name: 'Linked EDS', exact: true })
-  expect(await centerViewportReadout(page)).toContain('5.00, 4.00 um')
+  expect(await centerViewportReadout(page)).toContain('5.50, 4.50 µm')
+  await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText('1 µm/px')
   await expect(panel).toContainText('Fit RMS 0 px · Held out 0 px')
   await panel.getByText('Calibration and transform').click()
+  await expect(panel).toContainText('Y first center 0.000001, step 0.000001 m')
   await expect(panel).toContainText('Energy first center 1, step 0.5 keV')
   await expect(panel).toContainText('-0.5 0 5')
   await panel.getByText('Calibration and transform').click()
@@ -157,7 +159,7 @@ test('cancels in flight, refuses a swapped map and clears results when the image
   await expect(page.getByRole('button', { name: 'Save job ZIP' })).toHaveCount(0)
   await page.getByRole('tab', { name: 'Analysis' }).click()
   await expect(panel.getByRole('button', { name: 'Inspect pair' })).toBeDisabled()
-  expect(await centerViewportReadout(page)).toContain('6.00, 4.00 um')
+  expect(await centerViewportReadout(page)).toContain('6.50, 4.50 µm')
   await page.getByLabel('Choose EDAX files').setInputFiles(inputs('B'))
   await panel.getByRole('button', { name: 'Inspect pair' }).click()
   await panel.getByRole('button', { name: 'Measure counts' }).click()

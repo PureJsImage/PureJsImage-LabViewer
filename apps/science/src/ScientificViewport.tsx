@@ -8,7 +8,12 @@ import type {
   PlaneSelection,
   RenderTile,
 } from '@pji-workbench/contracts'
-import type { RoiTool, ViewportRoi } from '@pji-workbench/domain-science'
+import {
+  displayCalibration,
+  formatPhysical,
+  type RoiTool,
+  type ViewportRoi,
+} from '@pji-workbench/domain-science'
 import { ImagingRpcError, type ImagingWorkerClient } from '@pji-workbench/imaging'
 import {
   type Bounds,
@@ -155,11 +160,6 @@ function imageBounds(opened: OpenedDatasetDescriptor, selection: PlaneSelection)
     width: levelAxis(horizontal, opened, selection.resolutionLevel),
     height: levelAxis(vertical, opened, selection.resolutionLevel),
   }
-}
-
-function calibrationFor(axis: AxisDescriptor | undefined) {
-  if (axis?.coordinates.type !== 'linear' || axis.unit === undefined) return undefined
-  return { origin: axis.coordinates.origin, unitsPerPixel: axis.coordinates.step, unit: axis.unit }
 }
 
 function imageDataPixels(source: Uint8ClampedArray, copy: boolean): Uint8ClampedArray<ArrayBuffer> {
@@ -549,21 +549,12 @@ export function ScientificViewport({
     const verticalAxis = renderedOpened.dataset.axes.find(
       ({ id }) => id === renderedSelection.displayAxes[1],
     )
-    const horizontalCalibration = calibrationFor(horizontalAxis)
-    const verticalCalibration = calibrationFor(verticalAxis)
+    const calibration = displayCalibration(horizontalAxis, verticalAxis)
     const renderer = new CanvasScientificRenderer(canvas)
     renderer.selectLabel(selectedLabelRef.current)
     rendererRef.current = renderer
-    if (
-      horizontalCalibration !== undefined &&
-      verticalCalibration !== undefined &&
-      horizontalCalibration.unit === verticalCalibration.unit
-    ) {
-      renderer.calibration = {
-        unitsPerPixel: horizontalCalibration.unitsPerPixel,
-        unit: horizontalCalibration.unit,
-      }
-    }
+    if (calibration)
+      renderer.calibration = { unitsPerPixel: calibration.stepX, unit: calibration.unit }
     let viewport: Size = { width: 1, height: 1 }
     let camera: Camera = {
       center: { x: bounds.width / 2, y: bounds.height / 2 },
@@ -882,31 +873,14 @@ export function ScientificViewport({
       const { world } = sampleViewportPointer(point, camera, viewport, adapter)
       if (coordinateRef.current !== null) {
         const value = renderer.valueAt(world)
-        // World coordinates start at the outer boundary. Each linear origin is the first center.
-        const physicalX =
-          horizontalCalibration === undefined
-            ? undefined
-            : horizontalCalibration.origin + (world.x - 0.5) * horizontalCalibration.unitsPerPixel
-        const physicalY =
-          verticalCalibration === undefined
-            ? undefined
-            : verticalCalibration.origin + (world.y - 0.5) * verticalCalibration.unitsPerPixel
-        const physical =
-          horizontalCalibration === undefined || verticalCalibration === undefined
-            ? ''
-            : ` · ${physicalX?.toFixed(2)}, ${physicalY?.toFixed(2)} ${horizontalCalibration.unit}`
-        const dSpacing =
-          physicalX === undefined ||
-          physicalY === undefined ||
-          !horizontalCalibration?.unit.startsWith('1/')
-            ? ''
-            : (() => {
-                const radialFrequency = Math.hypot(physicalX, physicalY)
-                return radialFrequency <= 0
-                  ? ''
-                  : ` · d=${(1 / radialFrequency).toFixed(4)} ${horizontalCalibration.unit.slice(2)}`
-              })()
-        coordinateRef.current.textContent = `${Math.floor(world.x)}, ${Math.floor(world.y)} px${physical}${dSpacing}${value === undefined ? '' : ` · ${value.toPrecision(5)}`}`
+        const position = calibration?.position(world)
+        let physical = position ? ` · ${position.label}` : ''
+        if (position && calibration?.unit.startsWith('1/')) {
+          const radialFrequency = Math.hypot(position.x, position.y)
+          if (radialFrequency > 0)
+            physical += ` · d=${formatPhysical(1 / radialFrequency, 4)} ${calibration.unit.slice(2)}`
+        }
+        coordinateRef.current.textContent = `${Math.floor(world.x)}, ${Math.floor(world.y)} px${physical}${value === undefined ? '' : ` · ${value.toPrecision(5)}`}`
       }
       if (panning) {
         measureUxNextPaint('viewport.pan')

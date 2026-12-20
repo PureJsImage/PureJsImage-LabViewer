@@ -1,4 +1,5 @@
 import type { OpenedDatasetDescriptor, OpenedSourceDescriptor } from '@pji-workbench/contracts'
+import { displayCalibration } from '@pji-workbench/domain-science'
 
 export const RECENT_SOURCE_KEY = 'pji-workbench.recent-source-names.v1'
 
@@ -80,6 +81,11 @@ export function calibrationLabel(opened: OpenedDatasetDescriptor | undefined): s
       id === opened.selection.displayAxes[0] && coordinates.type === 'linear' && unit !== undefined,
   )
   if (axis?.coordinates.type !== 'linear' || axis.unit === undefined) return 'Uncalibrated'
+  if (axis.unit === 'm') {
+    const vertical = opened.dataset.axes.find(({ id }) => id === opened.selection.displayAxes[1])
+    const display = displayCalibration(axis, vertical)
+    if (display) return `${Number(display.stepX.toPrecision(12))} ${display.unit}/px`
+  }
   return `${axis.coordinates.step} ${axis.unit}/px`
 }
 
