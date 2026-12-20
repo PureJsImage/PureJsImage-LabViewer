@@ -1,0 +1,30 @@
+docs/registered-scientific-measurements.md
+  s_22743e60985eff::t_ca35aaaef0910d 55-57,82-84,105
+packages/imaging/local/registered-worker.ts
+  s_22743e60985eff::t_a7eb08eab8f770 175-177,202,209,217
+  s_22743e60985eff::t_df635152dc1c19 178-181,192-200
+packages/imaging/local/check-registered.ts
+  s_22743e60985eff::t_b9d7741aee1ad7 16,21-22,29-48
+  s_22743e60985eff::t_d0c6cc3eb44f00 23-28
+apps/science/src/ScientificViewport.tsx
+  s_22743e60985eff::t_a7eb08eab8f770 892,896,900
+apps-e2e/science/local/registered-local.spec.ts
+  s_22743e60985eff::t_e39893033e5596 3,96-113,115,117-121
+  s_22743e60985eff::t_b9d7741aee1ad7 5,24,88-95,159
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6e9e6474667585b65178b720464558f7f3234e17",
+  "prompts": {},
+  "sessions": {
+    "s_22743e60985eff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2911a-8933-7c80-98ba-5a1e174f6b0d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
