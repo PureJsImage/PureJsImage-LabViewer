@@ -1,0 +1,49 @@
+apps/science/src/ScientificViewport.tsx
+  s_22743e60985eff::t_ea20bfe9ff4e2e 11-16,552,556-557,876-883
+packages/domain-science/src/MaterialsPanels.tsx
+  s_22743e60985eff::t_9bcf42c23374ee 7,318-319,542
+  s_22743e60985eff::t_4e68120ddad07c 224,232-237,324-325,330,359,377,386,393,400,546
+  s_22743e60985eff::t_7908caea100532 228-231
+  s_22743e60985eff::t_75cc0702ed472f 320-321,401-403
+  s_22743e60985eff::t_ea20bfe9ff4e2e 17,322,333,362,380,387,394
+packages/domain-science/tests/calibration.test.ts
+  s_22743e60985eff::t_9bcf42c23374ee 1-7,12,16-26,30-33,41-43,47-48,56
+  s_22743e60985eff::t_7908caea100532 8-11,13-15,34-40,44-46
+  s_22743e60985eff::t_75cc0702ed472f 27-29,55
+  s_22743e60985eff::t_4e68120ddad07c 49-54
+docs/registered-scientific-measurements.md
+  s_22743e60985eff::t_ebea4551195b58 13,85,138
+  s_22743e60985eff::t_67ac0878ccae3e 51-55,62-64,75-77,98-102,126-132
+  s_22743e60985eff::t_ed6b529f3f3e75 78
+packages/viewport/src/camera.ts
+  s_22743e60985eff::t_9bcf42c23374ee 190
+apps/science/src/features/source/source-model.ts
+  s_22743e60985eff::t_9bcf42c23374ee 2,84-88
+packages/domain-science/src/index.ts
+  s_22743e60985eff::t_13cd4e783df4f7 52
+packages/domain-science/src/calibration.ts
+  s_22743e60985eff::t_13cd4e783df4f7 1-9,11-33,36-40,43-46
+  s_22743e60985eff::t_9bcf42c23374ee 10,34-35,41-42
+packages/viewport/tests/index.test.ts
+  s_22743e60985eff::t_9bcf42c23374ee 64-66
+apps-e2e/science/local/registered-local.spec.ts
+  s_22743e60985eff::t_ea20bfe9ff4e2e 30,162
+  s_22743e60985eff::t_4e68120ddad07c 31
+  s_22743e60985eff::t_9bcf42c23374ee 34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5428296c0f515e517c26489a9cb0e713304ec051",
+  "prompts": {},
+  "sessions": {
+    "s_22743e60985eff": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2911a-8933-7c80-98ba-5a1e174f6b0d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
