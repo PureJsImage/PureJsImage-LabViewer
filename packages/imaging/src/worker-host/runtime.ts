@@ -31,6 +31,7 @@ import type { OmeZarrHttpStore } from 'purejsimage/scientific/browser'
 import type { HttpRangeSource } from 'purejsimage/sources/http-range'
 
 export interface SourceRecord {
+  readonly registeredImage?: File
   readonly id: SourceId
   readonly documentId: DocumentId
   readonly generation: number

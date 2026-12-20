@@ -64,6 +64,7 @@ import {
 import { omeZarrDirectoryFingerprint } from './ome-zarr-directory.js'
 import { composeOmeZarrDisplayTile } from './ome-zarr-display.js'
 import { PUREJSIMAGE_PACKAGE_VERSION } from './package-version.js'
+import { registeredAvailable, runRegistered } from './registered-support.js'
 import { tiffOpenLimits } from './tiff-open-limits.js'
 import { createAnalysisBindings, isScientificDataset } from './worker-host/analysis-rpc.js'
 import {
@@ -440,6 +441,40 @@ export class ImagingWorkerHost {
         return this.#openOmeZarrZip(request, signal)
       case 'source.close':
         return this.#closeSource(request)
+      case 'registered.measure': {
+        const { datasetHandleId, generation } = request.payload
+        const { source, record } = this.#datasetByHandle(datasetHandleId, generation)
+        const { displayAxes, fixedIndices, resolutionLevel } = record.selection
+        if (
+          !runRegistered ||
+          !source.registeredImage ||
+          record.readerId !== 'purejsimage/gsf' ||
+          displayAxes[0] !== 'x' ||
+          displayAxes[1] !== 'y' ||
+          fixedIndices.length ||
+          resolutionLevel !== 0
+        )
+          return errorResult(request.requestId, {
+            code: 'UNSUPPORTED',
+            message: 'Open a local GSF image on its original XY plane in the linked Science build.',
+            retryable: false,
+          })
+        const result = await runRegistered(source.registeredImage, request.payload, signal)
+        signal.throwIfAborted()
+        this.#datasetByHandle(datasetHandleId, generation)
+        this.#touch(source)
+        return {
+          ...success(request.requestId, 'registered.ready', result),
+          transfer:
+            result.kind === 'measured'
+              ? [
+                  result.zip.buffer,
+                  result.counts.spectrum.x.buffer,
+                  result.counts.spectrum.y.buffer,
+                ]
+              : [],
+        }
+      }
       case 'series.read': {
         try {
           const { documentId, generation, sourceId } = request.payload
@@ -765,6 +800,12 @@ export class ImagingWorkerHost {
         kind,
         name: primary.name,
         size: primary.size,
+        ...(registeredAvailable &&
+        kind === 'local' &&
+        document.kind === 'scientific' &&
+        document.value.reader.id === 'purejsimage/gsf'
+          ? { registeredImage: primary }
+          : {}),
         document,
         rangeSources: [],
         lifetime,
@@ -2612,6 +2653,7 @@ export class ImagingWorkerHost {
       kind === 'source.open-ome-zarr-remote' ||
       kind === 'source.open-ome-zarr-directory' ||
       kind === 'source.open-ome-zarr-zip' ||
+      kind === 'registered.measure' ||
       kind === 'series.read' ||
       kind === 'dataset.open' ||
       kind === 'tile.request' ||

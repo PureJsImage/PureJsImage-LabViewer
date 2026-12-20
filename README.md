@@ -91,6 +91,20 @@ pnpm dev
 
 Open the URL Vite prints. Keep credentials out of `VITE_` variables, which are visible to the browser. Run `pnpm check` before handing off a change. The browser tests use Google Chrome on Linux. See [quality gates](docs/QUALITY_GATES.md) for the full browser matrix and visual review process.
 
+### Link a microscope region to an EDS map
+
+For the local Science example, build the matching sibling checkout with its own Node version. From this LabViewer directory, with the usual dependencies installed in both repositories, run
+
+```sh
+(cd ../PureJsImage && nvm use && npm run build)
+nvm use
+corepack pnpm dev:science:local -- ../PureJsImage
+```
+
+Open [local Lab](http://127.0.0.1:5197/) and choose **Open linked EDS example**, **Inspect pair**, then **Measure counts**. Results should show **704** and **44** counts across four detector pixels. Use **Save job ZIP** to keep the measurement. Run `corepack pnpm test:science:local` to check a fresh packed build in Chrome.
+
+The [local measurement guide](docs/registered-scientific-measurements.md) covers supported GSF and EDAX files, drawing a new region, replay, limits and cleanup. The normal viewer still uses the published package.
+
 ## Commands
 
 | Command | Purpose |

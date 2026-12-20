@@ -12,6 +12,8 @@
     "dev": "corepack pnpm --filter @pji-workbench/science dev",
     "dev:workbench": "corepack pnpm --filter @pji-workbench/science dev",
     "dev:science": "corepack pnpm --filter @pji-workbench/science dev",
+    "dev:science:local": "node tooling/scripts/science-local.ts dev",
+    "test:science:local": "node tooling/scripts/science-local.ts test",
     "dev:gallery": "corepack pnpm --filter @pji-workbench/gallery dev",
     "dev:geo": "corepack pnpm --filter @pji-workbench/geo dev",
     "build": "turbo run build && node tooling/scripts/check-bundle-budget.mjs",

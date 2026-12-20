@@ -979,6 +979,22 @@ describe('PureJsImage Worker host', () => {
     })
   })
 
+  it('reports the unavailable linked EDS provider in the default published build', async () => {
+    const host = new ImagingWorkerHost()
+    const dataset = await openGeneratedValues(host, 2, 2, Float32Array.of(1, 2, 3, 4))
+    const { response } = await host.handle(
+      rpcRequest('linked', 'registered.measure', {
+        datasetHandleId: dataset.handleId,
+        generation: dataset.generation,
+        operation: 'plan',
+        files: [
+          { id: 'map', name: 'map.spd', type: '', lastModified: 0, size: 1, blob: new Blob(['x']) },
+        ],
+      }),
+    )
+    expect(response).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED', retryable: false } })
+  })
+
   it('opens a calibrated sample and returns only a bounded quantitative render tile', async () => {
     const host = new ImagingWorkerHost()
     const { source, dataset } = await openGenerated(host)

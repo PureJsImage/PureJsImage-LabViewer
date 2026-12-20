@@ -237,6 +237,7 @@ import { PlaneNavigator } from './PlaneNavigator.js'
 import { ReaderPicker } from './ReaderPicker.js'
 import { SeriesPreviewDialog } from './SeriesPreviewDialog.js'
 import { SpectrumPanel } from './SpectrumPanel.js'
+import { useRegisteredMeasurement } from './useRegisteredMeasurement.js'
 import { WorkbenchProviders, type WorkbenchServices } from './WorkbenchProviders.js'
 import { WorkbenchShell } from './WorkbenchShell.js'
 
@@ -4694,7 +4695,46 @@ function WorkbenchRuntime({
     [planeRois],
   )
   const workbenchReady = workerReady && status === 'ready'
-  const analysisSettled = !analysisState.busy
+  const eds = useRegisteredMeasurement({
+    client,
+    opened,
+    selected: selectedOnPlane,
+    rois: planeRois,
+    select: selectRoi,
+    localGsf: source?.source.kind === 'local' && source.reader.id === 'purejsimage/gsf',
+    ready: workbenchReady && !analysisState.busy,
+    originalPlane:
+      selection?.resolutionLevel === 0 &&
+      selection.displayAxes[0] === 'x' &&
+      selection.displayAxes[1] === 'y' &&
+      !selection.fixedIndices.length &&
+      component === 0 &&
+      !activeCalibration &&
+      !analysisDataset,
+    open: (prepare) => {
+      const files: File[] = []
+      return runOpen(
+        async (generation, signal) => {
+          const image = await prepare(signal)
+          signal.throwIfAborted()
+          files.push(image)
+          return client.openLocal(files, image, generation, signal)
+        },
+        () => localSourceLocator(files),
+        false,
+        client,
+        files,
+      )
+    },
+    inspect: () => openInspector('analysis'),
+    draw: () => openInspector('roi'),
+    show: () => {
+      setBottomTab('results')
+      if (outputHeight <= COLLAPSED_BOTTOM_PANEL_HEIGHT)
+        updatePreferences({ bottomPanelHeight: DEFAULT_PREFERENCES.bottomPanelHeight })
+    },
+  })
+  const analysisSettled = !analysisState.busy && !eds.busy
   const roiContent =
     opened === undefined ? null : (
       <>
@@ -4753,6 +4793,7 @@ function WorkbenchRuntime({
     )
   const analysisContent = (
     <div className="analysis-surfaces">
+      {eds.inspector}
       {opened === undefined || particleGraph === undefined ? null : (
         <ParticleAnalysisWorkflow
           busy={analysisState.busy}
@@ -5511,7 +5552,13 @@ function WorkbenchRuntime({
                   </div>
                 ) : hasDataset && opened !== undefined && selection !== undefined ? (
                   <ScientificViewport
-                    probe={probeAxis && spectrum?.kind === 'pixel' ? spectrum : undefined}
+                    probe={
+                      probeAxis && spectrum?.kind === 'pixel'
+                        ? spectrum
+                        : bottomTab === 'results'
+                          ? eds.marker
+                          : undefined
+                    }
                     pinnedProbe={
                       probeAxis && spectrum?.kind === 'pixel' ? spectrum.pinned : undefined
                     }
@@ -5523,6 +5570,7 @@ function WorkbenchRuntime({
                     }
                     analysisDataset={analysisDataset}
                     analysisPoints={frequencyAnnotations}
+                    analysisBoundary={eds.outline}
                     analysisOverlay={analysisOverlay}
                     client={client}
                     component={component}
@@ -5625,6 +5673,7 @@ function WorkbenchRuntime({
                         </div>
                       </div>
                     )}
+                    {eds.launch}
                     <Button
                       className="welcome__sample"
                       variant="ghost"
@@ -5794,7 +5843,9 @@ function WorkbenchRuntime({
             </div>
             <div className="bottom-content" hidden={outputHeight <= COLLAPSED_BOTTOM_PANEL_HEIGHT}>
               <BottomContent
-                analysisResults={analysisResults}
+                analysisResults={
+                  bottomTab === 'results' && eds.results ? eds.results : analysisResults
+                }
                 analysisState={analysisState}
                 histogram={histogram}
                 history={historyState.undo}

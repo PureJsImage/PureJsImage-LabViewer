@@ -34,6 +34,8 @@ import {
   type PlaneSelection,
   type RasterPointSample,
   type RasterPointSampleRequest,
+  type RegisteredMeasurementRequest,
+  type RegisteredMeasurementResponse,
   type RenderTile,
   type RenderTileRequest,
   RPC_SCHEMA_VERSION,
@@ -143,6 +145,16 @@ export class ImagingWorkerClient {
         await this.#call('source.open-sample', { generation, sampleId }, signal),
         'source.opened',
       ),
+    )
+  }
+
+  async registeredMeasurement(
+    request: RegisteredMeasurementRequest,
+    signal?: AbortSignal,
+  ): Promise<RegisteredMeasurementResponse> {
+    return this.#payload(
+      await this.#call('registered.measure', request, signal),
+      'registered.ready',
     )
   }
 

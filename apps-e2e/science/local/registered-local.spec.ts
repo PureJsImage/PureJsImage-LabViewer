@@ -1,0 +1,174 @@
+// The local launcher runs these against its packed Science build and generated controls.
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { expect, test } from '@playwright/test'
+
+const controls = resolve('controls')
+const inputs = (id: string) =>
+  ['map.spd', 'map.spc', 'field.ipr', 'request.json'].map((name) => resolve(controls, id, name))
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Open linked EDS example/ }).click()
+  await page.getByRole('button', { name: 'Inspect pair' }).click()
+  await expect(page.getByRole('region', { name: 'Linked EDS', exact: true })).toContainText(
+    '4 native pixels',
+  )
+})
+
+test('links native centers to the viewport and verifies the packed Node export', async ({
+  page,
+}, info) => {
+  const panel = page.getByRole('region', { name: 'Linked EDS', exact: true })
+  await expect(panel).toContainText('Fit RMS 0 px · Held out 0 px')
+  await panel.getByText('Calibration and transform').click()
+  await expect(panel).toContainText('Energy first center 1, step 0.5 keV')
+  await expect(panel).toContainText('-0.5 0 5')
+  await panel.getByText('Calibration and transform').click()
+  await panel.getByRole('button', { name: 'Measure counts' }).click()
+  const results = page.getByRole('region', { name: 'Linked EDS results' })
+  await expect(results).toContainText('748 counts · 4 pixels')
+  await expect(results.locator('dd')).toHaveText(['704', '44'])
+  await expect(results.getByRole('img', { name: 'Signal by Energy' })).toBeVisible()
+  await results.getByRole('slider', { name: 'Spectrum sample' }).press('ArrowRight')
+  await expect(results).toContainText('Energy 1.5 keV · Signal 44 counts')
+  await expect(results.locator('option')).toHaveText([
+    '#7 · (2, 1)',
+    '#8 · (3, 1)',
+    '#12 · (2, 2)',
+    '#13 · (3, 2)',
+  ])
+  await expect(
+    results.getByRole('img', { name: 'Stitched threshold mask' }).locator('rect'),
+  ).toHaveCount(16)
+  const marker = page.locator('.probe-marker')
+  await expect(marker).toHaveCSS('transform', /^matrix/)
+  const initial = await marker.boundingBox()
+  if (!initial) throw new Error('Missing linked image position')
+  await expect(results).toContainText('Image (5, 3) px')
+  await results.getByLabel('Detector pixel').selectOption('13')
+  await expect(results).toContainText('Image (3, 5) px')
+  await expect
+    .poll(async () => {
+      const next = await marker.boundingBox()
+      return !!next && next.x < initial.x && next.y > initial.y
+    })
+    .toBe(true)
+
+  // This image is grayscale. The saved boundary adds color at its (2, 2) vertex.
+  const boundaryVisible = () =>
+    page.locator('canvas[aria-label^="Scientific image viewport"]').evaluate((canvas) => {
+      if (!(canvas instanceof HTMLCanvasElement)) throw new Error('Missing image canvas')
+      const zoom = Number(canvas.dataset['cameraZoom'])
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw new Error('Missing image context')
+      const [r, g, b] = ctx.getImageData(
+        Math.round(canvas.width / 2 - 3 * zoom),
+        Math.round(canvas.height / 2 - 2 * zoom),
+        1,
+        1,
+      ).data
+      return r !== g || g !== b
+    })
+  await expect.poll(boundaryVisible).toBe(true)
+  await results.getByRole('button', { name: 'Hide EDS' }).click()
+  await expect.poll(boundaryVisible).toBe(false)
+  await expect(marker).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Show counts' }).click()
+  await expect.poll(boundaryVisible).toBe(true)
+
+  const pending = page.waitForEvent('download')
+  await results.getByRole('button', { name: 'Save job ZIP' }).click()
+  const file = info.outputPath('registered-result.zip')
+  await (await pending).saveAs(file)
+  const expected = await readFile(resolve(controls, 'expected.zip'))
+  expect((await readFile(file)).equals(expected)).toBe(true)
+  await page.getByLabel('Reopen job').setInputFiles(file)
+  await expect(results).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Inspect pair' }).click()
+  await panel.getByRole('button', { name: 'Verify originals' }).click()
+  await expect(results).toContainText('Verified with originals')
+  await expect(results.locator('dd')).toHaveText(['704', '44'])
+})
+
+test('cancels in flight, refuses a swapped map and clears results when the image changes', async ({
+  page,
+}) => {
+  const panel = page.getByRole('region', { name: 'Linked EDS', exact: true })
+  // Click on the first commit of the busy state, even for the tiny two-bin control.
+  await panel.evaluate((inspector) => {
+    const observer = new MutationObserver(() => {
+      const cancel = [...inspector.querySelectorAll('button')].find(
+        (b) => b.textContent === 'Cancel EDS',
+      )
+      if (cancel) {
+        observer.disconnect()
+        cancel.click()
+      }
+    })
+    observer.observe(inspector, { childList: true, subtree: true, characterData: true })
+  })
+  await panel.getByRole('button', { name: 'Measure counts' }).click()
+  await expect(panel).toContainText('Cancelled')
+  const files = inputs('A')
+  files[0] = resolve(controls, 'B/map.spd')
+  await page.getByLabel('Choose EDAX files').setInputFiles(files)
+  await panel.getByRole('button', { name: 'Inspect pair' }).click()
+  await expect(panel).toContainText('PAIR_MISMATCH')
+  await expect(page.getByRole('button', { name: 'Save job ZIP' })).toHaveCount(0)
+  await page.getByLabel('Choose EDAX files').setInputFiles(inputs('A'))
+  await panel.getByRole('button', { name: 'Inspect pair' }).click()
+  await panel.getByRole('button', { name: 'Measure counts' }).click()
+  await expect(page.getByRole('button', { name: 'Save job ZIP' })).toBeVisible()
+  await page
+    .getByLabel('Choose local scientific files')
+    .setInputFiles(resolve(controls, 'B/image.gsf'))
+  await expect(page.getByRole('button', { name: 'Save job ZIP' })).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Analysis' }).click()
+  await expect(panel.getByRole('button', { name: 'Inspect pair' })).toBeDisabled()
+  await page.getByLabel('Choose EDAX files').setInputFiles(inputs('B'))
+  await panel.getByRole('button', { name: 'Inspect pair' }).click()
+  await panel.getByRole('button', { name: 'Measure counts' }).click()
+  await expect(page.getByRole('region', { name: 'Linked EDS results' }).locator('dd')).toHaveText([
+    '708',
+    '44',
+  ])
+})
+
+test('remaps a drawn ROI, discards stale numbers on undo and reuses the ROI on redo', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Draw ROI' }).click()
+  await page.getByRole('button', { name: 'Rectangle', exact: true }).click()
+  const canvas = page.getByRole('img', { name: /Scientific image viewport/ })
+  // Fitting the newly opened 10 × 8 surface replaces the initial 1:1 camera.
+  await expect
+    .poll(async () => Number(await canvas.getAttribute('data-camera-zoom')))
+    .toBeGreaterThan(1)
+  const box = await canvas.boundingBox()
+  if (!box) throw new Error('Missing microscope viewport')
+  const zoom = Number(await canvas.getAttribute('data-camera-zoom'))
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.move(x - 2.8 * zoom, y - 1.8 * zoom)
+  await page.mouse.down()
+  await page.mouse.move(x + 0.8 * zoom, y - 0.1 * zoom)
+  await page.mouse.up()
+  await page.getByRole('tab', { name: 'Analysis' }).click()
+  const roi = page.getByLabel('Region to count')
+  await expect(roi).not.toHaveValue('')
+  const id = await roi.inputValue()
+  const results = page.getByRole('region', { name: 'Linked EDS results' })
+  await page.getByRole('button', { name: 'Inspect pair' }).click()
+  await page.getByRole('button', { name: 'Measure counts' }).click()
+  await expect(results.locator('dd')).toHaveText(['252', '17'])
+  await page.getByRole('button', { name: 'Undo project change' }).click()
+  await expect(roi).toHaveValue('')
+  await expect(results).toHaveCount(0)
+  await page.getByRole('button', { name: 'Redo project change' }).click()
+  await expect(roi).toHaveValue(id)
+  await expect(results).toHaveCount(0)
+  await roi.selectOption('')
+  await page.getByRole('button', { name: 'Inspect pair' }).click()
+  await expect(page.getByText('4 native pixels')).toBeVisible()
+})

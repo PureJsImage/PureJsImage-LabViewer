@@ -11,6 +11,43 @@ import {
 } from '../src/index.js'
 
 describe('imaging RPC validation', () => {
+  it('bounds registered attachments and validates the image handle, phase and ROI', () => {
+    const file = {
+      id: 'spd',
+      name: 'map.spd',
+      type: '',
+      lastModified: 0,
+      size: 1,
+      blob: new Blob(['x']),
+    }
+    const request = {
+      schemaVersion: RPC_SCHEMA_VERSION,
+      requestId: 'linked',
+      kind: 'registered.measure',
+      payload: {
+        datasetHandleId: 'image',
+        generation: 1,
+        operation: 'plan',
+        files: [file],
+      },
+    }
+    expect(validateWorkerRequest(request)).toEqual(request)
+    for (const invalid of [
+      { datasetHandleId: '' },
+      { generation: -1 },
+      { operation: 'run' },
+      { roi: [] },
+      { roi: { width: Number.POSITIVE_INFINITY } },
+      { files: [] },
+      { files: [file, file, file, file, file] },
+      { files: [{ ...file, size: 2 }] },
+    ]) {
+      expect(() =>
+        validateWorkerRequest({ ...request, payload: { ...request.payload, ...invalid } }),
+      ).toThrow(RpcValidationError)
+    }
+  })
+
   it('validates bounded series requests before Worker dispatch', () => {
     const payload = {
       sourceId: 'src',

@@ -119,6 +119,7 @@ interface ScientificViewportProps {
   readonly analysisOverlay?: AnalysisOverlaySelection | undefined
   readonly analysisDataset?: AnalysisDatasetSelection | undefined
   readonly analysisPoints?: readonly Readonly<{ x: number; y: number; label: string }>[]
+  readonly analysisBoundary?: readonly Point[] | undefined
   readonly selectedLabel?: number | undefined
   readonly onSelectLabel?: (label?: number) => void
 }
@@ -483,6 +484,7 @@ export function ScientificViewport({
   analysisOverlay,
   analysisDataset,
   analysisPoints = [],
+  analysisBoundary,
   selectedLabel,
   onSelectLabel,
 }: ScientificViewportProps) {
@@ -492,6 +494,7 @@ export function ScientificViewport({
   const probeMarker = useRef<HTMLSpanElement>(null)
   const pinnedMarker = useRef<HTMLSpanElement>(null)
   const points = useRef({ probe, pinnedProbe })
+  const boundary = useRef(analysisBoundary)
   points.current = { probe, pinnedProbe }
   const lastView = useRef<{ key: string; viewport: Size; camera: Camera } | undefined>(undefined)
   const rendererRef = useRef<CanvasScientificRenderer | null>(null)
@@ -592,6 +595,17 @@ export function ScientificViewport({
         opacity: 1,
       })),
       overlays: [
+        ...(boundary.current
+          ? [
+              {
+                id: 'analysis-boundary',
+                kind: 'polygon' as const,
+                points: boundary.current,
+                selected: false,
+                label: 'EDS region',
+              },
+            ]
+          : []),
         ...(analysisDataset === undefined
           ? rois.map((roi) => roiOverlay(roi, roi.id === selectedRoiId))
           : []),
@@ -1057,6 +1071,11 @@ export function ScientificViewport({
     selection,
   ])
 
+  useEffect(() => {
+    if (analysisBoundary === boundary.current) return
+    boundary.current = analysisBoundary
+    redrawRef.current?.()
+  }, [analysisBoundary])
   useEffect(() => {
     if (probe || pinnedProbe) redrawRef.current?.()
   }, [probe, pinnedProbe])

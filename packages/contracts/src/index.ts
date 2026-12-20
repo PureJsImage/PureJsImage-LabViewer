@@ -1,3 +1,14 @@
+import type { RegisteredMeasurementRequest, RegisteredMeasurementResponse } from './registered.js'
+
+export type {
+  RegisteredCounts,
+  RegisteredGrid,
+  RegisteredMeasurementRequest,
+  RegisteredMeasurementResponse,
+  RegisteredOverview,
+  RegisteredPixel,
+} from './registered.js'
+
 /** Worker RPC envelope version. Multi-source handles and diagnostics require v2. */
 export const RPC_SCHEMA_VERSION = 2 as const
 export const RPC_LIMITS = Object.freeze({
@@ -612,6 +623,7 @@ export type WorkerRequest =
         sourceId?: SourceId
       }>
     >
+  | RpcRequest<'registered.measure', RegisteredMeasurementRequest>
   | RpcRequest<'series.read', SeriesReadRequest>
   | RpcRequest<'dataset.close', Readonly<{ handleId: DatasetHandleId; generation: number }>>
   | RpcRequest<
@@ -667,6 +679,7 @@ export type WorkerResponse =
       Readonly<{ source: OpenedSourceDescriptor; dataset: OpenedDatasetDescriptor }>
     >
   | RpcSuccess<'source.closed', Readonly<{ sourceId: SourceId }>>
+  | RpcSuccess<'registered.ready', RegisteredMeasurementResponse>
   | RpcSuccess<'series.ready', SeriesPreview>
   | RpcSuccess<'dataset.opened', OpenedDatasetDescriptor>
   | RpcSuccess<'dataset.closed', Readonly<{ handleId: DatasetHandleId }>>
@@ -723,6 +736,7 @@ const REQUEST_KINDS = new Set<string>([
   'source.open-ome-zarr-directory',
   'source.open-ome-zarr-zip',
   'source.close',
+  'registered.measure',
   'series.read',
   'dataset.open',
   'dataset.close',
@@ -1622,7 +1636,8 @@ function utf8Bytes(value: string): number {
 
 function jsonMessageBytes(value: Candidate): number {
   const payload =
-    (value.kind === 'source.open-local' ||
+    (value.kind === 'registered.measure' ||
+      value.kind === 'source.open-local' ||
       value.kind === 'source.open-geozarr-bundled' ||
       value.kind === 'source.open-ome-zarr-directory' ||
       value.kind === 'source.open-ome-zarr-zip') &&
@@ -1703,13 +1718,25 @@ export function validateWorkerRequest(value: unknown): WorkerRequest {
         throw new RpcValidationError('INVALID_PAYLOAD', 'bundled SHA-256 must be lowercase hex')
     }
     if (
+      kind === 'registered.measure' ||
       kind === 'source.open-local' ||
       kind === 'source.open-geozarr-bundled' ||
       kind === 'source.open-ome-zarr-directory' ||
       kind === 'source.open-ome-zarr-zip'
     ) {
-      assertGeneration(payload)
-      assertString(payload.primaryId, 'primaryId')
+      if (kind === 'registered.measure') {
+        assertAnalysisDataset(payload)
+        if (payload['operation'] !== 'plan' && payload['operation'] !== 'measure')
+          throw new RpcValidationError('INVALID_PAYLOAD', 'Choose a registered measurement phase')
+        if (payload.roi !== undefined) {
+          if (!isRecord(payload.roi))
+            throw new RpcValidationError('INVALID_PAYLOAD', 'Expected an ROI')
+          assertJsonValue(payload.roi, 'roi')
+        }
+      } else {
+        assertGeneration(payload)
+        assertString(payload.primaryId, 'primaryId')
+      }
       if (kind === 'source.open-local' && payload['readerId'] !== undefined) {
         assertString(payload['readerId'], 'readerId')
       }
@@ -1728,7 +1755,7 @@ export function validateWorkerRequest(value: unknown): WorkerRequest {
       if (!Array.isArray(payload.files) || payload.files.length === 0) {
         throw new RpcValidationError('INVALID_PAYLOAD', 'at least one local file is required')
       }
-      if (payload.files.length > maxFiles) {
+      if (payload.files.length > (kind === 'registered.measure' ? 4 : maxFiles)) {
         throw new RpcValidationError('LIMIT_EXCEEDED', 'too many local files')
       }
       if (kind === 'source.open-ome-zarr-directory') {
