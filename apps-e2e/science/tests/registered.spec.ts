@@ -1,18 +1,29 @@
-// The local launcher runs these against its packed Science build and generated controls.
 import { readFile } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { centerViewportReadout } from '../tests/support/workbench.js'
+import { registeredReference } from '../../../packages/imaging/tests/registered-reference.js'
+import { centerViewportReadout } from './support/workbench.js'
 
-const controls = resolve('controls')
-const inputs = (id: string) =>
-  ['map.spd', 'map.spc', 'field.ipr', 'request.json'].map((name) => resolve(controls, id, name))
+const controls = {
+  A: resolve('apps/science/public/registered-control'),
+  B: resolve('apps-e2e/science/tests/fixtures/registered-b'),
+}
+const archive = async (maxWorkingBytes?: number) => ({
+  name: 'expected.zip',
+  mimeType: 'application/zip',
+  buffer: Buffer.from(await registeredReference(controls.A, maxWorkingBytes)),
+})
+const inputs = (id: keyof typeof controls) =>
+  ['map.spd', 'map.spc', 'field.ipr', 'request.json'].map((name) => resolve(controls[id], name))
 
 const upload = async (path: string, name = basename(path)) => ({
   name,
   mimeType: 'application/octet-stream',
-  buffer: await readFile(resolve(controls, path)),
+  buffer: await readFile(resolve(controls.A, path)),
 })
+
+// Keep the canvas center on a whole CSS pixel in browsers that round pointer positions.
+test.use({ viewport: { width: 1440, height: 901 } })
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
@@ -23,7 +34,7 @@ test.beforeEach(async ({ page }) => {
   )
 })
 
-test('links native centers to the viewport and verifies the packed Node export', async ({
+test('links native centers to the viewport and verifies the Node export', async ({
   page,
 }, info) => {
   const panel = page.getByRole('region', { name: 'Linked EDS', exact: true })
@@ -91,9 +102,9 @@ test('links native centers to the viewport and verifies the packed Node export',
   await results.getByRole('button', { name: 'Save job ZIP' }).click()
   const file = info.outputPath('registered-result.zip')
   await (await pending).saveAs(file)
-  const expected = await readFile(resolve(controls, 'expected.zip'))
+  const expected = await registeredReference(controls.A)
   expect((await readFile(file)).equals(expected)).toBe(true)
-  for (const job of [file, resolve(controls, 'reduced-budget.zip')]) {
+  for (const job of [file, await archive(8 * 1024 * 1024)]) {
     await page.getByLabel('Reopen job').setInputFiles(job)
     await expect(results).toHaveCount(0)
     await panel.getByRole('button', { name: 'Inspect pair' }).click()
@@ -105,21 +116,21 @@ test('links native centers to the viewport and verifies the packed Node export',
 
 test('accepts a renamed IPR only with its exact archived identity', async ({ page }) => {
   const panel = page.getByRole('region', { name: 'Linked EDS', exact: true })
-  const renamed = await upload('A/field.ipr', 'renamed.ipr')
-  const files = [await upload('A/map.spd'), await upload('A/map.spc'), renamed]
-  const inspect = async (job: string) => {
-    await page.getByLabel('Choose EDAX files').setInputFiles([...files, await upload(job)])
+  const renamed = await upload('field.ipr', 'renamed.ipr')
+  const files = [await upload('map.spd'), await upload('map.spc'), renamed]
+  const inspect = async (job: Awaited<ReturnType<typeof upload>>) => {
+    await page.getByLabel('Choose EDAX files').setInputFiles([...files, job])
     await panel.getByRole('button', { name: 'Inspect pair' }).click()
   }
-  await inspect('A/request.json')
+  await inspect(await upload('request.json'))
   await expect(panel).toContainText('IPR does not match the SPD image reference')
-  await inspect('expected.zip')
+  await inspect(await archive())
   await panel.getByRole('button', { name: 'Verify originals' }).click()
   const results = page.getByRole('region', { name: 'Linked EDS results' })
   await expect(results).toContainText('Verified with originals')
   // Change one byte outside the calibration fields.
   renamed.buffer.writeUInt8(renamed.buffer.readUInt8(10) ^ 1, 10)
-  await inspect('expected.zip')
+  await inspect(await archive())
   await expect(panel).toContainText('EDAX image-parameters identity mismatch')
   await expect(results).toHaveCount(0)
 })
@@ -144,7 +155,7 @@ test('cancels in flight, refuses a swapped map and clears results when the image
   await panel.getByRole('button', { name: 'Measure counts' }).click()
   await expect(panel).toContainText('Cancelled')
   const files = inputs('A')
-  files[0] = resolve(controls, 'B/map.spd')
+  files[0] = resolve(controls.B, 'map.spd')
   await page.getByLabel('Choose EDAX files').setInputFiles(files)
   await panel.getByRole('button', { name: 'Inspect pair' }).click()
   await expect(panel).toContainText('PAIR_MISMATCH')
@@ -155,7 +166,7 @@ test('cancels in flight, refuses a swapped map and clears results when the image
   await expect(page.getByRole('button', { name: 'Save job ZIP' })).toBeVisible()
   await page
     .getByLabel('Choose local scientific files')
-    .setInputFiles(resolve(controls, 'B/image.gsf'))
+    .setInputFiles(resolve(controls.B, 'image.gsf'))
   await expect(page.getByRole('button', { name: 'Save job ZIP' })).toHaveCount(0)
   await page.getByRole('tab', { name: 'Analysis' }).click()
   await expect(panel.getByRole('button', { name: 'Inspect pair' })).toBeDisabled()
@@ -207,10 +218,10 @@ test('remaps a drawn ROI, discards stale numbers on undo and reuses the ROI on r
   await page
     .getByLabel('Choose EDAX files')
     .setInputFiles([
-      await upload('A/map.spd'),
-      await upload('A/map.spc'),
-      await upload('A/field.ipr', 'renamed.ipr'),
-      await upload('expected.zip'),
+      await upload('map.spd'),
+      await upload('map.spc'),
+      await upload('field.ipr', 'renamed.ipr'),
+      await archive(),
     ])
   await page.getByRole('button', { name: 'Inspect pair' }).click()
   await expect(page.getByText('2 native pixels')).toBeVisible()

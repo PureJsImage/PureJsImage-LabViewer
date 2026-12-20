@@ -75,7 +75,8 @@ type ResponsePayload<Kind extends ResponseKind> =
   Extract<SuccessfulResponse, { kind: Kind }> extends { payload: infer Payload } ? Payload : never
 
 export interface ImagingWorkerClientOptions {
-  readonly workerFactory?: () => Worker
+  // Each app supplies its own Worker entry. A fallback here bundles a second copy of every reader.
+  readonly workerFactory: () => Worker
   /** Science keeps one live source. Atlas retains independent sources. */
   readonly sourcePolicy?: 'replace-one' | 'retain'
 }
@@ -106,22 +107,15 @@ export class ImagingWorkerClient {
   #nextRequest = 1
   #crashListeners = new Set<CrashListener>()
 
-  constructor(workerFactoryOrOptions: (() => Worker) | ImagingWorkerClientOptions = {}) {
+  constructor(workerFactoryOrOptions: (() => Worker) | ImagingWorkerClientOptions) {
     const options =
       typeof workerFactoryOrOptions === 'function'
         ? { workerFactory: workerFactoryOrOptions }
         : workerFactoryOrOptions
-    this.#workerFactory = options.workerFactory ?? ImagingWorkerClient.createWorker
+    this.#workerFactory = options.workerFactory
     this.#sourcePolicy = options.sourcePolicy ?? 'retain'
     this.#worker = this.#workerFactory()
     this.#bindWorker()
-  }
-
-  static createWorker(): Worker {
-    return new Worker(new URL('./worker-entry.ts', import.meta.url), {
-      type: 'module',
-      name: 'purejsimage-imaging',
-    })
   }
 
   onCrash(listener: CrashListener): () => void {
@@ -680,7 +674,7 @@ export class ImagingWorkerClient {
 }
 
 export function createImagingWorkerClient(
-  options: ImagingWorkerClientOptions = {},
+  options: ImagingWorkerClientOptions,
 ): ImagingWorkerClient {
   return new ImagingWorkerClient(options)
 }

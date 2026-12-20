@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "operation": "registered-spectrum",
+  "imageDataset": "surface",
+  "detectorDataset": "map",
+  "alignment": {
+    "pairId": "11302024e6fca1c3e0e61a2b48fb896f1187dcc1f086b3158afe77a96b286e6a",
+    "direction": "image-to-detector",
+    "kind": "landmarks",
+    "model": "affine",
+    "reflected": true,
+    "pairs": [
+      {
+        "from": {
+          "x": 0,
+          "y": 0
+        },
+        "to": {
+          "x": 5,
+          "y": 0
+        }
+      },
+      {
+        "from": {
+          "x": 10,
+          "y": 0
+        },
+        "to": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "from": {
+          "x": 0,
+          "y": 8
+        },
+        "to": {
+          "x": 5,
+          "y": 4
+        }
+      },
+      {
+        "from": {
+          "x": 10,
+          "y": 8
+        },
+        "to": {
+          "x": 0,
+          "y": 4
+        }
+      },
+      {
+        "from": {
+          "x": 2,
+          "y": 2
+        },
+        "to": {
+          "x": 4,
+          "y": 1
+        },
+        "role": "checkpoint"
+      }
+    ]
+  },
+  "recipe": {
+    "roi": {
+      "schemaVersion": 1,
+      "id": "particle",
+      "axisIds": ["x", "y"],
+      "fixedIndices": [],
+      "coordinateSpace": "physical",
+      "units": ["m", "m"],
+      "geometry": {
+        "kind": "rectangle",
+        "x": 0.0000025,
+        "y": 0.0000025,
+        "width": 0.000004,
+        "height": 0.000004
+      }
+    },
+    "windows": [
+      {
+        "name": "A",
+        "unit": "keV",
+        "from": 1,
+        "to": 1
+      },
+      {
+        "name": "B",
+        "unit": "keV",
+        "from": 1.5,
+        "to": 1.5
+      }
+    ]
+  },
+  "patches": {
+    "size": [6, 6],
+    "overlap": [2, 2],
+    "halo": 1,
+    "spacing": {
+      "x": 1,
+      "y": 1,
+      "unit": "pixel"
+    },
+    "layout": "HWC",
+    "sampling": "nearest",
+    "padding": {
+      "mode": "edge"
+    },
+    "channel": 0,
+    "policy": "core",
+    "threshold": 128
+  }
+}

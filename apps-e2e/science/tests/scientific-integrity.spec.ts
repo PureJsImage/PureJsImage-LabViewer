@@ -182,7 +182,7 @@ test('keeps generic HDF5 for other experiments and explicit reader choices', asy
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
 
-  await page.getByText('Supported formats (106)').click()
+  await page.getByText('Supported formats (138)').click()
   await page.getByRole('searchbox', { name: 'Search readers' }).fill('hdf5')
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Open files as HDF5', exact: true }).press('Enter')

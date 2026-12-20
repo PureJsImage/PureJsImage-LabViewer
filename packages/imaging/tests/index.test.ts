@@ -966,7 +966,7 @@ describe('PureJsImage Worker host', () => {
   })
 
   it('pins the complete scientific browser catalog at the supported package version', async () => {
-    expect(PUREJSIMAGE_PACKAGE_VERSION).toBe('0.26.0')
+    expect(PUREJSIMAGE_PACKAGE_VERSION).toBe('0.28.0')
     const { scientificBrowserReaderCatalog } = await import('purejsimage/scientific/browser')
     expect(SUPPORTED_READERS.map(({ id }) => id)).toEqual(
       scientificBrowserReaderCatalog.map(({ id }) => id),
@@ -979,8 +979,19 @@ describe('PureJsImage Worker host', () => {
     })
   })
 
-  it('reports the unavailable linked EDS provider in the default published build', async () => {
-    const host = new ImagingWorkerHost()
+  it.each([
+    {
+      profile: 'shared',
+      create: () => new ImagingWorkerHost(),
+      error: { code: 'UNSUPPORTED', retryable: false },
+    },
+    {
+      profile: 'Science',
+      create: () => createScienceImagingWorkerHost(),
+      error: { message: expect.stringContaining('MISSING_ALIGNMENT') },
+    },
+  ])('rejects an unaligned EDS map in the $profile host', async ({ create, error }) => {
+    const host = create()
     const dataset = await openGeneratedValues(host, 2, 2, Float32Array.of(1, 2, 3, 4))
     const { response } = await host.handle(
       rpcRequest('linked', 'registered.measure', {
@@ -992,7 +1003,8 @@ describe('PureJsImage Worker host', () => {
         ],
       }),
     )
-    expect(response).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED', retryable: false } })
+    expect(response).toMatchObject({ ok: false, error })
+    await host.dispose()
   })
 
   it('opens a calibrated sample and returns only a bounded quantitative render tile', async () => {
@@ -1004,7 +1016,7 @@ describe('PureJsImage Worker host', () => {
         expect.objectContaining({
           id: 'x',
           unit: 'nm',
-          coordinates: { type: 'linear', step: 0.42, origin: 0 },
+          coordinates: { type: 'linear', step: 0.42, origin: 0.21 },
         }),
       ]),
     )
@@ -1036,7 +1048,7 @@ describe('PureJsImage Worker host', () => {
         expect.objectContaining({
           id: 'x',
           unit: 'nm',
-          coordinates: { type: 'linear', step, origin: 0 },
+          coordinates: { type: 'linear', step, origin: step / 2 },
         }),
       )
       await host.dispose()

@@ -457,7 +457,7 @@ describe('scientific reader catalog', () => {
       .map(({ id, format }) => ({ id, format }))
       .sort((left, right) => left.id.localeCompare(right.id))
     expect(supported).toEqual(live)
-    expect(supported).toHaveLength(106)
+    expect(supported).toHaveLength(138)
     for (const descriptor of SUPPORTED_READERS) {
       const loaded = await loadScientificBrowserReader(descriptor.id)
       expect(loaded.descriptor).toMatchObject(descriptor)

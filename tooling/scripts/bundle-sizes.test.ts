@@ -14,8 +14,8 @@ const BUDGETS = {
 describe('science workbench bundle inventory', () => {
   it('strips the trailing Vite content hash without collapsing distinct prefixes', () => {
     expect(logicalAssetName('apps/science/dist/assets/index-BsChTh28.js')).toBe('index.js')
-    expect(logicalAssetName('apps/science/dist/assets/worker-entry-BwzWo_f2.js')).toBe(
-      'worker-entry.js',
+    expect(logicalAssetName('apps/science/dist/assets/imaging-worker-entry-BwzWo_f2.js')).toBe(
+      'imaging-worker-entry.js',
     )
     expect(logicalAssetName('apps/science/dist/assets/language.worker-_TFzLBn-.js')).toBe(
       'language.worker.js',
@@ -60,8 +60,8 @@ describe('science workbench bundle inventory', () => {
           gzipBytes: 10,
         },
         {
-          logicalName: 'worker-entry.js',
-          source: 'apps/science/dist/assets/worker-entry-bbbb.js',
+          logicalName: 'imaging-worker-entry.js',
+          source: 'apps/science/dist/assets/imaging-worker-entry-bbbb.js',
           gzipBytes: 20,
         },
         {
@@ -87,7 +87,7 @@ describe('science workbench bundle inventory', () => {
       compareBundleInventory(inventory, BUDGETS, {
         requiredLogicalNames: [
           'index.js',
-          'worker-entry.js',
+          'imaging-worker-entry.js',
           'language.worker.js',
           'sandbox.worker.js',
         ],
@@ -112,9 +112,9 @@ describe('science workbench bundle inventory', () => {
           ],
         },
         BUDGETS,
-        { requiredLogicalNames: ['index.js', 'worker-entry.js'] },
+        { requiredLogicalNames: ['index.js', 'imaging-worker-entry.js'] },
       ),
-    ).toEqual(['apps/science/dist is missing required chunk worker-entry.js'])
+    ).toEqual(['apps/science/dist is missing required chunk imaging-worker-entry.js'])
     expect(
       compareBundleInventory(
         {

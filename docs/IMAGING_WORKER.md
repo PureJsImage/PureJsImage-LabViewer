@@ -7,12 +7,16 @@ scientific library, documents, datasets, numeric tile sources, tile runtime, and
 analysis controller bundle. The main thread receives only versioned portable descriptors, opaque
 IDs, diagnostics, and bounded render tiles.
 
+Science and Atlas each supply their own Worker factory. A shared fallback would
+bundle a second copy of the readers. Science alone supplies the linked EDS
+provider. The Worker loads it on the first measurement request.
+
 Local inputs use structured-clone `Blob` handles. Display tiles and series previews use
 bounded typed arrays. Live reader, source and dataset handles stay in the Worker.
 
 ## Public PureJsImage imports
 
-The integration uses these documented `purejsimage@0.26.0` paths and symbols:
+The integration uses these documented `purejsimage@0.28.0` paths and symbols:
 
 | Package path | Symbols |
 | --- | --- |
@@ -20,7 +24,9 @@ The integration uses these documented `purejsimage@0.26.0` paths and symbols:
 | `purejsimage/scientific/browser` | `scientificBrowserReaderCatalog`, `candidateScientificBrowserReaders`, `loadScientificBrowserReader`, `createScientificFileContext`, `createOmeZarrHttpContext`, `OmeZarrHttpStore`, `normalizeOmeZarrStoreUrl` |
 | `purejsimage/scientific/readers/tiff` | `createTiffReader` with the existing input limits |
 | `purejsimage/scientific/readers/astro-zarr` | `createAstroZarrReader` with the selected array path |
-| `purejsimage/scientific/readers/gsf` | `encodeGsf` for generated samples |
+| `purejsimage/scientific/readers/gsf` | `encodeGsf` for generated samples and `gsfReader` for linked images |
+| `purejsimage/analysis/measurements/registered` | [Linked EDS](registered-scientific-measurements.md) alignment, measurements, ZIP export and verification |
+| `purejsimage/browser` | `BlobSource` for the GSF and EDAX inputs |
 | `purejsimage/analysis/runtime` | `createTileRuntime`, `numericTileSourceToTileSource`, `createTileDatasetIdentityForScientificDataset` |
 | `purejsimage/analysis` | `createBuiltInAnalysisBundle`, `createAnalysisController` |
 | `purejsimage/sources/http-range` | `HttpRangeSource` |

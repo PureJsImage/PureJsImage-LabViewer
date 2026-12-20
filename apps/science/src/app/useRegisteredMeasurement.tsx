@@ -5,15 +5,14 @@ import type {
   RpcJsonObject,
 } from '@pji-workbench/contracts'
 import type { ViewportRoi } from '@pji-workbench/domain-science'
-import { type ImagingWorkerClient, registeredAvailable } from '@pji-workbench/imaging'
+import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import { Button, Icon } from '@pji-workbench/ui'
 import { rpcObject } from '@pji-workbench/workbench-core'
 import { useEffect, useRef, useState } from 'react'
 import { downloadBlob } from '../features/export.js'
 import { DetectorGrid, RegisteredResults } from './RegisteredResults.js'
 
-// The published Science entry should carry only the unavailable message.
-if (registeredAvailable) void import('./registered.css')
+import './registered.css'
 
 interface Context {
   readonly client: ImagingWorkerClient
@@ -110,7 +109,7 @@ async function exampleFiles(signal: AbortSignal) {
         mode: 'same-origin',
         redirect: 'error',
       })
-      if (!result.ok) throw new Error('Rebuild the local Science example.')
+      if (!result.ok) throw new Error('Could not load the linked EDS example.')
       const blob = await result.blob()
       if (blob.size > 16384) throw new Error('Unexpected example file size.')
       return new File([blob], name, { lastModified: 0 })
@@ -118,22 +117,7 @@ async function exampleFiles(signal: AbortSignal) {
   )
 }
 
-function useUnavailable(ctx: Context) {
-  return {
-    inspector: ctx.localGsf ? (
-      <p className="panel-placeholder">Linked EDS requires the local Science build.</p>
-    ) : null,
-    launch: null,
-    results: undefined,
-    busy: false,
-    marker: undefined,
-    outline: undefined,
-  }
-}
-
-export const useRegisteredMeasurement = registeredAvailable ? useLinked : useUnavailable
-
-function useLinked(ctx: Context) {
+export function useRegisteredMeasurement(ctx: Context) {
   const { opened, selected } = ctx
   const [handle, setHandle] = useState<string>()
   const [notice, setNotice] = useState<string>()

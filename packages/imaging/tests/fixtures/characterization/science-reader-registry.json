@@ -1,7 +1,7 @@
 {
-  "accept": ".3ds,.ang,.ar2v,.asdf,.bcf,.bdv,.bif,.blo,.bmp,.brix,.cbf,.ccp4,.chgcar,.ctf,.cub,.cube,.czi,.dat,.dcm,.dib,.dicom,.dm3,.dm4,.dsn6,.dv,.dx,.ebsp,.edf,.eer,.emd,.emi,.emsa,.envi,.evt3,.fit,.fit.gz,.fits,.fits.gz,.fts,.fts.gz,.fz,.grb,.grb2,.grib,.grib2,.gsf,.gwy,.h5,.h5oina,.hdf,.hdf5,.hdr,.he5,.head,.hspy,.ibw,.img,.imgcif,.ims,.imzml,.jp2,.jpe,.jpeg,.jpg,.jpk,.lbl,.lif,.lsm,.map,.mar1200,.mar1600,.mar1800,.mar2000,.mar2300,.mar2400,.mar2560,.mar3000,.mar345,.mar3450,.mat,.mgh,.mgh.gz,.mgz,.mha,.mhd,.mib,.mnc,.mnc2,.mrc,.mrxs,.msa,.nc,.nc4,.nd2,.ndpi,.netcdf,.nexus,.nhdr,.nid,.nii,.nii.gz,.npy,.npz,.nrrd,.nx5,.nxs,.oir,.omap,.ome.tif,.ome.tiff,.par,.png,.pro,.ptu,.r3d,.raw,.rpl,.safe,.scn,.sdt,.segy,.ser,.sfrm,.sgy,.sif,.smv,.spe,.spm,.sur,.svs,.sxm,.tif,.tiff,.vic,.vicar,.vti,.wdf,.webp,.x3p,.xisf,.xml,.xsf,.zspy",
+  "accept": ".3ds,.al3d,.ang,.ar2v,.asdf,.bcf,.bcrf,.bdv,.bif,.blo,.bmp,.brix,.cbf,.ccp4,.chgcar,.ctf,.cub,.cube,.czi,.dat,.datx,.dcm,.dib,.dicom,.dm3,.dm4,.dsn6,.dv,.dx,.ebsp,.edf,.eer,.elid,.emd,.emi,.emsa,.envi,.evt3,.f2d,.fit,.fit.gz,.fits,.fits.gz,.frt,.fts,.fts.gz,.fz,.ge,.grb,.grb1,.grb2,.grib,.grib1,.grib2,.gsf,.gwy,.h5,.h5oina,.hdf,.hdf5,.hdr,.he5,.head,.hspy,.ibw,.img,.imgcif,.ims,.imzml,.jp2,.jpe,.jpeg,.jpg,.jpk,.kcd,.lbl,.lext,.lif,.lsm,.map,.mar1200,.mar1600,.mar1800,.mar2000,.mar2300,.mar2400,.mar2560,.mar3000,.mar345,.mar3450,.mat,.mdt,.mgh,.mgh.gz,.mgz,.mha,.mhd,.mi,.mib,.mnc,.mnc1,.mnc2,.mpa,.mrc,.mrxs,.msa,.msk,.nc,.nc4,.nd2,.ndpi,.netcdf,.nexus,.nhdr,.nid,.nii,.nii.gz,.npy,.npz,.nrrd,.nx5,.nxs,.oir,.omap,.ome.tif,.ome.tiff,.opd,.opdx,.par,.plu,.plux,.png,.pro,.prz,.ptu,.r3d,.raw,.rpl,.safe,.scn,.sdf,.sdt,.segy,.ser,.sfrm,.sgy,.sif,.smv,.spc,.spd,.spe,.spm,.spx,.sur,.svs,.sxm,.tif,.tiff,.tvf,.tvips,.unf,.vic,.vicar,.vk3,.vk4,.vk6,.vti,.wdf,.webp,.x3p,.xisf,.xml,.xpoints,.xsf,.zspy",
   "application": "science-workbench",
-  "pureJsImagePackageVersion": "0.26.0",
+  "pureJsImagePackageVersion": "0.28.0",
   "readers": [
     {
       "extensions": ["gsf"],
@@ -320,6 +320,13 @@
       "extensions": ["h5", "hdf5"],
       "format": "Delmic Odemis HDF5",
       "id": "purejsimage/delmic",
+      "mediaTypes": ["application/x-hdf5"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["h5", "hdf5"],
+      "format": "Tofwerk fibTOF",
+      "id": "purejsimage/tofwerk",
       "mediaTypes": ["application/x-hdf5"],
       "version": "1.0.0"
     },
@@ -692,7 +699,7 @@
       "version": "1.0.0"
     },
     {
-      "extensions": ["safe"],
+      "extensions": ["safe", "xml"],
       "format": "Sentinel-1 SAFE",
       "id": "purejsimage/sentinel1",
       "mediaTypes": ["application/x-sentinel-1-safe"],
@@ -734,6 +741,20 @@
       "version": "1.0.0"
     },
     {
+      "extensions": ["spd", "spc"],
+      "format": "EDAX TEAM / Genesis",
+      "id": "purejsimage/edax",
+      "mediaTypes": ["application/x-edax-spd", "application/x-edax-spc"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["xpoints"],
+      "format": "FEI / Thermo MLA xpoints",
+      "id": "purejsimage/mla-xpoints",
+      "mediaTypes": ["application/x-mla-xpoints"],
+      "version": "1.0.0"
+    },
+    {
       "extensions": ["bcf"],
       "format": "Bruker BCF",
       "id": "purejsimage/bcf",
@@ -766,6 +787,209 @@
       "format": "ANG/CTF orientation map",
       "id": "purejsimage/ebsd-text",
       "mediaTypes": ["application/x-ebsd-ang", "application/x-ebsd-ctf"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["xml"],
+      "format": "HORIBA Jobin Yvon LabSpec XML",
+      "id": "purejsimage/jobin-yvon",
+      "mediaTypes": ["application/x-jobin-yvon"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["tvf"],
+      "format": "TriVista spectra",
+      "id": "purejsimage/trivista",
+      "mediaTypes": ["application/x-trivista"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["spx"],
+      "format": "Bruker SPX",
+      "id": "purejsimage/spx",
+      "mediaTypes": ["application/x-spx"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["elid"],
+      "format": "Phenom ELID EDS",
+      "id": "purejsimage/elid",
+      "mediaTypes": ["application/x-elid"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["unf"],
+      "format": "SEMPER UNF",
+      "id": "purejsimage/semper",
+      "mediaTypes": ["application/x-semper"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["tvips"],
+      "format": "TVIPS recording",
+      "id": "purejsimage/tvips",
+      "mediaTypes": ["application/x-tvips"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["img"],
+      "format": "Hamamatsu streak camera IMG",
+      "id": "purejsimage/hamamatsu-img",
+      "mediaTypes": ["application/x-hamamatsu-img"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["kcd"],
+      "format": "KappaCCD KCD",
+      "id": "purejsimage/kcd",
+      "mediaTypes": ["application/x-kcd"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["ge"],
+      "format": "GE ADEPT detector",
+      "id": "purejsimage/ge-detector",
+      "mediaTypes": ["application/x-ge-detector"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["f2d"],
+      "format": "FIT2D array",
+      "id": "purejsimage/fit2d",
+      "mediaTypes": ["application/x-fit2d"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["msk"],
+      "format": "FIT2D mask",
+      "id": "purejsimage/fit2d-mask",
+      "mediaTypes": ["application/x-fit2d-mask"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["mpa"],
+      "format": "MPA coincidence map",
+      "id": "purejsimage/mpa",
+      "mediaTypes": ["application/x-mpa"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["prz"],
+      "format": "Panta Rhei PRZ",
+      "id": "purejsimage/panta-rhei",
+      "mediaTypes": ["application/x-panta-rhei"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["al3d"],
+      "format": "Alicona AL3D",
+      "id": "purejsimage/al3d",
+      "mediaTypes": ["application/x-al3d"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["bcrf"],
+      "format": "BCR float heights",
+      "id": "purejsimage/bcrf",
+      "mediaTypes": ["application/x-bcrf"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["frt"],
+      "format": "FRT MicroProf",
+      "id": "purejsimage/frt",
+      "mediaTypes": ["application/x-frt"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["mdt"],
+      "format": "NT-MDT scanned height",
+      "id": "purejsimage/mdt",
+      "mediaTypes": ["application/x-mdt"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["mi"],
+      "format": "Molecular Imaging MI",
+      "id": "purejsimage/mi",
+      "mediaTypes": ["application/x-mi"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["opd"],
+      "format": "Wyko OPD",
+      "id": "purejsimage/opd",
+      "mediaTypes": ["application/x-opd"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["plu"],
+      "format": "Sensofar PLU",
+      "id": "purejsimage/plu",
+      "mediaTypes": ["application/x-plu"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["plux"],
+      "format": "Sensofar PLU-X",
+      "id": "purejsimage/plux",
+      "mediaTypes": ["application/x-plux"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["vk3", "vk4", "vk6"],
+      "format": "Keyence VK3, VK4 and VK6",
+      "id": "purejsimage/vk",
+      "mediaTypes": ["application/x-vk"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["sdf"],
+      "format": "ISO 25178 SDF",
+      "id": "purejsimage/sdf",
+      "mediaTypes": ["application/x-sdf"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["mnc", "mnc1"],
+      "format": "MINC1 stored voxels",
+      "id": "purejsimage/minc1",
+      "mediaTypes": ["application/x-minc1"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["h5", "hdf5"],
+      "format": "Dectris ARINA",
+      "id": "purejsimage/arina",
+      "mediaTypes": ["application/x-hdf5"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["grb", "grib", "grb1", "grib1"],
+      "format": "GRIB edition 1",
+      "id": "purejsimage/grib1",
+      "mediaTypes": ["application/x-grib1"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["datx"],
+      "format": "Zygo DATX",
+      "id": "purejsimage/datx",
+      "mediaTypes": ["application/x-datx"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["lext"],
+      "format": "Olympus LEXT",
+      "id": "purejsimage/lext",
+      "mediaTypes": ["application/x-lext"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["opdx"],
+      "format": "Bruker OPDx",
+      "id": "purejsimage/opdx",
+      "mediaTypes": ["application/x-opdx"],
       "version": "1.0.0"
     }
   ],

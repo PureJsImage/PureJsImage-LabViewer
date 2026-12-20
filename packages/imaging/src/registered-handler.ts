@@ -8,3 +8,6 @@ export type RegisteredHandler = (
   request: RegisteredMeasurementRequest,
   signal: AbortSignal,
 ) => Promise<RegisteredMeasurementResponse>
+
+export const runRegistered: RegisteredHandler = async (...args) =>
+  (await import('./registered-worker.js')).measure(...args)

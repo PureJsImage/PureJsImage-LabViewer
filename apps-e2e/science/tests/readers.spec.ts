@@ -32,7 +32,7 @@ test('searches the reader catalog and opens a Zarr folder with nested chunks', a
     Uint8Array.of(1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0),
   )
   await openWorkbench(page)
-  await page.getByText('Supported formats (106)').click()
+  await page.getByText('Supported formats (138)').click()
   const search = page.getByRole('searchbox', { name: 'Search readers' })
   await search.fill('.zarr')
   await expect(page.getByLabel('Array path')).toHaveValue('SKY')
@@ -55,7 +55,7 @@ test('opens a named reader with an extensionless file and shows calibrated EMSA 
   await openWorkbench(page)
   await openSample(page)
   const before = await centerViewportReadout(page)
-  await page.getByText('Supported formats (106)').click()
+  await page.getByText('Supported formats (138)').click()
   await page.getByRole('searchbox', { name: 'Search readers' }).fill('emsa')
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Open files as EMSA/MAS spectrum' }).press('Enter')

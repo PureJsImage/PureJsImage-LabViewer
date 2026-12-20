@@ -32,7 +32,7 @@ export type SpatialNoData =
   | Readonly<{ kind: 'components'; values: readonly (number | string)[] }>
 
 /**
- * JSON-safe compatibility projection of the PureJsImage 0.26.0 spatial reference.
+ * JSON-safe compatibility projection of the PureJsImage 0.28.0 spatial reference.
  * Additive on dataset descriptors; the Worker RPC envelope stays schemaVersion 1.
  */
 export interface SpatialReference {

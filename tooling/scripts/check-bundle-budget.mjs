@@ -6,13 +6,13 @@ import { collectBundleInventory, compareBundleInventory } from './bundle-sizes.m
 
 const root = process.cwd()
 const HEAVY_RUNTIME_ASSETS = ['worker-entry.js', 'language.worker.js', 'sandbox.worker.js']
-const GALLERY_FORBIDDEN_RUNTIME = HEAVY_RUNTIME_ASSETS
-const GEO_FORBIDDEN_RUNTIME = ['language.worker.js', 'sandbox.worker.js']
+const GALLERY_FORBIDDEN_RUNTIME = [...HEAVY_RUNTIME_ASSETS, 'imaging-worker-entry.js']
+const GEO_FORBIDDEN_RUNTIME = HEAVY_RUNTIME_ASSETS
 const GALLERY_TOTAL_GZIP_BYTES = 200 * 1024
 const GEO_TOTAL_GZIP_BYTES = 2 * 1024 * 1024
 const SCIENCE_REQUIRED_CHUNKS = [
   'index.js',
-  'worker-entry.js',
+  'imaging-worker-entry.js',
   'language.worker.js',
   'sandbox.worker.js',
 ]
@@ -57,6 +57,8 @@ const failures = compareBundleInventory(scienceInventory, scienceBaseline.budget
   requiredLogicalNames: SCIENCE_REQUIRED_CHUNKS,
 })
 
+failures.push(...heavyRuntimeFailures('science', scienceInventory, ['worker-entry.js']))
+
 const galleryInventory = await collectBundleInventory(path.join(root, 'apps/gallery/dist'))
 logInventory('Gallery', galleryInventory)
 failures.push(...heavyRuntimeFailures('gallery', galleryInventory, GALLERY_FORBIDDEN_RUNTIME))
@@ -70,6 +72,9 @@ if (galleryGzip > GALLERY_TOTAL_GZIP_BYTES) {
 const geoInventory = await collectBundleInventory(path.join(root, 'apps/geo/dist'))
 logInventory('Geo', geoInventory)
 failures.push(...heavyRuntimeFailures('geo', geoInventory, GEO_FORBIDDEN_RUNTIME))
+if (!geoInventory.assets.some((asset) => asset.logicalName === 'imaging-worker-entry.js')) {
+  failures.push('Geo is missing its imaging Worker')
+}
 const geoGzip = totalGzip(geoInventory)
 if (geoGzip > GEO_TOTAL_GZIP_BYTES) {
   failures.push(

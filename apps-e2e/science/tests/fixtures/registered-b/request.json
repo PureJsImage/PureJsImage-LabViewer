@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "operation": "registered-spectrum",
+  "imageDataset": "surface",
+  "detectorDataset": "map",
+  "alignment": {
+    "pairId": "ac5cc1fb8d056e7d26b80959ed2969bc4ac2afdc9611466e5b55d86e6c312c49",
+    "direction": "image-to-detector",
+    "kind": "supplied",
+    "matrix": [-0.5, 0, 4.5, 0, 0.5, 0],
+    "reference": "Generated B, origin shifted by 1 um"
+  },
+  "recipe": {
+    "roi": {
+      "schemaVersion": 1,
+      "id": "particle",
+      "axisIds": ["x", "y"],
+      "fixedIndices": [],
+      "coordinateSpace": "physical",
+      "units": ["m", "m"],
+      "geometry": {
+        "kind": "rectangle",
+        "x": 0.0000025,
+        "y": 0.0000025,
+        "width": 0.000004,
+        "height": 0.000004
+      }
+    },
+    "windows": [
+      {
+        "name": "A",
+        "unit": "keV",
+        "from": 1,
+        "to": 1
+      },
+      {
+        "name": "B",
+        "unit": "keV",
+        "from": 1.5,
+        "to": 1.5
+      }
+    ]
+  },
+  "patches": {
+    "size": [6, 6],
+    "overlap": [2, 2],
+    "halo": 1,
+    "spacing": {
+      "x": 1,
+      "y": 1,
+      "unit": "pixel"
+    },
+    "layout": "HWC",
+    "sampling": "nearest",
+    "padding": {
+      "mode": "edge"
+    },
+    "channel": 0,
+    "policy": "core",
+    "threshold": 128
+  }
+}

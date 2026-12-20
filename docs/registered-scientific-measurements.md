@@ -1,49 +1,34 @@
 # Link a microscope region to an EDS map
 
-Choose **Open linked EDS example** in the [local Science app](http://127.0.0.1:5197/).
+Choose **Open linked EDS example** in Lab.
 Select **Inspect pair**, then **Measure counts**. Four detector pixels contribute
 704 counts at 1 keV and 44 at 1.5 keV. Each sum uses the original detector samples.
 Changing the display contrast cannot change either sum.
 
 ![The reflected microscope region and detector pixel 13 in Lab Results](images/linked-eds.png)
 
-## Start from sibling checkouts
+## Run Lab locally
 
-Use the library from [PureJsImage #107](https://github.com/PureJsImage/PureJsImage/pull/107).
-The [tested implementation](https://github.com/PureJsImage/PureJsImage/commit/87484ecbb94283c62320bfefcd0ae1347201e626)
-has the required public exports. Install the usual dependencies in both
-repositories first. These commands start in PureJsImage-LabViewer. They use
-Node 26.15.0 for PureJsImage, Node 24.16.0 for Lab and Corepack with pnpm 11.21.0.
+Use Node 24 with Corepack in this repository. Open the address Vite prints.
 
 ```sh
-(cd ../PureJsImage && nvm use && npm run build)
-nvm use
-corepack pnpm dev:science:local -- ../PureJsImage
+corepack pnpm install --frozen-lockfile
+corepack pnpm dev:science
 ```
 
-The library path defaults to `../PureJsImage`. After the build,
-`corepack pnpm dev:science:local` is enough. Without nvm, set
-`PJI_LIBRARY_NODE` to the absolute path of the Node executable matching the
-library's `.nvmrc`. The server listens on `127.0.0.1:5197`.
-Stop it with Ctrl+C. Run it again after editing either checkout, rebuilding
-the library first if its source changed.
-
-The launcher creates a fresh temporary workspace with selected local sources,
-the small checked-in Science examples and a new `npm pack --ignore-scripts`
-archive. It uses the local pnpm store offline. A missing package there calls
-for the normal `corepack pnpm install --frozen-lockfile` in this viewer.
-The temporary install checks the archive integrity. Each direct consumer
-(imaging, materials-analysis and workspace) resolves the public measurement
-entry and measures the control. All three must agree before Lab opens.
-The launcher changes only the temporary manifests and lockfile. It removes
-that directory on normal exit. For diagnosis, `PJI_KEEP_STAGE=1` keeps the
-printed path, including any test outputs. Remove that temporary directory
-when finished.
+Science loads the measurement code inside the imaging Worker when you inspect a pair.
+All three packages that use PureJsImage pin version 0.28.0.
 
 ## Check the coordinates
 
-The library generates this control from formulas in
-`examples/registered-measurements/sample.ts`. No instrument files are included.
+The library [generates the controls from formulas](https://github.com/PureJsImage/PureJsImage/blob/87484ecbb94283c62320bfefcd0ae1347201e626/examples/registered-measurements/sample.ts).
+The [built-in example](../apps/science/public/registered-control) uses A.
+The [browser test](../apps-e2e/science/tests/fixtures/registered-b) also uses B.
+To reproduce the controls, build the library and run
+`node examples/registered-measurements/prepare.ts /tmp/eds-controls` there.
+Each folder contains the GSF image, SPD map, SPC and IPR companions and a JSON request.
+Only JSON formatting differs in Lab. No instrument files are included.
+
 The GSF image is 10 × 8. The EDAX grid is 5 × 4. The image-to-detector
 transform is `u = 5 - x/2, v = y/2`. Both use continuous pixel boundaries.
 A detector center has coordinates `(i + 0.5, j + 0.5)`.
@@ -96,7 +81,7 @@ ROI keeps this calibration check and starts a new measurement with the
 usual read limits.
 
 Original replay checks the saved calibration. If you saved an example with
-the earlier GSF reader, the [library verifier](https://github.com/PureJsImage/PureJsImage/blob/codex/registered-scientific-measurements/docs/measurement-registered.md#save-and-replay)
+the earlier GSF reader, the [library verifier](https://github.com/PureJsImage/PureJsImage/blob/main/docs/measurement-registered.md#save-and-replay)
 can still check its embedded subset. Inspect the corrected axes and create
 a fresh request before measuring the originals again.
 
@@ -108,31 +93,21 @@ stitched preview. Without SPC calibration use bin windows. For larger
 acquisitions, different microscope formats or Bruker BCF, use the library
 CLI or website. Files stay in the local workbench and its imaging Worker.
 
-## Verify the packed browser workflow
+## Verify the browser workflow
+
+With Google Chrome installed and port 4173 free, run the following command.
 
 ```sh
-corepack pnpm test:science:local -- ../PureJsImage
-corepack pnpm check
+corepack pnpm exec playwright test registered.spec.ts --project=chromium
 ```
 
-Run the commands separately with Google Chrome installed and port 4173
-free. The first checks the staged package, type-checks the Science projects
-and runs the built app in Chrome. It compares the complete browser ZIP to
-the one produced through the Node API, reopens it, checks a swapped map and
-a changed image, tests renamed and changed IPR files, cancels a run and
-draws a region. The second checks the normal workspace with its published
-dependency.
+The test compares the complete browser ZIP to the one produced through the
+Node API, reopens it, checks a swapped map and a changed image, tests renamed
+and changed IPR files, cancels a run and draws a region.
 
-The default package still uses PureJsImage 0.26.0. Its GSF formula
-`gsf-extent-per-sample-v1` exposes raw edge offsets. Only for that formula
-does the display use the offset at the outer boundary. The corrected
-`gsf-pixel-center-v2` already places the origin at the first sample center.
-This display rule changes neither the file nor the saved measurements.
-
-For a future published upgrade, enable the [imaging provider](../packages/imaging/src/registered-support.ts)
-with the same lazy Worker import used by the [local launcher](../tooling/scripts/science-local.ts)
-after the ordinary workspace pins support the public exports. No new reader
-or numerical implementation lives in Lab.
+PureJsImage 0.28.0 uses `gsf-pixel-center-v2`, which places the origin at
+the first sample center. For older `gsf-extent-per-sample-v1` calibration
+records only, Lab treats the origin as the outer edge.
 
 To check the example outside Lab, unpack the ZIP and follow the
 [independent replay steps](https://github.com/PureJsImage/PureJsImage-corpus/blob/202f52153736d66088e4c055d8fce5df7abc45a7/docs/measurement-checks.md#compare-a-cli-job-or-a-browser-export)
@@ -141,5 +116,5 @@ Use case `A` with the original example region. The verifier checks the
 four detector indices, both window totals and the 12 overlapping patches.
 A hand-drawn region needs its own reference values.
 
-See [the library checklist](https://github.com/PureJsImage/PureJsImage/blob/codex/registered-scientific-measurements/docs/registered-scientific-measurements.md)
+See [the library checklist](https://github.com/PureJsImage/PureJsImage/blob/main/docs/registered-scientific-measurements.md)
 for the test data and limits.

@@ -9,7 +9,9 @@ The application is not yet versioned for release (`0.0.0`).
 
 ### Added
 
-- Lab loads all 106 scientific browser readers from PureJsImage 0.26.0 on demand.
+- Lab links local GSF images to EDAX maps. Inspect a pair, measure a region,
+  save the detector counts as a job ZIP and verify it with the original files.
+- Lab loads all 138 scientific browser readers from PureJsImage 0.28.0 on demand.
   Search **Supported formats** to choose a specific reader or open a dataset folder.
 - Lab previews one-dimensional spectra, including EMSA/MAS and Delmic spot measurements,
   while keeping the active image open.
@@ -51,7 +53,9 @@ The application is not yet versioned for release (`0.0.0`).
 
 ### Changed
 
-- Updated the library and project provenance to `purejsimage@0.26.0`.
+- Updated the library and project provenance to `purejsimage@0.28.0`.
+- Science and Atlas each ship one imaging Worker. Removing the fallback avoids
+  bundling duplicate readers in each app.
 - Applied the PureJsImage mark, new light and dark palettes, clearer controls and
   more legible result panels. OME-Zarr actions share a menu. The empty histogram
   starts collapsed. The reviewed Linux screenshots reflect these changes and the

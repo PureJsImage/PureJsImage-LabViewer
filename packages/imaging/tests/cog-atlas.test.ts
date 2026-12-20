@@ -334,7 +334,7 @@ describe('COG inspection and classified GeoTIFF opens', () => {
     const host = new ImagingWorkerHost({ profile: 'geo' })
     const file = new File(
       [unsupportedCompressionTiffFixture().slice().buffer as ArrayBuffer],
-      'jpegxl.tif',
+      'unknown-compression.tif',
     )
     const opened = await host.handle(
       rpcRequest('bad-compression', 'source.open-local', {

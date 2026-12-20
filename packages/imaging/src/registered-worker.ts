@@ -1,4 +1,3 @@
-// The local launcher includes this module in packages/imaging/src only in its packed checkout.
 import type {
   RegisteredCounts,
   RegisteredMeasurementRequest,

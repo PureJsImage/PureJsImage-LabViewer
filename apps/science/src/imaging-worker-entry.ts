@@ -1,4 +1,4 @@
-import { installImagingWorker } from '@pji-workbench/imaging'
+import { installImagingWorker, runRegistered } from '@pji-workbench/imaging'
 import {
   createMaterialsAnalysisExtension,
   TOOLBOX_DOCUMENTATION,
@@ -6,6 +6,7 @@ import {
 } from '@pji-workbench/materials-analysis'
 
 installImagingWorker({
+  runRegistered,
   analysisExtensions: [createMaterialsAnalysisExtension()],
   analysisCatalog: {
     documentation: TOOLBOX_DOCUMENTATION,

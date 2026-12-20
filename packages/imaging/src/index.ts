@@ -24,7 +24,7 @@ export {
   preflightRasterAsset,
   RASTER_PREFLIGHT_RANGE_END,
 } from './raster-preflight.js'
-export { registeredAvailable } from './registered-support.js'
+export { runRegistered } from './registered-handler.js'
 export {
   createImagingWorkerClient,
   ImagingRpcError,

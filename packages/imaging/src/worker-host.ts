@@ -64,7 +64,7 @@ import {
 import { omeZarrDirectoryFingerprint } from './ome-zarr-directory.js'
 import { composeOmeZarrDisplayTile } from './ome-zarr-display.js'
 import { PUREJSIMAGE_PACKAGE_VERSION } from './package-version.js'
-import { registeredAvailable, runRegistered } from './registered-support.js'
+import type { RegisteredHandler } from './registered-handler.js'
 import { tiffOpenLimits } from './tiff-open-limits.js'
 import { createAnalysisBindings, isScientificDataset } from './worker-host/analysis-rpc.js'
 import {
@@ -254,6 +254,7 @@ export interface ImagingWorkerHostOptions {
   readonly analysisExtensions?: readonly PureJsImageExtension[]
   readonly analysisCatalog?: ImagingAnalysisCatalogExtras
   readonly limits?: Partial<ImagingResourceLimits>
+  readonly runRegistered?: RegisteredHandler
   readonly rasterTransforms?: DerivedRasterTransformProvider
   /** Geo loads direct GeoTIFF/GeoZarr readers; the default Science profile never does. */
   readonly profile?: 'science' | 'geo'
@@ -326,6 +327,7 @@ export class ImagingWorkerHost {
   readonly #baseUrl: string | undefined
   readonly #analysisExtensions: readonly PureJsImageExtension[]
   readonly #catalogExtras: ImagingAnalysisCatalogExtras
+  readonly #runRegistered: RegisteredHandler | undefined
   readonly #rasterTransforms: DerivedRasterTransformProvider | undefined
   readonly #profile: 'science' | 'geo'
 
@@ -338,6 +340,7 @@ export class ImagingWorkerHost {
         : new URL('/', globalThis.location.href).href)
     this.#analysisExtensions = options.analysisExtensions ?? []
     this.#catalogExtras = options.analysisCatalog ?? { documentation: [], presets: [] }
+    this.#runRegistered = options.runRegistered
     this.#rasterTransforms = options.rasterTransforms
     this.#profile = options.profile ?? 'science'
     this.#limits = resolveImagingResourceLimits(options.limits)
@@ -446,7 +449,7 @@ export class ImagingWorkerHost {
         const { source, record } = this.#datasetByHandle(datasetHandleId, generation)
         const { displayAxes, fixedIndices, resolutionLevel } = record.selection
         if (
-          !runRegistered ||
+          !this.#runRegistered ||
           !source.registeredImage ||
           record.readerId !== 'purejsimage/gsf' ||
           displayAxes[0] !== 'x' ||
@@ -456,10 +459,10 @@ export class ImagingWorkerHost {
         )
           return errorResult(request.requestId, {
             code: 'UNSUPPORTED',
-            message: 'Open a local GSF image on its original XY plane in the linked Science build.',
+            message: 'Open a local GSF image on its original XY plane.',
             retryable: false,
           })
-        const result = await runRegistered(source.registeredImage, request.payload, signal)
+        const result = await this.#runRegistered(source.registeredImage, request.payload, signal)
         signal.throwIfAborted()
         this.#datasetByHandle(datasetHandleId, generation)
         this.#touch(source)
@@ -800,7 +803,7 @@ export class ImagingWorkerHost {
         kind,
         name: primary.name,
         size: primary.size,
-        ...(registeredAvailable &&
+        ...(this.#runRegistered &&
         kind === 'local' &&
         document.kind === 'scientific' &&
         document.value.reader.id === 'purejsimage/gsf'

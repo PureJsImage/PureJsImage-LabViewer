@@ -20,7 +20,7 @@
     "clean": "node ../../tooling/scripts/clean-package.mjs"
   },
   "dependencies": {
-    "purejsimage": "0.26.0"
+    "purejsimage": "0.28.0"
   },
   "devDependencies": {
     "typescript": "7.0.2",

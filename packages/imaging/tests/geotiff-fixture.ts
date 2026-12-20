@@ -324,7 +324,8 @@ export function unsupportedCompressionTiffFixture(): Uint8Array<ArrayBuffer> {
     width: 2,
     height: 1,
     pixels: Uint8Array.of(1, 2),
-    extraEntries: [{ tag: 259, type: 3, values: [50_002] }],
+    // JPEG XL (50002) is now supported. Use an unknown private compression code.
+    extraEntries: [{ tag: 259, type: 3, values: [65_535] }],
   })
 }
 

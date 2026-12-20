@@ -231,7 +231,7 @@ export function createEmptyWorkspace(
       updatedAt: now,
       createdWith: {
         appVersion: options.appVersion ?? '0.0.0',
-        pureJsImageVersion: options.pureJsImageVersion ?? '0.26.0',
+        pureJsImageVersion: options.pureJsImageVersion ?? '0.28.0',
       },
     },
     sources: [],
