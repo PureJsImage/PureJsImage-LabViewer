@@ -114,7 +114,15 @@ test('opens a featured original, then replaces it without closing the source twi
   await featured.click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
   await expect(gallery.getByRole('searchbox')).toHaveValue('HeLa')
-  await expect(gallery.locator('.example-card')).toHaveCount(2)
+  const cards = gallery.locator('.example-card')
+  await expect(cards).toHaveCount(3)
+  for (const name of [
+    'Dividing HeLa cells (original JPEG)',
+    'Dividing HeLa cells (real EM)',
+    'HeLa cell section topography',
+  ]) {
+    await expect(cards.getByRole('heading', { name, exact: true })).toBeVisible()
+  }
   await page.keyboard.press('Escape')
   await expect(featured).toBeFocused()
   await featured.click()
