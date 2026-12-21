@@ -1,0 +1,70 @@
+packages/imaging/src/worker-client.ts
+  s_04e387c976f880::t_6851a17e89140c 236,238
+  s_04e387c976f880::t_099f4caea8c32f 237,239-247
+  s_04e387c976f880::t_1deaf189e05aa3 32-33,52,165-235,250-254,256
+apps/science/src/app/InventoryDialog.tsx
+  s_04e387c976f880::t_00ef57f6c55d85 2,22-33,47,173,177
+  s_04e387c976f880::t_099f4caea8c32f 5,11-18,21,36-46,48-49,51-53,55,57-58,65-75,77,79-80,84-88,90,94-103,105-172,178-229,231-265
+  s_04e387c976f880::t_eaa4c3ef5ad171 50,174-176
+  s_04e387c976f880::t_ded03e249a382c 1,3-4,6-10,19-20,34-35,54,56,59-64,76,78,81-83,89,91-93,104,230,266
+docs/IMAGING_WORKER.md
+  s_04e387c976f880::t_84d13e00576a3e 23,38-125
+  s_04e387c976f880::t_0101762cfcf501 126
+packages/imaging/tests/fixtures/scan-control.json
+  s_04e387c976f880::t_009f1dd6f7f879 30-56
+  s_04e387c976f880::t_030a3277bc2003 1-29,57-76
+packages/imaging/src/worker-host/inventory.ts
+  s_04e387c976f880::t_78e6bea0eab314 1,10-17,21-22,24-27,31-33,35-38,43-45,52-53,74-75,115-118,134-135,138-139,147,149,171,174,181-182,200,235,262
+  s_04e387c976f880::t_2fd873506d7e5d 77,165,170,237-239,247-248
+  s_04e387c976f880::t_1deaf189e05aa3 2-9,18-20,23,28-30,34,39-42,46-51,54-73,76,78-94,102-114,119-133,140-146,148,150-164,166-169,172-173,175-180,183-192,199,201-217,224-234,236,249-261
+  s_04e387c976f880::t_9ea9f91db3d34b 95-101,136-137,193-198,218-223,240-246
+packages/imaging/tests/multi-source.test.ts
+  s_04e387c976f880::t_bf8d0632a48c3f 434-435,440-446,448-451,453-456,458-462,464-467
+  s_04e387c976f880::t_6f596ad7241c86 457,463,468
+  s_04e387c976f880::t_a131959558dcb6 452
+  s_04e387c976f880::t_009f1dd6f7f879 426-430,432-433,439,447,469,471-486
+  s_04e387c976f880::t_d59ced3dd94cfd 1,12,425,431,470,487-489
+  s_04e387c976f880::t_16be2eebd88cdb 13,436-438
+  s_04e387c976f880::t_c591859ef516ea 490-491
+apps/science/src/app/inventory.css
+  s_04e387c976f880::t_ded03e249a382c 1,11,96,145
+  s_04e387c976f880::t_099f4caea8c32f 2-10,12-95,97-144
+apps-e2e/science/tests/readers.spec.ts
+  s_04e387c976f880::t_371d6aa77a3f13 12-13,16,24-29
+  s_04e387c976f880::t_009f1dd6f7f879 2,11,14-15,17-23
+  s_04e387c976f880::t_009112c3705b8c 30
+packages/imaging/src/local-files.ts
+  s_04e387c976f880::t_2c9ffa728eed30 89-90,95,101,104-106,109-111,169-170
+  s_04e387c976f880::t_1deaf189e05aa3 1-6,91-94,96-100,102-103,107-108,112-168
+apps/science/src/app/WorkbenchApp.tsx
+  s_04e387c976f880::t_b9de5c05c2887b 82,530,2814,2817,2871,3049-3051,5168,5480,5910-5911,5916,5930
+  s_04e387c976f880::t_099f4caea8c32f 529,658,2818,3048,5912-5915,5917-5929,5931
+apps/science/src/app/ReaderPicker.tsx
+  s_04e387c976f880::t_099f4caea8c32f 12,16,21,56-70
+packages/contracts/src/inventory.ts
+  s_04e387c976f880::t_416aee0e8d98e6 1-3,5-7,9-15,19-29,31-42
+  s_04e387c976f880::t_1deaf189e05aa3 4,8,16-18,30
+packages/imaging/src/worker-host.ts
+  s_04e387c976f880::t_1deaf189e05aa3 42,430-436,624-636,2672
+packages/contracts/src/index.ts
+  s_04e387c976f880::t_1deaf189e05aa3 1-2,4,1790-1792
+  s_04e387c976f880::t_b95c76c9451b54 3,19-20,548-549,570,685,740,860,1256,1700-1706,1793,1802-1809
+packages/imaging/src/index.ts
+  s_04e387c976f880::t_76577a2976d95a 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3167b9468cd222b1ee48f5f1b0fd07d8917a3c2e",
+  "prompts": {},
+  "sessions": {
+    "s_04e387c976f880": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a298e9-8045-7ab2-9fb5-cd695b50fd1a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
