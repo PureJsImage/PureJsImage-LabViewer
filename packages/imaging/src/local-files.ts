@@ -1,4 +1,9 @@
-import { RPC_LIMITS } from '@pji-workbench/contracts'
+import {
+  type InventoryGroup,
+  type InventoryPlane,
+  type OpenedSourceDescriptor,
+  RPC_LIMITS,
+} from '@pji-workbench/contracts'
 import { normalizeScientificRelativeName } from 'purejsimage/scientific'
 
 export interface LocalReaderSelection {
@@ -80,4 +85,86 @@ export function prepareLocalFiles(
   const primary = saved ?? (candidates.length === 1 ? candidates[0] : undefined)
   if (primary === undefined || files[0] === primary) return files
   return [primary, ...files.filter((file) => file !== primary)]
+}
+
+/** The user picks a group and then its files, all from one directory. */
+export function prepareInventoryFiles(
+  input: readonly File[],
+  group: InventoryGroup,
+): readonly File[] {
+  if (group.reason || !group.reader) throw new Error(group.reason ?? 'Choose a reader manually.')
+  const selected = prepareLocalFiles(input)
+  const byName = new Map(selected.map((file) => [file.name.normalize('NFC'), file]))
+  const files = group.members.map((member) => {
+    const leaf = member.path.slice(member.path.lastIndexOf('/') + 1)
+    const file = byName.get(leaf)
+    if (!file) throw new Error(`Include ${leaf} in the same selection.`)
+    if (!member.sha256 || member.byteLength !== file.size)
+      throw new Error(`Check the size and checksum for ${leaf}. Choose the original files.`)
+    byName.delete(leaf)
+    return file
+  })
+  if (byName.size || files.length !== selected.length)
+    throw new Error('Choose only the files listed for this group.')
+  return files
+}
+
+export function matchingDataset(
+  source: OpenedSourceDescriptor,
+  group: InventoryGroup,
+  plane: InventoryPlane,
+) {
+  const data = source.datasets[plane.index]
+  if (
+    !data ||
+    source.reader.id !== group.reader?.id ||
+    source.reader.version !== group.reader.version ||
+    source.datasets.length !== group.datasetCount ||
+    (plane.id !== undefined && data.id !== plane.id) ||
+    data.capabilities.planeReads.kind === 'none' ||
+    data.sampleType !== plane.sampleType ||
+    data.components.length !== plane.components.length ||
+    data.axes.length !== plane.axes.length ||
+    !data.components.every(
+      (c, i) => c.kind === plane.components[i]?.kind && c.unit === plane.components[i]?.unit,
+    ) ||
+    !data.axes.every((axis, i) => {
+      const expected = plane.axes[i]
+      if (
+        !expected ||
+        axis.id !== expected.id ||
+        axis.kind !== expected.kind ||
+        axis.length !== expected.length ||
+        axis.unit !== expected.unit
+      )
+        return false
+      const evidence = axis.calibration
+      const calibration = new Set(
+        (!evidence ? [] : 'kind' in evidence ? [evidence] : evidence).map((e) => e.kind),
+      )
+      if (
+        calibration.size !== expected.calibration.length ||
+        !expected.calibration.every((key) => calibration.has(key))
+      )
+        return false
+      const live = axis.coordinates
+      const listed = expected.coordinates
+      if (live.type === 'linear')
+        return (
+          listed.type === 'linear' && live.origin === listed.origin && live.step === listed.step
+        )
+      if (live.type === 'lookup')
+        return (
+          listed.type === 'lookup' &&
+          live.values.length === axis.length &&
+          live.values[0] === listed.first &&
+          live.values.at(-1) === listed.last
+        )
+      return live.type === listed.type
+    })
+  )
+    throw new Error(
+      'This dataset differs from the inventory. Check the reader, dimensions and calibration, or scan again.',
+    )
+  return data.id
 }

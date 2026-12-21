@@ -39,6 +39,7 @@ import {
 } from 'purejsimage/analysis/runtime'
 import { createExtensionHost, type PureJsImageExtension } from 'purejsimage/extensions'
 import {
+  hashImageSource,
   type NumericTile,
   normalizeScientificPlaneReadRequest,
   normalizeScientificRelativeName,
@@ -426,6 +427,13 @@ export class ImagingWorkerHost {
         })
       case 'source.open-sample':
         return this.#openSample(request, signal)
+      case 'source.review-inventory': {
+        if (this.#profile === 'geo')
+          throw new RpcValidationError('INVALID_PAYLOAD', 'Only Science can review an inventory.')
+        const { reviewInventory } = await import('./worker-host/inventory.js')
+        const review = await reviewInventory(request.payload.blob, SUPPORTED_READERS, signal)
+        return success(request.requestId, 'source.inventory-reviewed', review)
+      }
       case 'source.open-local':
         return this.#openLocal(request, signal)
       case 'source.open-bundled':
@@ -613,6 +621,19 @@ export class ImagingWorkerHost {
             lastModified: attachment.lastModified,
           }),
       )
+      if (request.payload.files[0]?.sha256 !== undefined) {
+        for (const [index, file] of files.entries()) {
+          const identity = await hashImageSource(blobSourceFromFile(file), {
+            maxBytes: RPC_LIMITS.maxInventoryVerificationBytes,
+            signal,
+          })
+          if (identity.digest !== request.payload.files[index]?.sha256)
+            throw new RpcValidationError(
+              'INVALID_PAYLOAD',
+              'The file contents differ from the inventory. Choose the original files or scan again.',
+            )
+        }
+      }
       const primaryIndex = request.payload.files.findIndex(
         ({ id }) => id === request.payload.primaryId,
       )
@@ -2648,6 +2669,7 @@ export class ImagingWorkerHost {
   #isBudgetedKind(kind: WorkerRequest['kind']): boolean {
     return (
       kind === 'source.open-sample' ||
+      kind === 'source.review-inventory' ||
       kind === 'source.open-local' ||
       kind === 'source.open-bundled' ||
       kind === 'source.open-remote' ||

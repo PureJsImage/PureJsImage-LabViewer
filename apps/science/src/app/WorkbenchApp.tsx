@@ -79,6 +79,7 @@ import {
   type LocalReaderSelection,
   NoImagePlaneError,
   OME_ZARR_ZIP_FILE_ACCEPT,
+  prepareInventoryFiles,
   prepareLocalFiles,
   requiresLocalFolder,
   savedReaderSelection,
@@ -525,6 +526,8 @@ function withCalibrationOverride(
   }
 }
 
+const InventoryDialog = lazy(() => import('./InventoryDialog.js'))
+
 const ScriptStudioSurface = lazy(() =>
   import('../features/scripts/ScriptStudioSurface.js').then(({ ScriptStudioSurface: Surface }) => ({
     default: Surface,
@@ -652,6 +655,7 @@ function WorkbenchRuntime({
   const [histogram, setHistogram] = useState<readonly number[]>([])
   const [status, setStatus] = useState<OpenStatus>('ready')
   const [workerReady, setWorkerReady] = useState(false)
+  const [inventoryFile, setInventoryFile] = useState<File>()
   const [seriesPreview, setSeriesPreview] = useState<{
     preview: SeriesPreview
     request?: SeriesReadRequest
@@ -2807,9 +2811,11 @@ function WorkbenchRuntime({
       throwOnError = false,
       workerClient = client,
       files?: readonly File[],
+      reviewSignal?: AbortSignal,
     ): Promise<OpenedDatasetDescriptor | undefined> => {
       const finishUxTask = beginUxTask('source.open')
-      const { generation: nextGeneration, signal } = activity.current.startOpen()
+      const { generation: nextGeneration, signal: activitySignal } = activity.current.startOpen()
+      const signal = reviewSignal ? AbortSignal.any([activitySignal, reviewSignal]) : activitySignal
       setStatus('opening')
       setError(undefined)
       try {
@@ -2862,7 +2868,7 @@ function WorkbenchRuntime({
           appendLog('Source opening cancelled; the previous workspace was retained')
         } else if (openError instanceof NoImagePlaneError && !throwOnError) {
           setSeriesPreview({ preview: openError.preview })
-        } else {
+        } else if (!reviewSignal) {
           const message = formatOpenSourceError(openError)
           const hint =
             files &&
@@ -3039,6 +3045,10 @@ function WorkbenchRuntime({
 
   const openFiles = useCallback(
     (input: readonly File[], selection?: LocalReaderSelection): void => {
+      if (!selection && input.length === 1 && input[0]?.name === 'inventory.json') {
+        setInventoryFile(input[0])
+        return
+      }
       let files: readonly File[]
       try {
         files = prepareLocalFiles(input, selection?.readerId)
@@ -5155,7 +5165,7 @@ function WorkbenchRuntime({
               </Button>
             </div>
             <input
-              accept={fileAccept}
+              accept={`${fileAccept},.json`}
               aria-label="Choose local scientific files"
               className="visually-hidden"
               multiple
@@ -5467,6 +5477,7 @@ function WorkbenchRuntime({
                 <ReaderPicker
                   readers={readers}
                   onOpen={openFiles}
+                  onInventory={setInventoryFile}
                   onOmeZarr={requestOmeZarrDirectory}
                 />
                 {workspace.sources.length === 0 && recentSources.length > 0 ? (
@@ -5896,6 +5907,28 @@ function WorkbenchRuntime({
         </div>
       </WorkbenchShell>
 
+      {inventoryFile ? (
+        <Suspense fallback={<span role="status">Loading inventory…</span>}>
+          <InventoryDialog
+            file={inventoryFile}
+            client={client}
+            onClose={() => setInventoryFile(undefined)}
+            onReplace={setInventoryFile}
+            onOpen={async (input, group, index, signal) => {
+              const files = prepareInventoryFiles(input, group)
+              await runOpen(
+                (generation, attempt) =>
+                  client.openReviewed(files, group, index, generation, attempt),
+                localSourceLocator(files),
+                true,
+                client,
+                files,
+                signal,
+              )
+            }}
+          />
+        </Suspense>
+      ) : null}
       {seriesPreview ? (
         <SeriesPreviewDialog
           client={client}

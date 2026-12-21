@@ -29,6 +29,8 @@ import {
   type DisplayTile,
   type DisplayTileRequest,
   type DocumentId,
+  type InventoryGroup,
+  type InventoryReview,
   type OpenedDatasetDescriptor,
   type OpenedSourceDescriptor,
   type PlaneSelection,
@@ -47,7 +49,7 @@ import {
   type WorkerRequest,
   type WorkerResponse,
 } from '@pji-workbench/contracts'
-import type { LocalReaderSelection } from './local-files.js'
+import { type LocalReaderSelection, matchingDataset } from './local-files.js'
 
 export class ImagingRpcError extends Error {
   readonly detail: StructuredRpcError
@@ -160,26 +162,98 @@ export class ImagingWorkerClient {
     selection?: LocalReaderSelection,
     seriesMode?: 'paged',
   ): Promise<OpenedSourceDescriptor> {
-    const attachments = files.map((file, index) => ({
-      id: `file-${index}`,
-      name: file.name,
-      size: file.size,
-      type: file.type,
-      lastModified: file.lastModified,
-      blob: file as Blob,
-    }))
+    return this.#opened(
+      await this.#localSource(files, primary, generation, signal, selection),
+      seriesMode,
+    )
+  }
+
+  async reviewInventory(blob: Blob, signal: AbortSignal): Promise<InventoryReview> {
+    return this.#payload(
+      await this.#call('source.review-inventory', { blob }, signal),
+      'source.inventory-reviewed',
+    )
+  }
+
+  async openReviewed(
+    files: readonly File[],
+    group: InventoryGroup,
+    index: number,
+    generation: number,
+    signal: AbortSignal,
+  ) {
+    const primary = files[0]
+    const plane = group.planes.find((p) => p.index === index)
+    if (
+      !primary ||
+      !plane ||
+      group.reason ||
+      !group.reader ||
+      group.members.length !== files.length ||
+      group.members.some(
+        (m, i) =>
+          !m.sha256 ||
+          m.byteLength !== files[i]?.size ||
+          m.path.split('/').at(-1) !== files[i]?.name.normalize('NFC'),
+      )
+    )
+      throw new Error('Choose all the original files for a compatible dataset.')
+    const source = await this.#localSource(
+      files,
+      primary,
+      generation,
+      signal,
+      { readerId: group.reader.id },
+      group,
+    )
+    try {
+      signal.throwIfAborted()
+      const id = matchingDataset(source, group, plane)
+      const dataset = await this.openDataset(
+        source.documentId,
+        id,
+        generation,
+        signal,
+        source.sourceId,
+      )
+      signal.throwIfAborted()
+      await this.#replacePreviousSource(source)
+      return { source, dataset }
+    } catch (error) {
+      await this.closeSource(source.sourceId, generation)
+      throw error
+    }
+  }
+
+  async #localSource(
+    files: readonly File[],
+    primary: File,
+    generation: number,
+    signal?: AbortSignal,
+    selection?: LocalReaderSelection,
+    group?: InventoryGroup,
+  ): Promise<OpenedSourceDescriptor> {
+    const attachments = files.map((file, index) => {
+      const sha256 = group?.members[index]?.sha256
+      return {
+        ...(sha256 === undefined ? {} : { sha256 }),
+        id: `file-${index}`,
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        lastModified: file.lastModified,
+        blob: file,
+      }
+    })
     const index = files.indexOf(primary)
     if (index < 0) throw new Error('The primary file must be present in the file list')
-    return this.#opened(
-      this.#payload(
-        await this.#call(
-          'source.open-local',
-          { generation, primaryId: `file-${index}`, files: attachments, ...selection },
-          signal,
-        ),
-        'source.opened',
+    return this.#payload(
+      await this.#call(
+        'source.open-local',
+        { generation, primaryId: `file-${index}`, files: attachments, ...selection },
+        signal,
       ),
-      seriesMode,
+      'source.opened',
     )
   }
 
