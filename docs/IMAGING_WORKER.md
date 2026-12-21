@@ -20,7 +20,7 @@ The integration uses these documented `purejsimage@0.28.0` paths and symbols:
 
 | Package path | Symbols |
 | --- | --- |
-| `purejsimage/scientific` | `createScientificLibrary`, `normalizeScientificRelativeName`, `resolveNumericTileSource`, `numericTileSampleOffset`, `normalizeScientificPlaneReadRequest`, `normalizeScientificSeriesReadRequest`, `rasterSampleBytes`, `readRasterSample` |
+| `purejsimage/scientific` | `createScientificLibrary`, `hashImageSource`, `normalizeScientificRelativeName`, `resolveNumericTileSource`, `numericTileSampleOffset`, `normalizeScientificPlaneReadRequest`, `normalizeScientificSeriesReadRequest`, `rasterSampleBytes`, `readRasterSample` |
 | `purejsimage/scientific/browser` | `scientificBrowserReaderCatalog`, `candidateScientificBrowserReaders`, `loadScientificBrowserReader`, `createScientificFileContext`, `createOmeZarrHttpContext`, `OmeZarrHttpStore`, `normalizeOmeZarrStoreUrl` |
 | `purejsimage/scientific/readers/tiff` | `createTiffReader` with the existing input limits |
 | `purejsimage/scientific/readers/astro-zarr` | `createAstroZarrReader` with the selected array path |
@@ -34,6 +34,95 @@ The integration uses these documented `purejsimage@0.28.0` paths and symbols:
 | `purejsimage/geo/browser` | Browser-safe Geo source-adapter compile-time probe |
 | `purejsimage/geo/readers/geotiff` | `createGeoTiffReader`, `GeoTiffDocument.inspectStructure` |
 | `purejsimage/geo/readers/geozarr` | `openGeoZarrHttp`, `openGeoZarrObjectStore`, `GeoZarrDocument.inspectStructure` |
+
+## Review a scan inventory in Science
+
+Choose **Open files** and select `inventory.json` from PureJsImage scan or
+the website inspector. For a renamed JSON file, use **Supported formats**
+then **Review a scan inventory**. Ordinary files still open directly.
+
+1. Choose `missing/square.hdr` to see why that group needs a companion.
+2. Choose `apple/square.hdr` and **Choose files and open**. Select the header
+   alone to see the missing filename. Try again with both `square.hdr` and
+   `square.bin` from `experiment/apple`. The image has 64 × 64 pixels and
+   120 bands. Its header supplies no X/Y scale.
+3. Move the slice control to 79 (zero-based channel 78). At (8,12) the
+   readout rounds 3.9739084243774414 to 3.9739. Slice 36 shows 0.90463.
+4. Open the inventory again and select `hela-z.gsf`. Choose that file from
+   `experiment`. Check for 300 × 300 samples at about 83.33 nm per pixel.
+
+![Review the two apple files in Science with the previous HeLa surface still open](images/scan-inventory.jpg)
+
+This five-group example comes from the website. The CLI folder includes
+additional controls. The screenshot shows a rendering of the
+[HeLa surface by Marxer et al.](https://doi.org/10.5281/zenodo.15789575)
+behind the file list. The [apple data by Jurewicz et al.](https://doi.org/10.5281/zenodo.20719557)
+supplies the band values. Both datasets use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+### Try the local build
+
+Check out the library and Lab branches beside each other. Start in
+`PureJsImage` with Node 26. The commands use a new temporary directory on
+each run. Set `lab` to the Lab checkout if it has a different name.
+
+```sh
+lab="$(cd ../PureJsImage-LabViewer && pwd)"
+npm ci
+npm run build
+work=$(mktemp -d)
+archive=$(npm pack --offline --ignore-scripts --silent --pack-destination "$work")
+npm run demo:inspect -- "$work/experiment"
+cd "$work"
+npm install --offline --ignore-scripts --no-audit --no-fund "./$archive"
+./node_modules/.bin/purejsimage scan experiment --output inventory.json
+pwd
+```
+
+Keep the shell variables and switch to Node 24.16.0 (`nvm use 24.16.0`).
+Use the tracked Lab checkout with its published dependency and Corepack
+pnpm 11.21.0 for the normal workflow.
+
+```sh
+cd "$lab"
+corepack pnpm install --frozen-lockfile
+corepack pnpm dev:science --host 127.0.0.1 --port 4413 --strictPort
+```
+
+To run the same exercise with the local readers, stop the server. This
+override applies to imaging, workspace and materials-analysis inside a
+disposable copy. The install uses the pnpm cache from the previous step.
+
+```sh
+mkdir "$work/lab"
+git -C "$lab" archive HEAD | tar -x -C "$work/lab"
+cd "$work/lab"
+printf '\noverrides:\n  purejsimage: "file:%s/%s"\n' "$work" "$archive" >> pnpm-workspace.yaml
+corepack pnpm install --offline --no-frozen-lockfile
+corepack pnpm dev:science --host 127.0.0.1 --port 4413 --strictPort
+```
+
+Open [Science](http://127.0.0.1:4413/) and follow the steps above.
+The compact Keysight MI profile provides a separate check for the
+local build. The published 0.28.0 reader declines the compact file.
+The packed reader opens `image_7.mi` from
+[Zenodo 60434](https://doi.org/10.5281/zenodo.60434) at 256 × 256 with
+index coordinates and a height of 0.80848 µm at (144,81).
+
+### What Lab verifies
+
+The Worker accepts version 1 inventories up to 1 MiB and 256 files.
+The picker offers listed native X/Y datasets from the first eight
+descriptions. Each group must fit within 128 MiB, have complete SHA-256
+checksums and use files in a single directory. Use **Supported formats**
+for a manual reader choice or a folder. Split a larger scan into smaller
+directories. Some formats available in the CLI have no Science reader.
+
+The Worker reads only files you select. It checks names, sizes and bytes,
+then opens the source and compares the reader version, dataset count,
+sample type, components, axes and calibration with the inventory.
+It ignores saved values, previews and URLs. A match establishes consistency
+with this inventory. It cannot authenticate the acquisition. A mismatch
+or cancellation leaves the previous specimen open.
 
 ## Scientific reader coverage
 

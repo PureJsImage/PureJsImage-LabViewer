@@ -1,0 +1,76 @@
+{
+  "kind": "purejsimage-inventory",
+  "schemaVersion": 1,
+  "entries": [
+    {
+      "primary": "image.gsf",
+      "members": [
+        {
+          "path": "image.gsf",
+          "role": "primary",
+          "byteLength": 436,
+          "sha256": "08af7f9fec71bed18c7f3c3367c71c6a994e7db3a82eed4f2223c481ac09f2bf"
+        }
+      ],
+      "status": "open",
+      "code": "METADATA_OPEN",
+      "verified": "metadata",
+      "datasetCount": 1,
+      "datasets": [
+        {
+          "index": 0,
+          "width": 10,
+          "height": 8,
+          "axes": [
+            {
+              "id": "x",
+              "kind": "space",
+              "length": 10,
+              "unit": "m",
+              "calibration": ["derived"],
+              "coordinates": {
+                "type": "linear",
+                "origin": 0.0000010000000000000002,
+                "step": 0.0000010000000000000002
+              }
+            },
+            {
+              "id": "y",
+              "kind": "space",
+              "length": 8,
+              "unit": "m",
+              "calibration": ["derived"],
+              "coordinates": {
+                "type": "linear",
+                "origin": 0.000001,
+                "step": 0.000001
+              }
+            }
+          ],
+          "sampleType": "float32",
+          "components": [
+            {
+              "kind": "scalar"
+            }
+          ],
+          "operations": ["preview", "point", "extract"]
+        }
+      ],
+      "reader": {
+        "id": "purejsimage/gsf",
+        "version": "1.0.0"
+      },
+      "format": "Gwyddion Simple Field"
+    }
+  ],
+  "skipped": [],
+  "summary": {
+    "files": 1,
+    "groups": 1,
+    "datasets": 1,
+    "open": 1,
+    "attention": 0,
+    "skipped": 0,
+    "verifiedFiles": 1
+  }
+}

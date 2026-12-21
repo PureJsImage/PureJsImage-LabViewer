@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import type {
   DatasetHandleId,
   OpenedDatasetDescriptor,
@@ -8,7 +9,8 @@ import { RPC_SCHEMA_VERSION, rpcRequest } from '@pji-workbench/contracts'
 import { encodeGsf } from 'purejsimage/scientific/readers/gsf'
 import { describe, expect, it } from 'vitest'
 
-import { ImagingWorkerClient, ImagingWorkerHost } from '../src/index.js'
+import { ImagingWorkerClient, ImagingWorkerHost, prepareInventoryFiles } from '../src/index.js'
+import control from './fixtures/scan-control.json' with { type: 'json' }
 import { northUpGeoTiffFixture, rgbGeoTiffFixture } from './geotiff-fixture.js'
 
 function payload<Kind extends Extract<WorkerResponse, { ok: true }>['kind']>(
@@ -418,6 +420,73 @@ describe('multi-source imaging Worker', () => {
     expect(catalog.documentation).toEqual([])
     expect(catalog.presets).toEqual([])
     await host.dispose()
+  })
+
+  it('checks inventory files and the live descriptor before replacing the specimen', async () => {
+    const host = new ImagingWorkerHost()
+    const client = new ImagingWorkerClient({
+      sourcePolicy: 'replace-one',
+      workerFactory: () => new HostBackedWorker(host) as unknown as Worker,
+    })
+    try {
+      const signal = new AbortController().signal
+      const original = await client.openSample(1)
+      const review = (input: unknown) =>
+        client.reviewInventory(new Blob([JSON.stringify(input)]), signal)
+      const entry = control.entries[0]
+      const member = entry?.members[0]
+      if (!entry || !member) throw new Error('Missing control')
+      for (const path of ['../image.gsf', 'https://example.invalid/image.gsf', '/image.gsf'])
+        await expect(
+          review({
+            ...control,
+            entries: [{ ...entry, primary: path, members: [{ ...member, path }] }],
+          }),
+        ).rejects.toThrow()
+      await expect(review({ ...control, schemaVersion: 2 })).rejects.toThrow()
+      await expect(review(' '.repeat(1024 * 1024 + 1))).rejects.toThrow(/1 MiB/)
+      const old = await review({
+        ...control,
+        entries: [{ ...entry, reader: { ...entry.reader, version: '0.0.0' } }],
+      })
+      expect(old.groups[0]?.reason).toMatch(/version/)
+      const oversized = await review({
+        ...control,
+        entries: [{ ...entry, members: [{ ...member, byteLength: 134217729 }] }],
+      })
+      expect(oversized.groups[0]?.reason).toMatch(/128 MiB/)
+      const unhashed = await review({
+        ...control,
+        summary: { ...control.summary, verifiedFiles: 0 },
+        entries: [{ ...entry, members: [{ ...member, sha256: undefined }] }],
+      })
+      expect(unhashed.groups[0]?.reason).toMatch(/checksum/)
+      const { groups } = await review({
+        ...control,
+        products: [{ value: 123, url: 'https://example.invalid/' }],
+      })
+      expect(JSON.stringify(groups)).not.toContain('example.invalid')
+      const group = groups[0]
+      if (!group) throw new Error('Missing inventory group')
+      const raw = await readFile('apps/science/public/registered-control/image.gsf')
+      const file = new File([Uint8Array.from(raw)], 'image.gsf')
+      const files = prepareInventoryFiles([file], group)
+      expect(() => prepareInventoryFiles([], group)).toThrow('image.gsf')
+      expect(() => prepareInventoryFiles([file, file], group)).toThrow('distinct')
+      const wrong = new File([new Uint8Array(file.size)], file.name)
+      await expect(client.openReviewed([wrong], group, 0, 2, signal)).rejects.toThrow(
+        /contents differ/,
+      )
+      const changed = { ...group, planes: group.planes.map((p) => ({ ...p, sampleType: 'int16' })) }
+      await expect(client.openReviewed(files, changed, 0, 2, signal)).rejects.toThrow(/differs/)
+      await expect(client.openReviewed(files, group, 0, 2, AbortSignal.abort())).rejects.toThrow()
+      expect(host.diagnostics().sources.map((s) => s.id)).toEqual([original.sourceId])
+      const next = await client.openReviewed(files, group, 0, 2, signal)
+      expect(next.dataset.dataset.axes.map((a) => a.length)).toEqual([10, 8])
+      expect(host.diagnostics().sources.map((s) => s.id)).toEqual([next.source.sourceId])
+    } finally {
+      client.dispose()
+    }
   })
 
   it('closes the previous science source only after a successful replace-one open', async () => {

@@ -1,5 +1,6 @@
 export {
   type LocalReaderSelection,
+  prepareInventoryFiles,
   prepareLocalFiles,
   requiresLocalFolder,
   savedReaderSelection,

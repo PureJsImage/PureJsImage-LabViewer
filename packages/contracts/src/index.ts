@@ -1,3 +1,7 @@
+import type { InventoryReview } from './inventory.js'
+
+export type { InventoryGroup, InventoryPlane, InventoryReview } from './inventory.js'
+
 import type { RegisteredMeasurementRequest, RegisteredMeasurementResponse } from './registered.js'
 
 export type {
@@ -12,6 +16,8 @@ export type {
 /** Worker RPC envelope version. Multi-source handles and diagnostics require v2. */
 export const RPC_SCHEMA_VERSION = 2 as const
 export const RPC_LIMITS = Object.freeze({
+  maxInventoryBytes: 1024 * 1024,
+  maxInventoryVerificationBytes: 128 * 1024 * 1024,
   maxMessageBytes: 2 * 1_024 * 1_024,
   maxStringLength: 4_096,
   maxItems: 256,
@@ -539,6 +545,8 @@ export interface StructuredRpcError {
 }
 
 export interface LocalFileAttachment {
+  /** Set for every member when opening a checked inventory group. */
+  readonly sha256?: string
   readonly id: string
   readonly name: string
   readonly size: number
@@ -559,6 +567,7 @@ export interface StructuredCloneBlob {
 }
 
 export type WorkerRequest =
+  | RpcRequest<'source.review-inventory', Readonly<{ blob: StructuredCloneBlob }>>
   | RpcRequest<'worker.initialize', WorkerInitializePayload>
   | RpcRequest<
       'source.open-sample',
@@ -673,6 +682,7 @@ export type WorkerResponse =
         limits: ImagingResourceLimits
       }>
     >
+  | RpcSuccess<'source.inventory-reviewed', InventoryReview>
   | RpcSuccess<'source.opened', OpenedSourceDescriptor>
   | RpcSuccess<
       'source-bundled.opened',
@@ -727,6 +737,7 @@ export interface RpcFailure {
 const REQUEST_KINDS = new Set<string>([
   'worker.initialize',
   'source.open-sample',
+  'source.review-inventory',
   'source.open-local',
   'source.open-bundled',
   'source.open-remote',
@@ -846,7 +857,7 @@ export class RpcValidationError extends Error {
   }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -1242,7 +1253,7 @@ function assertRasterPointSample(payload: PayloadCandidate): void {
   }
 }
 
-function assertJsonValue(value: unknown, label: string, depth = 0): void {
+export function assertJsonValue(value: unknown, label: string, depth = 0): void {
   if (depth > RPC_LIMITS.maxMetadataDepth) {
     throw new RpcValidationError('LIMIT_EXCEEDED', `${label} exceeds the nesting limit`)
   }
@@ -1686,6 +1697,13 @@ export function validateWorkerRequest(value: unknown): WorkerRequest {
     assertDiagnosticsPayload(payload)
   } else {
     assertBasePayload(payload)
+    if (kind === 'source.review-inventory') {
+      const blob = payload['blob']
+      if (!isStructuredCloneBlob(blob) || !Number.isSafeInteger(blob.size) || blob.size < 1)
+        throw new RpcValidationError('INVALID_PAYLOAD', 'Choose a non-empty inventory JSON file.')
+      if (blob.size > RPC_LIMITS.maxInventoryBytes)
+        throw new RpcValidationError('LIMIT_EXCEEDED', 'Choose an inventory up to 1 MiB.')
+    }
     if (kind === 'source.open-sample') {
       assertGeneration(payload)
       if (payload['sampleId'] !== undefined) assertString(payload['sampleId'], 'sampleId')
@@ -1769,6 +1787,10 @@ export function validateWorkerRequest(value: unknown): WorkerRequest {
       if (kind === 'source.open-ome-zarr-zip' && payload.files.length !== 1) {
         throw new RpcValidationError('INVALID_PAYLOAD', 'OME-Zarr ZIP open requires one archive')
       }
+      const verify =
+        kind === 'source.open-local' &&
+        payload.files.some((file: unknown) => isRecord(file) && file['sha256'] !== undefined)
+      let verificationBytes = 0
       for (const file of payload.files) {
         if (!isRecord(file))
           throw new RpcValidationError('INVALID_PAYLOAD', 'invalid file attachment')
@@ -1777,6 +1799,14 @@ export function validateWorkerRequest(value: unknown): WorkerRequest {
         assertString(fileCandidate.name, 'file name')
         assertInteger(fileCandidate.size, 'file size')
         assertInteger(fileCandidate.lastModified, 'lastModified')
+        if (verify) {
+          const digest = fileCandidate['sha256']
+          if (typeof digest !== 'string' || !/^[a-f0-9]{64}$/u.test(digest))
+            throw new RpcValidationError('INVALID_PAYLOAD', 'Every file needs a SHA-256 digest.')
+          verificationBytes += fileCandidate.size
+          if (verificationBytes > RPC_LIMITS.maxInventoryVerificationBytes)
+            throw new RpcValidationError('LIMIT_EXCEEDED', 'Verify at most 128 MiB per group.')
+        }
         if (fileCandidate['relativePath'] !== undefined) {
           assertString(fileCandidate['relativePath'], 'relativePath')
         }

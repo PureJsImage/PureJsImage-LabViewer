@@ -9,14 +9,16 @@ import { useRef, useState } from 'react'
 interface ReaderPickerProps {
   readonly readers: readonly ReaderDescriptor[]
   readonly onOpen: (files: readonly File[], selection: LocalReaderSelection) => void
+  readonly onInventory: (file: File) => void
   readonly onOmeZarr: () => void
 }
 
-export function ReaderPicker({ readers, onOpen, onOmeZarr }: ReaderPickerProps) {
+export function ReaderPicker({ readers, onOpen, onInventory, onOmeZarr }: ReaderPickerProps) {
   const [expanded, setExpanded] = useState(false)
   const [query, setQuery] = useState('')
   const [arrayPath, setArrayPath] = useState('SKY')
   const files = useRef<HTMLInputElement>(null)
+  const inventory = useRef<HTMLInputElement>(null)
   const folder = useRef<HTMLInputElement>(null)
   const selected = useRef<LocalReaderSelection | undefined>(undefined)
   const needle = query.trim().toLowerCase()
@@ -51,6 +53,21 @@ export function ReaderPicker({ readers, onOpen, onOmeZarr }: ReaderPickerProps) 
   return (
     <details className="reader-list" onToggle={(event) => setExpanded(event.currentTarget.open)}>
       <summary>Supported formats ({readers.length})</summary>
+      <button type="button" className="reader-folder" onClick={() => inventory.current?.click()}>
+        Review a scan inventory…
+      </button>
+      <input
+        ref={inventory}
+        type="file"
+        accept=".json"
+        hidden
+        aria-label="Choose a scan inventory"
+        onChange={(e) => {
+          const file = e.currentTarget.files?.[0]
+          if (file) onInventory(file)
+          e.currentTarget.value = ''
+        }}
+      />
       <input
         type="search"
         aria-label="Search readers"

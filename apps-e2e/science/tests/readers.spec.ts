@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import {
   centerViewportReadout,
@@ -7,6 +7,26 @@ import {
   openWorkbench,
   waitForWorkbenchSettled,
 } from './support/workbench.js'
+
+test('reviews a local scan before opening the selected image', async ({ page }) => {
+  await openWorkbench(page)
+  await page.getByText('Supported formats (138)').click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: /Review a scan inventory/ }).press('Enter')
+  await (await chooser).setFiles(resolve('packages/imaging/tests/fixtures/scan-control.json'))
+  const dialog = page.getByRole('dialog', { name: 'Review scan inventory' })
+  await expect(dialog.getByRole('button', { name: /image.gsf/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  const files = page.waitForEvent('filechooser')
+  await dialog.getByRole('button', { name: 'Choose files and open' }).press('Enter')
+  await (await files).setFiles(resolve('apps/science/public/registered-control/image.gsf'))
+  await expect(dialog).toHaveCount(0)
+  await waitForWorkbenchSettled(page)
+  await expect(page.locator('.inspector-facts')).toContainText('x 10 × y 8')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
 
 test('searches the reader catalog and opens a Zarr folder with nested chunks', async ({
   page,
