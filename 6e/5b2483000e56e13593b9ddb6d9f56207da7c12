@@ -1,0 +1,35 @@
+apps-e2e/science/tests/paper-project.spec.ts
+  s_8ccd3553d86d61::t_d9b93862bb0326 109
+apps-e2e/science/tests/project-identity.spec.ts
+  s_8ccd3553d86d61::t_760ce51bd61404 50,114,138-169
+apps-e2e/science/tests/stack.spec.ts
+  s_8ccd3553d86d61::t_16050b9e563035 92,140,164
+apps-e2e/science/tests/view-number.spec.ts
+  s_8ccd3553d86d61::t_a5b0816c445fa2 104
+apps/science/src/app/StartPage.tsx
+  s_8ccd3553d86d61::t_27bce6e30107e7 14,194-196,199-200,202-203
+apps/science/src/app/missing-file.ts
+  s_8ccd3553d86d61::t_af023a27017381 1-67
+apps/science/src/app/useRebind.ts
+  s_8ccd3553d86d61::t_ffbd7f5b618b4b 27-28,64,173,202,218-219,242,266-275,288
+apps/science/src/styles/start.css
+  s_8ccd3553d86d61::t_805c9118092b78 132,135,137-139,151-152,183
+apps/science/tests/missing-file.test.ts
+  s_8ccd3553d86d61::t_5f5962b71e28cb 1-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6e5b2483000e56e13593b9ddb6d9f56207da7c12",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
