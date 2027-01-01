@@ -310,11 +310,12 @@ Suggested jobs:
 
 1. `quality`: format, lint, typecheck, unit tests, architecture boundaries.
 2. `build`: package builds, workbench build, bundle budgets, Cloudflare dry run.
-3. `browser`: science and geo Playwright on the Ubuntu runner, one job per
-   Chromium/Firefox/WebKit matrix cell. Install stable Chrome and the matching Firefox/WebKit
-   builds with `playwright install --with-deps chrome firefox webkit`. The Chromium project
-   uses the Chrome channel with sandboxing enabled. Science uses three workers and geo uses
-   four, on computers with four cores.
+3. `browser`: science and geo Playwright on the Ubuntu runner, two jobs for each of Chromium,
+   Firefox and WebKit. Each job runs one half of the science tests (`--shard=1/2` or `2/2`), and
+   the first one also runs geo. A job installs only its own browser with
+   `playwright install --with-deps`: stable Chrome, or the matching Firefox or WebKit build. The
+   Chromium project uses the Chrome channel with sandboxing enabled. Science uses three workers
+   and geo uses four, on computers with four cores.
 4. `accessibility-visual`: deterministic UI gates.
 5. `corpus-compact`: enabled Tier 1 subset with cache.
 6. `security`: audit, secret scan, CSP/static bundle checks.

@@ -104,14 +104,22 @@ describe('Playwright e2e scripts and CI wiring', () => {
 
     expect(browser).not.toContain('mcr.microsoft.com/playwright:')
     expect(browser).toContain('PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD')
-    expect(browser).toContain('playwright install --with-deps chrome firefox webkit')
+    expect(browser).toContain(
+      `playwright install --with-deps \${{ matrix.browser == 'chromium' && 'chrome' || matrix.browser }}`,
+    )
     expect(browser).toContain(`--project=\${{ matrix.browser }}`)
-    expect(browser).toContain(`pnpm test:e2e:science --project=\${{ matrix.browser }}`)
+    expect(browser).toContain(
+      `pnpm test:e2e:science --project=\${{ matrix.browser }} --shard=\${{ matrix.half }}`,
+    )
+    // Every half must run, or a part of the suite would be missing without a word.
+    expect(browser).toMatch(/half:\n\s+- 1\/2\n\s+- 2\/2\n\s+steps:/u)
     expect(browser).toContain(`pnpm test:e2e:geo --project=\${{ matrix.browser }}`)
     expect(browser).not.toContain('pnpm test:e2e --')
     expect(browser).toContain(`E2E_EXPECTED_PROJECTS: \${{ matrix.browser }}`)
-    expect(browser).toContain(`\${{ matrix.browser }}-science-test-results`)
-    expect(browser).toContain(`\${{ matrix.browser }}-geo-test-results`)
+    expect(browser).toContain(
+      `\${{ matrix.browser }}-science-test-results-\${{ strategy.job-index }}`,
+    )
+    expect(browser).toContain(`\${{ matrix.browser }}-geo-test-results-\${{ strategy.job-index }}`)
     expect(browser).toContain('test-results/science/')
     expect(browser).toContain('test-results/geo/')
     expect(browser).toContain('- chromium')

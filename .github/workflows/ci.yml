@@ -52,7 +52,7 @@ jobs:
       - run: pnpm deploy:dry-run
 
   browser:
-    name: Browser ${{ matrix.browser }}
+    name: Browser ${{ matrix.browser }} ${{ matrix.half }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -62,6 +62,10 @@ jobs:
           - chromium
           - firefox
           - webkit
+        # Each half runs other tests. Both together are the whole Science suite.
+        half:
+          - 1/2
+          - 2/2
     steps:
       - uses: actions/checkout@v7
         with:
@@ -77,14 +81,14 @@ jobs:
         run: pnpm install --frozen-lockfile
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
-      - name: Install current browsers
-        run: pnpm exec playwright install --with-deps chrome firefox webkit
+      - name: Install the current browser
+        run: pnpm exec playwright install --with-deps ${{ matrix.browser == 'chromium' && 'chrome' || matrix.browser }}
       - name: Science Playwright
         env:
           E2E_EXPECTED_PROJECTS: ${{ matrix.browser }}
-        run: pnpm test:e2e:science --project=${{ matrix.browser }}
+        run: pnpm test:e2e:science --project=${{ matrix.browser }} --shard=${{ matrix.half }}
       - name: Geo Playwright
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.half == '1/2' }}
         env:
           E2E_EXPECTED_PROJECTS: ${{ matrix.browser }}
         run: pnpm test:e2e:geo --project=${{ matrix.browser }}
@@ -92,7 +96,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.browser }}-science-test-results
+          name: ${{ matrix.browser }}-science-test-results-${{ strategy.job-index }}
           path: |
             test-results/science/
             playwright-report/
@@ -101,7 +105,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.browser }}-geo-test-results
+          name: ${{ matrix.browser }}-geo-test-results-${{ strategy.job-index }}
           path: |
             test-results/geo/
             playwright-report-geo/
