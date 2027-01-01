@@ -2,9 +2,11 @@
 
 The upstream verification snapshot dates to 2026-08-14. We reconciled the enabled examples with the manifest on 2027-01-01. The normalized source of truth is
 `packages/test-corpus/src/manifest.ts`; this report explains why every catalog entry is enabled,
-candidate, scheduled, or excluded. Candidate and scheduled records are visible only in the
-gallery's clearly separated planned-datasets view. They cannot be opened, downloaded, or presented as
-enabled examples.
+candidate, scheduled, or excluded. The Lab shows only enabled examples. Candidate, scheduled and
+excluded records are in the manifest for the maintainers. They cannot be opened or downloaded.
+
+The library of the Lab shows 20 cards: these 19 scenarios and the linked EDS files. Those have
+[their own guide](registered-scientific-measurements.md), because they are measured as a pair.
 
 ## Summary
 

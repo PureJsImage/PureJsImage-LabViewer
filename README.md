@@ -21,14 +21,41 @@
 
 *E. coli colony, CDC / Janice Haney Carr, PHIL 10071. Lab displays the [public-domain micrograph](https://commons.wikimedia.org/wiki/File:Scanning_electron_micrograph_of_an_E._coli_colony.jpg) as a grayscale image with a colored analysis overlay.*
 
-## Try a measurement
+Lab opens images, stacks, spectra and papers from scientific instruments. It shows what is in a file, measures it, and saves citations: small files that lead others back to the same place and the same number. Your files stay on your device.
 
-1. Open [Lab](https://lab.purejsimage.com/) and choose **E. coli colony**. Select **Open analyzed example** on the **E. coli colony (real SEM)** card.
-2. Compare the colored regions with the cell edges and the instrument labels. The preset finds **152 connected regions** in this image. Several are parts of a single cell or bits of text. Use this result to review the segmentation. It does not measure the number of bacteria.
-3. Use **Results** under the image to see the sizes, select an object or export the table. The original image contains a visible scale bar but no machine-readable pixel spacing. Measurements stay in pixels.
-4. To try a calibrated measurement, open **Examples** from the left rail and search for **Calibrated particle field**. Draw a line with the **Line** tool and check its length in nanometers in **Measure**. The synthetic image has a known pixel size of **0.42 nm/px**.
+## Three things to try
 
-The [example library](docs/CORPUS_AUDIT.md) has 19 ready scenarios. The first five on the start page are a gold micrograph, a step height grid, a spectral cube of Titan, a paper with electron micrographs and a stack of microtubules. Search for **topography** to measure height on a 25 × 25 µm HeLa cell section. The [surface walkthrough](apps/science/public/examples/real/README.md#hela-cell-section-topography) shows how to check its 141.6 nm height range. You can also inspect a calibrated Leica slice, open six generated datasets or explore six examples from four public-domain micrographs. The HeLa and E. coli micrographs each have an original JPEG and a grayscale GSF intensity image.
+All files below come with Lab. Nothing needs an account or an upload.
+
+### Measure a gold particle, and prove the number
+
+1. Open [Lab](https://lab.purejsimage.com/) and choose **Gold nanoparticles**.
+2. Drag a rectangle over one particle. **Measure** shows the mean, the range and the size in nanometers. The file gives no unit for its values, and Lab says so.
+3. To get the same number as here, choose **Edit position** and enter x **340**, y **560**, width **96** and height **96**. The mean is **663.2** and the region measures 1.944 × 1.944 nm.
+4. Choose **Contrast** and change the display range. The picture changes. The number in **Measure** stays.
+5. Choose **Cite**. Lab reads the file a second time and compares. Then choose **Save citation**.
+6. Reload the page, choose **Open a citation** and select the saved file. Then choose **Open the example**. Lab says **This file matches the citation**.
+
+If one value in that region changes, Lab says **This file does not match the citation** and shows both numbers.
+
+### Find a figure in a paper again
+
+1. On the first screen choose **Petal cells in a paper**. It opens [a paper by Takehara and others](https://doi.org/10.1371/journal.pone.0232992) at page 4, with the **Region** tool.
+2. Drag a region over panel C of the figure. Lab calls it a **Page region**: a cut of the page, with letters and lines. A figure in a paper is not the file of the instrument.
+3. Choose **Show the stored picture** to see the pixels inside the PDF, 2220 × 1521 of them.
+4. The authors published the original file of panel C. **Open the original** shows it beside the page.
+5. Choose **Cite**, then **Save citation**. Open the citation later with the same PDF. It leads to the same place, also when the view is turned.
+
+### Read a file that you do not know
+
+1. Choose **Titan, seen by ALMA**, or drop a file of your own on the window.
+2. **Info** says what the file is: one image at 131 frequencies, 349.45587 to 349.42413 GHz, in Jy/beam. Below that are the axes, the source and what you can do next.
+3. Click a pixel to read its spectrum. At pixel 24, 38 choose **Peak**. It leads to plane 10 of 131 with 0.4571 Jy/beam.
+4. Open another file. Nothing of the first one is left.
+
+If a file needs a second one, such as `scan.hdr` and `scan.img`, Lab names the missing file. If a file is damaged, Lab says so and keeps the image before.
+
+Lab comes with 20 [examples](docs/CORPUS_AUDIT.md). Besides these there are a step height grid, a stack of microtubules, a HeLa cell section with [a height range of 141.6 nm](apps/science/public/examples/real/README.md#hela-cell-section-topography), micrographs of cells, bacteria and viruses, linked EDS files, and generated images with known answers. **E. coli colony (real SEM)** shows an analysis that is done: 152 connected regions. Parts of cells and the text bar are among them, so this is not a number of bacteria.
 
 ## Choose a workspace
 
@@ -42,31 +69,31 @@ Both workspaces use the public exports of [purejsimage 0.34.0](https://www.npmjs
 
 ### Open your own files
 
-Drop a file onto the viewport or use **Open files**. Select all required companion files together. Choose **Open URL** for an HTTPS source that permits browser access and range reads. The **OME-Zarr** menu accepts a directory, ZIP archive or store URL.
+Drop files anywhere on the window or choose **Open**, then **Files**. Select files that belong together at the same time. **Web address** opens an HTTPS source that permits browser access and range reads. The same menu opens OME-Zarr as a folder, a ZIP file or a web address.
 
-Lab uses all [140 scientific browser readers](docs/IMAGING_WORKER.md#scientific-reader-coverage) in PureJsImage 0.34.0. Expand **Supported formats** in the navigator and search by name or extension. Choose a reader there if the file has no extension, if several readers share one, or if automatic detection reaches its limit.
+Lab uses all [140 scientific browser readers](docs/IMAGING_WORKER.md#scientific-reader-coverage) in PureJsImage 0.34.0. Open **Files** in the left rail, expand **Supported formats** and search by name or extension. Choose a reader there if the file has no extension, if several readers share one, or if automatic detection reaches its limit.
 
 - For a Zarr array, N5 dataset or Neuroglancer volume, choose the reader and select the folder that contains its root metadata. For Astronomy Zarr, enter the array path first. It defaults to `SKY`.
 - For a file pair such as `.imzML` and `.ibd`, choose both together. Lab accepts up to 256 local files. The dedicated **OME-Zarr** directory picker accepts up to 4,096.
-- A file with only spectra or curves shows a graph in place of the image. Use **Next samples** and **Previous samples** to move through 4,096 samples at a time. Closing the spectrum returns to your image.
+- A file with only spectra or curves shows a graph in place of the image. A long one has **Next samples** and **Previous samples**, which move through 4,096 samples at a time. Closing the spectrum returns to your image.
 - A PDF opens as a paper. A saved citation opens alone and then asks for its file, or together with its file. The Lab looks at the content of a file, so a file with another name ending opens too.
 
 Each reader supports specific data types, layouts and compression methods. See the [browser checks and known limits](docs/IMAGING_WORKER.md#browser-checks).
 
-Scroll to zoom, hold **Space** and drag to pan, or search all commands with **Ctrl+K**. **Display** changes how the image looks. **Analysis** works with the values of the file. See [From an image to numbers](docs/MATERIALS_ANALYSIS_WORKFLOW.md). [Script Studio](docs/SCRIPTING_PLUGIN_V2.md) lets you inspect and replay workflows.
+Scroll to zoom, hold **Space** and drag to pan, or search all commands with **Ctrl+K**. **Display** changes how the image looks. **Measure** and **Analysis** work with the values of the file. See [From an image to numbers](docs/MATERIALS_ANALYSIS_WORKFLOW.md). [Script Studio](docs/SCRIPTING_PLUGIN_V2.md) lets you inspect and replay workflows.
 
 ### Explore a stack or spectrum
 
-Open **Drifting calibrated stack** in the example library to try playback. Use the controls under the image to step through the planes, drag the slider or choose a playback speed. If the file has several axes, choose which one to move through. The other positions stay fixed. **Display** has the exact zero-based indices.
+Open **Drifting calibrated stack** in the example library to try playback. Use the controls under the image to step through the planes, drag the slider or choose a playback speed. If the file has several axes, choose which one to move through. The other positions stay fixed. **Display** has the same positions as numbers that count from 0.
 
-- Switch images or channels with the menus under the viewport. The slider counts from 1 and shows physical coordinates when the file provides them.
+- Switch images or channels with the menus under the image. The slider counts from 1 and shows physical coordinates when the file provides them.
 - Draw a rectangle with the **Rectangle** tool and read its numbers in **Measure**. To measure the same area on another plane, select the rectangle, move to that plane and choose **Copy region to this plane**. The original stays on its plane.
-- The histogram shows all 64 bins of the first tile Lab renders for the view. Changing slices updates the histogram even when you set a manual display range.
-- In a mixed DM3 or DM4 document, select a companion spectrum in **Datasets**. Its graph stays open under the image. Click the curve or use the arrow keys to inspect the original values.
+- The histogram in **Display** covers the whole plane. For a large plane Lab reads a part of it and says how many samples that were.
+- In a DM3 or DM4 file with images and spectra, choose one under **Spectra in this file**. Its graph stays open under the image. Click the curve or use the arrow keys to inspect the original values.
 - For a spectral map, choose **Move** and click a pixel, or use **Read a spectrum** for the pixel in the middle. If the spectrum runs along the planes, the line in the curve marks the plane on the screen. Click the curve or use the arrow keys to go to another plane. A separate companion spectrum describes its own dataset.
 - Choose **Keep to compare**, then select a second pixel to compare their spectra. With the image focused, **Shift + arrow keys** moves one pixel at a time. The dashed curve is the kept pixel. The difference is the current value minus the kept value.
 - Use **Peak** to go to the highest finite value. For long spectra, **Page peak** searches the current page. **CSV** includes calibrated coordinates and both curves when a pixel is kept. **Cite** marks the pixel with a point, and its value can be cited in **Measure**. For spectra longer than 100,000 samples, **Page CSV** exports the visible page. CSV exports have a 16 MiB limit.
-- **Save** remembers the image, channel, plane, kept pixel and spectrum selection. After reopening a local project, choose the original files to restore the view. Playback starts paused.
+- **Save** in the menu **Project** remembers the image, channel, plane, kept pixel and spectrum selection. After reopening a local project, choose the original files to restore the view. Playback starts paused.
 
 See [spectrum support and limits](docs/IMAGING_WORKER.md#stacks-and-spectra) for details.
 
@@ -90,7 +117,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the URL Vite prints. Keep credentials out of `VITE_` variables, which are visible to the browser. Run `pnpm check` before handing off a change. The browser tests use Google Chrome on Linux. See [quality gates](docs/QUALITY_GATES.md) for the full browser matrix and visual review process.
+Open the URL Vite prints. Keep credentials out of `VITE_` variables, which are visible to the browser. Run `pnpm check` before handing off a change. It checks the code, builds the apps and runs a few browser tests in Google Chrome. `pnpm test:e2e:science` runs all browser tests of Lab in Chrome, Firefox and WebKit. See [quality gates](docs/QUALITY_GATES.md).
 
 ### Link a microscope region to an EDS map
 
@@ -126,7 +153,7 @@ The [measurement guide](docs/registered-scientific-measurements.md) covers suppo
 | `pnpm test:a11y` | Run accessibility-tagged Chromium checks |
 | `pnpm test:visual` | Run deterministic visual-invariant checks for science and geo |
 | `pnpm test:corpus` | Validate the example manifest, pinned assets and generated fixtures |
-| `pnpm test:performance` | Check interactive latency and tile budgets |
+| `pnpm test:performance` | Check tile budgets and measure the first screen. `PJI_TIMING=1` adds the limit for its time |
 | `pnpm deploy:dry-run` | Validate science, geo, and gallery Cloudflare uploads without deploying |
 | `pnpm clean` | Remove generated workspace output |
 
@@ -157,6 +184,21 @@ tooling/playwright         Shared browser-test documentation
 tooling/scripts            Boundary, security, and bundle-budget checks
 services                   Documented future backend boundary only
 ```
+
+## What is checked and what is not
+
+| Part | State |
+| --- | --- |
+| Opening files | 525 cases of the [public corpus](https://github.com/PureJsImage/PureJsImage-corpus) in Chrome, Firefox and WebKit. In 493 of them the values are compared with references. [Nine known gaps](docs/IMAGING_WORKER.md#offline-numerical-check) are listed |
+| Numbers and citations | Compared with other readers of the same files, and read a second time before a citation is saved |
+| The three journeys above | Tested as a whole in the three browsers, by mouse and by keyboard alone |
+| Particle counts | Compared with published masks of [cell nuclei](docs/PARTICLE_ANALYSIS_BBBC039_EVAL.md). For [lipid particles](docs/PARTICLE_ANALYSIS_NIST_LNP_EVAL.md) only the covered area is compared. Other images are not checked. Look at the overlay before you use a count |
+| AI assistant | Experimental. Tested with prepared answers of a model. Look at **Steps** and **Results** to see what it did |
+| Linked EDS files | Experimental. Two kinds of files, see [the guide](docs/registered-scientific-measurements.md) |
+| Screen readers | Automatic checks only. Nobody has tested Lab with its users yet |
+| Phones | Lab opens, shows and measures. Some tools need a larger window |
+
+Missing: citations of lines and of web addresses, papers inside saved projects, sky directions of FITS files, and text recognition in scanned papers.
 
 ## Architecture and deployment
 
