@@ -195,7 +195,7 @@ export function PlaneNavigator({
                   ))}
                 </select>
               ) : (
-                <h3>{axisName(axis)}</h3>
+                <h2>{axisName(axis)}</h2>
               )}
               <input
                 aria-label={axisName(axis)}

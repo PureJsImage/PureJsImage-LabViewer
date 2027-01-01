@@ -155,7 +155,7 @@ export function SpectrumPanel({
   return (
     <section aria-label="Spectrum" className="spectrum-panel">
       <div className="spectrum-head">
-        <h3 title={name}>{pixel ? `Spectrum of pixel ${pixel.x}, ${pixel.y}` : name}</h3>
+        <h2 title={name}>{pixel ? `Spectrum of pixel ${pixel.x}, ${pixel.y}` : name}</h2>
         <span className="spectrum-head__value" title="The value of the marked sample">
           {scale && page
             ? page.current.x[cursor.index - start] === undefined

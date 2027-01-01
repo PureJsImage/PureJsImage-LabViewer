@@ -187,6 +187,7 @@ export function BottomPanel({
         </IconButton>
       </div>
       <div className="bottom-content">
+        <h2 className="visually-hidden">{tabs.find(({ id }) => id === shownTab)?.label}</h2>
         {shownTab === 'pipeline' ? (
           <Steps
             history={historyState.undo}

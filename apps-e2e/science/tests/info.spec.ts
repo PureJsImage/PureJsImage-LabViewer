@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 import { grayTiff } from '../../../packages/imaging/tests/open-files.js'
 import { draw, openFiles } from './support/regions.js'
@@ -128,4 +129,27 @@ test('names the channels of a color picture, and none for a gray one', async ({ 
   await draw(page, 'Rectangle', [100, 100], [200, 180])
   await expect(page.getByTestId('roi-inspector')).toContainText('Mean')
   await expect(page.getByTestId('roi-inspector')).not.toContainText('Channel')
+})
+
+test('has a title in every panel, and no step left out between titles', async ({ page }) => {
+  await openWorkbench(page)
+  await openExample(page, 'Titan, seen by ALMA')
+  // Places and steps that a screen reader jumps to.
+  const check = async (): Promise<void> => {
+    const { violations } = await new AxeBuilder({ page })
+      .withRules(['heading-order', 'region', 'empty-heading'])
+      .analyze()
+    expect(violations.map(({ id, nodes }) => [id, nodes.map(({ target }) => target)])).toEqual([])
+  }
+  await panelButton(page, 'Results').click()
+  await check()
+  for (const name of ['Display', 'Measure', 'Analysis']) {
+    await tab(page, name).click()
+    await expect(
+      page.getByRole('region', { name: 'Inspector' }).getByRole('heading', { level: 2, name }),
+    ).toHaveCount(1)
+    await check()
+  }
+  await page.getByRole('tab', { name: 'Steps' }).click()
+  await check()
 })

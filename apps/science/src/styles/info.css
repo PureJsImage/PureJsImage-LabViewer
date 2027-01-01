@@ -140,7 +140,7 @@
   color: var(--wb-text);
   font: var(--wb-type-body);
 }
-.plane-navigator h3 {
+.plane-navigator h2 {
   margin: 0;
   overflow: hidden;
   font: var(--wb-type-strong);
@@ -206,7 +206,7 @@
 .plane-track select:first-child {
   max-width: 35%;
 }
-.plane-track h3 {
+.plane-track h2 {
   max-width: 30%;
 }
 .plane-track input[type="range"] {
@@ -225,7 +225,7 @@
   font-weight: 600;
 }
 
-.spectrum-head h3 {
+.spectrum-head h2 {
   font: var(--wb-type-title);
 }
 .spectrum-head__value {
@@ -423,7 +423,7 @@
   .spectrum-head {
     flex-wrap: wrap;
   }
-  .plane-track h3,
+  .plane-track h2,
   .plane-track select:first-child {
     max-width: 100%;
   }
@@ -431,7 +431,7 @@
     display: none;
   }
   /* The name, the value and the close button come first, and the tools in the next line. */
-  .spectrum-head :is(h3, .spectrum-head__value) {
+  .spectrum-head :is(h2, .spectrum-head__value) {
     order: -3;
   }
   .spectrum-head > .ui-icon-button:last-child {

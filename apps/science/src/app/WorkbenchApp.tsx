@@ -496,8 +496,7 @@ function WorkbenchRuntime({
 
         <input
           aria-label="Rebind local source files"
-          className="visually-hidden"
-          tabIndex={-1}
+          hidden
           multiple
           onChange={(event) => {
             const files = [...(event.target.files ?? [])]
@@ -509,8 +508,7 @@ function WorkbenchRuntime({
         />
         <input
           aria-label="Rebind local source folder"
-          className="visually-hidden"
-          tabIndex={-1}
+          hidden
           multiple
           type="file"
           ref={rebindFolderInput}
