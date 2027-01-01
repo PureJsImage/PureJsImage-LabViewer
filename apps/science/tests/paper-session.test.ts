@@ -67,6 +67,7 @@ function slowEvidence() {
   const reads: { readonly request: Parameters<EvidenceCalls['readPicture']>[0] }[] = []
   const cites: Call<CiteAnswer>[] = []
   const checks: Call<CitationCheck>[] = []
+  const texts: number[] = []
   const closed: PaperId[] = []
   const later = <Result>(list: Call<Result>[], request: unknown, signal?: AbortSignal) =>
     new Promise<Result>((answer, fail) => {
@@ -92,14 +93,17 @@ function slowEvidence() {
       } satisfies PaperPicturePixels
     },
     listPictures: async () => contents,
-    readText: async (_, page) => ({ paperId, page, lines: [], notes: [] }) satisfies PaperText,
+    readText: async (_, page) => {
+      texts.push(page)
+      return { paperId, page, lines: [], notes: [] } satisfies PaperText
+    },
     cite: (request, options) => later(cites, request, options?.signal),
     check: (request, options) => later(checks, request, options?.signal),
     closePaper: async (id) => {
       closed.push(id)
     },
   }
-  return { calls, draws, reads, cites, checks, closed }
+  return { calls, draws, reads, cites, checks, texts, closed }
 }
 
 const drawing = ({ page, width, region }: PaperDrawRequest): PaperDrawing => {
@@ -409,6 +413,25 @@ describe('the chosen place', () => {
       view,
       choice,
     })
+  })
+
+  it('has the words of the page of the place, which are read once', async () => {
+    const { session, evidence, goTo } = await openSession()
+    await goTo(4)
+    expect(evidence.texts).toEqual([])
+    for (const x of [44, 45, 46]) session.chooseArea({ ...area, x })
+    await turn()
+    expect(session.getState().text).toMatchObject({ page: 4 })
+    session.chooseFigure(figure, 3)
+    session.showPicture(figure, 3)
+    await turn()
+    expect(session.getState().text).toMatchObject({ page: 4 })
+    await goTo(5)
+    expect(session.getState().text).toMatchObject({ page: 4 })
+    session.showPicture(figure, 7)
+    await turn()
+    expect(session.getState().text).toMatchObject({ page: 6 })
+    expect(evidence.texts).toEqual([4, 6])
   })
 
   it('zooms to a figure that was clicked', async () => {

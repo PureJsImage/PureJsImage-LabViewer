@@ -107,7 +107,7 @@ export interface PaperState {
   readonly contents: PaperPictures | undefined
   /** The list of pictures could not be made. */
   readonly contentsFailed: EvidenceErrorCode | undefined
-  /** The text of the page on the stage, read for the first choice on it. */
+  /** The text of the page of the chosen place. */
   readonly text: PaperText | undefined
   readonly cite: CiteState
   readonly citation: OpenedCitation | undefined
@@ -134,6 +134,12 @@ const THUMBNAIL_LIMIT = 120
 const TEXT_LIMIT = 8
 export const THUMBNAIL_WIDTH = 104
 const PICTURE_THUMBNAIL = { width: 64, height: 48 } as const
+
+/** The page where a chosen place lies. A picture that no page shows has none. */
+export const pageOf = (choice: Choice | undefined): number | undefined =>
+  choice?.kind === 'stored-picture'
+    ? choice.entry.places.find(({ picture }) => picture === choice.copy)?.page
+    : choice?.page
 
 export function sheetOf(stage: Stage): SheetSize {
   return stage.kind === 'page'
@@ -173,6 +179,7 @@ export class PaperSession {
   readonly #listeners = new Set<() => void>()
   readonly #thumbnails = new Map<string, HTMLCanvasElement | null>()
   readonly #texts = new Map<number, PaperText>()
+  readonly #textAsked = new Set<number>()
   readonly #turns = new Map<number, Turn>()
   #state: PaperState
   #before: Before | undefined
@@ -320,6 +327,7 @@ export class PaperSession {
     this.#load.abort()
     this.#before = undefined
     this.#set({ ...before, waiting: false, stopped: true })
+    this.#needText()
     this.#settle(0)
   }
 
@@ -352,6 +360,7 @@ export class PaperSession {
           : fitSheet(sheetOf(page.stage), screen, page.mode, page.view.turn)
       this.#resetCite()
       this.#set({ ...page, view, waiting: false, pointer: undefined })
+      this.#needText()
       this.#settle(0)
       return
     }
@@ -387,7 +396,6 @@ export class PaperSession {
       pointer: undefined,
       part: undefined,
       notes: [],
-      text: stage.kind === 'page' ? this.#texts.get(stage.page.page) : undefined,
       // The thumbnail stands for the page until the page is drawn.
       whole: thumbnail && {
         source: thumbnail,
@@ -396,6 +404,7 @@ export class PaperSession {
         madeFor: 0,
       },
     })
+    this.#needText()
     const now = performance.now()
     const hurry = now - this.#switchedAt < HURRY_MILLISECONDS
     this.#switchedAt = now
@@ -443,7 +452,6 @@ export class PaperSession {
     this.#before = undefined
     this.#set({ ...change, waiting: false, problem: undefined })
     this.#settle(0)
-    this.#needText()
   }
 
   async #readPicture(
@@ -764,21 +772,23 @@ export class PaperSession {
 
   /** Words are read for the page that a person works with, not for each page that passes by. */
   #needText(): void {
-    const { stage, choice } = this.#state
-    if (!choice || stage.kind !== 'page') return
-    const { page } = stage.page
-    if (this.#texts.has(page)) return
-    void this.evidence
+    const page = pageOf(this.#state.choice)
+    const text = page === undefined ? undefined : this.#texts.get(page)
+    if (text !== this.#state.text) this.#set({ text })
+    if (page === undefined || text || this.#textAsked.has(page)) return
+    this.#textAsked.add(page)
+    this.evidence
       .readText(this.paper.paperId, page, { signal: this.#closed.signal })
-      .then((text) => {
-        if (this.#texts.size >= TEXT_LIMIT) {
-          const [first] = this.#texts.keys()
-          if (first !== undefined) this.#texts.delete(first)
+      .then((read) => {
+        const [first] = this.#texts.keys()
+        if (this.#texts.size >= TEXT_LIMIT && first !== undefined) {
+          this.#texts.delete(first)
+          this.#textAsked.delete(first)
         }
-        this.#texts.set(page, text)
-        const { stage: now } = this.#state
-        if (now.kind === 'page' && now.page.page === page) this.#set({ text })
+        this.#texts.set(page, read)
+        if (pageOf(this.#state.choice) === page) this.#set({ text: read })
       })
+      // A page without readable words is cited all the same.
       .catch(() => undefined)
   }
 
