@@ -6,14 +6,18 @@ import {
   ChevronRight,
   ChevronsDown,
   ChevronsUp,
+  Circle,
   CircleQuestionMark,
   CodeXml,
   Command,
+  Contrast,
   Copy,
+  Crosshair,
   Download,
   FileInput,
   FileOutput,
   FilePlus2,
+  Files,
   FlaskConical,
   Folder,
   FolderOpen,
@@ -25,6 +29,7 @@ import {
   Moon,
   MousePointer2,
   PanelRight,
+  Pentagon,
   Redo2,
   Save,
   SaveAll,
@@ -33,12 +38,16 @@ import {
   Search,
   SendHorizontal,
   Settings,
+  Shapes,
   ShieldCheck,
+  Slash,
   SlidersHorizontal,
+  Square,
   SquareDashed,
   Sun,
   Table2,
   Undo2,
+  Waypoints,
   X,
 } from 'lucide-react'
 import {
@@ -231,25 +240,33 @@ export type IconName =
   | 'code'
   | 'collapse'
   | 'command'
+  | 'contrast'
   | 'copy'
   | 'down'
   | 'right'
   | 'download'
+  | 'ellipse'
   | 'examples'
   | 'expand'
   | 'export'
   | 'fit'
   | 'file-new'
+  | 'files'
   | 'folder'
   | 'help'
   | 'history'
   | 'import'
   | 'layers'
+  | 'line'
   | 'link'
   | 'moon'
   | 'open'
   | 'panel'
+  | 'point'
   | 'pointer'
+  | 'polygon'
+  | 'polyline'
+  | 'rectangle'
   | 'redo'
   | 'results'
   | 'roi'
@@ -258,6 +275,7 @@ export type IconName =
   | 'save-as'
   | 'send'
   | 'settings'
+  | 'shapes'
   | 'shield'
   | 'sliders'
   | 'sun'
@@ -274,25 +292,33 @@ const iconComponents: Readonly<Record<IconName, LucideIcon>> = {
   code: CodeXml,
   collapse: ChevronsDown,
   command: Command,
+  contrast: Contrast,
   copy: Copy,
   down: ChevronDown,
   right: ChevronRight,
   download: Download,
+  ellipse: Circle,
   examples: Images,
   expand: ChevronsUp,
   export: FileOutput,
   fit: Scan,
   'file-new': FilePlus2,
+  files: Files,
   folder: Folder,
   help: CircleQuestionMark,
   history: History,
   import: FileInput,
   layers: Layers,
+  line: Slash,
   link: Link2,
   moon: Moon,
   open: FolderOpen,
   panel: PanelRight,
+  point: Crosshair,
   pointer: MousePointer2,
+  polygon: Pentagon,
+  polyline: Waypoints,
+  rectangle: Square,
   redo: Redo2,
   results: Table2,
   roi: SquareDashed,
@@ -301,6 +327,7 @@ const iconComponents: Readonly<Record<IconName, LucideIcon>> = {
   'save-as': SaveAll,
   send: SendHorizontal,
   settings: Settings,
+  shapes: Shapes,
   shield: ShieldCheck,
   sliders: SlidersHorizontal,
   sun: Sun,
@@ -496,6 +523,133 @@ export function Toolbar({
     <div aria-label={label} className="ui-toolbar" role="toolbar">
       {children}
     </div>
+  )
+}
+
+export interface MenuItem {
+  readonly id: string
+  readonly label: string
+  readonly icon?: IconName
+  readonly disabled?: boolean
+  /** Set for a choice. The chosen item has a check mark. */
+  readonly checked?: boolean
+  /** Starts a new group with a line above it. */
+  readonly separated?: boolean
+  /** `trigger` is the button of the menu. A dialog can give the focus back to it. */
+  readonly onSelect: (trigger: HTMLButtonElement | null) => void
+}
+
+export interface MenuProps {
+  readonly label: string
+  readonly items: readonly MenuItem[]
+  readonly icon?: IconName
+  readonly className?: string
+  /** Shown above the items, for example a field. */
+  readonly header?: ReactNode
+  readonly pressed?: boolean
+  readonly triggerRef?: RefObject<HTMLButtonElement | null>
+}
+
+/** The item that a key moves to, or `undefined` when the key is not for the menu. */
+export function nextMenuIndex(index: number, key: string, count: number): number | undefined {
+  if (count === 0) return undefined
+  if (key === 'Home') return 0
+  if (key === 'End') return count - 1
+  if (key === 'ArrowDown') return (index + 1) % count
+  if (key === 'ArrowUp') return (index - 1 + count) % count
+  return undefined
+}
+
+/** A button that opens a list of actions. The browser closes it on Escape and on a click outside. */
+export function Menu({
+  label,
+  items,
+  icon,
+  className = '',
+  header,
+  pressed,
+  triggerRef,
+}: MenuProps) {
+  const id = useId()
+  const ownTrigger = useRef<HTMLButtonElement>(null)
+  const trigger = triggerRef ?? ownTrigger
+  const surface = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+
+  const enabledItems = (): readonly HTMLButtonElement[] => [
+    ...(list.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []),
+  ]
+
+  const place = (): void => {
+    const button = trigger.current?.getBoundingClientRect()
+    const style = surface.current?.style
+    if (button === undefined || style === undefined) return
+    const atLeft = button.left + button.width / 2 < window.innerWidth / 2
+    style.top = `${button.bottom + 4}px`
+    style.left = atLeft ? `${Math.max(8, button.left)}px` : 'auto'
+    style.right = atLeft ? 'auto' : `${Math.max(8, window.innerWidth - button.right)}px`
+  }
+
+  const moveFocus = (event: KeyboardEvent<HTMLDivElement>): void => {
+    const buttons = enabledItems()
+    const current = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    const next = nextMenuIndex(current, event.key, buttons.length)
+    if (next === undefined) return
+    event.preventDefault()
+    buttons[next]?.focus()
+  }
+
+  return (
+    <>
+      <Button
+        aria-haspopup="menu"
+        className={`ui-menu-trigger ${className}`}
+        data-pressed={pressed === true ? 'true' : undefined}
+        popoverTarget={id}
+        ref={trigger}
+      >
+        {icon === undefined ? null : <Icon name={icon} size={16} />}
+        <span>{label}</span>
+        <Icon name="down" size={14} />
+      </Button>
+      <div
+        className="ui-menu"
+        id={id}
+        onBeforeToggle={(event) => {
+          if (event.newState === 'open') place()
+        }}
+        onToggle={(event) => {
+          if (event.newState === 'open') enabledItems()[0]?.focus()
+        }}
+        popover="auto"
+        ref={surface}
+      >
+        {header === undefined ? null : <div className="ui-menu__header">{header}</div>}
+        <div aria-label={label} onKeyDown={moveFocus} ref={list} role="menu" tabIndex={-1}>
+          {items.map((item) => (
+            <button
+              {...(item.checked === undefined
+                ? { role: 'menuitem' }
+                : { role: 'menuitemradio', 'aria-checked': item.checked })}
+              className="ui-menu__item"
+              data-separated={item.separated === true ? 'true' : undefined}
+              disabled={item.disabled}
+              key={item.id}
+              onClick={() => {
+                surface.current?.hidePopover()
+                item.onSelect(trigger.current)
+              }}
+              tabIndex={-1}
+              type="button"
+            >
+              {item.icon === undefined ? null : <Icon name={item.icon} size={16} />}
+              <span>{item.label}</span>
+              {item.checked === true ? <Icon name="check" size={14} /> : null}
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
   )
 }
 

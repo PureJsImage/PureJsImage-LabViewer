@@ -4,6 +4,7 @@ import {
   formatWorkbenchStatus,
   getThemeColor,
   isThemeName,
+  nextMenuIndex,
   nextSplitterValue,
   restoreFocus,
   themeVariables,
@@ -26,6 +27,16 @@ describe('design system contracts', () => {
     expect(nextSplitterValue(240, 'ArrowUp', 120, 300, 'horizontal')).toBe(224)
     expect(nextSplitterValue(240, 'Home', 180, 420, 'vertical')).toBe(180)
     expect(nextSplitterValue(240, 'End', 180, 420, 'vertical')).toBe(420)
+  })
+
+  it('moves through a menu and around its ends', () => {
+    expect(nextMenuIndex(0, 'ArrowDown', 3)).toBe(1)
+    expect(nextMenuIndex(2, 'ArrowDown', 3)).toBe(0)
+    expect(nextMenuIndex(0, 'ArrowUp', 3)).toBe(2)
+    expect(nextMenuIndex(1, 'End', 3)).toBe(2)
+    expect(nextMenuIndex(1, 'Home', 3)).toBe(0)
+    expect(nextMenuIndex(1, 'a', 3)).toBeUndefined()
+    expect(nextMenuIndex(0, 'ArrowDown', 0)).toBeUndefined()
   })
 
   it('restores focus after an overlay closes', () => {
