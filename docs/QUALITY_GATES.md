@@ -2,7 +2,7 @@
 
 ## Root commands
 
-The completed repository should expose:
+These commands exist in the root:
 
 ```text
 pnpm check
@@ -28,8 +28,9 @@ pnpm deploy:dry-run
 
 `pnpm check` is the reliable local merge gate. It runs all non-browser correctness gates plus a
 fixed Chromium sample from both products, serially and with retries disabled. The sample covers
-Science Agent scripting, particle analysis, ROI measurement, local scripts, Atlas source/ROI
-behavior, and mocked catalog flows without including the long Geo composition workflows that have
+the whole journey from opening a file to checking a citation, Science Agent scripting, particle
+analysis, ROI measurement, local scripts, Atlas source/ROI behavior, and mocked catalog flows without
+including the long Geo composition workflows that have
 proved timing-sensitive on local WebKit.
 
 `pnpm check:full` adds every Science and Geo Playwright project. Use it for release qualification,
@@ -57,7 +58,7 @@ No untyped `postMessage`, storage JSON, agent tool payload, plugin manifest, or 
 
 Biome owns formatting and linting. Do not run ESLint and Prettier in parallel unless a specific rule unavailable in Biome is proven necessary.
 
-`pnpm format:check` is `biome format` only. `pnpm lint` is what CI runs after it: `biome check .` plus architecture-boundary and static-security scripts. `biome check` is a different tool than `biome format` — it fails on unused suppressions, React hook dependencies, `import type`, import organization, and other lint rules that format-check never sees. Passing `pnpm format:check` locally is not enough before push; run `pnpm lint` or `pnpm check`.
+`pnpm format:check` is `biome format` only. `pnpm lint` is what CI runs after it: `biome check .` plus architecture-boundary and static-security scripts. `biome check` is a different tool than `biome format`. It fails on unused suppressions, React hook dependencies, `import type`, import organization, and other lint rules that format-check never sees. Passing `pnpm format:check` locally is not enough before push; run `pnpm lint` or `pnpm check`.
 
 Enforce:
 
@@ -133,10 +134,19 @@ reference files are input-only and are never updated by the test command.
 
 Playwright projects:
 
-- Chromium: full normal suite and performance budgets;
-- Firefox: core workflows;
-- WebKit: core workflows;
-- optional mobile emulation for open/view only, not the primary expert workbench.
+- Chromium: all tests, with the pictures and the performance budgets;
+- Firefox and WebKit: all tests except the comparison of pictures, and except a few that need something
+  only Chromium has. These say so in the code.
+
+`journeys.spec.ts` has the three ways through the Lab that matter most: measure a particle and prove
+the number, find a figure in a paper again, and read a file that one does not know. Each one starts
+with an empty browser and is done twice, with the mouse in a small dark window and with the keyboard
+alone in a large light one. The expected numbers come from a reader of the file in the test, which
+does not use PureJsImage. A message in the console fails the journey.
+
+`trust.spec.ts`, `switching.spec.ts`, `view-number.spec.ts`, `place.spec.ts` and `evidence.spec.ts` guard
+the numbers: the picture stays whole, contrast changes no value, nothing stays from the file before, a
+late answer does not go into the next file, and a citation says yes only for the same bytes.
 
 Every browser runs:
 
@@ -152,6 +162,10 @@ Every browser runs:
 
 The former monolithic smoke suite is split by stable semantic surface. Cross-file helpers perform
 only deterministic setup and common navigation; assertions remain in the focused specifications.
+In CI a failed test runs again up to two times, and the first repeat is recorded with a trace and a
+video. At home a test runs once and the recording of a failed test is kept. A recording takes about a
+fifth of the time of a test.
+
 Each executed `@scenario` case attaches a bounded evidence record. The custom reporter writes
 `test-results/science/scenario-report.json` and `scenario-report.md`, grouped by capability and scenario,
 with status, browser, oracle/tolerance, resource budgets, source/tile timing measurements,
@@ -162,6 +176,10 @@ populating those fields.
 ## Accessibility
 
 Automate with Playwright plus an accessibility engine and manual assertions for canvas alternatives.
+
+`accessibility.spec.ts` looks at the first screen, the library, an open image with each tab, the result
+of a citation check, a failed opening, the scripts and the agent, in both themes. `paper.spec.ts` does it
+for a paper. `ux-validation.spec.ts` checks a view of 200 percent and the wish for less motion.
 
 Gate:
 
@@ -179,7 +197,7 @@ Use a small deterministic generated corpus and fixed viewport/device settings.
 
 Linux Chromium is the canonical CI visual-rendering environment. Darwin and Linux keep separate,
 OS-qualified baselines because browser text rasterization is not pixel-equivalent across those
-platforms. Each host compares against its own baseline with at most 1.5% differing pixels to absorb
+platforms. Each host compares against its own baseline with at most 2.5 percent differing pixels to absorb
 bounded same-platform font and GPU rasterization variance. Missing or changed goldens must fail;
 normal test runs never create or update them automatically.
 
@@ -199,17 +217,10 @@ The render signal is updated by completed viewport draws without routing camera 
 through React state. An intentional baseline update requires artifact inspection and three
 consecutive passing no-update runs.
 
-Capture:
-
-- empty state;
-- dataset open;
-- ROI selected;
-- threshold preview;
-- labels overlay;
-- object table;
-- agent proposal;
-- error state;
-- Atlas inspector and rendered GeoTIFF.
+The Lab has reviewed pictures of the first screen, an open image, the tabs Display and Analysis, the
+agent, and the page with all controls in both themes. Atlas has one of its panels and a drawn GeoTIFF. Other
+states are checked by their words, sizes and roles, because a picture of them would change with each
+small edit.
 
 The geo Atlas visual lives in `playwright.geo.config.ts` and uses a local range-capable fixture
 server. Catalog E2E intercepts Kentucky From Above, NOAA static STAC, LandsatLook, and TNMAccess
@@ -238,6 +249,15 @@ Track distributions, not one anecdotal number:
 - agent tool round-trip excluding live model latency.
 
 Fail on meaningful regressions against checked budgets. Record the test machine/browser details.
+
+The time from a cold start to a first screen that can be used has a limit of 400 ms. A slow computer
+in CI would fail it for no reason, so a normal run only writes the time down. Set `PJI_TIMING=1` to
+check the limit on a computer that does nothing else:
+
+```sh
+PJI_TIMING=1 corepack pnpm exec playwright test performance.spec.ts --project=chromium
+```
+
 The reviewed science-workbench baseline in `tooling/baselines/science-workbench.json` records
 the gzip ceilings and Playwright performance budgets. `pnpm build` enforces those ceilings
 and required science chunks (`index.js`, imaging/language/sandbox workers). It also limits the

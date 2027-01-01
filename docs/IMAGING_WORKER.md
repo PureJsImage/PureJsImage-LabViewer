@@ -434,7 +434,7 @@ the image. Manual display limits stay fixed when the histogram changes. A consta
 nonzero display range so it can switch to manual mode without changing the source values.
 
 The displayed ROIs must match both display axes and every fixed axis index.
-**Copy ROI to this slice** creates a separate pixel ROI when the display axes
+**Copy region to this plane** creates a separate pixel region when the display axes
 match. Changing slices or channels clears transient results and cancels pending
 analysis. A statistics export contains one row, including the named scalars and
 percentiles.

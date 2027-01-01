@@ -34,9 +34,9 @@ All files below come with Lab. Nothing needs an account or an upload.
 3. To get the same number as here, choose **Edit position** and enter x **340**, y **560**, width **96** and height **96**. The mean is **663.2** and the region measures 1.944 × 1.944 nm.
 4. Choose **Contrast** and change the display range. The picture changes. The number in **Measure** stays.
 5. Choose **Cite**. Lab reads the file a second time and compares. Then choose **Save citation**.
-6. Reload the page, choose **Open a citation** and select the saved file. Then choose **Open the example**. Lab says **This file matches the citation**.
+6. Reload the page, choose **Open a citation** and select the saved file. Then choose **Open the example**. Lab says that it is the same file, and that the number is the same.
 
-If one value in that region changes, Lab says **This file does not match the citation** and shows both numbers.
+If one value in that region changes, Lab says so and shows both numbers.
 
 ### Find a figure in a paper again
 
@@ -91,7 +91,7 @@ Open **Drifting calibrated stack** in the example library to try playback. Use t
 - The histogram in **Display** covers the whole plane. For a large plane Lab reads a part of it and says how many samples that were.
 - In a DM3 or DM4 file with images and spectra, choose one under **Spectra in this file**. Its graph stays open under the image. Click the curve or use the arrow keys to inspect the original values.
 - For a spectral map, choose **Move** and click a pixel, or use **Read a spectrum** for the pixel in the middle. If the spectrum runs along the planes, the line in the curve marks the plane on the screen. Click the curve or use the arrow keys to go to another plane. A separate companion spectrum describes its own dataset.
-- Choose **Keep to compare**, then select a second pixel to compare their spectra. With the image focused, **Shift + arrow keys** moves one pixel at a time. The dashed curve is the kept pixel. The difference is the current value minus the kept value.
+- Choose **Keep to compare**, then select a second pixel to compare their spectra. With the image focused, Shift with an arrow key moves one pixel at a time. The dashed curve is the kept pixel. The difference is the current value minus the kept value.
 - Use **Peak** to go to the highest finite value. For long spectra, **Page peak** searches the current page. **CSV** includes calibrated coordinates and both curves when a pixel is kept. **Cite** marks the pixel with a point, and its value can be cited in **Measure**. For spectra longer than 100,000 samples, **Page CSV** exports the visible page. CSV exports have a 16 MiB limit.
 - **Save** in the menu **Project** remembers the image, channel, plane, kept pixel and spectrum selection. After reopening a local project, choose the original files to restore the view. Playback starts paused.
 
@@ -101,7 +101,7 @@ See [spectrum support and limits](docs/IMAGING_WORKER.md#stacks-and-spectra) for
 
 Opening a local file and running ordinary analysis require no account, upload or API key. Projects live in the current browser profile. Export a project for safekeeping and keep its original files available for rebinding. Remote sources and catalog searches contact the servers you select.
 
-**The AI assistant is optional.** Connecting OpenRouter and using the assistant sends messages and tool results to the selected model through OpenRouter. Lab can automatically share bounded image previews, run local analyses and execute sandboxed scripts during a task. The model has no direct access to raw files or credentials. Leave the assistant disconnected for sensitive specimens. **Remember on this browser** is on by default. Clear it to keep the key in the current tab only.
+The AI assistant is optional. Connecting OpenRouter and using the assistant sends messages and tool results to the selected model through OpenRouter. Lab can automatically share bounded image previews, run local analyses and execute sandboxed scripts during a task. The model has no direct access to raw files or credentials. Leave the assistant disconnected for sensitive specimens. **Remember on this browser** is on by default. Clear it to keep the key in the current tab only.
 
 Atlas uses separate approvals for remote requests, previews and exports. See [agent permissions](docs/AGENT_V2.md#product-policy-profiles), [Atlas controls](docs/ATLAS_AGENT.md) and [particle analysis](docs/SEGMENTATION_PARTICLE_ANALYSIS.md).
 
@@ -121,7 +121,7 @@ Open the URL Vite prints. Keep credentials out of `VITE_` variables, which are v
 
 ### Link a microscope region to an EDS map
 
-In Lab, open **Examples**, then **Linked EDS counts**. Choose **Inspect pair**, then **Measure counts**. Results should show **704** and **44** counts across four detector pixels. Use **Save job ZIP** to keep the measurement.
+In Lab, open **Examples**, then **Linked EDS counts**. Choose **Check the files**, then **Count X-rays**. Results should show **704** and **44** counts across four map pixels. Use **Save as ZIP** to keep the counts.
 
 The [measurement guide](docs/registered-scientific-measurements.md) covers supported GSF and EDAX files, drawing a new region, replay and limits.
 

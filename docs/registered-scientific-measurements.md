@@ -1,7 +1,7 @@
 # Link a microscope region to an EDS map
 
 Open **Examples** in Lab and choose **Open example** on the card **Linked EDS counts**.
-Select **Inspect pair**, then **Measure counts**. Four detector pixels contribute
+Select **Check the files**, then **Count X-rays**. Four map pixels contribute
 704 counts at 1 keV and 44 at 1.5 keV. Each sum uses the original detector samples.
 Changing the display contrast cannot change either sum.
 
@@ -16,7 +16,7 @@ corepack pnpm install --frozen-lockfile
 corepack pnpm dev:science
 ```
 
-Science loads the measurement code inside the imaging Worker when you inspect a pair.
+Science loads the measurement code inside the imaging Worker when you check the files.
 All three packages that use PureJsImage pin version 0.34.0.
 
 ## Check the coordinates
@@ -38,12 +38,12 @@ stores the field edges and extents in meters. A starts at (0.5, 0.5) µm.
 Its first sample center is (1, 1) µm. B shifts the X edge and centers
 by 1 µm. The viewport displays micrometers. The saved request keeps meters.
 
-1. Expand **Calibration and transform** in Analysis. Check the axes,
+1. Open **How the image and the map fit** in Analysis. Check the axes,
    channel centers, forward matrix and pair identifier. The example has
    four fit points and one withheld point. Both RMS errors are zero.
    A fit measures coordinate agreement. It cannot prove physical alignment.
 2. In **Results**, move the mark in the spectrum with the arrow keys. Select
-   **Detector pixel** 13 at index (3, 2). Its center maps to (3, 5) in
+   **Map pixel** 13 at index (3, 2). Its center maps to (3, 5) in
    the image, or (3.5, 5.5) µm. The other contributing indices are 7, 8 and 12.
    At the center of image A the cursor reads (5.50, 4.50) µm. At the same
    image position in B it reads (6.50, 4.50) µm.
@@ -51,10 +51,10 @@ by 1 µm. The viewport displays micrometers. The saved request keeps meters.
    patches. The threshold is 128 on the original GSF samples. The stitched
    labels and native detector counts are separate quantities.
 4. Choose **Draw a region**, draw a rectangle or polygon, then return to
-   **Analysis**. Choose it under **Region to count**, inspect and measure
-   again. Undo, redo and selection changes discard outdated results.
-   **Region in saved request** restores the original selection.
-   **Cancel EDS** stops a pending request. **Hide EDS** restores
+   **Analysis**. Choose it under **Region to count**, check the files and
+   count again. Undo, redo and selection changes discard outdated results.
+   **From the files** restores the original selection.
+   **Cancel** stops the work. **Hide counts** restores
    the normal Results panel.
 
 Try a narrower rectangle with top left (1.5, 1.5), width 3.25 and height
@@ -64,17 +64,17 @@ indices 8 and 13 remain. The windows give 362 and 23 counts.
 ## Use your own files or reopen a job
 
 Open the local GSF image first. Keep component zero on the original XY plane
-with the file calibration. Under **Analysis → Choose EDAX files**, select
+with the file calibration. In **Analysis**, under **Choose EDAX files**, select
 one SPD map, the exact SPC and IPR companions used if applicable, and one
 registered request JSON or saved job ZIP. Prepare the alignment in the
 library's [registration example](https://github.com/PureJsImage/PureJsImage/blob/87484ecbb94283c62320bfefcd0ae1347201e626/docs/measurement-registered.md)
 or CLI. A matching filename, grid size or scale cannot supply it.
 Missing alignment and a changed map give separate diagnostics.
 
-**Save job ZIP** includes the new result and selected native samples. Review
+**Save as ZIP** includes the new result and selected native samples. Review
 the contents before sharing. This export is separate from a Lab project.
-Use **Reopen job** with the original files still attached, then **Inspect pair**
-and **Verify originals**. Opening another image releases the attachments.
+Use **Open saved ZIP** with the original files still attached, then **Check the files**
+and **Compare with the files**. Opening another image releases the attachments.
 Select them again after reloading. Original replay uses the saved read limits.
 A renamed IPR must match its recorded content digest. Drawing a different
 ROI keeps this calibration check and starts a new measurement with the

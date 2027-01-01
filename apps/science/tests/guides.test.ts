@@ -14,6 +14,26 @@ const guides = [
     .map((name) => `docs/${name}`),
 ]
 
+/** The words in the code of the apps, where a line break in the code counts as a space. */
+const words = ['apps', 'packages']
+  .flatMap((folder) =>
+    readdirSync(new URL(`${folder}/`, root)).map((name) => new URL(`${folder}/${name}/src/`, root)),
+  )
+  .filter((source) => existsSync(source))
+  .flatMap((source) =>
+    readdirSync(source, { recursive: true, encoding: 'utf8' })
+      .filter((name) => /\.tsx?$/u.test(name))
+      .map((name) => readFileSync(new URL(name, source), 'utf8')),
+  )
+  .join('\n')
+  .replace(/\s+/gu, ' ')
+
+/** Is this the whole text of something, and not a part of a longer one? */
+function shown(name: string): boolean {
+  const text = name.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+  return new RegExp(`[>'"\`}] ?${text}[….:,]? ?[<'"\`{(]`, 'u').test(words)
+}
+
 describe('guides', () => {
   const examples = enabledExampleScenarios()
 
@@ -50,5 +70,22 @@ describe('guides', () => {
     expect(
       missing.map((target) => fileURLToPath(target).slice(fileURLToPath(root).length)),
     ).toEqual([])
+  })
+
+  // A name in bold is a button, a tab, a tool or a title that a reader looks for on the screen.
+  it.each([
+    'README.md',
+    'apps/science/public/examples/real/README.md',
+    'docs/AI_AGENT.md',
+    'docs/IMAGING_WORKER.md',
+    'docs/MATERIALS_ANALYSIS_WORKFLOW.md',
+    'docs/registered-scientific-measurements.md',
+  ])('%s names only what the app shows', (guide) => {
+    const names = [...read(guide).matchAll(/\*\*([^*]+)\*\*/gu)].map(([, name = '']) =>
+      name.replace(/\s+/gu, ' '),
+    )
+    expect(names.length).toBeGreaterThan(0)
+    // The journeys check the numbers that are in bold.
+    expect(names.filter((name) => !/^[\d.]+$/u.test(name) && !shown(name))).toEqual([])
   })
 })
