@@ -786,9 +786,6 @@
 .measure-scale {
   color: var(--wb-text-muted);
 }
-.measure-scale .measure-link {
-  min-height: 0;
-}
 .measure-mark {
   flex: none;
 }

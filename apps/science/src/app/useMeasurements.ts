@@ -517,10 +517,11 @@ export function useMeasurements({
       const step = Symbol('new region')
       applyProjectMutation({ kind: 'roi.add', roi }, step)
       applyProjectMutation({ kind: 'roi.select', roiId: roi.id }, step)
-      setRoiTool('select')
+      // Somebody may have chosen the next tool while this region was being saved.
+      setRoiTool((chosen) => (chosen === roiTool ? 'select' : chosen))
       return roi
     },
-    [applyProjectMutation, client, currentSnapshot, opened, selection, setError],
+    [applyProjectMutation, client, currentSnapshot, opened, roiTool, selection, setError],
   )
 
   const updateRoi = useCallback(
