@@ -1,0 +1,313 @@
+import type { OpenedDatasetDescriptor, OpenedSourceDescriptor } from '@pji-workbench/contracts'
+import {
+  authoredOmeZarrDisplayMapping,
+  type ImagingWorkerClient,
+  prepareLocalFiles,
+  requiresLocalFolder,
+  savedReaderSelection,
+  selectOmeZarrDirectoryRoot,
+} from '@pji-workbench/imaging'
+import { localSourceLocator, sourceRebindMutation } from '@pji-workbench/workbench-core'
+import {
+  type SemanticSourceId,
+  semanticIdentityEqual,
+  validateSemanticIdentity,
+  type WorkspaceSourceReference,
+} from '@pji-workbench/workspace'
+import { useCallback, useRef, useState } from 'react'
+import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
+import {
+  directoryFingerprintForFiles,
+  locatorForOpenedOmeZarr,
+  omeZarrOpenErrorCopy,
+  pickOmeZarrDirectoryFiles,
+  withOmeZarrOpenError,
+} from '../features/source/ome-zarr-open.js'
+import type { AnalysisSession } from './useAnalysisSession.js'
+import type { Messages } from './useMessages.js'
+import type { Opening } from './useOpening.js'
+import type { Panels } from './usePanels.js'
+import type { Project } from './useProject.js'
+import type { View } from './useView.js'
+import type { WorkbenchServices } from './WorkbenchProviders.js'
+
+/** Giving a project its local files again. Another file needs the consent of the person. */
+export function useRebind({
+  client,
+  history,
+  messages,
+  opening,
+  panels,
+  project,
+  runtime,
+  session,
+  view,
+}: {
+  readonly client: ImagingWorkerClient
+  readonly history: WorkspaceHistoryControls
+  readonly messages: Messages
+  readonly opening: Opening
+  readonly panels: Panels
+  readonly project: Project
+  readonly runtime: WorkbenchServices['runtime']
+  readonly session: AnalysisSession
+  readonly view: View
+}) {
+  const { applyProjectMutation, currentSnapshot, historyState } = history
+  const workspace = historyState.snapshot
+  const { appendLog, setError } = messages
+  const { omeZarrDirectoryInput, omeZarrZipInput, setStatus } = opening
+  const { setShowInspector } = panels
+  const { rebindSourceId, setRebindSourceId } = project
+  const { activity } = session
+  const { setComponent, setMapping, setOpened, setSelection, setSource, viewNumber } = view
+  const [identityMismatch, setIdentityMismatch] = useState<{
+    readonly sourceId: SemanticSourceId
+    readonly expected: WorkspaceSourceReference['identity']
+    readonly actual: WorkspaceSourceReference['identity']
+    readonly files: readonly File[]
+    readonly openedSource: OpenedSourceDescriptor
+    readonly openedDataset: OpenedDatasetDescriptor
+  }>()
+  const rebindInput = useRef<HTMLInputElement>(null)
+  const rebindFolderInput = useRef<HTMLInputElement>(null)
+
+  const applyRebind = useCallback(
+    (
+      sourceId: SemanticSourceId,
+      files: readonly File[],
+      nextSource: OpenedSourceDescriptor,
+      nextDataset: OpenedDatasetDescriptor,
+    ): void => {
+      const primary = files[0]
+      if (primary === undefined) return
+      const reboundLocator = nextSource.source.kind.startsWith('ome-zarr')
+        ? locatorForOpenedOmeZarr(nextSource, files)
+        : localSourceLocator(files)
+      applyProjectMutation(sourceRebindMutation(sourceId, files, nextSource, reboundLocator))
+      runtime.bindLocalFiles(sourceId, files)
+      runtime.adopt(sourceId, nextSource, nextDataset)
+      viewNumber.raise()
+      const snapshot = currentSnapshot()
+      const saved = snapshot.active
+      setComponent(saved?.component ?? 0)
+      const layer = snapshot.layers.find(
+        (item) => item.datasetReferenceId === saved?.datasetReferenceId,
+      )
+      setShowInspector(false)
+      setSource(nextSource)
+      setOpened(nextDataset)
+      setSelection(nextDataset.selection)
+      setMapping(
+        layer?.mapping ??
+          authoredOmeZarrDisplayMapping(nextDataset.dataset.metadata) ?? {
+            mode: 'linear',
+            range: 'auto',
+          },
+      )
+      setRebindSourceId(undefined)
+      setIdentityMismatch(undefined)
+      setError(undefined)
+      setStatus('ready')
+      appendLog(`Rebound ${primary.name} after identity approval`)
+    },
+    [
+      appendLog,
+      applyProjectMutation,
+      currentSnapshot,
+      runtime,
+      setComponent,
+      setError,
+      setMapping,
+      setOpened,
+      setRebindSourceId,
+      setSelection,
+      setShowInspector,
+      setSource,
+      setStatus,
+      viewNumber,
+    ],
+  )
+
+  const rebindFiles = useCallback(
+    async (input: readonly File[], sourceId = rebindSourceId): Promise<void> => {
+      const sourceReference = workspace.sources.find(({ id }) => id === sourceId)
+      let files: readonly File[]
+      try {
+        files =
+          sourceReference?.locator.kind === 'local'
+            ? prepareLocalFiles(input, sourceReference.reader.id, sourceReference.locator.name)
+            : input
+      } catch (error) {
+        setError(error instanceof Error ? error.message : 'Invalid local file selection.')
+        return
+      }
+      const primary = files[0]
+      const activeDataset = workspace.datasets.find(
+        ({ id }) => id === workspace.active?.datasetReferenceId,
+      )
+      if (sourceReference === undefined || primary === undefined || activeDataset === undefined)
+        return
+      setStatus('opening')
+      setError(undefined)
+      try {
+        const nextGeneration = activity.current.generation + 1
+        const locator = sourceReference.locator
+        const nextSource = await withOmeZarrOpenError(async () => {
+          if (locator.kind === 'ome-zarr-directory') {
+            const selected = selectOmeZarrDirectoryRoot(files)
+            const fingerprint = await directoryFingerprintForFiles(files)
+            if (fingerprint !== locator.directoryFingerprint) {
+              const opened = await client.openOmeZarrDirectory(files, selected.root, nextGeneration)
+              const descriptor = opened.datasets.find(({ id }) => id === activeDataset.datasetId)
+              if (descriptor === undefined) {
+                throw new Error('The selected directory does not contain the saved dataset.')
+              }
+              const nextDataset = await client.openDataset(
+                opened.documentId,
+                descriptor.id,
+                nextGeneration,
+              )
+              setIdentityMismatch({
+                sourceId: sourceReference.id,
+                expected: sourceReference.identity,
+                actual: validateSemanticIdentity(opened.identity),
+                files,
+                openedSource: opened,
+                openedDataset: nextDataset,
+              })
+              setError(
+                'The selected OME-Zarr directory fingerprint differs from the saved project. Nothing was replayed.',
+              )
+              setStatus('ready')
+              return undefined
+            }
+            return client.openOmeZarrDirectory(files, selected.root, nextGeneration)
+          }
+          if (locator.kind === 'ome-zarr-zip') {
+            return client.openOmeZarrZip(primary, nextGeneration)
+          }
+          return client.openLocal(
+            files,
+            primary,
+            nextGeneration,
+            undefined,
+            savedReaderSelection(sourceReference.reader.id, activeDataset.datasetId),
+          )
+        })
+        if (nextSource === undefined) return
+        const descriptor = nextSource.datasets.find(({ id }) => id === activeDataset.datasetId)
+        if (descriptor === undefined) {
+          throw new Error('The selected files do not contain the saved dataset.')
+        }
+        const nextDataset = await client.openDataset(
+          nextSource.documentId,
+          descriptor.id,
+          nextGeneration,
+        )
+        const actual = validateSemanticIdentity(nextSource.identity)
+        if (!semanticIdentityEqual(sourceReference.identity, actual)) {
+          setIdentityMismatch({
+            sourceId: sourceReference.id,
+            expected: sourceReference.identity,
+            actual,
+            files,
+            openedSource: nextSource,
+            openedDataset: nextDataset,
+          })
+          setError(
+            'The selected source identity differs from the saved project. Nothing was replayed.',
+          )
+          setStatus('ready')
+          return
+        }
+        const saved = workspace.active
+        if (
+          !saved ||
+          saved.datasetReferenceId !== activeDataset.id ||
+          saved.component >= descriptor.components.length
+        )
+          throw new Error('The saved dataset selection is unavailable.')
+        await client.setPlane(nextDataset.handleId, nextGeneration, saved.plane)
+        activity.current.completeOpen(nextGeneration)
+        applyRebind(sourceReference.id, files, nextSource, {
+          ...nextDataset,
+          selection: saved.plane,
+        })
+      } catch (rebindError) {
+        setStatus('ready')
+        setError(
+          sourceReference.locator.kind === 'ome-zarr-directory' ||
+            sourceReference.locator.kind === 'ome-zarr-zip'
+            ? omeZarrOpenErrorCopy(rebindError)
+            : rebindError instanceof Error
+              ? rebindError.message
+              : 'Source rebind failed.',
+        )
+      }
+    },
+    [
+      applyRebind,
+      client,
+      rebindSourceId,
+      workspace.active,
+      workspace.datasets,
+      workspace.sources,
+      activity,
+      setError,
+      setStatus,
+    ],
+  )
+
+  const beginRebind = useCallback(
+    (sourceId: SemanticSourceId): void => {
+      setRebindSourceId(sourceId)
+      const reference = workspace.sources.find(({ id }) => id === sourceId)
+      const locator = reference?.locator
+      if (
+        reference &&
+        locator?.kind === 'local' &&
+        (requiresLocalFolder(reference.reader.id) ||
+          locator.name === '.zgroup' ||
+          locator.companionNames.some((name) => name.includes('/')))
+      ) {
+        rebindFolderInput.current?.click()
+        return
+      }
+      if (locator?.kind === 'ome-zarr-directory') {
+        void pickOmeZarrDirectoryFiles()
+          .then((files) => {
+            if (files === undefined) omeZarrDirectoryInput.current?.click()
+            else void rebindFiles(files, sourceId)
+          })
+          .catch((error: unknown) => setError(omeZarrOpenErrorCopy(error)))
+        return
+      }
+      if (locator?.kind === 'ome-zarr-zip') {
+        omeZarrZipInput.current?.click()
+        return
+      }
+      rebindInput.current?.click()
+    },
+    [
+      rebindFiles,
+      workspace.sources,
+      omeZarrDirectoryInput,
+      omeZarrZipInput,
+      setError,
+      setRebindSourceId,
+    ],
+  )
+
+  return {
+    applyRebind,
+    beginRebind,
+    identityMismatch,
+    rebindFiles,
+    rebindFolderInput,
+    rebindInput,
+    setIdentityMismatch,
+  } as const
+}
+
+export type Rebind = ReturnType<typeof useRebind>
