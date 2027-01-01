@@ -1,0 +1,39 @@
+apps-e2e/science/tests/core-analysis.spec.ts
+  s_8ccd3553d86d61::t_85a3f03ccd400f 44-46
+apps-e2e/science/tests/roi-measurement.spec.ts
+  s_8ccd3553d86d61::t_6fb3fd56154b80 60-64
+apps/science/src/ScientificViewport.tsx
+  s_8ccd3553d86d61::t_81d8e85d58156a 14,34-40,42-49,52,55-58,81-82,333-348,388,390,392,394,397-403,422,435-440,462-463,466-468,472-473,494-509,542-554,587-590,594-598,610-622,626-627,629,631-638,641-642,649-650,652,655-660,662,671,678,683,707,714,729-735,741,770-816,818-866,868-874,881,909,911-918,920-927,930-947,950-952,966-970,972-974,977-995,997-998,1030-1031,1033-1034,1042-1044,1053-1054,1056-1057,1076-1084
+apps/science/src/app/WorkbenchApp.tsx
+  s_8ccd3553d86d61::t_62d5fc566be71b 33,240,248-261,739,789-790,808,812-819,947,1172-1173,1198-1200,1298,1308-1311,1322-1329,1384,1454-1457,1465-1469,1481-1489,1494,1499,1502,1513,1516-1522,1527-1548,3042-3049,3075,3215,3308,3312,3426,3752,3859-3865,3881,3885-3888,3930-3936,3977,3991,4049-4050,4567,4589,5000-5004,5671,5675,5860
+apps/science/src/app/useDisplayRange.ts
+  s_8ccd3553d86d61::t_d3b26ab2a9df8f 1-81
+apps/science/src/displayed-plane.ts
+  s_8ccd3553d86d61::t_bd57a89d798917 1-109
+apps/science/src/features/pipeline/BottomContent.tsx
+  s_8ccd3553d86d61::t_0afa15de1522cb 115-123
+apps/science/tests/materials-analysis.test.ts
+  s_8ccd3553d86d61::t_5d4ba521c98632 12,204-210,212,214-221,223-233
+packages/domain-science/src/MaterialsPanels.tsx
+  s_8ccd3553d86d61::t_3d92e69d16ce3d 34-35,485-486,524-533,542,1228-1230,1581-1585
+packages/domain-science/src/analysis-workflows.ts
+  s_8ccd3553d86d61::t_627e769a2d8254 1,337-363
+packages/domain-science/src/index.ts
+  s_8ccd3553d86d61::t_139d9f09fba730 38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "37da0f3a45a5fcd13c1f0211d578adb4a14fe042",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
