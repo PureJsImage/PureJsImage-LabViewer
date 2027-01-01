@@ -7,6 +7,7 @@ import {
   type RenderTile,
   withoutPrintResolution,
 } from '@pji-workbench/contracts'
+import { runTime } from '@pji-workbench/domain-science'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import type { CalibrationOverride, WorkspaceSnapshot } from '@pji-workbench/workspace'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -163,7 +164,7 @@ export function useView({
       window.__PJI_WORKBENCH_METRICS__.firstTileMilliseconds = elapsed
       setLog((current) => [
         ...current.slice(-20),
-        `${new Date().toLocaleTimeString()} · First tile in ${elapsed.toFixed(1)} ms`,
+        `${new Date().toLocaleTimeString()} · The image was there after ${runTime(elapsed)}`,
       ])
     },
     [setLog],
@@ -189,10 +190,8 @@ export function useView({
     anchor.download = exportName(source?.source.name, 'view.png')
     anchor.click()
     URL.revokeObjectURL(url)
-    appendLog(
-      `Exported rendered PNG with ${mapping.mode} display mapping; source pixels were unchanged.`,
-    )
-  }, [appendLog, mapping.mode, setError, source])
+    appendLog('Saved the view as a picture')
+  }, [appendLog, setError, source])
 
   return {
     activeCalibration,

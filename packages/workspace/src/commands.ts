@@ -914,66 +914,71 @@ export function invertWorkspaceMutation(
   }
 }
 
+/** What a person reads about a change in the Steps tab. It has no identifiers in it. */
 export function describeWorkspaceCommand(command: WorkspaceMutation): string {
   switch (command.kind) {
     case 'source.add':
-      return `Added source ${command.source.label}`
+      return `Opened ${command.source.label}`
     case 'source.remove':
-      return 'Removed the previous source'
+      return 'Closed the image before'
     case 'source.rebind':
-      return `Rebound source ${command.sourceId}`
+      return 'Chose the file again'
     case 'dataset.select':
-      return `Selected dataset ${command.selection.datasetReferenceId}`
+      return 'Chose what the image area shows'
     case 'dataset.clear-selection':
-      return 'Cleared the active dataset'
+      return 'Closed the image'
     case 'roi.add':
-      return `Added ROI ${command.roi.name ?? command.roi.id}`
+      return `Added ${command.roi.name ?? 'a region'}`
     case 'roi.update':
-      return `Updated ROI ${command.roi.name ?? command.roiId}`
+      return `Changed ${command.roi.name ?? 'a region'}`
     case 'roi.remove':
-      return `Removed ROI ${command.roiId}`
+      return 'Deleted a region'
     case 'roi.select':
-      return command.roiId === undefined ? 'Cleared ROI selection' : `Selected ROI ${command.roiId}`
+      return command.roiId === undefined ? 'Chose no region' : 'Chose a region'
     case 'display.set-layer':
-      return `Updated display layer ${command.layer.label}`
+      return 'Changed the display'
     case 'display.remove-layer':
-      return `Removed display layer ${command.layerId}`
+      return 'Removed the display settings of an image'
     case 'calibration.set':
-      return `Calibrated dataset ${command.calibration.datasetReferenceId}`
+      return 'Set the pixel size'
     case 'calibration.remove':
-      return `Restored file calibration for ${command.datasetReferenceId}`
+      return 'Went back to the pixel size of the file'
     case 'analysis.add-node':
-      return `Added analysis step ${command.node.label ?? command.node.operation.id}`
-    case 'analysis.set-graph':
-      return `Updated analysis pipeline (${command.graph.nodes.length} steps)`
+      return `Added the analysis step ${command.node.label ?? command.node.operation.id}`
+    case 'analysis.set-graph': {
+      const { length } = command.graph.nodes
+      return length === 0
+        ? 'Removed the analysis steps'
+        : `Changed the analysis, now ${length} ${length === 1 ? 'step' : 'steps'}`
+    }
     case 'analysis.update-node':
-      return `Updated analysis step ${command.node.label ?? command.node.operation.id}`
+      return `Changed the analysis step ${command.node.label ?? command.node.operation.id}`
     case 'analysis.remove-node':
-      return `Removed analysis step ${command.nodeId}`
+      return 'Removed an analysis step'
     case 'analysis.set-edge':
-      return `Connected ${command.nodeId}.${command.port}`
+      return 'Connected two analysis steps'
     case 'analysis.remove-edge':
-      return `Disconnected ${command.nodeId}.${command.port}`
+      return 'Disconnected two analysis steps'
     case 'analysis.set-binding':
-      return `Bound analysis input ${command.input.name}`
+      return 'Gave the analysis an image or a region'
     case 'analysis.remove-binding':
-      return `Unbound analysis input ${command.input}`
+      return 'Took an image or a region from the analysis'
     case 'analysis.set-output':
-      return `Published analysis output ${command.output.label ?? command.output.name}`
+      return `Added the analysis result ${command.output.label ?? command.output.name}`
     case 'analysis.remove-output':
-      return `Removed analysis output ${command.name}`
+      return 'Removed an analysis result'
     case 'result.pin':
-      return `Pinned result ${command.result.label}`
+      return `Kept the result ${command.result.label}`
     case 'result.unpin':
-      return `Unpinned result ${command.resultId}`
+      return 'Removed a kept result'
     case 'project.set-title':
-      return `Renamed project to ${command.title}`
+      return `Renamed the project to ${command.title}`
     case 'project.set-notes':
-      return 'Updated project notes'
+      return 'Changed the notes'
     case 'project.set-workflow':
-      return 'Changed project workspace view'
+      return 'Changed the view of the project'
     case 'agent.apply-proposal':
-      return `Applied approved agent proposal ${command.proposalId}`
+      return 'Applied a change from the agent'
   }
 }
 

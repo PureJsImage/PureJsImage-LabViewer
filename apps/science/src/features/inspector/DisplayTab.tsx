@@ -268,14 +268,14 @@ export function DisplayTab({
                 </label>
                 {channel.window === undefined ? null : (
                   <p className="panel-note">
-                    Authored window {channel.window.start}–{channel.window.end}
+                    Window in the file: {channel.window.start} to {channel.window.end}
                   </p>
                 )}
               </fieldset>
             )
           })}
           <p className="panel-note">
-            Channel overrides stay in the display mapping. Source OMERO metadata is not mutated.
+            These settings change only the view. The file stays as it is.
           </p>
         </fieldset>
       )}

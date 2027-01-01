@@ -20,28 +20,28 @@ export function omeZarrOpenErrorCopy(error: unknown): string {
       ? error.detail.code
       : undefined
   if (code === 'CORS_FAILED' || code === 'CORS_OR_RANGE_UNAVAILABLE') {
-    return 'The OME-Zarr store blocked this origin. Confirm CORS allows GET with Range from this application.'
+    return 'The server does not let this site read the OME-Zarr image. It has to allow GET requests with Range (CORS).'
   }
   if (code === 'RANGE_UNSUPPORTED') {
-    return 'The OME-Zarr store must answer Range requests with HTTP 206 and a Content-Range header.'
+    return 'The server cannot give a part of a file, and the Lab never loads a whole OME-Zarr image. It has to answer Range requests with HTTP 206.'
   }
   if (code === 'UNSUPPORTED') {
-    return 'This OME-Zarr store uses an unsupported codec or NGFF feature.'
+    return 'The Lab cannot read the compression or the version of this OME-Zarr image.'
   }
   if (code === 'MALFORMED_METADATA') {
-    return 'The OME-Zarr NGFF metadata is malformed and cannot be opened.'
+    return 'The description of this OME-Zarr image is damaged.'
   }
   if (code === 'LIMIT_EXCEEDED') {
-    return 'The OME-Zarr store exceeds the workbench resource limits.'
+    return 'This OME-Zarr image is too large for the Lab.'
   }
   if (
     code === 'INVALID_PAYLOAD' &&
     error instanceof Error &&
     /multiple store roots/iu.test(error.message)
   ) {
-    return 'The directory contains multiple OME-Zarr store roots. Select one primary root.'
+    return 'This folder has more than one OME-Zarr image. Choose the folder of one image.'
   }
-  return error instanceof Error ? error.message : 'Unable to open the OME-Zarr source.'
+  return error instanceof Error ? error.message : 'The OME-Zarr image could not be opened.'
 }
 
 export function locatorForOpenedOmeZarr(

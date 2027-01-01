@@ -121,7 +121,7 @@ export function useRebind({
       setIdentityMismatch(undefined)
       setError(undefined)
       setStatus('ready')
-      appendLog(`Rebound ${primary.name} after identity approval`)
+      appendLog(`Opened ${primary.name} again for this project`)
     },
     [
       appendLog,

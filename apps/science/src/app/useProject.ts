@@ -5,7 +5,11 @@ import type {
   OpenedDatasetDescriptor,
   RpcJsonObject,
 } from '@pji-workbench/contracts'
-import { connectedRegionRule, DEFAULT_SCIENCE_PROJECT_TITLE } from '@pji-workbench/domain-science'
+import {
+  connectedRegionRule,
+  DEFAULT_SCIENCE_PROJECT_TITLE,
+  runTime,
+} from '@pji-workbench/domain-science'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import { duplicateProjectSnapshot } from '@pji-workbench/workbench-core'
 import {
@@ -155,9 +159,9 @@ export function useProject({
             ...(rule === undefined ? {} : { connectedRegions: { rule } }),
             execution,
             tableOffset: 0,
-            message: `Replayed saved numerical analysis in ${execution.elapsedMilliseconds.toFixed(1)} ms.`,
+            message: `The saved steps ran again in ${runTime(execution.elapsedMilliseconds)}.`,
           })
-          appendLog(`Replayed ${snapshot.analysis.graph.nodes.length} saved analysis steps.`)
+          appendLog('Ran the saved analysis steps again')
         },
       )
       const dryRun = await client.dryRunAnalysis(request)
@@ -245,9 +249,7 @@ export function useProject({
           )
           setMapping(layer?.mapping ?? { mode: 'linear', range: 'auto' })
           activity.current.syncGeneration(materialized.source.generation)
-          appendLog(
-            `Replayed ${materialized.source.source.name} from project revision ${snapshot.revision}`,
-          )
+          appendLog(`Opened ${materialized.source.source.name} again for this project`)
           setReaderNotice(openedAgainNote(result.identity, inValues))
           if (shown.analysis.graph.nodes.length > 0)
             await replayAnalysis(shown, materialized.dataset)

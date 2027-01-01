@@ -443,7 +443,7 @@ export function useParticleAnalysis({
     anchor.download = 'particle-analysis.recipe.json'
     anchor.click()
     URL.revokeObjectURL(url)
-    appendLog('Saved the particle workflow as a validated declarative recipe')
+    appendLog('Saved the steps of the particle count as a file')
   }, [appendLog, createParticleRecipe])
 
   const openParticleRecipeInScripts = useCallback(async (): Promise<void> => {

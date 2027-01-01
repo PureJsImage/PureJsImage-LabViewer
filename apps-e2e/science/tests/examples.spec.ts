@@ -213,7 +213,7 @@ test('replays a bundled real source and its committed analysis after reload', as
   )
   await openLegacyAnalysisControls(page)
   await expect(page.getByTestId('analysis-inspector')).toContainText(
-    'Replayed saved numerical analysis',
+    'The saved steps ran again in',
     { timeout: 15_000 },
   )
   // The numbers are back too, and not only the picture.

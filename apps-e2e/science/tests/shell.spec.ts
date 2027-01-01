@@ -1,7 +1,9 @@
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
 import { expect, type Page, test } from '@playwright/test'
+import { draw } from './support/regions.js'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
 import {
+  openAnalysisTask,
   openSample,
   openWorkbench,
   panelButton,
@@ -183,10 +185,20 @@ test('shows the results, and in one place the steps that led to them', async ({ 
   await expect(output.getByRole('region', { name: 'Analysis steps' })).toContainText(
     'No steps yet. They are saved with this project.',
   )
-  await expect(output.getByRole('region', { name: 'Changes of the project' })).toContainText(
-    'Added source',
+  const changes = output.getByRole('region', { name: 'Changes of the project' })
+  await expect(changes).toContainText('Opened sample-sem.gsf')
+  await draw(page, 'Rectangle', [40, 40], [90, 90])
+  const task = await openAnalysisTask(page, 'Find areas past a threshold')
+  await task.getByRole('button', { name: 'Find connected regions' }).click()
+  await expect(output.getByTestId('analysis-results')).toBeVisible()
+  await output.getByRole('tab', { name: 'Steps' }).click()
+  await expect(changes).toContainText(/Changed the analysis, now \d+ steps/u)
+  await expect(changes).toContainText('Added Rectangle 1')
+  await expect(output.getByRole('region', { name: 'Log' })).toContainText('The image was there')
+  // Nobody has to know how the Lab is built to read what happened.
+  await expect(output).not.toContainText(
+    /ROI|pipeline|graph|dataset|mapping|purejsimage|revision/iu,
   )
-  await expect(output.getByRole('region', { name: 'Log' })).toContainText('Opened')
 })
 
 test('gives the image more than half of the window', async ({ page }) => {

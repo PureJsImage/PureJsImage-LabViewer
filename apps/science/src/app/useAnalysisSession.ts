@@ -305,7 +305,9 @@ export function useAnalysisSession({
       .then(setAnalysisCatalog)
       .catch((catalogError: unknown) => {
         if (!controller.signal.aborted)
-          appendLog(`Analysis catalog failed: ${String(catalogError)}`)
+          appendLog(
+            `The list of operations did not load: ${catalogError instanceof Error ? catalogError.message : String(catalogError)}`,
+          )
       })
     return () => controller.abort()
   }, [appendLog, client, opened])
