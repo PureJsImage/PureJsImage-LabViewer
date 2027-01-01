@@ -4,7 +4,7 @@ import { citedByLibrary } from '../../../packages/imaging/tests/cited-by-library
 import { gsfFile, paperPdf } from '../../../packages/imaging/tests/evidence-files.js'
 import { enviFiles } from '../../../packages/imaging/tests/open-files.js'
 import { dropFiles, selectFiles } from './support/regions.js'
-import { openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
+import { chooseFromMenu, openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
 
 /** The Lab reads the place again before it says so. On a busy machine that took 3 to 5 s. */
 const CHECKED = { timeout: 20_000 }
@@ -56,69 +56,94 @@ async function chooseCited(page: Page, file: File): Promise<void> {
     })
 }
 
+/** An empty project, so that nothing of the way before can pass for the next one. */
+async function startAgain(page: Page): Promise<void> {
+  await chooseFromMenu(page, 'Project', 'New')
+  await expect(openFile(page)).toHaveCount(0)
+  await expect(opened(page)).toHaveCount(0)
+}
+
 test.beforeEach(({ page }) => openWorkbench(page))
 test.afterEach(({ page }) => expect(page.getByRole('alert')).toHaveCount(0))
 
-for (const [way, open] of [
+const WAYS = [
   ['chosen', selectFiles],
   ['dropped', dropFiles],
-] as const) {
-  test(`opens a citation of data that is ${way} alone, and then its file`, async ({ page }) => {
-    await open(page, await ofData())
-    await expect(opened(page)).toContainText('This citation needs ramp.gsf, 4848 bytes.')
-    await chooseCited(page, data())
-    await expect(opened(page)).toContainText('This file matches the citation', CHECKED)
-    await waitForWorkbenchSettled(page)
-    await expect(openFile(page)).toContainText('measured.txt')
-    await expect(opened(page).getByRole('row', { name: /^Mean/u })).toHaveText('Mean9.9389.938')
-  })
+] as const
 
-  test(`opens a citation of a paper that is ${way} alone, and then the paper`, async ({ page }) => {
+test('opens a citation of data alone, chosen and dropped, and then its file', async ({ page }) => {
+  for (const [way, open] of WAYS) {
+    await open(page, await ofData())
+    await expect(opened(page), way).toContainText('This citation needs ramp.gsf, 4848 bytes.')
+    await chooseCited(page, data())
+    await expect(opened(page), way).toContainText('This file matches the citation', CHECKED)
+    await waitForWorkbenchSettled(page)
+    await expect(openFile(page), way).toContainText('measured.txt')
+    await expect(opened(page).getByRole('row', { name: /^Mean/u }), way).toHaveText(
+      'Mean9.9389.938',
+    )
+    await startAgain(page)
+  }
+})
+
+test('opens a citation of a paper alone, chosen and dropped, and then the paper', async ({
+  page,
+}) => {
+  for (const [way, open] of WAYS) {
     await open(page, await ofPaper())
-    await expect(opened(page)).toContainText('This citation needs paper.pdf')
+    await expect(opened(page), way).toContainText('This citation needs paper.pdf')
     await chooseCited(page, paper())
     await showsPaper(page, 'figure.bin')
-    await expect(inspector(page)).toContainText('This file matches the citation', CHECKED)
-    await expect(inspector(page)).toContainText('Saved asplace.txt')
+    await expect(inspector(page), way).toContainText('This file matches the citation', CHECKED)
+    await expect(inspector(page), way).toContainText('Saved asplace.txt')
     // The paper answers for its citation now. Nothing of it stays behind.
     await page.getByRole('button', { name: 'Close paper' }).click()
-    await expect(openFile(page)).toHaveCount(0)
-    await expect(opened(page)).toHaveCount(0)
-  })
+    await expect(openFile(page), way).toHaveCount(0)
+    await expect(opened(page), way).toHaveCount(0)
+  }
+})
 
-  test(`opens a paper that is ${way}`, async ({ page }) => {
+test('opens a paper, alone and with its citation, chosen and dropped', async ({ page }) => {
+  for (const [way, open] of WAYS) {
     await open(page, paper())
     await showsPaper(page, 'figure.bin')
-  })
-
-  test(`opens a paper that is ${way} with its citation`, async ({ page }) => {
+    await startAgain(page)
     await open(page, await ofPaper(), paper())
     await showsPaper(page, 'figure.bin')
-    await expect(inspector(page)).toContainText('This file matches the citation', CHECKED)
-  })
+    await expect(inspector(page), way).toContainText('This file matches the citation', CHECKED)
+    await startAgain(page)
+  }
+})
 
-  test(`opens data that is ${way} with its citation`, async ({ page }) => {
+test('opens data with its citation, chosen and dropped', async ({ page }) => {
+  for (const [way, open] of WAYS) {
     await open(page, await ofData(), data())
-    await expect(opened(page)).toContainText('This file matches the citation', CHECKED)
+    await expect(opened(page), way).toContainText('This file matches the citation', CHECKED)
     await waitForWorkbenchSettled(page)
-    await expect(openFile(page)).toContainText('measured.txt')
-    await expect(opened(page)).toContainText('This file matches the citation')
-  })
+    await expect(openFile(page), way).toContainText('measured.txt')
+    await expect(opened(page), way).toContainText('This file matches the citation')
+    await startAgain(page)
+  }
+})
 
-  test(`opens an inventory that is ${way}`, async ({ page }) => {
-    const inventory = await readFile('packages/imaging/tests/fixtures/scan-control.json')
-    await open(page, new File([inventory], 'inventory.json'))
-    await expect(page.getByRole('dialog', { name: 'Review scan inventory' })).toBeVisible()
-  })
-
-  test(`opens an image that is ${way} with its other file`, async ({ page }) => {
+test('opens an image with its other file, and an inventory, chosen and dropped', async ({
+  page,
+}) => {
+  const inventory = await readFile('packages/imaging/tests/fixtures/scan-control.json')
+  for (const [way, open] of WAYS) {
     const [header, samples] = enviFiles({ width: 8, height: 6, bands: 3 })
     await open(page, samples, header)
     await waitForWorkbenchSettled(page)
-    await expect(openFile(page)).toContainText('scan.hdr')
-    await expect(image(page)).toBeVisible()
-  })
-}
+    await expect(openFile(page), way).toContainText('scan.hdr')
+    await expect(image(page), way).toBeVisible()
+    await startAgain(page)
+    await open(page, new File([inventory], 'inventory.json'))
+    const review = page.getByRole('dialog', { name: 'Review scan inventory' })
+    await expect(review, way).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(review, way).toBeHidden()
+  }
+})
 
 test('says so when data and a citation do not belong together', async ({ page }) => {
   await selectFiles(page, await ofData(), new File([gsfFile(50)], 'ramp.gsf'))
