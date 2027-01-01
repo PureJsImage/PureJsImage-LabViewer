@@ -141,7 +141,7 @@ export function NavigatorPanel({
                   depth={1}
                   detail={roi.geometry.kind}
                   key={roi.id}
-                  label={roi.name ?? 'Unnamed ROI'}
+                  label={roi.name ?? 'Unnamed region'}
                   selected={workspace.workflow.selectedRoiId === roi.id}
                   onSelect={() => {
                     selectRoi(roi.id)
