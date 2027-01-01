@@ -2,15 +2,52 @@ import type { WorkbenchActionId } from '@pji-workbench/domain-science'
 import { Button, Icon, Menu } from '@pji-workbench/ui'
 import type { DomainUiContributions } from '@pji-workbench/workbench-core'
 import type { SemanticSourceId, WorkspaceSnapshot } from '@pji-workbench/workspace'
+import { useEffect, useEffectEvent, useState } from 'react'
 
 import { ExampleTile } from '../features/examples/ExampleTile.js'
 import type { Examples } from '../features/examples/useExamples.js'
+
+/**
+ * Before a file is open, files can be dropped anywhere in the window. Outside the image area the
+ * browser would leave the Lab and show the file by itself. True while files are over the window.
+ */
+function useFileDrop(onFiles: (files: readonly File[]) => void): boolean {
+  const [over, setOver] = useState(false)
+  const open = useEffectEvent(onFiles)
+  useEffect(() => {
+    let timer: number | undefined
+    const drag = (event: DragEvent): void => {
+      if (!event.dataTransfer?.types.includes('Files')) return
+      event.preventDefault()
+      setOver(true)
+      // The browser repeats this event while files are over the window, and then stops.
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setOver(false), 500)
+    }
+    const drop = (event: DragEvent): void => {
+      setOver(false)
+      // The image area has opened them.
+      if (event.defaultPrevented || !event.dataTransfer?.files.length) return
+      event.preventDefault()
+      open([...event.dataTransfer.files])
+    }
+    window.addEventListener('dragover', drag)
+    window.addEventListener('drop', drop)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('dragover', drag)
+      window.removeEventListener('drop', drop)
+    }
+  }, [])
+  return over
+}
 
 /** What the center shows before a file is open. */
 export function StartPage({
   content,
   examples,
   onAction,
+  onFiles,
   onFormats,
   onGallery,
   onOpenCitation,
@@ -21,6 +58,7 @@ export function StartPage({
   readonly content: DomainUiContributions['emptyState']
   readonly examples: Examples
   readonly onAction: (id: WorkbenchActionId) => void
+  readonly onFiles: (files: readonly File[]) => void
   /** Shows the list of all formats. */
   readonly onFormats: () => void
   readonly onGallery: (trigger: HTMLElement) => void
@@ -33,8 +71,9 @@ export function StartPage({
 }) {
   const { attempt, cancel, featured, open, others } = examples
   const { body, heading, primaryActionId } = content
+  const dropping = useFileDrop(onFiles)
   return (
-    <section aria-labelledby="start-title" className="start">
+    <section aria-labelledby="start-title" className="start" data-dropping={dropping}>
       <div className="start__open">
         <h2 id="start-title">{heading}</h2>
         <div className="start__actions">

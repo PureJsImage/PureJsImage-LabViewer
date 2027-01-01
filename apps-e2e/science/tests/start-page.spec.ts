@@ -64,6 +64,21 @@ test('chooses files and a citation from this computer', async ({ page }) => {
   }
 })
 
+test('opens files that are dropped anywhere in the window', async ({ page }) => {
+  const dataTransfer = await page.evaluateHandle(async () => {
+    const response = await fetch('/registered-control/image.gsf')
+    const transfer = new DataTransfer()
+    transfer.items.add(new File([await response.blob()], 'dropped.gsf'))
+    return transfer
+  })
+  await page.dispatchEvent('.app-bar', 'dragover', { dataTransfer })
+  await expect(start(page)).toHaveAttribute('data-dropping', 'true')
+  // The files were taken away again.
+  await expect(start(page)).toHaveAttribute('data-dropping', 'false')
+  await page.dispatchEvent('.app-bar', 'drop', { dataTransfer })
+  await expect(page.locator('.dataset-breadcrumb')).toContainText('dropped.gsf')
+})
+
 test('opens the links below the examples and gives the focus back', async ({ page }) => {
   for (const [name, dialog] of [
     ['Saved project', 'Recent projects'],

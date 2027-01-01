@@ -37,6 +37,14 @@
   margin-top: 20px;
   font: var(--wb-type-title);
 }
+/* Files are over the window. */
+.viewport-stage:has(> .start[data-dropping="true"]) {
+  outline: 2px dashed var(--wb-accent);
+  outline-offset: -8px;
+}
+.start[data-dropping="true"] .start__actions p {
+  color: var(--wb-accent-strong);
+}
 .start__open {
   display: grid;
   gap: 12px;

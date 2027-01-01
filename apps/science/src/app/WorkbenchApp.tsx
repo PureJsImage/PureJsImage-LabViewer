@@ -284,6 +284,7 @@ function WorkbenchRuntime({
   const {
     fileInput,
     inventoryFile,
+    openFiles,
     requestOmeZarrDirectory,
     requestOmeZarrZip,
     runOpen,
@@ -518,6 +519,7 @@ function WorkbenchRuntime({
                   content={ui.emptyState}
                   examples={examples}
                   onAction={executeAction}
+                  onFiles={openFiles}
                   onFormats={() => setFilesOpen(true)}
                   onGallery={(trigger) => openGallery('', trigger)}
                   onOmeZarr={(kind) =>
