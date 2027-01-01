@@ -512,6 +512,7 @@ function WorkbenchRuntime({
                   measurements={measurements}
                   opening={opening}
                   panels={panels}
+                  paper={paper}
                   project={project}
                   projectDialog={projectDialog}
                   readers={readers}

@@ -1,3 +1,4 @@
+import { ImagingRpcError } from '@pji-workbench/imaging'
 import type { ExampleScenarioV1, ExampleWorkflowV1 } from '@pji-workbench/test-corpus'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
@@ -16,6 +17,9 @@ export interface ExampleAttempt {
   readonly failed: boolean
 }
 
+/** `overtaken`: another file took its place while it was on its way. */
+export type ExampleOutcome = 'open' | 'overtaken' | 'not-open'
+
 const noPaper = {
   isMade: () => undefined,
   subscribe: () => () => undefined,
@@ -24,8 +28,11 @@ const noPaper = {
 /** The image, or the page of a paper. The button that had the focus is gone. */
 const IMAGE = '.viewport-stage [tabindex="0"]'
 
+/** The Worker gives a code, and everything else that stops throws what the browser throws. */
 const cancelled = (error: unknown): boolean =>
-  error instanceof DOMException && error.name === 'AbortError'
+  error instanceof ImagingRpcError
+    ? error.detail.code === 'ABORTED'
+    : error instanceof DOMException && error.name === 'AbortError'
 
 /** Opens an example from its card, sets its view, and keeps its first task on the screen. */
 export function useExamples({
@@ -54,9 +61,9 @@ export function useExamples({
   const focusNext = useRef(false)
   const running = useRef<AbortController>(undefined)
 
-  /** True when the example is open. A failure is shown at its card and does not reject. */
+  /** A failure is shown at its card and does not reject. */
   const open = useCallback(
-    async (scenario: ExampleScenarioV1, script?: ExampleWorkflowV1): Promise<boolean> => {
+    async (scenario: ExampleScenarioV1, script?: ExampleWorkflowV1): Promise<ExampleOutcome> => {
       running.current?.abort()
       const control = new AbortController()
       running.current = control
@@ -65,22 +72,26 @@ export function useExamples({
       try {
         if (script === undefined) await openExample(scenario, control.signal)
         else await runExampleWorkflow(scenario, script, control.signal)
-        if (running.current !== control) return false
+        if (running.current !== control) return 'not-open'
         setRecent((current) => rememberRecentExample(window.localStorage, current, id))
         openedFile.current = undefined
         // A new object, because the same example can be opened again and gets its view again.
         setOpened({ ...scenario })
         setAttempt(undefined)
         if (script === undefined) focusNext.current = true
-        return true
+        return 'open'
       } catch (error) {
-        if (running.current !== control) return false
-        if (control.signal.aborted || cancelled(error)) setAttempt(undefined)
+        if (running.current !== control) return 'not-open'
+        if (cancelled(error) && !control.signal.aborted) {
+          setAttempt(undefined)
+          return 'overtaken'
+        }
+        if (control.signal.aborted) setAttempt(undefined)
         else {
           appendLog(`${title} did not open: ${error instanceof Error ? error.message : error}`)
           setAttempt({ id, failed: true })
         }
-        return false
+        return 'not-open'
       }
     },
     [appendLog, openExample, runExampleWorkflow],

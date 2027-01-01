@@ -5,6 +5,7 @@ import { dateAndTime } from '../features/project/date-and-time.js'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import { datasetNavigatorDetail, sourceLocatorDetail } from '../features/source/source-model.js'
 import { isCompanion } from '../features/source/spectrum.js'
+import type { PaperView } from './center-slots.js'
 import type { ProjectDialogState } from './ProjectDialog.js'
 import { ReaderPicker } from './ReaderPicker.js'
 import type { Commands } from './useCommands.js'
@@ -59,6 +60,7 @@ export function NavigatorPanel({
   measurements,
   opening,
   panels,
+  paper,
   project,
   projectDialog,
   readers,
@@ -70,6 +72,8 @@ export function NavigatorPanel({
   readonly measurements: Measurements
   readonly opening: Opening
   readonly panels: Panels
+  /** What lies over the image of the project. */
+  readonly paper: PaperView | undefined
   readonly project: Project
   readonly projectDialog: ProjectDialogState
   readonly readers: ComponentProps<typeof ReaderPicker>['readers']
@@ -86,6 +90,7 @@ export function NavigatorPanel({
   const { projectDialogReturnFocus } = projectDialog
   const { beginRebind } = rebind
   const { selectDataset, spectrum } = viewChanges
+  const over = paper?.kind === undefined ? 'paper' : 'spectrum'
   return (
     <Panel className="navigator-panel" label="Files">
       <div className="panel-heading">
@@ -95,7 +100,32 @@ export function NavigatorPanel({
         </IconButton>
       </div>
       <nav aria-label="Project contents" className="navigator-tree">
-        {workspace.sources.length === 0 ? (
+        {paper !== undefined ? (
+          <>
+            <Group title="Open files">
+              {[
+                <TreeRow
+                  detail={paper.kind ?? 'Paper'}
+                  key="paper"
+                  label={paper.name}
+                  onSelect={() => setInspectorTab('info')}
+                  selected
+                />,
+              ]}
+            </Group>
+            {workspace.sources.length === 0 ? null : (
+              <section>
+                <h3 className="tree-group">Under the {over}</h3>
+                <ul className="tree-names">
+                  {workspace.sources.map(({ id, label }) => (
+                    <li key={id}>{label}</li>
+                  ))}
+                </ul>
+                <p className="tree-note">Close the {over} to go on there.</p>
+              </section>
+            )}
+          </>
+        ) : workspace.sources.length === 0 ? (
           <div className="project-start">
             <Button
               variant="ghost"
@@ -212,7 +242,7 @@ export function NavigatorPanel({
           onInventory={setInventoryFile}
           onOmeZarr={requestOmeZarrDirectory}
         />
-        {workspace.sources.length === 0 && recentSources.length > 0 ? (
+        {paper === undefined && workspace.sources.length === 0 && recentSources.length > 0 ? (
           <section>
             <h3 className="tree-group">Opened before</h3>
             <p className="tree-note">
