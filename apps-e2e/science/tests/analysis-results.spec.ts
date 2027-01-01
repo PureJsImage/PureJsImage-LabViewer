@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Locator, type Page, test } from '@playwright/test'
 import { onScreen } from './support/regions.js'
 import {
   openAnalysisTask,
@@ -191,4 +191,18 @@ test('says what to do before there is a result', async ({ page }) => {
     'aria-selected',
     'true',
   )
+})
+
+// The styles of the Analysis tab come later than the others. Their order must not matter.
+test('writes the main button of a task as strong as the one of the first screen', async ({
+  page,
+}) => {
+  const weight = (button: Locator) =>
+    button.evaluate((element) => getComputedStyle(element).fontWeight)
+  const first = await weight(page.getByRole('button', { name: 'Open files', exact: true }).first())
+  await openSample(page)
+  const task = await openAnalysisTask(page, 'Count particles')
+  const main = task.getByRole('button', { name: 'Count particles', exact: true }).last()
+  await expect(main).toHaveClass(/ui-button--primary/u)
+  expect(await weight(main)).toBe(first)
 })

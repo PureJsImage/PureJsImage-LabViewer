@@ -177,7 +177,6 @@
 .task-buttons .ui-button {
   height: var(--wb-height-button);
   min-height: 0;
-  font: var(--wb-type-strong);
 }
 .task-run .task-buttons .ui-button {
   height: var(--wb-height-main);
