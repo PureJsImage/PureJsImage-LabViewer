@@ -14,17 +14,14 @@ export function matchesRoiPlane(roi: ViewportRoi, plane: PlaneSelection) {
   )
 }
 
+/** The whole full image. An analysis reads that one, also while a smaller level is shown. */
 export function wholePlaneRoi(
   opened: OpenedDatasetDescriptor,
   selection: PlaneSelection,
 ): ViewportRoi {
-  const level = opened.dataset.levels.find(({ level }) => level === selection.resolutionLevel)
-  const horizontal =
-    level?.axisLengths.find(({ axisId }) => axisId === selection.displayAxes[0])?.length ??
-    opened.dataset.axes.find(({ id }) => id === selection.displayAxes[0])?.length
-  const vertical =
-    level?.axisLengths.find(({ axisId }) => axisId === selection.displayAxes[1])?.length ??
-    opened.dataset.axes.find(({ id }) => id === selection.displayAxes[1])?.length
+  const [horizontal, vertical] = selection.displayAxes.map(
+    (axisId) => opened.dataset.axes.find(({ id }) => id === axisId)?.length,
+  )
   if (horizontal === undefined || vertical === undefined)
     throw new Error('The active plane dimensions are unavailable.')
   return {

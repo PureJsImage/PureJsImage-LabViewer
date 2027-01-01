@@ -38,7 +38,7 @@ export async function onScreen(
     }, points)
 }
 
-export type Tool = 'Point' | 'Line' | 'Rectangle' | 'Ellipse'
+export type Tool = 'Move' | 'Point' | 'Line' | 'Rectangle' | 'Ellipse'
 
 /** Draws from one place to the other, in pixels of the image. */
 export async function draw(

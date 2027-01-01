@@ -192,6 +192,14 @@ function resolutionLevelDescriptor(
   const descriptor: DatasetDescriptor['levels'][number] = {
     level: level.level,
     axisLengths: level.axisLengths.map(({ axisId, length }) => ({ axisId, length })),
+    ...(level.axisCoordinates === undefined
+      ? {}
+      : {
+          axisCoordinates: level.axisCoordinates.map(({ axisId, coordinates }) => ({
+            axisId,
+            coordinates: boundedValue(coordinates, 0) as AxisDescriptor['coordinates'],
+          })),
+        }),
   }
   if (level.spatialReference === undefined) return descriptor
   return {

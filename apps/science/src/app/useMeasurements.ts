@@ -23,6 +23,7 @@ import type { WorkspaceSnapshot } from '@pji-workbench/workspace'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOpenedCitation } from '../features/citation/useOpenedCitation.js'
 import { useRegionCitations } from '../features/citation/useRegionCitations.js'
+import { atLevel, inFullImage } from '../features/measure/image-level.js'
 import { nextRegionName, regionInPixels } from '../features/measure/region-shape.js'
 import { useRegionValues } from '../features/measure/useRegionValues.js'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
@@ -121,6 +122,7 @@ export function useMeasurements({
     selection,
     setAnalysisDataset,
     setAnalysisOverlay,
+    shownLevel,
   } = view
   const planeRois = useMemo(
     () =>
@@ -132,10 +134,6 @@ export function useMeasurements({
   )
   const selectedOnPlane =
     selectedRegion && planeRois.includes(selectedRegion) ? selectedRegion : undefined
-  const visibleRois = useMemo(
-    () => planeRois.filter((roi) => roi.presentation?.style?.['visible'] !== false),
-    [planeRois],
-  )
   const [roiTool, setRoiTool] = useState<RoiTool>('select')
   const measuredRegions = useMemo(
     () =>
@@ -144,6 +142,16 @@ export function useMeasurements({
         return region === undefined ? [] : [region]
       }),
     [opened, planeRois],
+  )
+  /** What the image area draws: the regions in the pixels of the level on the screen. */
+  const visibleRois = useMemo(
+    () =>
+      measuredRegions
+        .filter((roi) => roi.presentation?.style?.['visible'] !== false)
+        .map((roi) =>
+          shownLevel === undefined ? roi : { ...roi, geometry: atLevel(roi.geometry, shownLevel) },
+        ),
+    [measuredRegions, shownLevel],
   )
   // A region on top of a result is measured in that result, so its graph is needed again.
   const resultGraphs = useRef(new Map<string, WorkspaceSnapshot['analysis']['graph']>())
@@ -567,28 +575,31 @@ export function useMeasurements({
       const finish = beginUxTask('roi.create')
       try {
         // The numbers stand in this tab.
-        if ((await createRoi(geometry)) !== undefined) setInspectorTab('roi')
+        if ((await createRoi(inFullImage(geometry, shownLevel))) !== undefined)
+          setInspectorTab('roi')
       } catch (error) {
         setError(error instanceof Error ? error.message : 'The region could not be saved.')
       } finally {
         finish()
       }
     },
-    [createRoi, setError, setInspectorTab],
+    [createRoi, setError, setInspectorTab, shownLevel],
   )
 
   const reshapeRoi = useCallback(
     async (roiId: string, geometry: ViewportRoi['geometry']): Promise<void> => {
-      const roi = currentSnapshot().analysis.roiSet.rois.find(({ id }) => id === roiId)
+      const stored = currentSnapshot().analysis.roiSet.rois.find(({ id }) => id === roiId)
+      const roi = stored && opened && regionInPixels(stored, opened.dataset.axes)
       if (roi === undefined) return
       try {
-        if ((await updateRoi({ ...roi, geometry }, undefined, true)) === undefined)
+        const next = inFullImage(geometry, shownLevel, roi.geometry)
+        if ((await updateRoi({ ...roi, geometry: next }, undefined, true)) === undefined)
           setError('The region could not be changed.')
       } catch (error) {
         setError(error instanceof Error ? error.message : 'The region could not be changed.')
       }
     },
-    [currentSnapshot, updateRoi, setError],
+    [currentSnapshot, opened, updateRoi, setError, shownLevel],
   )
 
   useEffect(() => {

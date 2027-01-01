@@ -9,6 +9,7 @@ import type { EvidenceWorkerClient } from '@pji-workbench/imaging/evidence'
 import { type ExampleScenarioV1, enabledExampleScenarios } from '@pji-workbench/test-corpus'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { View } from '../../app/useView.js'
+import { placeAtLevel } from '../measure/image-level.js'
 import { presentText } from './citation-words.js'
 import { isPlaneShown, planeTarget } from './cited-plane.js'
 import { sha256Of } from './file-hash.js'
@@ -251,7 +252,7 @@ export function useOpenedCitation({
     setCanOpen(true)
   }, [])
 
-  const { component, opened, selection } = view
+  const { component, opened, selection, shownLevel } = view
   const check = citation !== undefined && 'check' in citation ? citation.check : undefined
   /** The checked file is the one on the screen. Only then can its place be drawn. */
   const onScreen =
@@ -284,11 +285,14 @@ export function useOpenedCitation({
         isShown
           ? {
               state: citation.state,
-              place: { bounds: citation.content.place, note: presentText(citation.check) },
+              place: {
+                bounds: placeAtLevel(citation.content.place, shownLevel),
+                note: presentText(citation.check),
+              },
             }
           : undefined,
       )
-  }, [citation, isShown])
+  }, [citation, isShown, shownLevel])
 
   return useMemo(
     () =>

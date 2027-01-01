@@ -412,7 +412,7 @@ export class ImagingWorkerClient {
     generation: number,
     signal?: AbortSignal,
   ): Promise<OpenedSourceDescriptor> {
-    return this.#opened(
+    const source = await this.#opened(
       this.#payload(
         await this.#call(
           'source.open-ome-zarr-zip',
@@ -435,6 +435,8 @@ export class ImagingWorkerClient {
         'source.opened',
       ),
     )
+    this.#files.set(source, async () => file)
+    return source
   }
 
   async closeSource(sourceId: SourceId, generation: number): Promise<void> {

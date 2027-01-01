@@ -89,7 +89,7 @@ export function MeasureTab({
     updateRoi,
     values,
   } = measurements
-  const { activeCalibration, calibratedOpened, selection, source } = view
+  const { activeCalibration, fullImage, selection, shownLevel, source } = view
   const { image, readingOf } = values
   const showPlace = useShowPlace(openedCitation, view, viewChanges)
 
@@ -106,7 +106,7 @@ export function MeasureTab({
   }, [check, openedCitation.onScreen, showPlace])
 
   const displayAxes = selection?.displayAxes ?? opened.selection.displayAxes
-  const { axes } = (calibratedOpened ?? opened).dataset
+  const { axes } = (fullImage ?? opened).dataset
   const size = pixelSize(axes, displayAxes)
   // One axis alone gives no length, so half a size is no size.
   const sizeText = size && pixelSizeText(axes, displayAxes)
@@ -294,6 +294,7 @@ export function MeasureTab({
           )
         }}
         opened={opened}
+        shownLevel={shownLevel?.level}
         size={size}
         sizeText={sizeText}
       />

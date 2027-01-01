@@ -237,6 +237,11 @@ export interface ComponentDescriptor {
 export interface ResolutionLevelDescriptor {
   readonly level: number
   readonly axisLengths: readonly Readonly<{ axisId: string; length: number }>[]
+  /** Origin and step of the axes at this level. The axes of the dataset belong to level 0. */
+  readonly axisCoordinates?: readonly Readonly<{
+    axisId: string
+    coordinates: AxisDescriptor['coordinates']
+  }>[]
   readonly spatialReference?: SpatialReference
 }
 

@@ -133,6 +133,7 @@ export function PixelSizePart({
   linePixels,
   onChange,
   opened,
+  shownLevel,
   size,
   sizeText,
 }: {
@@ -143,6 +144,8 @@ export function PixelSizePart({
   readonly linePixels: number | undefined
   readonly onChange: (next: PixelSizeChange | undefined) => void
   readonly opened: OpenedDatasetDescriptor
+  /** The smaller resolution level on the screen, when it is not the full image. */
+  readonly shownLevel: number | undefined
   readonly size: PixelSize | undefined
   /** "20.25 pm per pixel" */
   readonly sizeText: string | undefined
@@ -183,6 +186,12 @@ export function PixelSizePart({
           sizeText={sizeText}
         />
       ) : null}
+      {shownLevel === undefined ? null : (
+        <p>
+          The image shows level {shownLevel}. Pixels and numbers here belong to level 0, the full
+          image.
+        </p>
+      )}
       <p>Contrast changes the picture, never these numbers.</p>
     </section>
   )
