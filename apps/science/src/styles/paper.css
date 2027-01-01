@@ -79,6 +79,33 @@
   flex: none;
   gap: 2px;
 }
+.paper-wide {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.workbench .viewport-toolbar .ui-button.paper-narrow {
+  display: none;
+}
+.paper-tools .ui-toolbar:last-child {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.paper-tools .ui-toolbar:last-child > :not(.paper-notes-mark) {
+  flex: none;
+}
+.workbench .paper-tools .paper-notes-mark {
+  min-width: 32px;
+  flex: 0 1 auto;
+}
+.paper-notes-mark > svg {
+  flex: none;
+}
+.paper-notes-mark > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .paper-space {
   min-width: 0;
   flex: 1;
@@ -619,18 +646,33 @@
   top: 3px;
   right: 6px;
 }
-@media (max-width: 760px) {
-  .paper-zoom {
-    display: none;
-  }
-}
 @media (max-width: 560px) {
   /* The page field and the keys still change the page. */
   .page-strip:has(.paper-strip) {
     display: none;
   }
-  .paper-tools {
-    overflow-x: auto;
-    scrollbar-width: none;
+}
+/* First the names give way, then the zoom, then some tools go into the menu "More". */
+@container center (max-width: 780px) {
+  .paper-tools .paper-notes-mark > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@container center (max-width: 520px) {
+  .paper-zoom {
+    display: none;
+  }
+}
+@container center (max-width: 460px) {
+  .workbench .viewport-toolbar .paper-wide,
+  .paper-divider {
+    display: none;
+  }
+  .workbench .viewport-toolbar .ui-button.paper-narrow {
+    display: inline-flex;
   }
 }
