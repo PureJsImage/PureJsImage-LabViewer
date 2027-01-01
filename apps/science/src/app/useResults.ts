@@ -30,6 +30,9 @@ import type { View } from './useView.js'
 /** The Worker sends at most this many rows at once. */
 const MOST_PAGE_ROWS = 200
 
+/** Always the same list. The image is drawn again from the start when it gets another one. */
+const NO_PEAKS: ReturnType<typeof frequencyPeakAnnotations> = []
+
 /** The name of a column in an exported file: "perimeter (nm)". */
 const nameWithUnit = ({ name, unit }: Readonly<{ name: string; unit?: string }>): string =>
   unit === undefined ? name : `${name} (${unit})`
@@ -157,7 +160,7 @@ export function useResults({
   )
 
   const frequencyAnnotations = useMemo(() => {
-    if (analysisState.tableOutput !== 'peaks' || analysisState.table === undefined) return []
+    if (analysisState.tableOutput !== 'peaks' || analysisState.table === undefined) return NO_PEAKS
     return frequencyPeakAnnotations(analysisState.table)
   }, [analysisState.table, analysisState.tableOutput])
 

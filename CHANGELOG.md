@@ -141,6 +141,9 @@ The application is not yet versioned for release (`0.0.0`).
 - The middle of an FFT is marked at the middle of its pixel. It was half a pixel away for even sizes.
 - The standard deviation of large values with a small spread is right in projections.
 - A file that cannot be opened or drawn says why in plain words. A project names the file it needs.
+- Turning, sorting or filtering a result table no longer draws the image again. Before, the colored
+  regions went away for a moment, and a click on one of them did nothing.
+- The list of a scan says "Not from this list" for a file that only opens in another way.
 - Clearing a filter of the object table brings back the count of the whole result.
 - The code in Script Studio is visible again. Typed text is no longer lost when another script opens.
 - **Save** and **Close** of a paper stay inside a narrow window.
