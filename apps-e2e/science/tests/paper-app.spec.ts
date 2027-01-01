@@ -13,6 +13,7 @@ const CHECKED = { timeout: 20_000 }
 
 const PAPER = 'takehara.plos-0232992'
 const PLOS = 'apps/science/public/examples/corpus/plos-0232992.pdf'
+const GOLD = 'apps/science/public/examples/corpus/gold-hrtem-crop.gsf'
 
 const problems: string[] = []
 
@@ -141,9 +142,12 @@ test('lies over the image and gives it back', async ({ page }) => {
   // An image takes the place of a paper.
   await choose(page, pdf('paper.pdf', paperPdf()))
   await showsPaper(page, 'paper.pdf')
+  const chooser = page.waitForEvent('filechooser')
   await page.keyboard.press('Control+o')
+  await (await chooser).setFiles(GOLD)
   await expect(room(page)).toHaveCount(0)
-  await expect(openFile(page)).toHaveText(name)
+  await expect(image(page)).toBeVisible()
+  await expect(openFile(page)).toContainText('gold-hrtem-crop.gsf')
 })
 
 test('stops opening also while the code of the view is still on its way', async ({ page }) => {
