@@ -1,0 +1,21 @@
+packages/imaging/src/registered-worker.ts
+  s_8ccd3553d86d61::t_a168024fec9124 20
+packages/imaging/src/worker-host/cog-inspect.ts
+  s_8ccd3553d86d61::t_387288d859df7c 6-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "41951f407ae0f255f1a611c8a80aefddf7113459",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
