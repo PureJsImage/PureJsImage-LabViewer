@@ -132,6 +132,9 @@
 }
 
 @media (max-width: 420px) {
+  .dataset-breadcrumb strong {
+    min-width: 0;
+  }
   .app-bar h1 {
     position: absolute;
     width: 1px;

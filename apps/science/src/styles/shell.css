@@ -106,6 +106,7 @@
   display: grid;
   z-index: 3;
   flex: none;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
   border: 0 solid var(--wb-border);
@@ -134,7 +135,7 @@
 .inspector-panel__tabs,
 .bottom-panel__header {
   display: flex;
-  height: 36px;
+  height: calc(var(--wb-height-button) + 6px);
   align-items: center;
   gap: 4px;
   padding: 0 4px 0 12px;
@@ -150,7 +151,7 @@
   padding-left: 8px;
 }
 .workbench :is(.inspector-panel__tabs, .bottom-panel__header) .ui-tabs {
-  height: 36px;
+  height: calc(var(--wb-height-button) + 6px);
   flex: 1;
   gap: 4px;
   overflow: hidden;
@@ -214,7 +215,7 @@
 }
 .viewport-toolbar {
   display: flex;
-  height: 36px;
+  height: calc(var(--wb-height-button) + 6px);
   flex: none;
   align-items: center;
   gap: 2px;
@@ -224,6 +225,27 @@
 }
 .viewport-toolbar .ui-toolbar {
   gap: 2px;
+}
+/* These buttons stand at the edge of the window. Their hints open to the left. */
+:is(
+  .viewport-toolbar > .ui-toolbar:last-child,
+  .panel-heading,
+  .inspector-panel__tabs,
+  .bottom-panel__header
+) .ui-tooltip__bubble {
+  right: 0;
+  left: auto;
+  transform: translateY(-3px);
+}
+:is(
+    .viewport-toolbar > .ui-toolbar:last-child,
+    .panel-heading,
+    .inspector-panel__tabs,
+    .bottom-panel__header
+  )
+  .ui-tooltip[data-open]
+  .ui-tooltip__bubble {
+  transform: translateY(0);
 }
 .viewport-toolbar__panel {
   display: none;
@@ -301,7 +323,6 @@
   color: var(--wb-accent-strong);
 }
 
-/* A message stands at the bottom left. There it covers no tool and no scale. */
 /* A failed step, at the bottom left of the image. The scale is at the bottom right. */
 .message-card {
   position: absolute;
@@ -431,7 +452,29 @@
   }
 }
 
-/* In a narrow window the Files panel lies over the image. */
+/* Fit is in the command search, and the contrast is a tab of the panel. */
+@container center (max-width: 300px) {
+  .viewport-toolbar .ui-tooltip:has([aria-label="Fit"]) {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .viewport-toolbar .ui-button {
+    min-width: var(--wb-height-button);
+  }
+  @container center (max-width: 400px) {
+    .viewport-toolbar .ui-tooltip:has([aria-label="Fit"]) {
+      display: none;
+    }
+  }
+  @container center (max-width: 300px) {
+    .workbench .viewport-toolbar .viewport-toolbar__contrast {
+      display: none;
+    }
+  }
+}
+
+/* In a narrow window the side panels lie over the image. `window-width.ts` has the same numbers. */
 @media (max-width: 1100px) {
   .navigator-panel {
     position: absolute;
@@ -440,13 +483,8 @@
     bottom: 0;
     left: var(--wb-mode-rail-size);
     box-shadow: var(--wb-elevation-dialog);
+    clip-path: inset(0 -48px 0 0);
   }
-  .navigator-panel + .ui-splitter {
-    display: none;
-  }
-}
-
-@media (max-width: 760px) {
   .workbench-primary > .ui-splitter,
   .inspector-panel {
     display: none;
@@ -455,7 +493,28 @@
     display: grid;
     position: absolute;
     z-index: 6;
-    inset: 0 0 0 var(--wb-mode-rail-size);
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--wb-surface);
+    box-shadow: var(--wb-elevation-dialog);
+    /* The shadow belongs on the image, not on the bars. */
+    clip-path: inset(0 0 0 -48px);
+  }
+  .viewport-toolbar__panel {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 360px) {
+  .workbench .inspector-panel__tabs .ui-tabs__tab {
+    padding-inline: 4px;
+  }
+}
+
+@media (max-width: 700px) {
+  .inspector-panel--open {
+    left: var(--wb-mode-rail-size);
     width: auto;
   }
   .viewport-toolbar .ui-button:not(.ui-icon-button) {
@@ -465,9 +524,6 @@
   .viewport-toolbar .ui-tooltip:has([aria-label="Actual pixels"]),
   .status-bar__state .ui-status-item:last-child:not(:only-of-type) {
     display: none;
-  }
-  .viewport-toolbar__panel {
-    display: inline-flex;
   }
 }
 
@@ -1291,16 +1347,6 @@
 .panel-placeholder {
   min-width: 0;
   padding: 12px;
-}
-
-@media (max-width: 760px) {
-  .inspector-panel--open {
-    display: grid;
-    position: absolute;
-    z-index: 6;
-    inset: 0 0 0 var(--wb-mode-rail-size);
-    background: var(--wb-surface);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

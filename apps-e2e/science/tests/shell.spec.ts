@@ -358,8 +358,11 @@ test('lays the files over the image in a narrow window', async ({ page }) => {
   const image = page.getByRole('img', { name: /Scientific image viewport/u })
   const before = await image.boundingBox()
   await panelButton(page, 'Files').click()
-  await expect(page.getByRole('region', { name: 'Files', exact: true })).toBeVisible()
+  const files = page.getByRole('region', { name: 'Files', exact: true })
+  await expect(files).toBeVisible()
+  await page.getByRole('button', { name: 'Open the panel' }).click()
   await expect(page.getByRole('region', { name: 'Inspector' })).toBeVisible()
+  await expect(files).toBeVisible()
   expect(await image.boundingBox()).toEqual(before)
 })
 

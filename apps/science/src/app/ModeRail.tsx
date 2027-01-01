@@ -18,15 +18,15 @@ export function ModeRail({
     closeAgent,
     filesOpen,
     galleryQuery,
-    inspectorTab,
     openGallery,
     openInspector,
     setBottomOpen,
     setFilesOpen,
     showInspector,
+    shownTab,
   } = panels
   const { scriptStudioOpen, setScriptArtifactId, setScriptRecipe, setScriptStudioOpen } = scripts
-  const agentOpen = inspectorTab === 'agent'
+  const agentOpen = shownTab === 'agent'
   return (
     <nav aria-label="Panels" className="mode-rail">
       <Toolbar label="Panels" orientation="vertical">

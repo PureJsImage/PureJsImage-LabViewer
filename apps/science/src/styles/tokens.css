@@ -24,6 +24,15 @@
   --wb-scientific-label-spacing: 0.06em;
 }
 
+/* A finger needs more room than a mouse. */
+@media (pointer: coarse) {
+  .workbench-theme {
+    --wb-height-row: 40px;
+    --wb-height-button: 40px;
+    --wb-height-main: 40px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .workbench-theme *,
   .workbench-theme *::before,

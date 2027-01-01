@@ -433,7 +433,7 @@ function WorkbenchRuntime({
         ) : null}
         {/* The results stand in a panel. This says them aloud when another one is open. */}
         <p aria-live="polite" className="visually-hidden">
-          {inspectorTab === 'analysis' || analysisState.busy ? '' : analysisState.message}
+          {panels.shownTab === 'analysis' || analysisState.busy ? '' : analysisState.message}
         </p>
         <HeaderBar
           commands={commands}

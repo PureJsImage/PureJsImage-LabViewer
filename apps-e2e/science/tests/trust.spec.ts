@@ -191,7 +191,8 @@ async function comparePictures(
 }
 
 async function displayRange(page: Page): Promise<readonly [number, number]> {
-  await page.getByRole('tab', { name: 'Display', exact: true }).click()
+  // In a narrow window this button also opens the panel.
+  await page.getByRole('button', { name: 'Contrast', exact: true }).click()
   await page.getByLabel('Display range').selectOption('manual')
   return [
     Number(await page.getByLabel('Minimum', { exact: true }).inputValue()),
@@ -527,12 +528,30 @@ test('draws a polygon and a polyline with one click for each corner', async ({ p
   await chooseTool(page, 'Polygon')
   for (const corner of corners.slice(0, 3)) await click(page, corner)
   await viewport(page).press('Escape')
-  await viewport(page).press('Enter')
+  expect(await regions(page)).toHaveLength(0)
   for (const corner of corners.slice(2)) await click(page, corner)
   // A click on the first corner closes the polygon without the keyboard.
   await click(page, corners[2] ?? { x: 0, y: 0 })
   await expect(regionRows(page)).toHaveCount(1)
   await expectRegion(page, { kind: 'polygon', points: corners.slice(2) })
+  await undo.click()
+  await expect.poll(async () => (await regions(page)).length).toBe(0)
+
+  // Without a corner, Enter puts a new region in the middle. It has nothing of the cancelled one.
+  await chooseTool(page, 'Polygon')
+  for (const corner of corners.slice(0, 3)) await click(page, corner)
+  await viewport(page).press('Escape')
+  await viewport(page).press('Enter')
+  await expect(regionRows(page)).toHaveCount(1)
+  const middle = (await onlyRegion(page)) as {
+    readonly points: readonly { x: number; y: number }[]
+  }
+  expect(middle.points).toHaveLength(3)
+  for (const corner of corners.slice(0, 3)) expect(middle.points).not.toContainEqual(corner)
+  for (const { x, y } of middle.points) {
+    expect(Math.abs(x - 150)).toBeLessThan(75)
+    expect(Math.abs(y - 150)).toBeLessThan(75)
+  }
 })
 
 test('forgets a number when its region changes', async ({ page }) => {
