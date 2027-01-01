@@ -45,7 +45,7 @@ function evidence(plan: RegisteredOverview) {
         <DetectorGrid plan={plan} />
         <div>
           <strong>
-            {plan.selected} native {plan.selected === 1 ? 'pixel' : 'pixels'}
+            {plan.selected} map {plan.selected === 1 ? 'pixel' : 'pixels'}
           </strong>
           <span>{plan.clipped ? 'Partial image overlap' : 'Inside map bounds'}</span>
           <span>
@@ -87,7 +87,7 @@ function evidence(plan: RegisteredOverview) {
             <br />
             {plan.matrix.slice(3).join(' ')}
           </dd>
-          <dt>ROI · {plan.region}</dt>
+          <dt>Region · {plan.region}</dt>
           <dd>{plan.windows.map((w) => `${w.name} [${w.from}, ${w.to}] ${w.unit}`).join(' · ')}</dd>
           <dt>Pair ID</dt>
           <dd>{plan.pair}</dd>
@@ -95,7 +95,7 @@ function evidence(plan: RegisteredOverview) {
       </details>
       <span>
         Measurement scans {plan.identityBytes.toLocaleString('en-US')} bytes twice to confirm the
-        files. New ZIPs include native samples.
+        files. New ZIPs include the counts of the file.
       </span>
     </>
   )
@@ -208,7 +208,7 @@ export function useRegisteredMeasurement(ctx: Context) {
     archive.current = undefined
     try {
       const roi: RpcJsonObject | undefined = selected ? rpcObject(selected) : undefined
-      if (selected && !roi) throw new Error('Select a valid area ROI.')
+      if (selected && !roi) throw new Error('Select a rectangle or a polygon.')
       const reply = await ctx.client.registeredMeasurement(
         {
           operation,
@@ -267,115 +267,105 @@ export function useRegisteredMeasurement(ctx: Context) {
     </Button>
   )
 
-  const inspector = (
+  // Only a GSF image of this computer can have EDAX files. The example is on the first screen.
+  const inspector = !(ctx.localGsf && opened) ? null : (
     <section aria-label="Linked EDS" className="eds-inspector">
       <header>
         <h3>Linked EDS</h3>
         <span>On device</span>
       </header>
-      {ctx.localGsf && opened ? (
-        <>
-          <div className="button-row">
-            <label className="eds-files">
-              Choose EDAX files
-              <input
-                type="file"
-                accept=".spd,.spc,.ipr,.json,.zip"
-                multiple
-                disabled={busy}
-                onChange={(event) => {
-                  const files = Array.from(event.target.files ?? [])
-                  if (files.length) attach(files, opened.handleId)
-                  event.target.value = ''
-                }}
-              />
-            </label>
-            {attached ? (
-              <label className="eds-files">
-                Reopen job
-                <input
-                  type="file"
-                  accept=".zip"
-                  disabled={busy}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0]
-                    if (file) {
-                      attach(
-                        [...attachments.filter((f) => !/\.(?:zip|json)$/iu.test(f.name)), file],
-                        opened.handleId,
-                      )
-                      if (selected) ctx.select()
-                    }
-                    event.target.value = ''
-                  }}
-                />
-              </label>
-            ) : null}
-          </div>
-          <small>
-            {names ||
-              'Select the SPD, its request JSON or saved ZIP, and any SPC and IPR used for calibration.'}
-          </small>
-          <label>
-            Region to count
-            <select
-              value={selected?.id ?? ''}
+      <div className="button-row">
+        <label className="eds-files">
+          Choose EDAX files
+          <input
+            type="file"
+            accept=".spd,.spc,.ipr,.json,.zip"
+            multiple
+            disabled={busy}
+            onChange={(event) => {
+              const files = Array.from(event.target.files ?? [])
+              if (files.length) attach(files, opened.handleId)
+              event.target.value = ''
+            }}
+          />
+        </label>
+        {attached ? (
+          <label className="eds-files">
+            Reopen job
+            <input
+              type="file"
+              accept=".zip"
               disabled={busy}
-              onChange={(event) => ctx.select(event.target.value || undefined)}
-            >
-              <option value="">Region in saved request</option>
-              {ctx.rois.map((roi) => (
-                <option key={roi.id} value={roi.id}>
-                  {roi.name ?? roi.id}
-                </option>
-              ))}
-            </select>
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                if (file) {
+                  attach(
+                    [...attachments.filter((f) => !/\.(?:zip|json)$/iu.test(f.name)), file],
+                    opened.handleId,
+                  )
+                  if (selected) ctx.select()
+                }
+                event.target.value = ''
+              }}
+            />
           </label>
-          {!ctx.originalPlane ? (
-            <p>Restore the original XY plane and remove calibration overrides before counting.</p>
-          ) : null}
-          {!eligible ? <p>Choose a rectangle or a polygon.</p> : null}
-          {plan ? evidence(plan) : null}
-          <div className="button-row">
-            {busy ? (
-              <Button onClick={cancel}>Cancel EDS</Button>
-            ) : (
-              <>
-                <Button
-                  variant="primary"
-                  disabled={!eligible || !canMeasure || !attached}
-                  onClick={() => void run(plan ? 'measure' : 'plan')}
-                >
-                  {!plan ? 'Inspect pair' : replay ? 'Verify originals' : 'Measure counts'}
-                </Button>
-                <Button onClick={ctx.draw}>Draw ROI</Button>
-                {counts ? (
-                  <Button
-                    onClick={() => {
-                      setShown(true)
-                      ctx.show()
-                    }}
-                  >
-                    Show counts
-                  </Button>
-                ) : null}
-              </>
-            )}
-          </div>
-          <span role="status">
-            {busy
-              ? 'Reading local files…'
-              : (notice ?? (counts ? `${counts.total} native counts · See Results` : ''))}
-          </span>
-        </>
-      ) : (
-        <span>Open a GSF microscope image and attach its EDAX files.</span>
-      )}
-      {!attached ? (
-        <Button disabled={busy} onClick={() => void example()}>
-          Open linked EDS example
-        </Button>
+        ) : null}
+      </div>
+      <small>
+        {names ||
+          'Select the SPD, its request JSON or saved ZIP, and any SPC and IPR used for calibration.'}
+      </small>
+      <label>
+        Region to count
+        <select
+          value={selected?.id ?? ''}
+          disabled={busy}
+          onChange={(event) => ctx.select(event.target.value || undefined)}
+        >
+          <option value="">Region in saved request</option>
+          {ctx.rois.map((roi) => (
+            <option key={roi.id} value={roi.id}>
+              {roi.name ?? roi.id}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!ctx.originalPlane ? (
+        <p>Restore the original XY plane and remove calibration overrides before counting.</p>
       ) : null}
+      {!eligible ? <p>Choose a rectangle or a polygon.</p> : null}
+      {plan ? evidence(plan) : null}
+      <div className="button-row">
+        {busy ? (
+          <Button onClick={cancel}>Cancel EDS</Button>
+        ) : (
+          <>
+            <Button
+              variant="primary"
+              disabled={!eligible || !canMeasure || !attached}
+              onClick={() => void run(plan ? 'measure' : 'plan')}
+            >
+              {!plan ? 'Inspect pair' : replay ? 'Verify originals' : 'Measure counts'}
+            </Button>
+            <Button onClick={ctx.draw}>Draw a region</Button>
+            {counts ? (
+              <Button
+                onClick={() => {
+                  setShown(true)
+                  ctx.show()
+                }}
+              >
+                Show counts
+              </Button>
+            ) : null}
+          </>
+        )}
+      </div>
+      <span role="status">
+        {busy
+          ? 'Reading local files…'
+          : (notice ?? (counts ? `${counts.total} counts · See Results` : ''))}
+      </span>
     </section>
   )
   return {

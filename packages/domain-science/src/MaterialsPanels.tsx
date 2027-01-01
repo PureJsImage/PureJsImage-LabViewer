@@ -11,6 +11,8 @@ import { Button, CopyButton } from '@pji-workbench/ui'
 import type { WorkspaceSnapshot } from '@pji-workbench/workspace'
 import { useEffect, useMemo, useState } from 'react'
 
+import { resultNumber, resultTitle, resultUnit, resultWord } from './result-words.js'
+
 export interface MaterialsPanelState {
   readonly busy: boolean
   readonly message?: string
@@ -321,7 +323,7 @@ export function AnalysisInspector({
             const valueType = asRecord(input['valueType'])
             return valueType?.['id'] === 'purejsimage.roi'
           })
-        ? 'Select an ROI and run this measurement from the ROI inspector so its geometry is explicit.'
+        ? 'Draw a region. Its numbers, histogram and line profile come from the Measure and Analysis tabs.'
         : selectedOperation.inputs.length > 1
           ? 'This project currently has one bound dataset; bind a compatible second dataset to use the image calculator.'
           : sampleType === 'uint64' && selectedOperation.id.startsWith('pji-workbench.materials.')
@@ -710,8 +712,7 @@ export function roughnessMetrics(
     ra.unit ??
     rz.unit ??
     (typeof metadata?.['zUnit'] === 'string' ? metadata['zUnit'] : undefined)
-  const unit =
-    reportedUnit === undefined || reportedUnit === 'dataset value' ? undefined : reportedUnit
+  const unit = resultUnit(reportedUnit)
   return unit === undefined
     ? { ra: ra.value, rq: rq.value, rz: rz.value }
     : { ra: ra.value, rq: rq.value, rz: rz.value, unit }
@@ -720,8 +721,8 @@ export function roughnessMetrics(
 export function formatRoughnessHeadline(execution: AnalysisExecutionResponse): string | undefined {
   const metrics = roughnessMetrics(execution)
   if (metrics === undefined) return undefined
-  const unit = metrics.unit === undefined ? '' : ` ${metrics.unit}`
-  return `Rq ${metrics.rq.toPrecision(4)}${unit} · Ra ${metrics.ra.toPrecision(4)}${unit} · Rz ${metrics.rz.toPrecision(4)}${unit}`
+  const { ra, rq, rz, unit } = metrics
+  return `Rq ${resultNumber(rq, unit)} · Ra ${resultNumber(ra, unit)} · Rz ${resultNumber(rz, unit)}`
 }
 
 export function collectionPreviewRows(
@@ -762,13 +763,10 @@ export function analysisResultHeadline(state: MaterialsPanelState): string {
       (output) => output.kind === 'result' && output.summary['kind'] === 'histogram',
     )
   )
-    return 'Intensity histogram'
+    return 'Histogram'
   const scalars = collectionPreviewRows(execution)
   const mean = scalars.find(({ label }) => label === 'mean')
-  if (mean !== undefined) {
-    const unit = mean.unit === undefined ? '' : ` ${mean.unit}`
-    return `mean ${mean.value.toPrecision(4)}${unit}`
-  }
+  if (mean !== undefined) return `Mean ${resultNumber(mean.value, mean.unit)}`
   return `${execution.outputs.length} ${execution.outputs.length === 1 ? 'result' : 'results'}`
 }
 
@@ -814,7 +812,7 @@ function ResultPreviewPlot({ execution }: { readonly execution: AnalysisExecutio
   if (values.length === 0) return null
   const maximum = Math.max(1, ...values)
   return (
-    <div className="result-plot" aria-label={`Bounded ${result.name} preview`} role="img">
+    <div className="result-plot" aria-label={resultWord(result.name)} role="img">
       {keyedValues(values).map(({ id, value }) => (
         <span key={id} style={{ height: `${Math.max(2, (value / maximum) * 54)}px` }} />
       ))}
@@ -865,6 +863,7 @@ function ParticleDistribution({ distribution }: { readonly distribution: Analysi
     (value): value is number => typeof value === 'number',
   )
   if (sizes === undefined || cumulative === undefined || sizes.length === 0) return null
+  const unit = distribution.columns[0]?.unit
   const minimum = sizes[0] ?? 0
   const maximum = sizes[sizes.length - 1] ?? minimum
   const span = Math.max(Number.EPSILON, maximum - minimum)
@@ -880,15 +879,15 @@ function ParticleDistribution({ distribution }: { readonly distribution: Analysi
       <h3>Complete size distribution</h3>
       <dl className="particle-distribution__five-number">
         {[
-          ['Minimum', minimum],
-          ['Q1', quantile(0.25)],
-          ['Median', quantile(0.5)],
-          ['Q3', quantile(0.75)],
-          ['Maximum', maximum],
+          ['Minimum', minimum] as const,
+          ['Q1', quantile(0.25)] as const,
+          ['Median', quantile(0.5)] as const,
+          ['Q3', quantile(0.75)] as const,
+          ['Maximum', maximum] as const,
         ].map(([label, value]) => (
-          <div key={String(label)}>
+          <div key={label}>
             <dt>{label}</dt>
-            <dd>{Number(value).toPrecision(4)}</dd>
+            <dd>{resultNumber(value, unit)}</dd>
           </div>
         ))}
       </dl>
@@ -960,16 +959,10 @@ function ScientificSeriesPlot({
   return (
     <figure className="scientific-series">
       <figcaption>
-        {name} · {xColumn.name}
-        {xColumn.unit === undefined ? '' : ` (${xColumn.unit})`} / {yColumn.name}
-        {yColumn.unit === undefined ? '' : ` (${yColumn.unit})`}
+        {resultWord(name)}: {resultTitle(yColumn.name, yColumn.unit)} by{' '}
+        {resultTitle(xColumn.name, xColumn.unit)}
       </figcaption>
-      <svg
-        aria-label={`${name} scientific profile`}
-        preserveAspectRatio="none"
-        role="img"
-        viewBox="0 0 100 60"
-      >
+      <svg aria-label={resultWord(name)} preserveAspectRatio="none" role="img" viewBox="0 0 100 60">
         <polyline
           fill="none"
           points={rendered
@@ -982,8 +975,10 @@ function ScientificSeriesPlot({
         />
       </svg>
       <small>
-        {points.length.toLocaleString()} points · X {minimumX.toPrecision(4)}–
-        {maximumX.toPrecision(4)} · Y {minimumY.toPrecision(4)}–{maximumY.toPrecision(4)}
+        {points.length.toLocaleString()} points · {resultWord(xColumn.name)}{' '}
+        {resultNumber(minimumX, xColumn.unit)} to {resultNumber(maximumX, xColumn.unit)} ·{' '}
+        {resultWord(yColumn.name)} {resultNumber(minimumY, yColumn.unit)} to{' '}
+        {resultNumber(maximumY, yColumn.unit)}
       </small>
     </figure>
   )
@@ -1008,10 +1003,9 @@ function AnalysisHistogramPlot({
   return (
     <figure className="scientific-series">
       <figcaption>
-        {name} · {edge.name}
-        {edge.unit === undefined ? '' : ` (${edge.unit})`} / count
+        {resultWord(name)}: Count by {resultTitle(edge.name, edge.unit)}
       </figcaption>
-      <div className="result-plot" role="img" aria-label={`${name} intensity histogram`}>
+      <div className="result-plot" role="img" aria-label={resultWord(name)}>
         {rendered.map((bin) => (
           <span
             key={`h-${bin.x}-${bin.count}`}
@@ -1020,9 +1014,8 @@ function AnalysisHistogramPlot({
         ))}
       </div>
       <small>
-        {bins.length.toLocaleString()} bins · {bins[0]?.x.toPrecision(4)}–
-        {bins[bins.length - 1]?.x.toPrecision(4)}
-        {edge.unit === undefined ? '' : ` ${edge.unit}`}
+        {bins.length.toLocaleString()} bins · {resultNumber(bins[0]?.x ?? 0, edge.unit)} to{' '}
+        {resultNumber(bins.at(-1)?.x ?? 0, edge.unit)}
       </small>
     </figure>
   )
@@ -1080,7 +1073,7 @@ export function AnalysisResults({
 }) {
   const execution = state.execution
   if (execution === undefined) {
-    return <p className="bottom-placeholder">Run an ROI measurement or object workflow.</p>
+    return <p className="bottom-placeholder">No result yet. Choose a step in the Analysis tab.</p>
   }
   const table = state.table
   const objectTable = state.tableOutput === undefined || state.tableOutput === 'objects'
@@ -1121,25 +1114,22 @@ export function AnalysisResults({
             ).map(([label, value]) => (
               <div key={label}>
                 <dt>{label}</dt>
-                <dd>
-                  {value.toPrecision(4)}
-                  {roughness.unit === undefined ? '' : ` ${roughness.unit}`}
-                </dd>
+                <dd>{resultNumber(value, roughness.unit)}</dd>
               </div>
             ))}
           </dl>
         </section>
       )}
       {collectionRows.length === 0 ? null : (
-        <section className="roughness-summary" aria-label="ROI statistics">
+        <section className="roughness-summary" aria-label="Statistics">
           <h3>
-            ROI statistics
+            Statistics
             <CopyButton
-              label="Copy ROI statistics"
+              label="Copy statistics"
               text={collectionRows
                 .map(
                   ({ label, value, unit }) =>
-                    `${label}\t${value.toPrecision(4)}${unit === undefined ? '' : `\t${unit}`}`,
+                    `${resultWord(label)}\t${value}${unit === undefined ? '' : `\t${unit}`}`,
                 )
                 .join('\n')}
             />
@@ -1147,11 +1137,8 @@ export function AnalysisResults({
           <dl>
             {collectionRows.map(({ label, value, unit }) => (
               <div key={label}>
-                <dt>{label}</dt>
-                <dd>
-                  {value.toPrecision(4)}
-                  {unit === undefined ? '' : ` ${unit}`}
-                </dd>
+                <dt>{resultWord(label)}</dt>
+                <dd>{resultNumber(value, unit)}</dd>
               </div>
             ))}
           </dl>
@@ -1189,7 +1176,7 @@ export function AnalysisResults({
             <strong>
               {objectTable
                 ? 'Object measurements'
-                : `${table.totalRows.toLocaleString()} ${state.tableOutput ?? 'result'} rows`}
+                : `${resultWord(state.tableOutput ?? 'results')}, ${table.totalRows.toLocaleString()} rows`}
             </strong>
             {objectTable ? (
               <label>
@@ -1224,8 +1211,7 @@ export function AnalysisResults({
                   {table.columns.map((column) => (
                     <th key={column.name}>
                       <button type="button" onClick={() => onSort(column.name)}>
-                        {column.name}
-                        {column.unit === undefined ? '' : ` (${column.unit})`}
+                        {resultTitle(column.name, column.unit)}
                       </button>
                     </th>
                   ))}

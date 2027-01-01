@@ -172,7 +172,7 @@ export function AnalysisTab({
           onPlanFft={(settings) => {
             const workflow = fftGraphFor(settings)
             if (workflow === undefined) {
-              setAdvancedMessage('FFT requires a rectangular source ROI.')
+              setAdvancedMessage('The spatial frequencies need a rectangle.')
               return
             }
             void planAdvanced('fft', advancedPlanIdentity(settings), workflow.graph, workflow.roi)

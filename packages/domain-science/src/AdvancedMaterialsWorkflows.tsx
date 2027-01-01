@@ -326,7 +326,7 @@ export function AdvancedMaterialsWorkflows({
         <summary>FFT and diffraction workspace</summary>
         <div className="form-stack advanced-materials__body">
           <label>
-            Source ROI
+            Source region
             <select onChange={(event) => patchFft('roiId', event.target.value)} value={fft.roiId}>
               <option value="whole-plane">Whole active plane</option>
               {rois.flatMap((roi) =>
