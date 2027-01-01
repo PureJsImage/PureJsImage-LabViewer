@@ -38,12 +38,14 @@ export async function installDeterministicBrowserState(page: Page): Promise<void
 
 /**
  * Waits until nothing is loading, drawing or calculating. It looks at every frame. An assertion
- * looks again after up to a second, and nearly every test waits here several times.
+ * looks again after up to a second, and nearly every test waits here several times. On a busy
+ * computer the 48 tiles of the sample image can take more than 5 s in WebKit. How fast the Lab is, is
+ * measured in performance.spec.ts and not here.
  */
 export async function waitForWorkbenchSettled(page: Page): Promise<void> {
   for (const [name, timeout] of [
     ['data-workbench-ready', 30_000],
-    ['data-render-settled', 5_000],
+    ['data-render-settled', 15_000],
     ['data-analysis-settled', 30_000],
   ] as const)
     await page.waitForFunction(
