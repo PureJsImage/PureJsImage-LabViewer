@@ -202,6 +202,23 @@ test('opens a citation for the cited file, for a file with the same number, and 
   await expect(regions(page)).toHaveCount(1)
 })
 
+test('calls a number the same when only the facts about it differ', async ({ page }) => {
+  const saved = await citeRamp(page)
+  const edited = JSON.parse(saved.text) as { value: { samples: { valid: number } } }
+  edited.value.samples.valid = 70
+  await openCitation(page, JSON.stringify(edited))
+  const citation = opened(page)
+  await expect(citation).toContainText('This file does not match the citation')
+  await expect(citation).toContainText(
+    'It is the cited file, but the number of samples is different. The number itself is the same.',
+  )
+  await expect(citation.getByRole('row', { name: /^Mean/u })).toHaveAttribute(
+    'data-different',
+    'false',
+  )
+  await expect(citation.getByRole('row', { name: /^Samples/u })).toHaveText('Samples7080')
+})
+
 test('never confirms a very small change', async ({ page }) => {
   const saved = await citeRamp(page)
   const value = 5 + 9 / 8
@@ -236,6 +253,12 @@ test('asks for the cited file, and says what is wrong with other files', async (
   )
   await openCitation(page, 'plain text')
   await expect(citation).toContainText('This is not a citation.')
+  const damaged = JSON.parse(saved.text) as { regions: { x: number }[] }
+  for (const place of damaged.regions) place.x = 5_000
+  await openCitation(page, JSON.stringify(damaged))
+  await expect(citation).toContainText(
+    /^This citation is damaged: "x" must be a whole number from 0 to \d+\. Nothing was checked\./u,
+  )
   const { lab: _lab, ...library } = JSON.parse(saved.text) as Record<string, unknown>
   await openCitation(page, JSON.stringify({ ...library, citation: 99 }))
   await expect(citation).toContainText(

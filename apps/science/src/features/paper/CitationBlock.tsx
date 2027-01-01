@@ -1,6 +1,7 @@
 import { formatCount } from '@pji-workbench/contracts'
 import { Button } from '@pji-workbench/ui'
 
+import { verdictWords } from '../evidence/citation-words.js'
 import { PaperIcon } from './paper-icons.js'
 import type { OpenedCitation, PaperSession } from './paper-session.js'
 import {
@@ -10,9 +11,9 @@ import {
   problemText,
   STORED_PICTURE,
   sizeText,
-  verdictText,
 } from './paper-words.js'
 
+const MOODS = { yes: 'good', unclear: 'doubt', no: 'bad' } as const
 const SIGNS = { good: 'good', doubt: 'warning', bad: 'bad' } as const
 
 /** A saved citation and what the library says about this file. */
@@ -54,8 +55,9 @@ export function CitationBlock({
       </div>
     )
   const { check } = answer
-  const { mood, title, text } = verdictText(check, kind)
-  const same = check.checks.file
+  const mood = MOODS[check.verdict]
+  const { title, text } = verdictWords(check, kind.toLowerCase())
+  const { file: same, pixels, words } = check.checks
   const { paper } = session
   const rows: readonly (readonly [string, string, string, boolean])[] = [
     ['SHA-256', `${content.file.sha256.slice(0, 8)}…`, same ? 'the same' : 'different', !same],
@@ -76,11 +78,14 @@ export function CitationBlock({
             !check.placeFound,
           ],
         ] as const)),
+    ...(words === undefined
+      ? []
+      : ([['Words', 'as cited', words ? 'the same' : 'different', !words]] as const)),
     [
-      kind,
+      'Pixels',
       'as cited',
-      check.verdict === 'yes' ? 'the same' : check.verdict === 'no' ? 'different' : 'not sure',
-      check.verdict === 'no',
+      pixels === undefined ? 'not compared' : pixels ? 'the same' : 'different',
+      pixels === false,
     ],
   ]
   return (
@@ -95,7 +100,9 @@ export function CitationBlock({
         <span>{title}</span>
       </p>
       <p>{text}</p>
-      {check.verdict === 'yes' ? null : <p className="paper-note">{check.reason}</p>}
+      {check.verdict === 'yes' && pixels === true ? null : (
+        <p className="paper-note">The library says: {check.reason}</p>
+      )}
       <table className="paper-compare">
         <thead>
           <tr>

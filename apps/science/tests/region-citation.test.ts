@@ -1,6 +1,5 @@
 import type { CitationCheck, CitationContent } from '@pji-workbench/contracts'
 import { describe, expect, it } from 'vitest'
-import { presentText, verdictWords } from '../src/features/citation/citation-words.js'
 import {
   citationFileName,
   citationFileText,
@@ -10,6 +9,7 @@ import {
 } from '../src/features/citation/lab-block.js'
 import { regionText } from '../src/features/citation/region-text.js'
 import { answerOf } from '../src/features/citation/useRegionCitations.js'
+import { presentText, verdictWords } from '../src/features/evidence/citation-words.js'
 import { pixelSize, shapeFacts } from '../src/features/measure/region-shape.js'
 
 const content: CitationContent = {
@@ -82,14 +82,20 @@ describe('the words for an opened citation', () => {
   const number = { kind: 'mean', value: 1 } as const
 
   it('follows the library and never says more', () => {
-    expect(title({})).toBe('This file matches the citation')
-    expect(text({ present: number })).toBe('Same file, same pixels, same number.')
-    expect(text({})).toBe('Same file, same pixels.')
+    const all = { file: true, pixels: true, value: true }
+    expect(title({ checks: all })).toBe('This file matches the citation')
+    expect(text({ checks: all, present: number })).toBe('Same file, same pixels, same number.')
+    expect(text({ checks: { file: true, pixels: true } })).toBe('Same file, same pixels.')
     expect(title({ verdict: 'unclear', checks: { file: false, value: true } })).toBe(
       'Another file with the same number',
     )
-    for (const checks of [{ file: false }, { file: true }, { file: true, value: true }])
-      expect(title({ verdict: 'unclear', checks })).toBe('The citation is not confirmed')
+    expect(title({ verdict: 'unclear', checks: { file: false } })).toBe(
+      'The citation is not confirmed',
+    )
+    for (const checks of [{ file: true }, { file: true, value: true }])
+      expect(title({ verdict: 'unclear', checks })).toBe(
+        'The cited place could not be checked completely',
+      )
     for (const checks of [
       { file: false, value: false },
       { file: true, value: false },
@@ -98,11 +104,15 @@ describe('the words for an opened citation', () => {
   })
 
   it('says what is different', () => {
-    expect(text({ verdict: 'no', checks: { file: false, value: false } })).toBe(
+    const numbers = { cited: number, present: { ...number, value: 2 } }
+    expect(text({ verdict: 'no', checks: { file: false, value: false }, ...numbers })).toBe(
       'It is another file, and the number at the cited place is different. The cited number is not confirmed.',
     )
+    expect(text({ verdict: 'no', checks: { file: true, value: false }, ...numbers })).toBe(
+      'It is the cited file, but the number at the cited place is different. The cited number is not confirmed.',
+    )
     expect(text({ verdict: 'no', checks: { file: true, value: false } })).toBe(
-      'It is the same file, but the number at the cited place is different. The cited number is not confirmed.',
+      'It is the cited file, but it does not give this number. The cited number is not confirmed.',
     )
     expect(text({ verdict: 'no', checks: { file: false }, placeFound: false })).toBe(
       'It is another file, and it has no such place. The cited number is not confirmed.',

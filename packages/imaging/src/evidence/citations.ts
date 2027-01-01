@@ -40,8 +40,11 @@ function labOf(given: unknown): Readonly<{ lab?: unknown }> {
   return typeof value === 'object' && value !== null && 'lab' in value ? { lab: value.lab } : {}
 }
 
+/** The library ends these messages with words for programs. */
+const FOR_PROGRAMS = / Pass one of the "citations" that cite\(\) gave\.$/u
+
 function citationError(error: unknown): EvidenceError {
-  const message = error instanceof Error ? error.message : ''
+  const message = error instanceof Error ? error.message.replace(FOR_PROGRAMS, '') : ''
   if (/newer version/u.test(message)) return new EvidenceError('CITATION_TOO_NEW', message)
   if (/^This is no citation/u.test(message)) return new EvidenceError('NOT_A_CITATION', message)
   return new EvidenceError('CITATION_DAMAGED', message || 'This citation is damaged.')

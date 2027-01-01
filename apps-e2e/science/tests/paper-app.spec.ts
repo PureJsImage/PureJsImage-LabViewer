@@ -211,6 +211,23 @@ test('knows a PDF by its first bytes, also when it is dropped', async ({ page })
   await expect(page.getByText('of 20', { exact: true })).toBeVisible()
 })
 
+test('says why a citation is damaged, and keeps the paper', async ({ page }) => {
+  await choose(page, pdf('paper.pdf', paperPdf()))
+  await showsPaper(page, 'paper.pdf')
+  await drawRegion(page, 612, [60, 70], [330, 120])
+  await page.getByRole('button', { name: 'Cite', exact: true }).click()
+  const citation = await savedCitation(page)
+  const json = JSON.parse(citation.buffer.toString())
+  json.regions[0].x = 1e6
+  await choose(page, { ...citation, buffer: Buffer.from(JSON.stringify(json)) })
+  const alert = page.getByRole('alert')
+  await expect(alert).toContainText(
+    /This citation is damaged: "x" must be a whole number from 0 to \d+\. Nothing was checked\./u,
+  )
+  await expect(alert).not.toContainText('cite()')
+  await showsPaper(page, 'paper.pdf')
+})
+
 test('checks the same citation in another file', async ({ page }) => {
   await choose(page, pdf('value.pdf', paperPdf({ depth: '85' })))
   await showsPaper(page, 'value.pdf')
