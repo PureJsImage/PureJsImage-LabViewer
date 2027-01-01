@@ -1,10 +1,15 @@
-import type { OpenedDatasetDescriptor, PlaneSelection } from '@pji-workbench/contracts'
+import {
+  type OpenedDatasetDescriptor,
+  type PlaneSelection,
+  printResolution,
+} from '@pji-workbench/contracts'
 import { convertCalibration } from '@pji-workbench/materials-analysis'
 import { Button } from '@pji-workbench/ui'
 import type { CalibrationOverride } from '@pji-workbench/workspace'
 import { type FormEvent, useState } from 'react'
+import { printResolutionText, scaleText } from '../../app/open-file.js'
 import { NumberField } from './NumberField.js'
-import { type PixelSize, pixelSizeText, printResolutionText } from './region-shape.js'
+import type { PixelSize } from './region-shape.js'
 
 const UNITS = ['pm', 'nm', 'µm', 'mm', 'cm', 'm', 'Å'] as const
 
@@ -26,6 +31,7 @@ function PixelSizeEditor({
   onChange,
   onClose,
   size,
+  sizeText,
 }: {
   readonly calibration: CalibrationOverride | undefined
   readonly displayAxes: PlaneSelection['displayAxes']
@@ -34,14 +40,13 @@ function PixelSizeEditor({
   readonly onChange: (next: PixelSizeChange) => void
   readonly onClose: () => void
   readonly size: PixelSize | undefined
+  readonly sizeText: string | undefined
 }) {
   const start = size && { x: size.across.step, y: size.down.step, unit: size.across.unit }
   // 2e-11 m is hard to read and to type. The unit of the text on the screen takes its place.
   const shownUnit =
-    size && start && start.x < 0.01
-      ? pixelSizeText(size)
-          .split(' ')
-          .find((word) => UNITS.some((known) => known === word))
+    start !== undefined && start.x < 0.01
+      ? sizeText?.split(' ').find((word) => UNITS.some((known) => known === word))
       : undefined
   const first = (start && shownUnit ? converted(start, shownUnit) : undefined) ?? start
   const [across, setAcross] = useState(first?.x ?? Number.NaN)
@@ -129,6 +134,7 @@ export function PixelSizePart({
   onChange,
   opened,
   size,
+  sizeText,
 }: {
   readonly calibration: CalibrationOverride | undefined
   readonly displayAxes: PlaneSelection['displayAxes']
@@ -138,15 +144,22 @@ export function PixelSizePart({
   readonly onChange: (next: PixelSizeChange | undefined) => void
   readonly opened: OpenedDatasetDescriptor
   readonly size: PixelSize | undefined
+  /** "20.25 pm per pixel" */
+  readonly sizeText: string | undefined
 }) {
   const [isOpen, setIsOpen] = useState(false)
-  const printed = printResolutionText(opened.dataset, displayAxes)
+  const [across, down] = displayAxes.map((id) => {
+    const axis = opened.dataset.axes.find((candidate) => candidate.id === id)
+    return axis && printResolution(opened.dataset, axis)
+  })
+  const from =
+    sizeText === undefined && across !== undefined
+      ? printResolutionText([across, down ?? across])
+      : scaleText(sizeText, 'file', calibration)
   return (
     <section aria-label="Pixel size" className="measure-section measure-scale">
       <p>
-        {size === undefined
-          ? `${printed ?? 'No pixel size in this file'}. Lengths are in pixels.`
-          : `${pixelSizeText(size)}, ${calibration === undefined ? 'from the file' : 'set by you'}.`}{' '}
+        {from}.{size === undefined ? ' Lengths are in pixels.' : ''}{' '}
         {isOpen ? null : (
           <button className="measure-link" onClick={() => setIsOpen(true)} type="button">
             {size === undefined ? 'Set pixel size…' : 'Change'}
@@ -162,11 +175,12 @@ export function PixelSizePart({
         <PixelSizeEditor
           calibration={calibration}
           displayAxes={displayAxes}
-          key={size === undefined ? 'none' : pixelSizeText(size)}
+          key={sizeText ?? 'none'}
           linePixels={linePixels}
           onChange={onChange}
           onClose={() => setIsOpen(false)}
           size={size}
+          sizeText={sizeText}
         />
       ) : null}
       <p>Contrast changes the picture, never these numbers.</p>

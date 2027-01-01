@@ -3,16 +3,16 @@ import { PUREJSIMAGE_PACKAGE_VERSION } from '@pji-workbench/imaging'
 import { enabledExampleScenarios } from '@pji-workbench/test-corpus'
 import { Button, VisuallyHidden } from '@pji-workbench/ui'
 import { useCallback, useEffect, useRef } from 'react'
+import { fileKind, pixelSizeText } from '../../app/open-file.js'
 import type { Measurements } from '../../app/useMeasurements.js'
 import type { View } from '../../app/useView.js'
 import type { ViewChanges } from '../../app/useViewChanges.js'
-import type { RoiTool, ViewportRoi } from '../../ScientificViewport.js'
+import type { ViewportRoi } from '../../ScientificViewport.js'
 import { CitationPanel, OpenCitationButton } from '../citation/CitationPanel.js'
 import { sha256Of } from '../citation/file-hash.js'
 import {
   citationFileName,
   citationFileText,
-  kindOf,
   type LabBlock,
   labPixelSize,
 } from '../citation/lab-block.js'
@@ -21,19 +21,9 @@ import { ShapeMark } from '../measure/marks.js'
 import { PixelSizePart } from '../measure/PixelSizeEditor.js'
 import { mainNumber, RegionDetails } from '../measure/RegionDetails.js'
 import { copyText, regionsCsv, saveText } from '../measure/region-output.js'
-import { pixelSize, pixelSizeText, regionLength, shapeFacts } from '../measure/region-shape.js'
+import { pixelSize, regionLength, shapeFacts } from '../measure/region-shape.js'
 import { noNumberText } from '../measure/region-values.js'
 import type { WorkspaceHistoryControls } from '../project/useWorkspaceHistory.js'
-
-const TOOLS: readonly (readonly [RoiTool, string])[] = [
-  ['select', 'Select'],
-  ['point', 'Point'],
-  ['line', 'Line'],
-  ['polyline', 'Polyline'],
-  ['rectangle', 'Rectangle'],
-  ['ellipse', 'Ellipse'],
-  ['polygon', 'Polygon'],
-]
 
 /** Shows the cited plane. Nothing when it is on the screen already, or not in the open file. */
 function useShowPlace(
@@ -93,11 +83,9 @@ export function MeasureTab({
     measuredRegions,
     openedCitation,
     planeRois,
-    roiTool,
     selectedOnPlane,
     selectedRegion,
     selectRoi,
-    setRoiTool,
     updateRoi,
     values,
   } = measurements
@@ -118,14 +106,15 @@ export function MeasureTab({
   }, [check, openedCitation.onScreen, showPlace])
 
   const displayAxes = selection?.displayAxes ?? opened.selection.displayAxes
-  const size = pixelSize((calibratedOpened ?? opened).dataset.axes, displayAxes)
+  const { axes } = (calibratedOpened ?? opened).dataset
+  const size = pixelSize(axes, displayAxes)
+  // One axis alone gives no length, so half a size is no size.
+  const sizeText = size && pixelSizeText(axes, displayAxes)
   const fileSize =
     activeCalibration === undefined
       ? size
       : pixelSize(withoutPrintResolution(opened.dataset).axes, displayAxes)
   const from = activeCalibration === undefined ? 'file' : 'person'
-  const scaleText =
-    size && `${pixelSizeText(size)}, ${from === 'file' ? 'from the file' : 'set by a person'}`
   const length = (id: string) => opened.dataset.axes.find((axis) => axis.id === id)?.length ?? 1
   const { components } = opened.dataset
 
@@ -145,7 +134,8 @@ export function MeasureTab({
       facts: shapeFacts(region.geometry, size),
       value: state?.state === 'ready' ? state.value : undefined,
       unit: image?.unit,
-      pixelSize: scaleText,
+      pixelSize:
+        sizeText && `${sizeText}, ${from === 'file' ? 'from the file' : 'set by a person'}`,
       plane: [
         ...((source?.datasets.length ?? 0) > 1 ? [opened.dataset.name ?? opened.dataset.id] : []),
         ...(selection === undefined ? [] : planeText(opened.dataset.axes, selection)),
@@ -157,7 +147,7 @@ export function MeasureTab({
         file === undefined || source === undefined
           ? undefined
           : {
-              kind: kindOf(source),
+              kind: fileKind(source),
               name: file.name,
               bytes: file.size,
               sha256: await sha256Of(file),
@@ -177,7 +167,7 @@ export function MeasureTab({
     )?.license.attribution
     const name = region.name ?? region.id
     const lab: LabBlock = {
-      kind: kindOf(source),
+      kind: fileKind(source) === 'Picture file' ? 'Picture file' : 'Data file',
       region: name,
       ...(size === undefined ? {} : { pixelSize: labPixelSize(size, from) }),
       ...(credit === undefined ? {} : { credit }),
@@ -197,19 +187,6 @@ export function MeasureTab({
   return (
     <div className="measure inspector-content" data-testid="roi-inspector">
       <CitationPanel controls={openedCitation} onShowPlace={showPlace} />
-      <fieldset className="tool-grid">
-        <legend>Viewport tool</legend>
-        {TOOLS.map(([tool, label]) => (
-          <Button
-            aria-pressed={roiTool === tool}
-            key={tool}
-            onClick={() => setRoiTool(tool)}
-            variant={roiTool === tool ? 'primary' : 'secondary'}
-          >
-            {label}
-          </Button>
-        ))}
-      </fieldset>
       {selectedRegion &&
       !selectedOnPlane &&
       selection &&
@@ -318,6 +295,7 @@ export function MeasureTab({
         }}
         opened={opened}
         size={size}
+        sizeText={sizeText}
       />
       <div className="measure-buttons">
         {measuredRegions.length === 0 ? null : (

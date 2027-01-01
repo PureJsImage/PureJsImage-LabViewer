@@ -1,4 +1,4 @@
-import { type CitationJson, isRecord, type OpenedSourceDescriptor } from '@pji-workbench/contracts'
+import { type CitationJson, isRecord } from '@pji-workbench/contracts'
 import type { PixelSize } from '../measure/region-shape.js'
 
 /** What a citation points into. The same four names stand on the screen and in every saved text. */
@@ -23,14 +23,6 @@ export interface LabBlock {
   }>
   /** Who made an example file. */
   readonly credit?: string
-}
-
-const PICTURE_READERS: ReadonlySet<string> = new Set(
-  ['avif', 'bmp', 'gif', 'jpeg', 'png', 'webp'].map((name) => `purejsimage/${name}`),
-)
-
-export function kindOf(source: OpenedSourceDescriptor): 'Data file' | 'Picture file' {
-  return PICTURE_READERS.has(source.reader.id) ? 'Picture file' : 'Data file'
 }
 
 export function labPixelSize(

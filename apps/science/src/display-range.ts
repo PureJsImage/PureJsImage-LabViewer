@@ -8,9 +8,35 @@ const TILES_PER_SIDE = 4
 /** Most values that are sorted to find the upper end. */
 const MAX_SORTED_VALUES = 262_144
 
+const MAX_BINS = 64
+
 export interface DisplayRange {
   readonly minimum: number
   readonly maximum: number
+}
+
+/** How often each value occurs among the values that were read from a plane. */
+export interface SampleHistogram {
+  /** The lower edge of the first bar. Whole numbers stand in the middle of their bar. */
+  readonly start: number
+  readonly width: number
+  readonly counts: readonly number[]
+  /** Every value is a whole number, so a bar holds `width` of them. */
+  readonly whole: boolean
+  readonly smallest: number
+  readonly largest: number
+  /** Values that were read. Missing ones are not counted. */
+  readonly total: number
+  /** Values above the last bar. A few very large ones would squeeze all others into one bar. */
+  readonly above: number
+}
+
+export interface PlaneSample {
+  readonly range: DisplayRange
+  /** Left out when the plane has no value at all. */
+  readonly histogram?: SampleHistogram
+  /** Only a part of the plane was read. */
+  readonly partial: boolean
 }
 
 /** Centered indices that spread `count` tiles over `length` of them. */
@@ -45,7 +71,7 @@ export function displayRangeRegions(width: number, height: number): readonly Reg
  * From the smallest value to the value that one in a thousand exceeds. A single hot pixel or the
  * center of a Fourier transform then cannot turn the rest of the image black.
  */
-export function displayRangeOf(tiles: readonly RenderSamples[]): DisplayRange {
+export function sampleOf(tiles: readonly RenderSamples[], partial = false): PlaneSample {
   const total = tiles.reduce((sum, values) => sum + values.length, 0)
   // An odd step does not line up with the columns of a tile.
   const step = total <= MAX_SORTED_VALUES ? 1 : Math.ceil(total / MAX_SORTED_VALUES) | 1
@@ -54,40 +80,83 @@ export function displayRangeOf(tiles: readonly RenderSamples[]): DisplayRange {
   let largest = Number.NEGATIVE_INFINITY
   let position = 0
   let sampled = 0
+  let finite = 0
+  let whole = true
   for (const values of tiles) {
+    const fractions = values instanceof Float32Array || values instanceof Float64Array
     for (let index = 0; index < values.length; index += 1, position += 1) {
       const value = values[index] ?? Number.NaN
       if (!Number.isFinite(value)) continue
+      finite += 1
+      if (fractions && whole && !Number.isInteger(value)) whole = false
       if (value < minimum) minimum = value
       if (value > largest) largest = value
       if (position % step === 0) sample[sampled++] = value
     }
   }
-  if (largest < minimum) return { minimum: 0, maximum: 1 }
+  if (finite === 0) return { range: { minimum: 0, maximum: 1 }, partial }
   const sorted = sample.subarray(0, sampled).sort()
   const upper = sorted[Math.floor(0.999 * (sorted.length - 1))] ?? largest
   const maximum = upper > minimum ? upper : largest
-  if (maximum > minimum) return { minimum, maximum }
+  const histogram = histogramOf(tiles, { minimum, maximum }, largest, finite, whole)
+  if (maximum > minimum) return { range: { minimum, maximum }, histogram, partial }
   // One value only. Keep it at the low end of a nonempty range.
   // A unit step can round back to the same large floating-point value.
   const width = Math.max(1, Math.abs(minimum) * Number.EPSILON)
-  return Number.isFinite(minimum + width)
+  const range = Number.isFinite(minimum + width)
     ? { minimum, maximum: minimum + width }
     : { minimum: minimum - width, maximum: minimum }
+  return { range, histogram, partial }
 }
 
-/** Read the sample tiles of a plane and find its contrast. */
-export async function loadDisplayRange(
+function histogramOf(
+  tiles: readonly RenderSamples[],
+  { minimum, maximum }: DisplayRange,
+  largest: number,
+  total: number,
+  whole: boolean,
+): SampleHistogram {
+  // Show everything, unless a few large values would take more than half of the width.
+  const end = largest - minimum > 2 * (maximum - minimum) ? maximum : largest
+  const wholeWidth = Math.max(1, Math.ceil((end - minimum + 1) / MAX_BINS))
+  const width = whole ? wholeWidth : (end - minimum) / MAX_BINS
+  const start = whole ? minimum - 0.5 : minimum
+  // One single value, or values that are too close together to be told apart.
+  if (!(width > 0) || !Number.isFinite(width) || start + width === start)
+    return { start, width: 0, counts: [total], whole, smallest: minimum, largest, total, above: 0 }
+  const length = whole ? Math.ceil((end - minimum + 1) / width) : MAX_BINS
+  const counts = new Uint32Array(length)
+  const last = length - 1
+  const edge = whole ? start + length * width : end
+  const barsPerUnit = 1 / width
+  let above = 0
+  for (const values of tiles) {
+    for (let index = 0; index < values.length; index += 1) {
+      const value = values[index] ?? Number.NaN
+      if (value > edge) {
+        // Infinity is a missing value.
+        if (value <= largest) above += 1
+      } else if (value >= minimum) {
+        const bar = Math.min(last, ((value - start) * barsPerUnit) | 0)
+        counts[bar] = (counts[bar] ?? 0) + 1
+      }
+    }
+  }
+  return { start, width, counts: [...counts], whole, smallest: minimum, largest, total, above }
+}
+
+/** Read the sample tiles of a plane. They give its contrast and its histogram. */
+export async function loadPlaneSample(
   width: number,
   height: number,
   readTile: (region: Region) => Promise<RenderSamples>,
-): Promise<DisplayRange> {
-  const results = await Promise.allSettled(
-    displayRangeRegions(width, height).map((region) => readTile(region)),
-  )
+): Promise<PlaneSample> {
+  const regions = displayRangeRegions(width, height)
+  const results = await Promise.allSettled(regions.map((region) => readTile(region)))
   const tiles = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []))
   // A damaged part must not hide the rest of the file.
   const failure = results.find((result) => result.status === 'rejected')
   if (tiles.length === 0 && failure !== undefined) throw failure.reason
-  return displayRangeOf(tiles)
+  const read = regions.reduce((sum, region) => sum + region.width * region.height, 0)
+  return sampleOf(tiles, tiles.length < regions.length || read < width * height)
 }

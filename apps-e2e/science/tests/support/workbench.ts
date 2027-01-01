@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 export interface WorkbenchMetrics {
   readonly reactRenders: number
@@ -58,6 +58,55 @@ export async function openSample(page: Page): Promise<void> {
   await waitForWorkbenchSettled(page)
 }
 
+/** A button of the strip at the left edge. */
+export function panelButton(
+  page: Page,
+  name: 'Files' | 'Results' | 'Examples' | 'Scripts' | 'Agent',
+): Locator {
+  return page.getByRole('navigation', { name: 'Panels' }).getByRole('button', { name, exact: true })
+}
+
+export async function chooseFromMenu(
+  page: Page,
+  menu: 'Open' | 'Project',
+  item: string,
+): Promise<void> {
+  await page.getByRole('banner').getByRole('button', { name: menu, exact: true }).click()
+  await page.getByRole('menuitem', { name: item, exact: true }).click()
+}
+
+/** Choose a tool above the image. Ellipse, Polygon and Polyline are in the menu "More". */
+export async function chooseImageTool(page: Page, tool: string): Promise<void> {
+  const tools = page.getByRole('toolbar', { name: 'Image tools' })
+  const button = tools.getByRole('button', { name: tool, exact: true })
+  if ((await button.count()) > 0) {
+    await button.press('Enter')
+  } else {
+    await tools.getByRole('button', { name: 'More', exact: true }).press('Enter')
+    await page.getByRole('menuitemradio', { name: tool, exact: true }).press('Enter')
+  }
+  await expect(
+    button.and(page.locator('[aria-pressed="true"], [data-pressed="true"]')),
+  ).toBeVisible()
+}
+
+export async function saveProject(page: Page): Promise<void> {
+  await chooseFromMenu(page, 'Project', 'Save')
+  await expect(page.getByText('Saved on this device', { exact: true })).toBeVisible()
+}
+
+export async function renameProject(page: Page, title: string): Promise<void> {
+  await page.getByRole('banner').getByRole('button', { name: 'Project', exact: true }).click()
+  await page.getByLabel('Project name').fill(title)
+  await page.getByLabel('Project name').blur()
+  await page.keyboard.press('Escape')
+}
+
+/** What the status bar says about the pixel under the pointer, for example "Value". */
+export function pointerReadout(page: Page): Locator {
+  return page.getByTestId('pointer-readout')
+}
+
 export async function openLegacyAnalysisControls(page: Page): Promise<void> {
   await page.getByText('Operation browser and legacy threshold controls', { exact: true }).click()
 }
@@ -68,7 +117,7 @@ export async function centerViewportReadout(page: Page): Promise<string> {
   expect(box).not.toBeNull()
   if (box === null) return ''
   const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-  const value = page.locator('.mock-viewport__readout span').first()
+  const value = pointerReadout(page)
   await expect
     .poll(
       async () => {
@@ -78,7 +127,7 @@ export async function centerViewportReadout(page: Page): Promise<string> {
       },
       { timeout: 15_000 },
     )
-    .toMatch(/px · .+ · -?\d+(?:\.\d+)?$/u)
+    .toMatch(/Pixel.+Value[^\d−-]*[−-]?\d/u)
   return (await value.textContent()) ?? ''
 }
 

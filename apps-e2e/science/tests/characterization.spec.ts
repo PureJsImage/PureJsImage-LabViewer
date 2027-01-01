@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
+import {
+  openWorkbench,
+  panelButton,
+  saveProject,
+  waitForWorkbenchSettled,
+} from './support/workbench.js'
 
 const LOCAL_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
@@ -24,7 +29,7 @@ test('boots the science workbench and serves the UI lab route', async ({ page })
 test('opens a bundled example from the gallery', async ({ page }) => {
   test.setTimeout(60_000)
   await openWorkbench(page)
-  await page.getByRole('button', { name: 'Examples mode' }).click()
+  await panelButton(page, 'Examples').click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
   await gallery.getByRole('searchbox', { name: 'Search' }).fill('E. coli colony')
   const card = gallery.locator('.example-card').filter({ hasText: 'E. coli colony (real SEM)' })
@@ -32,12 +37,11 @@ test('opens a bundled example from the gallery', async ({ page }) => {
   await expect(gallery).toBeHidden({ timeout: 30_000 })
   await waitForWorkbenchSettled(page)
   await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'e-coli-sem.gsf example' })).toBeVisible()
+  await expect(page.locator('.dataset-breadcrumb')).toContainText('e-coli-sem.gsf')
   await expect(page.locator('.analysis-message, .result-count').first()).toContainText(
     /Analysis completed|Counted \d+|particles counted/u,
   )
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved locally', { exact: true })).toBeVisible()
+  await saveProject(page)
 })
 
 test('opens a local source through the file picker', async ({ page }) => {
@@ -51,7 +55,5 @@ test('opens a local source through the file picker', async ({ page }) => {
     timeout: 15_000,
   })
   await waitForWorkbenchSettled(page)
-  await expect(
-    page.getByRole('button', { name: 'characterization-pixel.png local file' }),
-  ).toBeVisible()
+  await expect(page.locator('.open-file')).toContainText('characterization-pixel.pngPicture file')
 })

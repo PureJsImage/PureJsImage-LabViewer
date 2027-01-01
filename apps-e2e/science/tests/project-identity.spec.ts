@@ -1,7 +1,7 @@
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
+import { chooseFromMenu, openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
 
 const HEIGHTS = resolve('apps/science/public/registered-control/image.gsf')
 const OTHER_HEIGHTS = resolve('apps-e2e/science/tests/fixtures/registered-b/image.gsf')
@@ -33,7 +33,7 @@ test('opens a project from an older reader version and still refuses another fil
   await expect(image).toBeVisible()
   await waitForWorkbenchSettled(page)
   const downloading = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await chooseFromMenu(page, 'Project', 'Export')
   const older = withOlderReader(await readFile(await (await downloading).path(), 'utf8'))
   expect(older).toContain('"version":"0.1.0"')
 
@@ -44,7 +44,7 @@ test('opens a project from an older reader version and still refuses another fil
     // The browser reports no change when the same file is chosen twice, so each turn has its own.
     const project = info.outputPath(`older-${++count}.pji-lab.json`)
     await writeFile(project, older)
-    await page.getByRole('button', { name: 'New', exact: true }).click()
+    await chooseFromMenu(page, 'Project', 'New')
     await expect(image).toHaveCount(0)
     await page.getByLabel('Import PureJsImage Lab project').setInputFiles(project)
     await expect(page.getByRole('heading', { name: /must be rebound/u })).toBeVisible()
@@ -57,7 +57,7 @@ test('opens a project from an older reader version and still refuses another fil
   await expect(mismatch).toHaveCount(0)
 
   // A new project has nothing to do with the note.
-  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await chooseFromMenu(page, 'Project', 'New')
   await expect(note).toHaveCount(0)
 
   // Another file with the same name.

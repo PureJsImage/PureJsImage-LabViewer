@@ -5,9 +5,6 @@ import {
   formatLength,
   formatPosition,
   formatSize,
-  formatValue,
-  type OpenedDatasetDescriptor,
-  printResolution,
 } from '@pji-workbench/contracts'
 import type { RegionGeometry } from '../../region-editing.js'
 import type { ViewportRoi } from '../../ScientificViewport.js'
@@ -60,26 +57,6 @@ export function pixelSize(axes: Axes, displayAxes: DisplayAxes): PixelSize | und
       : undefined
   })
   return across === undefined || down === undefined ? undefined : { across, down }
-}
-
-/** "20.25 pm per pixel". */
-export function pixelSizeText({ across, down }: PixelSize): string {
-  if (across.unit !== down.unit)
-    return `${formatValue(across.step, across.unit)} across and ${formatValue(down.step, down.unit)} down per pixel`
-  // Two sizes that differ only behind the fourth digit are one size for a person.
-  return across.step.toPrecision(4) === down.step.toPrecision(4)
-    ? `${formatValue(across.step, across.unit)} per pixel`
-    : `${formatSize(across.step, down.step, across.unit)} per pixel`
-}
-
-/** "Print resolution 271 dpi", for a file that has one and no size of a pixel. */
-export function printResolutionText(
-  dataset: OpenedDatasetDescriptor['dataset'],
-  displayAxes: DisplayAxes,
-): string | undefined {
-  const axis = dataset.axes.find(({ id }) => id === displayAxes[0])
-  const dpi = axis === undefined ? undefined : printResolution(dataset, axis)
-  return dpi === undefined ? undefined : `Print resolution ${formatCount(Math.round(dpi))} dpi`
 }
 
 /**

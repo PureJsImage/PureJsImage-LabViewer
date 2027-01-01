@@ -2,61 +2,62 @@ import { Icon, IconButton } from '@pji-workbench/ui'
 import type { ScriptStudioState } from '../features/scripts/useScriptStudio.js'
 import type { Panels } from './usePanels.js'
 
-/** The narrow strip at the left edge. */
+/** The narrow strip at the left edge. Each button opens or closes one panel. */
 export function ModeRail({
-  hasDataset,
+  hasProject,
   panels,
   scripts,
 }: {
-  readonly hasDataset: boolean
+  /** False before the first file. Then there is no result to show. */
+  readonly hasProject: boolean
   readonly panels: Panels
   readonly scripts: ScriptStudioState
 }) {
-  const { bottomTab, galleryQuery, inspectorTab, openGallery, openInspector, setBottomTab } = panels
+  const {
+    bottomOpen,
+    closeAgent,
+    filesOpen,
+    galleryQuery,
+    inspectorTab,
+    openGallery,
+    openInspector,
+    setBottomOpen,
+    setFilesOpen,
+    showInspector,
+  } = panels
   const { scriptStudioOpen, setScriptArtifactId, setScriptRecipe, setScriptStudioOpen } = scripts
+  const agentOpen = inspectorTab === 'agent'
   return (
-    <nav aria-label="Workbench modes" className="mode-rail">
+    <nav aria-label="Panels" className="mode-rail">
       <IconButton
-        aria-pressed={
-          inspectorTab === 'info' || inspectorTab === 'display' || inspectorTab === 'history'
-        }
+        aria-pressed={filesOpen}
         className="mode-rail__button"
-        label="Browse mode"
-        onClick={() => openInspector('info')}
+        label="Files"
+        onClick={() => setFilesOpen(!filesOpen)}
       >
-        <Icon name="browse" />
+        <Icon name="files" />
       </IconButton>
       <IconButton
-        aria-pressed={inspectorTab === 'roi'}
+        aria-pressed={hasProject && bottomOpen}
         className="mode-rail__button"
-        disabled={!hasDataset}
-        label="ROI mode"
-        onClick={() => openInspector('roi')}
-      >
-        <Icon name="roi" />
-      </IconButton>
-      <IconButton
-        aria-pressed={inspectorTab === 'analysis'}
-        className="mode-rail__button"
-        disabled={!hasDataset}
-        label="Analyze mode"
-        onClick={() => openInspector('analysis')}
-      >
-        <Icon name="analyze" />
-      </IconButton>
-      <IconButton
-        aria-pressed={bottomTab === 'results'}
-        className="mode-rail__button"
-        disabled={!hasDataset}
-        label="Results mode"
-        onClick={() => setBottomTab('results')}
+        disabled={!hasProject}
+        label="Results"
+        onClick={() => setBottomOpen(!bottomOpen)}
       >
         <Icon name="results" />
       </IconButton>
       <IconButton
+        aria-pressed={galleryQuery !== undefined}
+        className="mode-rail__button"
+        label="Examples"
+        onClick={(event) => openGallery('', event.currentTarget)}
+      >
+        <Icon name="examples" />
+      </IconButton>
+      <IconButton
         aria-pressed={scriptStudioOpen}
         className="mode-rail__button"
-        label="Script Studio"
+        label="Scripts"
         onClick={() => {
           setScriptArtifactId(undefined)
           setScriptRecipe(undefined)
@@ -66,18 +67,13 @@ export function ModeRail({
         <Icon name="code" />
       </IconButton>
       <IconButton
-        aria-pressed={galleryQuery !== undefined}
+        aria-pressed={agentOpen}
         className="mode-rail__button"
-        label="Examples mode"
-        onClick={(event) => openGallery('', event.currentTarget)}
-      >
-        <Icon name="examples" />
-      </IconButton>
-      <IconButton
-        aria-pressed={inspectorTab === 'agent'}
-        className="mode-rail__button"
-        label="Agent mode"
-        onClick={() => openInspector('agent')}
+        label="Agent"
+        onClick={() => {
+          if (agentOpen && !showInspector) closeAgent()
+          else openInspector('agent')
+        }}
       >
         <Icon name="agent" />
       </IconButton>

@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { waitForWorkbenchSettled } from './workbench.js'
+import { chooseImageTool, waitForWorkbenchSettled } from './workbench.js'
 
 /** Opens files as a person does, and waits for the first picture of the first one. */
 export async function openFiles(page: Page, ...files: readonly File[]): Promise<void> {
@@ -47,9 +47,7 @@ export async function draw(
   from: readonly [x: number, y: number],
   to = from,
 ): Promise<void> {
-  const button = page.getByRole('button', { name: tool, exact: true })
-  if (!(await button.isVisible())) await openMeasureTab(page)
-  await button.click()
+  await chooseImageTool(page, tool)
   const [start, end] = await onScreen(page, from, to)
   if (start === undefined || end === undefined) throw new Error('The image has no place')
   await page.mouse.move(start.x, start.y)
@@ -60,5 +58,5 @@ export async function draw(
 }
 
 export async function openMeasureTab(page: Page): Promise<void> {
-  await page.getByRole('tab', { name: /^(ROI|Measure)$/u }).click()
+  await page.getByRole('tab', { name: 'Measure', exact: true }).click()
 }

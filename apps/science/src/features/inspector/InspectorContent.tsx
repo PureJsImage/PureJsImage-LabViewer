@@ -47,7 +47,8 @@ export function InspectorContent({
   view,
   viewChanges,
 }: InspectorContentProps) {
-  const { component, displayMapping, opened, selection, source } = view
+  const { component, analysisDataset, displayMapping, planeSample, opened, selection, source } =
+    view
   if (tab === 'agent')
     return (
       <ScienceAgentPanel
@@ -75,7 +76,9 @@ export function InspectorContent({
         onMapping={viewChanges.changeMapping}
         onSelection={viewChanges.changeSelection}
         opened={opened}
+        sample={planeSample}
         selection={selection}
+        unit={(analysisDataset?.descriptor ?? opened.dataset).components[component]?.unit}
       />
     )
   if (tab === 'roi')

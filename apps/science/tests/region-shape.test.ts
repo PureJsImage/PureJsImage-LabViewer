@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest'
 import {
   nextRegionName,
   pixelSize,
-  pixelSizeText,
   regionInPixels,
   shapeFacts,
 } from '../src/features/measure/region-shape.js'
@@ -119,12 +118,6 @@ describe('regions in the words of the screen', () => {
       geometry: { point: { x: 2.5, y: 4 } },
     })
     expect(regionInPixels({ ...region, units: ['nm', 'nm'] }, axes)).toBeUndefined()
-  })
-
-  it('says the size of a pixel once when both sides are the same', () => {
-    expect(gold && pixelSizeText(gold)).toBe('20.25 pm per pixel')
-    const wide = pixelSize([axis('x', 2, 'nm'), axis('y', 3, 'nm')], shown)
-    expect(wide && pixelSizeText(wide)).toBe('2 × 3 nm per pixel')
   })
 
   it('counts samples and says when none is valid', () => {

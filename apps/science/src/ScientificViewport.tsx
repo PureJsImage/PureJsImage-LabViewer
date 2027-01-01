@@ -1,16 +1,14 @@
-import type {
-  AnalysisOverlayTile,
-  DisplayMapping,
-  OpenedDatasetDescriptor,
-  PlaneSelection,
-  RenderTile,
-} from '@pji-workbench/contracts'
 import {
-  displayCalibration,
-  formatPhysical,
-  type RoiTool,
-  type ViewportRoi,
-} from '@pji-workbench/domain-science'
+  type AnalysisOverlayTile,
+  type DisplayMapping,
+  formatCount,
+  formatLength,
+  formatValue,
+  type OpenedDatasetDescriptor,
+  type PlaneSelection,
+  type RenderTile,
+} from '@pji-workbench/contracts'
+import { displayCalibration, type RoiTool, type ViewportRoi } from '@pji-workbench/domain-science'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import {
   type Camera,
@@ -24,13 +22,14 @@ import {
   type Size,
   sampleViewportPointer,
   screenToWorld,
-  type ViewportRenderer,
   type ViewportRenderFrame,
   visibleWorldBounds,
   worldToScreen,
   zoomCameraAtScreenPoint,
 } from '@pji-workbench/viewport'
-import { useEffect, useRef } from 'react'
+import { type RefObject, useEffect, useRef } from 'react'
+import { type CitationView, citedMark } from './app/center-slots.js'
+import { placeText, type ReadoutItem, writeReadout } from './app/pointer-readout.js'
 import { TILE_SIZE } from './display-range.js'
 import {
   type AnalysisDatasetSelection,
@@ -38,6 +37,7 @@ import {
   canRetryTile,
   displayedPlane,
 } from './displayed-plane.js'
+import { drawMark, drawScaleBar, type ImageMark } from './image-marks.js'
 import { PendingTiles } from './pending-tiles.js'
 import {
   corneredRegion,
@@ -52,6 +52,8 @@ import { measureUxNextPaint } from './ux-instrumentation.js'
 export type { AnalysisDatasetSelection, AnalysisOverlaySelection, RoiTool, ViewportRoi }
 
 const PREFETCH_TILES = 1
+/** Screen pixels between the whole image and the edge of its area. */
+const FIT_MARGIN = 12
 /** Screen pixels. A shorter movement is a click. */
 const DRAG_DISTANCE = 3
 /** Screen pixels around a handle that take hold of it. */
@@ -86,6 +88,11 @@ interface ScientificViewportProps {
   readonly analysisDataset?: AnalysisDatasetSelection | undefined
   readonly analysisPoints?: readonly Readonly<{ x: number; y: number; label: string }>[]
   readonly analysisBoundary?: readonly Point[] | undefined
+  /** An opened citation. Its place is drawn and is no region. */
+  readonly citation?: CitationView | undefined
+  /** Gets the place and the value under the pointer. */
+  readonly pointerReadout: RefObject<HTMLElement | null>
+  readonly zoomReadout: RefObject<HTMLElement | null>
   readonly selectedLabel?: number | undefined
   readonly onSelectLabel?: (label?: number) => void
 }
@@ -109,7 +116,13 @@ function imageDataPixels(source: Uint8ClampedArray, copy: boolean): Uint8Clamped
   return pixels
 }
 
-class CanvasScientificRenderer implements ViewportRenderer {
+interface ImageFrame extends ViewportRenderFrame {
+  readonly overlays: readonly ImageMark[]
+  /** A saved picture has the scale bar, but no note about a missing one. */
+  readonly forExport: boolean
+}
+
+class CanvasScientificRenderer {
   readonly #canvas: HTMLCanvasElement
   #context: CanvasRenderingContext2D
   #viewport: Size = { width: 1, height: 1 }
@@ -271,11 +284,11 @@ class CanvasScientificRenderer implements ViewportRenderer {
     return undefined
   }
 
-  render(frame: ViewportRenderFrame): void {
+  render(frame: ImageFrame): void {
     const context = this.#context
     const { width, height } = this.#viewport
     context.clearRect(0, 0, width, height)
-    context.fillStyle = '#050709'
+    context.fillStyle = '#030406'
     context.fillRect(0, 0, width, height)
 
     const topLeft = worldToScreen({ x: 0, y: 0 }, frame.camera, frame.viewport)
@@ -314,67 +327,18 @@ class CanvasScientificRenderer implements ViewportRenderer {
       context.drawImage(canvas, start.x, start.y, end.x - start.x, end.y - start.y)
     }
     context.restore()
-    context.strokeStyle = '#80909b'
+    context.strokeStyle = 'rgb(244 246 252 / 16%)'
     context.lineWidth = 1
     context.strokeRect(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y)
 
-    for (const overlay of frame.overlays) {
-      const points = overlay.points.map((point) =>
-        worldToScreen(point, frame.camera, frame.viewport),
-      )
-      const first = points[0]
-      if (first === undefined) continue
-      context.save()
-      context.strokeStyle = overlay.selected ? '#fff4a8' : '#35d6c3'
-      context.fillStyle = overlay.selected ? '#fff4a8' : '#35d6c3'
-      context.lineWidth = overlay.selected ? 2 : 1.5
-      context.setLineDash(overlay.selected ? [] : [6, 4])
-      context.beginPath()
-      const [left, top, right, bottom] = points
-      if (overlay.kind === 'ellipse' && left && top && right && bottom) {
-        context.ellipse(
-          (left.x + right.x) / 2,
-          (top.y + bottom.y) / 2,
-          Math.abs(right.x - left.x) / 2,
-          Math.abs(bottom.y - top.y) / 2,
-          0,
-          0,
-          Math.PI * 2,
-        )
-      } else {
-        context.moveTo(first.x, first.y)
-        for (const point of points.slice(1)) context.lineTo(point.x, point.y)
-        if (overlay.kind !== 'line') context.closePath()
-      }
-      context.stroke()
-      context.setLineDash([])
-      for (const point of points) {
-        context.beginPath()
-        context.arc(point.x, point.y, overlay.selected ? 4.5 : 3, 0, Math.PI * 2)
-        context.fill()
-      }
-      if (overlay.label !== undefined) {
-        context.font = '11px ui-sans-serif, sans-serif'
-        context.fillText(overlay.label, first.x + 7, first.y - 7)
-      }
-      context.restore()
+    for (const mark of frame.overlays) {
+      const points = mark.points.map((point) => worldToScreen(point, frame.camera, frame.viewport))
+      drawMark(context, mark, points, frame.viewport)
     }
 
-    if (this.calibration !== undefined) {
-      const scale = calculateScaleBar(frame.camera, this.calibration)
-      const scaleX = Math.max(18, width - scale.screenLength - 22)
-      const scaleY = height - 23
-      context.strokeStyle = '#f3f6f8'
-      context.lineWidth = 2
-      context.beginPath()
-      context.moveTo(scaleX, scaleY)
-      context.lineTo(scaleX + scale.screenLength, scaleY)
-      context.stroke()
-      context.fillStyle = '#f3f6f8'
-      context.font = '11px ui-monospace, monospace'
-      context.textAlign = 'center'
-      context.fillText(scale.label, scaleX + scale.screenLength / 2, scaleY - 7)
-    }
+    // Without a pixel size the bar counts pixels. The line at the bottom says why.
+    const calibration = this.calibration ?? { unitsPerPixel: 1, unit: 'px' }
+    drawScaleBar(context, calculateScaleBar(frame.camera, calibration), frame.viewport)
   }
 
   dispose(): void {
@@ -385,7 +349,12 @@ class CanvasScientificRenderer implements ViewportRenderer {
   }
 }
 
-function regionOverlay(id: string, geometry: RegionGeometry, selected: boolean, label?: string) {
+function regionMark(
+  id: string,
+  geometry: RegionGeometry,
+  selected: boolean,
+  label?: string,
+): ImageMark {
   const kind =
     geometry.kind === 'line-segment' || geometry.kind === 'polyline'
       ? ('line' as const)
@@ -399,7 +368,22 @@ function regionOverlay(id: string, geometry: RegionGeometry, selected: boolean, 
     kind,
     points: regionHandles(geometry),
     selected,
+    style: 'region',
     ...(label === undefined ? {} : { label }),
+  }
+}
+
+function citedOverlay(cited: NonNullable<ReturnType<typeof citedMark>>): ImageMark {
+  const { bounds, confirmed, label, note } = cited
+  const { x, y, width, height } = bounds
+  return {
+    id: 'cited-place',
+    kind: 'rectangle',
+    points: regionHandles({ kind: 'rectangle', x, y, width, height }),
+    selected: true,
+    style: confirmed ? 'cited' : 'mismatch',
+    label,
+    note,
   }
 }
 
@@ -426,6 +410,9 @@ export function ScientificViewport({
   analysisDataset,
   analysisPoints = [],
   analysisBoundary,
+  citation,
+  pointerReadout,
+  zoomReadout,
   selectedLabel,
   onSelectLabel,
 }: ScientificViewportProps) {
@@ -443,6 +430,8 @@ export function ScientificViewport({
   const points = useRef({ probe, pinnedProbe })
   const boundary = useRef(analysisBoundary)
   points.current = { probe, pinnedProbe }
+  const cited = useRef(citedMark(citation))
+  cited.current = citedMark(citation)
   const lastView = useRef<{ key: string; viewport: Size; camera: Camera } | undefined>(undefined)
   const rendererRef = useRef<CanvasScientificRenderer | null>(null)
   const redrawRef = useRef<(() => void) | null>(null)
@@ -451,9 +440,8 @@ export function ScientificViewport({
   const mappingRef = useRef(mapping)
   mappingRef.current = mapping
   const scheduleTilesRef = useRef<() => void>(() => undefined)
-  const coordinateRef = useRef<HTMLSpanElement>(null)
-  const zoomRef = useRef<HTMLSpanElement>(null)
-  const tileStatusRef = useRef<HTMLSpanElement>(null)
+  const problemRef = useRef<HTMLParagraphElement>(null)
+  const pointerAt = useRef<Point | undefined>(undefined)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -517,7 +505,8 @@ export function ScientificViewport({
       ...analysisPoints,
     ]
     canvas.dataset['analysisAnnotationCount'] = String(annotations.length)
-    const frame = (): ViewportRenderFrame => ({
+    const frame = (forExport = false): ImageFrame => ({
+      forExport,
       camera,
       viewport,
       imageBounds: bounds,
@@ -534,6 +523,7 @@ export function ScientificViewport({
                 kind: 'polygon' as const,
                 points: boundary.current,
                 selected: false,
+                style: 'result' as const,
                 label: 'EDS region',
               },
             ]
@@ -541,8 +531,8 @@ export function ScientificViewport({
         ...(analysisDataset === undefined
           ? regions.current.rois.map((roi) =>
               draft?.roiId === roi.id
-                ? regionOverlay(roi.id, draft.geometry, true, roi.name ?? roi.id)
-                : regionOverlay(
+                ? regionMark(roi.id, draft.geometry, true, roi.name ?? roi.id)
+                : regionMark(
                     roi.id,
                     roi.geometry,
                     roi.id === regions.current.selectedRoiId,
@@ -551,7 +541,7 @@ export function ScientificViewport({
             )
           : []),
         ...(draft !== undefined && draft.roiId === undefined
-          ? [regionOverlay('drawing', draft.geometry, true)]
+          ? [regionMark('drawing', draft.geometry, true)]
           : []),
         ...annotations.map(({ x, y, label }, index) => ({
           id: `analysis-annotation-${index}`,
@@ -563,8 +553,12 @@ export function ScientificViewport({
             { x: x - 2, y: y + 2 },
           ],
           selected: false,
+          style: 'result' as const,
           label,
         })),
+        ...(cited.current === undefined || analysisDataset !== undefined
+          ? []
+          : [citedOverlay(cited.current)]),
       ],
     })
     const placeMarker = (marker: HTMLSpanElement | null, point: Point | undefined) => {
@@ -572,17 +566,53 @@ export function ScientificViewport({
       const at = worldToScreen({ x: point.x + 0.5, y: point.y + 0.5 }, camera, viewport)
       marker.style.transform = `translate(${at.x}px,${at.y}px) translate(-50%, -50%)`
     }
+    const valueUnit = plane.dataset.components[component]?.unit
+    /** What the line at the bottom says about a place. Nothing outside of the image. */
+    const readout = (world: Point): readonly ReadoutItem[] => {
+      if (world.x < 0 || world.y < 0 || world.x >= bounds.width || world.y >= bounds.height)
+        return []
+      const items: ReadoutItem[] = []
+      const position = calibration?.position(world)
+      if (calibration && position) {
+        const { stepX, stepY, unit } = calibration
+        items.push(['x', placeText(position.x, stepX, unit)])
+        items.push(['y', placeText(position.y, stepY, unit)])
+        // The distance of planes that belongs to a place in a Fourier transform.
+        const frequency = Math.hypot(position.x, position.y)
+        if (unit.startsWith('1/') && frequency > 0)
+          items.push(['d', formatLength(1 / frequency, unit.slice(2))])
+      }
+      items.push(['Pixel', `${Math.floor(world.x)}, ${Math.floor(world.y)}`])
+      for (const { axisId, index } of plane.selection.fixedIndices) {
+        const axis = plane.dataset.axes.find(({ id }) => id === axisId)
+        if (axis === undefined || axis.length < 2) continue
+        const name = plane.selection.fixedIndices.length === 1 ? 'Plane' : (axis.name ?? axis.id)
+        items.push([name, `${formatCount(index + 1)} of ${formatCount(axis.length)}`])
+      }
+      const value = renderer.valueAt(world)
+      if (value !== undefined) items.push(['Value', formatValue(value, valueUnit)])
+      return items
+    }
+    // The pointer can rest while the view or the plane below it changes.
+    const showPointer = (): void => {
+      const point = pointerAt.current
+      writeReadout(
+        pointerReadout.current,
+        point === undefined ? [] : readout(screenToWorld(point, camera, viewport)),
+      )
+    }
     const draw = (): void => {
       cancelAnimationFrame(frameRequest)
       frameRequest = requestAnimationFrame(() => {
         renderer.render(frame())
+        showPointer()
         placeMarker(probeMarker.current, points.current.probe)
         placeMarker(pinnedMarker.current, points.current.pinnedProbe)
         canvas.dataset['cameraCenterX'] = String(camera.center.x)
         canvas.dataset['cameraCenterY'] = String(camera.center.y)
         canvas.dataset['cameraZoom'] = String(camera.zoom)
-        if (zoomRef.current !== null)
-          zoomRef.current.textContent = `${Math.round(camera.zoom * 100)}%`
+        if (zoomReadout.current !== null)
+          zoomReadout.current.textContent = `${Math.round(camera.zoom * 100)}\u00a0%`
         window.__PJI_WORKBENCH_METRICS__.viewportFrames += 1
         if (!isComplete()) return
         onRenderSettled?.(true)
@@ -614,8 +644,8 @@ export function ScientificViewport({
         return
       }
       failedIds.add(id)
-      if (tileStatusRef.current !== null)
-        tileStatusRef.current.textContent =
+      if (problemRef.current !== null)
+        problemRef.current.textContent =
           error instanceof Error ? error.message : 'A part of the image could not be read.'
       draw()
     }
@@ -661,9 +691,9 @@ export function ScientificViewport({
             .then((tile) => {
               if (signal.aborted) return
               renderer.upload(tile)
-              if (tileStatusRef.current !== null) {
-                tileStatusRef.current.textContent = `${renderer.tileCount} bounded tiles`
-              }
+              canvas.dataset['tileCount'] = String(renderer.tileCount)
+              if (problemRef.current !== null && failedIds.size === 0)
+                problemRef.current.textContent = ''
               onTile(tile, firstTile)
               firstTile = false
               draw()
@@ -719,7 +749,7 @@ export function ScientificViewport({
     scheduleTilesRef.current = scheduleTiles
 
     const fit = (): void => {
-      camera = fitCameraToBounds(bounds, viewport, 32)
+      camera = fitCameraToBounds(bounds, viewport, FIT_MARGIN)
       scheduleTiles()
     }
     const oneToOne = (): void => {
@@ -731,7 +761,7 @@ export function ScientificViewport({
         await new Promise<void>((resolve, reject) => exportsWaiting.push({ resolve, reject }))
       if ([...visibleIds].some((id) => failedIds.has(id)))
         throw new Error('A part of the image could not be read. The picture was not saved.')
-      renderer.render(frame())
+      renderer.render(frame(true))
       return new Promise((resolve, reject) => {
         canvas.toBlob((blob) => {
           if (blob === null) reject(new Error('The rendered viewport could not be encoded as PNG.'))
@@ -750,14 +780,14 @@ export function ScientificViewport({
       const saved = lastView.current
       const restore = previous.width <= 1 && previous.height <= 1
       const before = restore && saved?.key === viewKey ? saved : { camera, viewport: previous }
-      const fit = fitCameraToBounds(bounds, before.viewport, 32)
+      const fit = fitCameraToBounds(bounds, before.viewport, FIT_MARGIN)
       const wasFitted =
         before.camera.zoom === fit.zoom &&
         before.camera.center.x === fit.center.x &&
         before.camera.center.y === fit.center.y
       camera =
         (restore && saved?.key !== viewKey) || wasFitted
-          ? fitCameraToBounds(bounds, viewport, 32)
+          ? fitCameraToBounds(bounds, viewport, FIT_MARGIN)
           : resizeCamera(before.camera, before.viewport, viewport, bounds)
       scheduleTiles()
     })
@@ -882,20 +912,15 @@ export function ScientificViewport({
       canvas.setPointerCapture(event.pointerId)
       canvas.setAttribute('data-panning', 'true')
     }
+    const handlePointerLeave = (): void => {
+      pointerAt.current = undefined
+      showPointer()
+    }
     const handlePointerMove = (event: PointerEvent): void => {
       const point = pointerPosition(event)
       const { world } = sampleViewportPointer(point, camera, viewport, adapter)
-      if (coordinateRef.current !== null) {
-        const value = renderer.valueAt(world)
-        const position = calibration?.position(world)
-        let physical = position ? ` · ${position.label}` : ''
-        if (position && calibration?.unit.startsWith('1/')) {
-          const radialFrequency = Math.hypot(position.x, position.y)
-          if (radialFrequency > 0)
-            physical += ` · d=${formatPhysical(1 / radialFrequency, 4)} ${calibration.unit.slice(2)}`
-        }
-        coordinateRef.current.textContent = `${Math.floor(world.x)}, ${Math.floor(world.y)} px${physical}${value === undefined ? '' : ` · ${value.toPrecision(5)}`}`
-      }
+      pointerAt.current = point
+      showPointer()
       if (panning) {
         measureUxNextPaint('viewport.pan')
         camera = panCamera(
@@ -1029,6 +1054,7 @@ export function ScientificViewport({
     canvas.addEventListener('pointermove', handlePointerMove)
     canvas.addEventListener('pointerup', handlePointerUp)
     canvas.addEventListener('pointercancel', handlePointerCancel)
+    canvas.addEventListener('pointerleave', handlePointerLeave)
     canvas.addEventListener('wheel', handleWheel, { passive: false })
     canvas.addEventListener('keydown', handleKeyDown)
     window.addEventListener('keydown', handleSpace)
@@ -1045,6 +1071,8 @@ export function ScientificViewport({
       window.clearTimeout(rescheduleTimer)
       onReady(null)
       onRenderSettled?.(false)
+      // Another image must not keep the numbers of this one.
+      writeReadout(pointerReadout.current, [])
       pending.clear()
       cancelAnimationFrame(frameRequest)
       resizeObserver.disconnect()
@@ -1052,6 +1080,7 @@ export function ScientificViewport({
       canvas.removeEventListener('pointermove', handlePointerMove)
       canvas.removeEventListener('pointerup', handlePointerUp)
       canvas.removeEventListener('pointercancel', handlePointerCancel)
+      canvas.removeEventListener('pointerleave', handlePointerLeave)
       canvas.removeEventListener('wheel', handleWheel)
       canvas.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('keydown', handleSpace)
@@ -1070,13 +1099,15 @@ export function ScientificViewport({
     onRenderSettled,
     onTile,
     opened,
+    pointerReadout,
     selection,
+    zoomReadout,
   ])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: these values are drawn from a ref.
   useEffect(() => {
     redrawRef.current?.()
-  }, [rois, selectedRoiId])
+  }, [citation, rois, selectedRoiId])
   // biome-ignore lint/correctness/useExhaustiveDependencies: another tool ends the open drawing.
   useEffect(() => {
     cancelDrawing.current()
@@ -1119,11 +1150,7 @@ export function ScientificViewport({
         <span className="probe-marker probe-marker--pinned" aria-hidden="true" ref={pinnedMarker} />
       ) : null}
       {probe ? <span className="probe-marker" aria-hidden="true" ref={probeMarker} /> : null}
-      <div className="mock-viewport__readout">
-        <span ref={coordinateRef}>Move over a loaded tile to inspect its source value</span>
-        <span ref={tileStatusRef}>Requesting first bounded tile…</span>
-        <span ref={zoomRef}>100%</span>
-      </div>
+      <p className="viewport-problem" ref={problemRef} role="status" />
     </div>
   )
 }

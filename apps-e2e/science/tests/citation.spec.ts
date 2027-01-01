@@ -10,6 +10,7 @@ import {
   gsfFile,
   scaledCube,
 } from '../../../packages/imaging/tests/evidence-files.js'
+import { grayTiff } from '../../../packages/imaging/tests/open-files.js'
 import { draw, openFiles, openMeasureTab } from './support/regions.js'
 import { openSample, openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
 
@@ -204,8 +205,7 @@ test('never confirms a very small change', async ({ page }) => {
 
 test('asks for the cited file, and says what is wrong with other files', async ({ page }) => {
   const saved = await citeRamp(page)
-  await page.reload()
-  await waitForWorkbenchSettled(page)
+  await openFiles(page, grayTiff(300, 2, 16, 16))
   await openMeasureTab(page)
   await openCitation(page, saved.text)
   const citation = opened(page)

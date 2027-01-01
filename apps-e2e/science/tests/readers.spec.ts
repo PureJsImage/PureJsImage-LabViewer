@@ -5,11 +5,14 @@ import {
   centerViewportReadout,
   openSample,
   openWorkbench,
+  panelButton,
+  pointerReadout,
   waitForWorkbenchSettled,
 } from './support/workbench.js'
 
 test('reviews a local scan before opening the selected image', async ({ page }) => {
   await openWorkbench(page)
+  await panelButton(page, 'Files').click()
   await page.getByText('Supported formats (140)').click()
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: /Review a scan inventory/ }).press('Enter')
@@ -52,6 +55,7 @@ test('searches the reader catalog and opens a Zarr folder with nested chunks', a
     Uint8Array.of(1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0),
   )
   await openWorkbench(page)
+  await panelButton(page, 'Files').click()
   await page.getByText('Supported formats (140)').click()
   const search = page.getByRole('searchbox', { name: 'Search readers' })
   await search.fill('.zarr')
@@ -65,7 +69,7 @@ test('searches the reader catalog and opens a Zarr folder with nested chunks', a
   await expect(page.locator('.inspector-facts')).toContainText('Zarr')
   // This array has no spatial calibration. Match its exact pixel and source value.
   await page.getByRole('img', { name: /Scientific image viewport/u }).hover()
-  await expect(page.locator('.mock-viewport__readout span').first()).toHaveText('1, 1 px · 5.0000')
+  await expect(pointerReadout(page)).toHaveText('Pixel 1, 1Value 5')
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -75,6 +79,7 @@ test('opens a named reader with an extensionless file and shows calibrated EMSA 
   await openWorkbench(page)
   await openSample(page)
   const before = await centerViewportReadout(page)
+  await panelButton(page, 'Files').click()
   await page.getByText('Supported formats (140)').click()
   await page.getByRole('searchbox', { name: 'Search readers' }).fill('emsa')
   const chooser = page.waitForEvent('filechooser')

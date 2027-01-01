@@ -1,38 +1,48 @@
 import { OME_ZARR_ZIP_FILE_ACCEPT } from '@pji-workbench/imaging'
-import { Button, Icon, IconButton, type ThemeName, Toolbar } from '@pji-workbench/ui'
+import { Button, Icon, IconButton, Menu, type ThemeName, Toolbar } from '@pji-workbench/ui'
 import { setProjectTitleMutation } from '@pji-workbench/workbench-core'
-import { useRef } from 'react'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
+import { isCompanion } from '../features/source/spectrum.js'
+import type { PaperView } from './center-slots.js'
+import { fileKind } from './open-file.js'
 import type { ProjectDialogState } from './ProjectDialog.js'
 import type { UrlDialogState } from './UrlDialog.js'
 import type { Commands } from './useCommands.js'
 import type { Opening } from './useOpening.js'
+import type { Panels } from './usePanels.js'
 import type { Project } from './useProject.js'
 import type { Rebind } from './useRebind.js'
+import type { View } from './useView.js'
 
-/** The bar at the top: the project, opening sources, and the application itself. */
+/** The bar at the top: the open file, opening another one, and the project. */
 export function HeaderBar({
   commands,
   fileAccept,
   heading,
   history,
   opening,
+  panels,
+  paper,
   project,
   projectDialog,
   rebind,
   theme,
   urlDialog,
+  view,
 }: {
   readonly commands: Commands
   readonly fileAccept: string
   readonly heading: string
   readonly history: WorkspaceHistoryControls
   readonly opening: Opening
+  readonly panels: Panels
+  readonly paper: PaperView | undefined
   readonly project: Project
   readonly projectDialog: ProjectDialogState
   readonly rebind: Rebind
   readonly theme: ThemeName
   readonly urlDialog: UrlDialogState
+  readonly view: View
 }) {
   const { executeAction, executeCommand, openLocalOmeZarr } = commands
   const { applyProjectMutation, historyState } = history
@@ -56,78 +66,191 @@ export function HeaderBar({
   const { projectDialogReturnFocus } = projectDialog
   const { rebindFiles } = rebind
   const { urlDialogReturnFocus } = urlDialog
-  const zarrTrigger = useRef<HTMLButtonElement>(null)
-  const themeIcon = theme === 'dark' ? 'sun' : 'moon'
-  const oppositeTheme: ThemeName = theme === 'dark' ? 'light' : 'dark'
+  const { analysisDataset, datasetName, source } = view
+  const saved = savedProjectJson === projectJson
+  // A new project without a change has nothing to save.
+  const projectState = saved
+    ? 'Saved on this device'
+    : workspace.revision === 0
+      ? undefined
+      : 'Unsaved changes'
+  const file =
+    paper !== undefined
+      ? { name: paper.name, kind: 'Paper' }
+      : source === undefined
+        ? undefined
+        : { name: source.source.name, kind: fileKind(source) }
+  const images = source?.datasets.filter((dataset) => !isCompanion(dataset)).length ?? 0
   return (
     <header className="app-bar">
-      <div className="app-identity">
-        <img className="app-mark" src="/purejsimage.png" width="36" height="36" alt="" />
-        <div>
-          <h1>{heading}</h1>
-          <div className="project-summary">
-            <input
-              aria-label="Project title"
-              className="project-title"
-              defaultValue={workspace.project.title}
-              key={`${workspace.project.id}:${workspace.project.title}`}
-              maxLength={4_096}
-              onBlur={(event) => {
-                const title = event.target.value.trim()
-                if (title !== '' && title !== workspace.project.title) {
-                  applyProjectMutation(setProjectTitleMutation(title))
-                }
-              }}
-            />
-            <span>{savedProjectJson === projectJson ? 'Saved locally' : 'Unsaved changes'}</span>
-          </div>
+      <img className="app-mark" src="/purejsimage.png" width="24" height="24" alt="" />
+      <h1>{heading}</h1>
+      {file === undefined ? null : (
+        <div className="open-file">
+          <span aria-hidden="true" className="toolbar-divider" />
+          <p className="dataset-breadcrumb">
+            <strong>{file.name}</strong>
+            {paper === undefined && images > 1 && datasetName !== undefined ? (
+              <>
+                <span aria-hidden="true">/</span>
+                <span>{datasetName}</span>
+              </>
+            ) : null}
+            {paper !== undefined || analysisDataset === undefined ? null : (
+              <>
+                <span aria-hidden="true">/</span>
+                <span>{analysisDataset.label}</span>
+              </>
+            )}
+          </p>
+          <span className="context-chip">{file.kind}</span>
         </div>
-      </div>
+      )}
+      <span className="bar-space" />
       <Toolbar label="Workspace actions">
-        <IconButton
-          className="app-bar__project-action"
-          label="New"
-          onClick={() => executeCommand('workspace.new')}
-        >
-          <Icon name="file-new" />
-        </IconButton>
-        <Button
-          className="app-bar__projects"
-          onClick={(event) => {
-            projectDialogReturnFocus.current = event.currentTarget
-            executeCommand('workspace.openProject')
-          }}
-        >
-          Projects
-        </Button>
-        <IconButton
-          className="app-bar__project-action"
-          label="Save"
-          onClick={() => executeCommand('workspace.save')}
-        >
-          <Icon name="save" />
-        </IconButton>
-        <IconButton
-          className="app-bar__project-action"
-          label="Save as"
-          onClick={() => void saveProjectAs()}
-        >
-          <Icon name="save-as" />
-        </IconButton>
-        <IconButton
-          className="app-bar__project-action"
-          label="Export"
-          onClick={() => executeCommand('workspace.export')}
-        >
-          <Icon name="export" />
-        </IconButton>
-        <IconButton
-          className="app-bar__project-action"
-          label="Import"
-          onClick={() => projectImportInput.current?.click()}
-        >
-          <Icon name="import" />
-        </IconButton>
+        <Menu
+          className="app-bar__open"
+          icon="open"
+          items={[
+            {
+              id: 'files',
+              label: 'Files',
+              icon: 'files',
+              onSelect: () => executeAction('source.open-local'),
+            },
+            {
+              id: 'url',
+              label: 'Web address',
+              icon: 'link',
+              onSelect: (trigger) => {
+                urlDialogReturnFocus.current = trigger
+                executeAction('source.open-remote')
+              },
+            },
+            {
+              id: 'zarr-directory',
+              label: 'OME-Zarr folder',
+              icon: 'layers',
+              separated: true,
+              onSelect: () => openLocalOmeZarr('directory'),
+            },
+            {
+              id: 'zarr-zip',
+              label: 'OME-Zarr ZIP',
+              icon: 'layers',
+              onSelect: () => openLocalOmeZarr('zip'),
+            },
+            {
+              id: 'zarr-url',
+              label: 'OME-Zarr web address',
+              icon: 'layers',
+              onSelect: (trigger) => {
+                urlDialogReturnFocus.current = trigger
+                executeAction('source.open-ome-zarr-remote')
+              },
+            },
+          ]}
+          label="Open"
+        />
+        {file === undefined ? null : (
+          <>
+            <Button
+              className="app-bar__wide"
+              onClick={(event) => panels.openGallery('', event.currentTarget)}
+              variant="ghost"
+            >
+              <Icon name="examples" size={16} /> Examples
+            </Button>
+            <span aria-hidden="true" className="toolbar-divider app-bar__wide" />
+          </>
+        )}
+        {workspace.revision === 0 && historyState.redo.length === 0 ? null : (
+          <span className="app-bar__history app-bar__wide">
+            <IconButton
+              disabled={historyState.undo.length === 0}
+              label="Undo"
+              onClick={() => executeCommand('workspace.undo')}
+            >
+              <Icon name="undo" size={16} />
+            </IconButton>
+            <IconButton
+              disabled={historyState.redo.length === 0}
+              label="Redo"
+              onClick={() => executeCommand('workspace.redo')}
+            >
+              <Icon name="redo" size={16} />
+            </IconButton>
+            <span aria-hidden="true" className="toolbar-divider" />
+          </span>
+        )}
+        {projectState === undefined ? null : (
+          <span className="project-state app-bar__wide">{projectState}</span>
+        )}
+        <Menu
+          header={
+            <label className="project-name">
+              <span>
+                Project name <small>Revision {workspace.revision}</small>
+              </span>
+              <input
+                defaultValue={workspace.project.title}
+                key={`${workspace.project.id}:${workspace.project.title}`}
+                aria-label="Project name"
+                maxLength={4_096}
+                onBlur={(event) => {
+                  const title = event.target.value.trim()
+                  if (title !== '' && title !== workspace.project.title) {
+                    applyProjectMutation(setProjectTitleMutation(title))
+                  }
+                }}
+              />
+            </label>
+          }
+          items={[
+            {
+              id: 'new',
+              label: 'New',
+              icon: 'file-new',
+              onSelect: () => executeCommand('workspace.new'),
+            },
+            {
+              id: 'open',
+              label: 'Open project',
+              icon: 'folder',
+              onSelect: (trigger) => {
+                projectDialogReturnFocus.current = trigger
+                executeCommand('workspace.openProject')
+              },
+            },
+            {
+              id: 'save',
+              label: 'Save',
+              icon: 'save',
+              separated: true,
+              onSelect: () => executeCommand('workspace.save'),
+            },
+            {
+              id: 'save-as',
+              label: 'Save as',
+              icon: 'save-as',
+              onSelect: () => void saveProjectAs(),
+            },
+            {
+              id: 'import',
+              label: 'Import',
+              icon: 'import',
+              separated: true,
+              onSelect: () => projectImportInput.current?.click(),
+            },
+            {
+              id: 'export',
+              label: 'Export',
+              icon: 'export',
+              onSelect: () => executeCommand('workspace.export'),
+            },
+          ]}
+          label="Project"
+        />
         <input
           accept=".json,.pji-lab.json"
           aria-label="Import PureJsImage Lab project"
@@ -136,63 +259,6 @@ export function HeaderBar({
           ref={projectImportInput}
           type="file"
         />
-        <IconButton
-          className="app-bar__project-action"
-          disabled={historyState.undo.length === 0}
-          label="Undo project change"
-          onClick={() => executeCommand('workspace.undo')}
-        >
-          <Icon name="undo" />
-        </IconButton>
-        <IconButton
-          className="app-bar__project-action"
-          disabled={historyState.redo.length === 0}
-          label="Redo project change"
-          onClick={() => executeCommand('workspace.redo')}
-        >
-          <Icon name="redo" />
-        </IconButton>
-        <span aria-hidden="true" className="toolbar-divider" />
-        <Button onClick={() => executeAction('source.open-local')} variant="primary">
-          <Icon name="open" size={15} /> Open files
-        </Button>
-        <Button
-          onClick={(event) => {
-            urlDialogReturnFocus.current = event.currentTarget
-            executeAction('source.open-remote')
-          }}
-        >
-          <Icon name="link" size={15} /> Open URL
-        </Button>
-        <Button className="zarr-trigger" ref={zarrTrigger} popoverTarget="zarr-options">
-          <Icon name="layers" size={15} /> OME-Zarr <Icon name="down" size={14} />
-        </Button>
-        <div id="zarr-options" className="zarr-options" popover="auto">
-          <Button
-            popoverTarget="zarr-options"
-            popoverTargetAction="hide"
-            onClick={() => {
-              urlDialogReturnFocus.current = zarrTrigger.current
-              executeAction('source.open-ome-zarr-remote')
-            }}
-          >
-            Open OME-Zarr URL
-          </Button>
-          <Button
-            popoverTarget="zarr-options"
-            popoverTargetAction="hide"
-            onClick={() => openLocalOmeZarr('directory')}
-          >
-            Open OME-Zarr directory
-          </Button>
-          <Button
-            popoverTarget="zarr-options"
-            popoverTargetAction="hide"
-            onClick={() => openLocalOmeZarr('zip')}
-          >
-            Open OME-Zarr ZIP
-          </Button>
-        </div>
         <input
           accept={`${fileAccept},.json`}
           aria-label="Choose local scientific files"
@@ -234,17 +300,18 @@ export function HeaderBar({
         />
       </Toolbar>
       <Toolbar label="Application actions">
-        <IconButton label="Open command palette" onClick={() => executeCommand('palette.open')}>
-          <Icon name="command" />
+        <IconButton
+          label="Search commands"
+          onClick={() => executeCommand('palette.open')}
+          tooltip="Search commands, Ctrl K"
+        >
+          <Icon name="command" size={16} />
         </IconButton>
         <IconButton
-          label={`Use ${oppositeTheme} theme`}
+          label={theme === 'dark' ? 'Light theme' : 'Dark theme'}
           onClick={() => executeCommand('theme.toggle')}
         >
-          <Icon name={themeIcon} />
-        </IconButton>
-        <IconButton label="Show agent readiness" onClick={() => executeCommand('panel.agent')}>
-          <Icon name="agent" />
+          <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} />
         </IconButton>
       </Toolbar>
     </header>

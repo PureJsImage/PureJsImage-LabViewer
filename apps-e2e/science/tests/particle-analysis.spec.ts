@@ -3,7 +3,14 @@ import AxeBuilder from '@axe-core/playwright'
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
 import { expect, test } from '@playwright/test'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
-import { openSample, openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
+import {
+  openSample,
+  openWorkbench,
+  panelButton,
+  pointerReadout,
+  saveProject,
+  waitForWorkbenchSettled,
+} from './support/workbench.js'
 
 test.beforeEach(async ({ page }) => {
   await openWorkbench(page)
@@ -79,7 +86,7 @@ test('completes the keyboard-guided particle workflow with linked results and re
   )
   const targetLabel = (await firstLabel.getAttribute('aria-label'))?.replace('Select label ', '')
   expect(targetLabel).toMatch(/^\d+$/u)
-  await page.getByRole('button', { name: 'Fit image' }).click()
+  await page.getByRole('button', { name: 'Fit', exact: true }).click()
   await waitForWorkbenchSettled(page)
   const canvas = page.getByRole('img', { name: /Scientific image viewport/ })
   const canvasBox = await canvas.boundingBox()
@@ -100,7 +107,7 @@ test('completes the keyboard-guided particle workflow with linked results and re
     await waitForWorkbenchSettled(page)
     await expect
       .poll(async () => Number(await canvas.getAttribute('data-overlay-tile-count')), {
-        message: `overlay=${await canvas.getAttribute('data-analysis-overlay')} view=${await canvas.getAttribute('data-analysis-overlay-view')} status=${await page.locator('.mock-viewport__readout').textContent()}`,
+        message: `overlay=${await canvas.getAttribute('data-analysis-overlay')} view=${await canvas.getAttribute('data-analysis-overlay-view')} status=${await pointerReadout(page).textContent()}`,
       })
       .toBeGreaterThan(0)
     const cameraCenterX = Number(await canvas.getAttribute('data-camera-center-x'))
@@ -172,10 +179,10 @@ test('completes the keyboard-guided particle workflow with linked results and re
     accessibility.violations.filter(({ impact }) => impact === 'critical' || impact === 'serious'),
   ).toEqual([])
   await scriptDialog.getByRole('button', { name: 'Close Script Studio' }).click()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved locally')).toBeVisible()
+  await saveProject(page)
   await page.reload()
   await waitForWorkbenchSettled(page)
+  await panelButton(page, 'Results').click()
   await page.getByRole('tab', { name: 'Pipeline' }).click()
   await expect(page.getByRole('region', { name: 'Analysis output' })).toContainText(
     'Filter and measure particles',

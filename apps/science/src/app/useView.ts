@@ -57,10 +57,13 @@ function withPixelSize(
 export function useView({
   client,
   messages,
+  showHistogram,
   workspace,
 }: {
   readonly client: ImagingWorkerClient
   readonly messages: Messages
+  /** The Display tab is open. Then a plane with a chosen contrast is read as well. */
+  readonly showHistogram: boolean
   readonly workspace: WorkspaceSnapshot
 }) {
   const { appendLog, setError, setLog } = messages
@@ -70,13 +73,15 @@ export function useView({
   const [selection, setSelection] = useState<PlaneSelection>()
   const [component, setComponent] = useState(0)
   const [mapping, setMapping] = useState<DisplayMapping>({ mode: 'linear', range: 'auto' })
-  const [histogram, setHistogram] = useState<readonly number[]>([])
   const [analysisOverlay, setAnalysisOverlay] = useState<AnalysisOverlaySelection>()
   const [analysisDataset, setAnalysisDataset] = useState<
     AnalysisDatasetSelection & { readonly label: string }
   >()
   const openedRef = useRef<OpenedDatasetDescriptor | undefined>(undefined)
   const viewportApi = useRef<ScientificViewportApi | null>(null)
+  // The image writes these two texts itself. They change with each movement of the pointer.
+  const pointerReadout = useRef<HTMLSpanElement>(null)
+  const zoomReadout = useRef<HTMLSpanElement>(null)
   const openedAt = useRef(0)
   const displayedRasterKey =
     analysisDataset === undefined
@@ -86,13 +91,14 @@ export function useView({
   useEffect(() => {
     setMapping({ mode: 'linear', range: 'auto' })
   }, [displayedRasterKey])
-  const displayMapping = useDisplayRange(
+  const { mapping: displayMapping, sample: planeSample } = useDisplayRange(
     client,
     opened,
     selection,
     analysisDataset,
     component,
     mapping,
+    showHistogram,
   )
   openedRef.current = opened
   const hasDataset = opened !== undefined && selection !== undefined
@@ -114,9 +120,8 @@ export function useView({
         }
 
   const onTile = useCallback(
-    (tile: RenderTile, first: boolean): void => {
+    (_tile: RenderTile, first: boolean): void => {
       if (!first) return
-      setHistogram(tile.histogram)
       if (window.__PJI_WORKBENCH_METRICS__.firstTileMilliseconds !== null) return
       const elapsed = performance.now() - openedAt.current
       window.__PJI_WORKBENCH_METRICS__.firstTileMilliseconds = elapsed
@@ -164,16 +169,16 @@ export function useView({
     displayMapping,
     exportViewportPng,
     hasDataset,
-    histogram,
     onTile,
     opened,
     openedAt,
     openedRef,
+    planeSample,
+    pointerReadout,
     selection,
     setAnalysisDataset,
     setAnalysisOverlay,
     setComponent,
-    setHistogram,
     setMapping,
     setOpened,
     setSelection,
@@ -182,6 +187,7 @@ export function useView({
     source,
     viewNumber,
     viewportApi,
+    zoomReadout,
   } as const
 }
 

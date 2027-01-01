@@ -1,4 +1,4 @@
-import { Button, Icon, Panel, TreeRow } from '@pji-workbench/ui'
+import { Button, Icon, IconButton, Panel, TreeRow } from '@pji-workbench/ui'
 import {
   selectWorkflowLayerMutation,
   selectWorkflowResultMutation,
@@ -17,7 +17,7 @@ import type { Project } from './useProject.js'
 import type { Rebind } from './useRebind.js'
 import type { ViewChanges } from './useViewChanges.js'
 
-/** The content of the project: sources, datasets, layers, regions and results. */
+/** The Files panel: the files of the project, their images, layers, regions and kept results. */
 export function NavigatorPanel({
   commands,
   history,
@@ -46,19 +46,18 @@ export function NavigatorPanel({
   const workspace = historyState.snapshot
   const { planeRois, selectRoi } = measurements
   const { openFiles, recentSources, requestOmeZarrDirectory, setInventoryFile } = opening
-  const { setBottomTab, setInspectorTab } = panels
+  const { setBottomTab, setFilesOpen, setInspectorTab } = panels
   const { projectImportInput } = project
   const { projectDialogReturnFocus } = projectDialog
   const { beginRebind } = rebind
   const { selectDataset, spectrum } = viewChanges
   return (
-    <Panel className="navigator-panel" label="Workspace navigator">
+    <Panel className="navigator-panel" label="Files">
       <div className="panel-heading">
-        <div>
-          <p>Navigator</p>
-          <h2>Workspace</h2>
-        </div>
-        <Icon name="layers" />
+        <h2>Files</h2>
+        <IconButton label="Close files" onClick={() => setFilesOpen(false)}>
+          <Icon name="close" size={16} />
+        </IconButton>
       </div>
       <nav aria-label="Project contents" className="navigator-tree">
         {workspace.sources.length === 0 ? (
@@ -82,7 +81,7 @@ export function NavigatorPanel({
           </div>
         ) : (
           <>
-            <p className="tree-group">Sources</p>
+            <p className="tree-group">Open files</p>
             {workspace.sources.map((reference) => (
               <TreeRow
                 key={reference.id}
@@ -97,7 +96,7 @@ export function NavigatorPanel({
                 }}
               />
             ))}
-            <p className="tree-group">Datasets</p>
+            <p className="tree-group">Images</p>
             {workspace.datasets.map((dataset) => (
               <TreeRow
                 depth={1}
@@ -133,7 +132,7 @@ export function NavigatorPanel({
                 />
               ))
             )}
-            <p className="tree-group">ROIs</p>
+            <p className="tree-group">Regions</p>
             {planeRois.length === 0 ? (
               <TreeRow depth={1} label="No regions yet" />
             ) : (
@@ -151,7 +150,7 @@ export function NavigatorPanel({
                 />
               ))
             )}
-            <p className="tree-group">Results</p>
+            <p className="tree-group">Kept results</p>
             {workspace.pinnedResults.length === 0 ? (
               <TreeRow depth={1} label="No pinned results" />
             ) : (
@@ -188,10 +187,6 @@ export function NavigatorPanel({
             ))
           : null}
       </nav>
-      <div className="navigator-footer">
-        <span>Revision {workspace.revision}</span>
-        <span>Local only</span>
-      </div>
     </Panel>
   )
 }

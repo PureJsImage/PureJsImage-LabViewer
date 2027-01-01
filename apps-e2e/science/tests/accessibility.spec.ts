@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
 import { expect, test } from '@playwright/test'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
-import { openSample, openWorkbench } from './support/workbench.js'
+import { chooseFromMenu, openSample, openWorkbench, panelButton } from './support/workbench.js'
 
 test.beforeEach(async ({ page }) => {
   await openWorkbench(page)
@@ -33,7 +33,7 @@ test('@a11y has no serious violations in empty and opened workspace states', asy
   expect(
     openedResults.violations.filter(({ impact }) => impact === 'critical' || impact === 'serious'),
   ).toEqual([])
-  const examplesTrigger = page.getByRole('button', { name: 'Examples mode' })
+  const examplesTrigger = panelButton(page, 'Examples')
   await examplesTrigger.click()
   await expect(page.getByRole('searchbox', { name: 'Search' })).toBeFocused()
   const galleryResults = await new AxeBuilder({ page }).analyze()
@@ -45,8 +45,28 @@ test('@a11y has no serious violations in empty and opened workspace states', asy
   await expect(examplesTrigger).toBeFocused()
 })
 
+test('@a11y the Display tab and the menus have no serious violations in both themes', async ({
+  page,
+}) => {
+  await openSample(page)
+  await page.getByRole('button', { name: 'Contrast', exact: true }).click()
+  await expect(page.getByRole('img', { name: /^Values of this plane/u })).toBeVisible()
+  for (const theme of ['Light theme', 'Dark theme']) {
+    await page.getByRole('button', { name: theme, exact: true }).click()
+    for (const menu of ['Open', 'Project', 'More']) {
+      await page.getByRole('button', { name: menu, exact: true }).click()
+      await expect(page.getByRole('menu', { name: menu })).toBeVisible()
+      const { violations } = await new AxeBuilder({ page }).analyze()
+      expect(
+        violations.filter(({ impact }) => impact === 'critical' || impact === 'serious'),
+      ).toEqual([])
+      await page.keyboard.press('Escape')
+    }
+  }
+})
+
 test('@a11y project and remote-source dialogs have no serious violations', async ({ page }) => {
-  await page.getByRole('button', { name: 'Projects', exact: true }).click()
+  await chooseFromMenu(page, 'Project', 'Open project')
   const projectsResults = await new AxeBuilder({ page }).include('.url-dialog').analyze()
   expect(
     projectsResults.violations.filter(
@@ -60,7 +80,7 @@ test('@a11y project and remote-source dialogs have no serious violations', async
     })
     .click()
 
-  await page.locator('.app-bar').getByRole('button', { name: 'Open URL' }).click()
+  await chooseFromMenu(page, 'Open', 'Web address')
   const remoteResults = await new AxeBuilder({ page }).include('.url-dialog').analyze()
   expect(
     remoteResults.violations.filter(({ impact }) => impact === 'critical' || impact === 'serious'),
@@ -68,7 +88,7 @@ test('@a11y project and remote-source dialogs have no serious violations', async
 })
 
 test('@a11y agent setup and chat have no serious violations', async ({ page }) => {
-  await page.getByRole('button', { name: 'Show agent readiness' }).click()
+  await panelButton(page, 'Agent').click()
   const settings = page.getByRole('dialog', { name: 'Agent settings' })
   await expect(settings.getByLabel('OpenRouter key')).toBeFocused()
   const settingsResults = await new AxeBuilder({ page })

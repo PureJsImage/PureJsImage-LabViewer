@@ -1,7 +1,70 @@
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
 import { expect, test } from '@playwright/test'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
-import { openSample, openWorkbench } from './support/workbench.js'
+import {
+  openSample,
+  openWorkbench,
+  panelButton,
+  waitForWorkbenchSettled,
+} from './support/workbench.js'
+
+/** Two small FITS pictures in one file. */
+function twoImages(): Buffer {
+  const image = (first: boolean) => {
+    const cards = [
+      first ? 'SIMPLE  =                    T' : "XTENSION= 'IMAGE   '",
+      'BITPIX  =                    8',
+      'NAXIS   =                    2',
+      'NAXIS1  =                   32',
+      'NAXIS2  =                   32',
+      ...(first
+        ? ['EXTEND  =                    T']
+        : ['PCOUNT  =                    0', 'GCOUNT  =                    1']),
+      'END',
+    ]
+    return Buffer.concat([
+      Buffer.from(
+        cards
+          .map((card) => card.padEnd(80))
+          .join('')
+          .padEnd(2880),
+      ),
+      Buffer.alloc(2880, first ? 17 : 83, 'latin1'),
+    ])
+  }
+  return Buffer.concat([image(true), image(false)])
+}
+
+/** A gray TIFF of 2 by 2 pixels with 300 dots for each inch. */
+function scannedTiff(): Buffer {
+  const entries = [
+    [256, 3, 2],
+    [257, 3, 2],
+    [258, 3, 8],
+    [259, 3, 1],
+    [262, 3, 1],
+    [273, 4, 160],
+    [277, 3, 1],
+    [278, 3, 2],
+    [279, 4, 4],
+    [282, 5, 164],
+    [283, 5, 164],
+    [296, 3, 2],
+  ] as const
+  const file = Buffer.alloc(172)
+  file.write('II*')
+  file.writeUInt32LE(8, 4)
+  file.writeUInt16LE(entries.length, 8)
+  entries.forEach(([tag, type, value], index) => {
+    file.writeUInt16LE(tag, 10 + 12 * index)
+    file.writeUInt16LE(type, 12 + 12 * index)
+    file.writeUInt32LE(1, 14 + 12 * index)
+    file.writeUInt32LE(value, 18 + 12 * index)
+  })
+  file.writeUInt32LE(300, 164)
+  file.writeUInt32LE(1, 168)
+  return file
+}
 
 test.beforeEach(async ({ page }) => {
   await openWorkbench(page)
@@ -17,15 +80,90 @@ test('exposes the workbench landmarks and local-first source controls', async ({
   await expect(page).toHaveTitle('PureJsImage Lab · Scientific image analysis')
   await expect(page.getByRole('banner')).toBeVisible()
   await expect(page.getByRole('heading', { level: 1, name: 'PureJsImage Lab' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Open files' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Open URL' })).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Project contents' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Image viewport' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Inspector' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Analysis output' })).toBeVisible()
+  const start = page.getByRole('region', { name: 'Image viewport' })
+  await expect(start.getByRole('button', { name: 'Open local file' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Panels' })).toBeVisible()
   await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText(
     'Files stay on this device',
   )
+
+  await page.getByRole('button', { name: 'Open', exact: true }).press('Enter')
+  const items = page.getByRole('menuitem')
+  await expect(items).toHaveText([
+    'Files',
+    'Web address',
+    'OME-Zarr folder',
+    'OME-Zarr ZIP',
+    'OME-Zarr web address',
+  ])
+  await expect(items.first()).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(items.last()).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(items.first()).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeFocused()
+})
+
+test('gives the image more than half of the window', async ({ page }) => {
+  for (const { width, height, image } of [
+    { width: 1366, height: 768, image: { x: 44, y: 80, width: 1034, height: 664 } },
+    { width: 1920, height: 1080, image: { x: 44, y: 80, width: 1556, height: 976 } },
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.reload()
+    await waitForWorkbenchSettled(page)
+    await openSample(page)
+    for (const name of ['Files', 'Analysis output'])
+      await expect(page.getByRole('region', { name, exact: true })).toBeHidden()
+    await expect(page.getByRole('region', { name: 'Inspector' })).toBeVisible()
+    const box = await page.getByRole('img', { name: /Scientific image viewport/u }).boundingBox()
+    expect(box).toEqual(image)
+    expect((image.width * image.height) / (width * height)).toBeGreaterThan(0.55)
+    const overflow = await page.evaluate(() => {
+      const { scrollWidth, scrollHeight, clientWidth, clientHeight } = document.documentElement
+      return [scrollWidth - clientWidth, scrollHeight - clientHeight]
+    })
+    expect(overflow).toEqual([0, 0])
+  }
+})
+
+test('shows the whole image again when a panel takes some of its room', async ({ page }) => {
+  await openSample(page)
+  const image = page.getByRole('img', { name: /Scientific image viewport/u })
+  for (const name of ['Results', 'Files'] as const) {
+    await panelButton(page, name).click()
+    await waitForWorkbenchSettled(page)
+    const box = await image.boundingBox()
+    // The sample has 2048 x 1536 pixels, and the view keeps 12 pixels free around it.
+    const fit = Math.min(((box?.width ?? 0) - 24) / 2048, ((box?.height ?? 0) - 24) / 1536)
+    await expect
+      .poll(async () => Number(await image.getAttribute('data-camera-zoom')))
+      .toBeCloseTo(fit, 4)
+  }
+})
+
+test('opens the files of a source with several images', async ({ page }) => {
+  await page.getByLabel('Choose local scientific files').setInputFiles({
+    name: 'two-images.fits',
+    mimeType: 'application/octet-stream',
+    buffer: twoImages(),
+  })
+  const files = page.getByRole('region', { name: 'Files', exact: true })
+  await expect(files).toBeVisible()
+  await files.getByRole('button', { name: 'Close files' }).click()
+  await expect(files).toBeHidden()
+  await expect(panelButton(page, 'Files')).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('does not show the resolution for printing as the size of a pixel', async ({ page }) => {
+  await page
+    .getByLabel('Choose local scientific files')
+    .setInputFiles({ name: 'scan.tif', mimeType: 'image/tiff', buffer: scannedTiff() })
+  await waitForWorkbenchSettled(page)
+  const status = page.getByRole('status', { name: 'Workbench status' })
+  await expect(status).toContainText('Print resolution 300 dpi')
+  await expect(status).not.toContainText('per pixel')
 })
 
 test('supports keyboard tab navigation and splitter resizing', async ({ page }) => {
@@ -41,7 +179,8 @@ test('supports keyboard tab navigation and splitter resizing', async ({ page }) 
   await page.keyboard.press('ArrowRight')
   await expect(page.getByRole('tab', { name: 'Display' })).toHaveAttribute('aria-selected', 'true')
 
-  const navigatorSplitter = page.getByRole('separator', { name: 'Resize navigator' })
+  await panelButton(page, 'Files').click()
+  const navigatorSplitter = page.getByRole('separator', { name: 'Resize files' })
   const box = await navigatorSplitter.boundingBox()
   expect(box).not.toBeNull()
   if (box === null) return
@@ -54,7 +193,7 @@ test('supports keyboard tab navigation and splitter resizing', async ({ page }) 
 })
 
 test('opens, filters, closes, and restores focus around the command palette', async ({ page }) => {
-  const trigger = page.getByRole('button', { name: 'Open command palette' })
+  const trigger = page.getByRole('button', { name: 'Search commands' })
   await trigger.focus()
   await page.keyboard.press('Control+K')
   const palette = page.getByRole('dialog', { name: 'Command palette' })
@@ -74,13 +213,26 @@ test('opens, filters, closes, and restores focus around the command palette', as
   await expect(page.locator('.workbench-theme')).toHaveAttribute('data-theme', 'light')
 })
 
+test('leaves the focus where a person put it while a menu opens', async ({ page }) => {
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('button[aria-haspopup="menu"]')?.click()
+    // A menu that is open belongs to the top layer at once.
+    const items = document.querySelectorAll<HTMLElement>(':popover-open [role="menuitem"]')
+    items[items.length - 1]?.focus()
+  })
+  // The browser reports the open menu in a later task.
+  await page.waitForTimeout(100)
+  await expect(page.getByRole('menuitem').last()).toBeFocused()
+})
+
 test('persists theme, panel preferences, and source names without file contents', async ({
   page,
 }) => {
   await openSample(page)
-  await page.getByRole('button', { name: 'Use light theme' }).click()
+  await page.getByRole('button', { name: 'Light theme' }).click()
   await expect(page.locator('.workbench-theme')).toHaveAttribute('data-theme', 'light')
-  const splitter = page.getByRole('separator', { name: 'Resize navigator' })
+  await panelButton(page, 'Files').click()
+  const splitter = page.getByRole('separator', { name: 'Resize files' })
   await splitter.focus()
   await page.keyboard.press('ArrowRight')
   const width = await splitter.getAttribute('aria-valuenow')
@@ -88,20 +240,23 @@ test('persists theme, panel preferences, and source names without file contents'
   expect(JSON.stringify(persisted)).not.toContain('Generated calibrated SEM-like surface')
   await page.reload()
   await expect(page.locator('.workbench-theme')).toHaveAttribute('data-theme', 'light')
-  await expect(page.getByRole('separator', { name: 'Resize navigator' })).toHaveAttribute(
+  await panelButton(page, 'Files').click()
+  await expect(page.getByRole('separator', { name: 'Resize files' })).toHaveAttribute(
     'aria-valuenow',
     width ?? '',
   )
   await expect(page.getByRole('button', { name: 'sample-sem.gsf recent' })).toBeVisible()
 })
 
-test('collapses the navigator on a narrow desktop while preserving the viewport', async ({
-  page,
-}) => {
+test('lays the files over the image in a narrow window', async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 720 })
-  await expect(page.getByRole('region', { name: 'Workspace navigator' })).toBeHidden()
-  await expect(page.getByRole('region', { name: 'Image viewport' })).toBeVisible()
+  await openSample(page)
+  const image = page.getByRole('img', { name: /Scientific image viewport/u })
+  const before = await image.boundingBox()
+  await panelButton(page, 'Files').click()
+  await expect(page.getByRole('region', { name: 'Files', exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Inspector' })).toBeVisible()
+  expect(await image.boundingBox()).toEqual(before)
 })
 
 test('opens a featured original, then replaces it without closing the source twice', async ({
@@ -118,7 +273,7 @@ test('opens a featured original, then replaces it without closing the source twi
   await expect(cards).toHaveCount(1)
   await page.keyboard.press('Escape')
   await expect(featured).toBeFocused()
-  await page.getByRole('button', { name: 'Examples mode' }).click()
+  await panelButton(page, 'Examples').click()
   await gallery.getByRole('searchbox').fill('HeLa')
   await expect(cards).toHaveCount(4)
   for (const name of [
@@ -136,7 +291,7 @@ test('opens a featured original, then replaces it without closing the source twi
   await expect(page.locator('.inspector-facts')).toContainText('3260')
   await expect(page.locator('.inspector-facts')).toContainText('2646')
   await expect(page.locator('.inspector-facts')).toContainText('Uncalibrated')
-  await page.getByRole('button', { name: 'Examples mode' }).click()
+  await panelButton(page, 'Examples').click()
   await expect(gallery.getByRole('searchbox')).toHaveValue('')
   const ecoli = gallery
     .locator('.example-card')
@@ -151,27 +306,34 @@ test('opens a featured original, then replaces it without closing the source twi
 test('lists registered formats and keeps OME-Zarr source actions keyboard accessible', async ({
   page,
 }) => {
+  await panelButton(page, 'Files').click()
   await page.getByText('Supported formats (140)').click()
   await expect(page.getByText('Delmic Odemis HDF5')).toBeVisible()
-  const trigger = page.getByRole('button', { name: 'OME-Zarr', exact: true })
+  const trigger = page.getByRole('button', { name: 'Open', exact: true })
   await trigger.press('Enter')
-  await expect(page.getByRole('button', { name: 'Open OME-Zarr ZIP' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Open OME-Zarr directory' })).toBeVisible()
-  await page.keyboard.press('Tab')
-  await expect(page.getByRole('button', { name: 'Open OME-Zarr URL' })).toBeFocused()
+  await expect(page.getByRole('menuitem').first()).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(page.getByRole('menuitem', { name: 'OME-Zarr web address' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog', { name: 'Open remote OME-Zarr store' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(trigger).toBeFocused()
-  await expect(page.getByRole('button', { name: 'Open OME-Zarr ZIP' })).toBeHidden()
+  await expect(page.getByRole('menuitem', { name: 'OME-Zarr ZIP' })).toBeHidden()
 })
 
 test('shows all source actions and a dismissible inspector at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.getByRole('button', { name: 'Use light theme' }).click()
+  await page.getByRole('button', { name: 'Light theme' }).click()
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await page.getByRole('banner').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  }
   const toolbar = page.getByRole('toolbar', { name: 'Workspace actions' })
   expect(await toolbar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-  await expect(page.getByRole('button', { name: 'OME-Zarr', exact: true })).toBeInViewport()
+  await toolbar.getByRole('button', { name: 'Open', exact: true }).click()
+  for (const item of await page.getByRole('menuitem').all())
+    await expect(item).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Escape')
   const specimen = page.getByRole('button', { name: /Gold nanoparticles/ })
   await specimen.click()
   const search = page.getByRole('searchbox', { name: 'Search' })
@@ -182,16 +344,20 @@ test('shows all source actions and a dismissible inspector at phone width', asyn
   await expect(specimen).toBeFocused()
   const inspector = page.getByRole('region', { name: 'Inspector' })
   await expect(inspector).toBeHidden()
-  const browse = page.getByRole('button', { name: 'Browse mode' })
-  await browse.press('Enter')
+  await openSample(page)
+  await expect(inspector).toBeHidden()
+  const open = page.getByRole('button', { name: 'Open the panel' })
+  await open.press('Enter')
   await expect(inspector).toBeVisible()
   await expect(page.getByRole('tab', { name: 'Info' })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(inspector).toBeHidden()
-  await expect(browse).toBeFocused()
-  await openSample(page)
-  await page.getByRole('button', { name: 'ROI mode' }).click()
-  await expect(inspector.getByRole('tab', { name: 'ROI' })).toHaveAttribute('aria-selected', 'true')
-  await page.getByRole('button', { name: 'Close inspector' }).click()
+  await expect(open).toBeFocused()
+  await page.getByRole('button', { name: 'Contrast', exact: true }).click()
+  await expect(inspector.getByRole('tab', { name: 'Display' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await page.getByRole('button', { name: 'Close panel' }).click()
   await expect(inspector).toBeHidden()
 })

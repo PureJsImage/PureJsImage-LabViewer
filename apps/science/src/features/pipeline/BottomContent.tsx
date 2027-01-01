@@ -4,23 +4,20 @@ import { Button, type TabItem } from '@pji-workbench/ui'
 import type { WorkspaceHistoryEntry, WorkspaceSnapshot } from '@pji-workbench/workspace'
 import type { ReactNode } from 'react'
 
+/** `histogram` is only a name in saved projects. */
 export type BottomTab = 'pipeline' | 'history' | 'histogram' | 'profile' | 'results' | 'log'
 
 export const bottomTabs: readonly TabItem<BottomTab>[] = [
   { id: 'pipeline', label: 'Pipeline' },
   { id: 'history', label: 'History' },
-  { id: 'histogram', label: 'Histogram' },
   { id: 'profile', label: 'Line Profile' },
   { id: 'results', label: 'Results' },
   { id: 'log', label: 'Log' },
 ]
 
-const HISTOGRAM_BIN_IDS = Array.from({ length: 64 }, (_value, index) => `histogram-${index}`)
-
 export interface BottomContentProps {
   readonly tab: BottomTab
   readonly opened: OpenedDatasetDescriptor | undefined
-  readonly histogram: readonly number[]
   readonly log: readonly string[]
   readonly history: readonly WorkspaceHistoryEntry[]
   readonly workspace: WorkspaceSnapshot
@@ -33,7 +30,6 @@ export interface BottomContentProps {
 export function BottomContent({
   tab,
   opened,
-  histogram,
   log,
   history,
   workspace,
@@ -87,7 +83,6 @@ export function BottomContent({
       </ol>
     )
   }
-  if (tab === 'results' || tab === 'profile') return analysisResults
   if (tab === 'history') {
     return (
       <ol className="history-list" aria-label="Project history">
@@ -98,35 +93,14 @@ export function BottomContent({
       </ol>
     )
   }
-  if (opened === undefined)
-    return <p className="bottom-placeholder">Results and profiles appear here.</p>
-  if (tab === 'log') {
-    return (
-      <ol className="log-list">
-        {log.map((entry) => (
-          <li key={entry}>{entry}</li>
-        ))}
-      </ol>
-    )
-  }
-  if (tab === 'histogram') {
-    const maximum = Math.max(1, ...histogram)
-    return (
-      <div style={{ height: '100%', position: 'relative' }}>
-        <p className="bottom-placeholder" style={{ position: 'absolute' }}>
-          From one part of the image
-        </p>
-        <div className="mock-histogram" aria-label="Histogram of one part of the image" role="img">
-          {HISTOGRAM_BIN_IDS.map((id, index) => (
-            <span key={id} style={{ height: `${((histogram[index] ?? 0) / maximum) * 72}px` }} />
-          ))}
-        </div>
-      </div>
-    )
-  }
-  return (
-    <p className="bottom-placeholder">
-      {tab === 'profile' ? 'Draw a line ROI to create a profile.' : 'Analysis results appear here.'}
-    </p>
+  if (tab !== 'log') return analysisResults
+  return opened === undefined ? (
+    <p className="bottom-placeholder">Results and profiles appear here.</p>
+  ) : (
+    <ol className="log-list">
+      {log.map((entry) => (
+        <li key={entry}>{entry}</li>
+      ))}
+    </ol>
   )
 }

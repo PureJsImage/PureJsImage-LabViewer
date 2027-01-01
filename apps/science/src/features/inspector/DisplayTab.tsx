@@ -3,8 +3,11 @@ import type {
   OpenedDatasetDescriptor,
   PlaneSelection,
 } from '@pji-workbench/contracts'
-
+import { formatRange } from '@pji-workbench/contracts'
+import type { PlaneSample } from '../../display-range.js'
 import { axisPairOptions } from '../source/source-model.js'
+import { ValueHistogram } from './ValueHistogram.js'
+
 /** Component, plane axes, level and contrast. Nothing here changes a source pixel. */
 export function DisplayTab({
   component,
@@ -13,7 +16,9 @@ export function DisplayTab({
   onMapping,
   onSelection,
   opened,
+  sample,
   selection,
+  unit,
 }: {
   readonly component: number
   readonly mapping: DisplayMapping
@@ -21,11 +26,73 @@ export function DisplayTab({
   readonly onMapping: (mapping: DisplayMapping) => void
   readonly onSelection: (selection: PlaneSelection) => void
   readonly opened: OpenedDatasetDescriptor
+  /** The values of the plane that decide the automatic contrast. */
+  readonly sample: PlaneSample | undefined
   readonly selection: PlaneSelection
+  /** The unit of the values on the screen. */
+  readonly unit: string | undefined
 }) {
   const pairs = axisPairOptions(opened)
   return (
     <div className="inspector-content form-stack">
+      {mapping.omeZarrChannels === undefined ? (
+        <ValueHistogram range={mapping} sample={sample} unit={unit} />
+      ) : null}
+      <label>
+        Display range
+        <select
+          value={mapping.range}
+          onChange={(event) =>
+            onMapping(
+              event.target.value === 'auto'
+                ? { ...mapping, mode: 'linear', range: 'auto' }
+                : {
+                    ...mapping,
+                    mode: 'linear',
+                    range: 'manual',
+                    minimum: mapping.minimum ?? 0,
+                    maximum: mapping.maximum ?? 255,
+                  },
+            )
+          }
+        >
+          <option value="auto">Automatic</option>
+          <option value="manual">Manual</option>
+        </select>
+      </label>
+      {mapping.range === 'manual' ? (
+        <div className="display-range-inputs">
+          <label>
+            Minimum
+            <input
+              step="any"
+              type="number"
+              value={mapping.minimum ?? 0}
+              onChange={(event) => onMapping({ ...mapping, minimum: Number(event.target.value) })}
+            />
+          </label>
+          <label>
+            Maximum
+            <input
+              step="any"
+              type="number"
+              value={mapping.maximum ?? 255}
+              onChange={(event) => onMapping({ ...mapping, maximum: Number(event.target.value) })}
+            />
+          </label>
+        </div>
+      ) : null}
+      {mapping.range === 'manual' && unit !== undefined ? (
+        <p className="panel-note">Minimum and maximum are in {unit}.</p>
+      ) : null}
+      {mapping.range === 'auto' &&
+      sample?.histogram !== undefined &&
+      mapping.omeZarrChannels === undefined ? (
+        <p className="panel-note">
+          Black to white: {formatRange(sample.range.minimum, sample.range.maximum, unit)}
+        </p>
+      ) : null}
+      <p className="panel-note">Contrast never changes the values of the image.</p>
       <label>
         Component
         <select value={component} onChange={(event) => onComponent(Number(event.target.value))}>
@@ -210,49 +277,6 @@ export function DisplayTab({
           </p>
         </fieldset>
       )}
-      <label>
-        Display range
-        <select
-          value={mapping.range}
-          onChange={(event) =>
-            onMapping(
-              event.target.value === 'auto'
-                ? { ...mapping, mode: 'linear', range: 'auto' }
-                : {
-                    ...mapping,
-                    mode: 'linear',
-                    range: 'manual',
-                    minimum: mapping.minimum ?? 0,
-                    maximum: mapping.maximum ?? 255,
-                  },
-            )
-          }
-        >
-          <option value="auto">Histogram auto</option>
-          <option value="manual">Manual</option>
-        </select>
-      </label>
-      {mapping.range === 'manual' ? (
-        <div className="display-range-inputs">
-          <label>
-            Minimum
-            <input
-              type="number"
-              value={mapping.minimum ?? 0}
-              onChange={(event) => onMapping({ ...mapping, minimum: Number(event.target.value) })}
-            />
-          </label>
-          <label>
-            Maximum
-            <input
-              type="number"
-              value={mapping.maximum ?? 255}
-              onChange={(event) => onMapping({ ...mapping, maximum: Number(event.target.value) })}
-            />
-          </label>
-        </div>
-      ) : null}
-      <p className="panel-note">Display mapping never changes quantitative source pixels.</p>
     </div>
   )
 }
