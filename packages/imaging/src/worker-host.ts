@@ -47,7 +47,6 @@ import {
   type ScientificCompanionResolver,
   type ScientificDocument,
 } from 'purejsimage/scientific'
-import { createScientificFileContext } from 'purejsimage/scientific/browser'
 import { HttpRangeSource } from 'purejsimage/sources/http-range'
 import {
   cacheCodecAdapterPlane,
@@ -87,6 +86,7 @@ import {
   displayStatisticsCacheKey,
   sampleRasterPoint,
 } from './worker-host/display-rpc.js'
+import { createFileContext } from './worker-host/file-source.js'
 import {
   directoryMembersForOpen,
   directoryOmeZarrIdentity,
@@ -765,7 +765,7 @@ export class ImagingWorkerHost {
         let opened: Awaited<ReturnType<ReturnType<typeof createGeoTiffReader>['open']>>
         try {
           opened = await createGeoTiffReader({ limits: tiffOpenLimits(primary.size) }).open(
-            createScientificFileContext(primary, { companions: files, signal }),
+            createFileContext(primary, { companions: files, signal }),
           )
         } catch (error) {
           throw await this.#enrichTiffOpenFailure(
@@ -789,7 +789,7 @@ export class ImagingWorkerHost {
         geoTiffStructure = await opened.inspectStructure()
         cogInspection = cogInspectionFromGeoTiffStructure(geoTiffStructure)
       } else {
-        const context = createScientificFileContext(primary, {
+        const context = createFileContext(primary, {
           companions: files,
           signal,
           ...(readerId === undefined ? {} : { readerId }),
