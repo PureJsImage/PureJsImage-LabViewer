@@ -1,0 +1,27 @@
+apps/science/src/app/useAnalysisSession.ts
+  s_8ccd3553d86d61::t_3cc77a7e36ce0a 18,124-125,307-309
+apps/science/src/app/useMeasurements.ts
+  s_8ccd3553d86d61::t_e6863daf4d6e26 653,660,665,688-689,693,695,698
+packages/imaging/src/worker-client.ts
+  s_8ccd3553d86d61::t_bc2a04ea9bed46 284,342,512,825-826,830,836-844
+packages/imaging/tests/keep-open-document.test.ts
+  s_8ccd3553d86d61::t_1b9839fb8d5668 96-99
+packages/imaging/tests/multi-source.test.ts
+  s_8ccd3553d86d61::t_3e8aec24fcfcaa 507-535
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cf5c6f14d0efc1904f91bc2b45fb8e245b99a827",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
