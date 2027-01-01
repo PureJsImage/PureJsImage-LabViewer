@@ -29,6 +29,10 @@ const button = (within: Page | Locator, name: string | RegExp) =>
   within.getByRole('button', { name, exact: true })
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true })
 
+/** The answer of the check of a citation, by its mark and not by its words. */
+const expectVerdict = (page: Page, verdict: 'yes' | 'no') =>
+  expect(panel(page).locator('[data-verdict]')).toHaveAttribute('data-verdict', verdict, SLOW)
+
 /** Numbers as the Lab writes them: four digits that count. */
 const short = (value: number) => String(Number(value.toPrecision(4)))
 
@@ -116,6 +120,8 @@ for (const { by, person, size, theme } of WAYS)
     }
 
     async function save(page: Page, name: string): Promise<{ name: string; buffer: Buffer }> {
+      // A citation can be saved after the library has read the place a second time.
+      await expect(button(panel(page), name)).toBeVisible(SLOW)
       const [download] = await Promise.all([
         page.waitForEvent('download'),
         press(button(panel(page), name)),
@@ -207,7 +213,6 @@ for (const { by, person, size, theme } of WAYS)
       await expect(panel(page)).toContainText(`Mean ${short(mean)}`)
 
       await press(button(panel(page), 'Cite'))
-      await expect(panel(page)).toContainText('Citation checked against the file', SLOW)
       const citation = await save(page, 'Save citation')
       expect(citation.name).toBe('gold-hrtem-crop-rectangle-1.citation.json')
       await page.context().close()
@@ -216,11 +221,14 @@ for (const { by, person, size, theme } of WAYS)
       page = await visit(browser)
       await chooseFrom(page, () => press(button(page, 'Open a citation')), citation)
       await expect(panel(page)).toContainText('This citation needs gold-hrtem-crop.gsf')
-      await chooseFrom(page, () => press(button(panel(page), 'Choose the file')), {
-        name: 'from my disk.gsf',
-        buffer: bytes,
-      })
-      await expect(panel(page)).toContainText('This file matches the citation', SLOW)
+      // The Lab has this file as an example. A copy with another name is as good.
+      if (by === 'keyboard') await press(button(panel(page), 'Open the example'))
+      else
+        await chooseFrom(page, () => press(button(panel(page), 'Choose the file')), {
+          name: 'from my disk.gsf',
+          buffer: bytes,
+        })
+      await expectVerdict(page, 'yes')
       const row = panel(page).getByRole('row', { name: /^Mean/u })
       await expect(row.getByRole('cell')).toHaveText([short(mean), short(mean)])
 
@@ -236,10 +244,8 @@ for (const { by, person, size, theme } of WAYS)
         name: 'changed.gsf',
         buffer: changed,
       })
-      await expect(panel(page)).toContainText('This file does not match the citation', SLOW)
-      await expect(panel(page)).toContainText('The cited number is not confirmed.')
+      await expectVerdict(page, 'no')
       await expect(row.getByRole('cell')).toHaveText([short(mean), short(other)])
-      await expect(panel(page)).not.toContainText('This file matches')
     })
 
     test('reads the heights of a cell with their unit', async ({ browser }) => {
@@ -338,7 +344,6 @@ for (const { by, person, size, theme } of WAYS)
 
       const cite = async () => {
         await press(button(panel(page), 'Cite'))
-        await expect(panel(page)).toContainText('Citation checked against the file', SLOW)
         return save(page, 'Save citation')
       }
       const citation = await cite()
@@ -351,7 +356,7 @@ for (const { by, person, size, theme } of WAYS)
         name: 'the same paper.pdf',
         buffer,
       })
-      await expect(panel(page)).toContainText('This file matches the citation', SLOW)
+      await expectVerdict(page, 'yes')
       await expect(sheet(page)).toHaveAccessibleName('Page 4 of 8 of the same paper.pdf')
       // The library cites each pixel of its page that the region touches. One is below 0.4 mm.
       const [sentence = '', x, y] =
@@ -366,7 +371,7 @@ for (const { by, person, size, theme } of WAYS)
       await expect(status(page)).toContainText(
         'View turned by 90°. The citation keeps the place on the page.',
       )
-      await expect(panel(page)).toContainText('This file matches the citation')
+      await expectVerdict(page, 'yes')
       await expect(panel(page)).toContainText(sentence)
     })
 

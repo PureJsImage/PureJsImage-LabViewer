@@ -122,24 +122,14 @@ test('completes the keyboard-guided particle workflow with linked results and re
     await canvas.click({ position: { x: 4, y: 4 } })
     await expect(firstLabel).toHaveAttribute('aria-pressed', 'false')
     await waitForWorkbenchSettled(page)
-    let linkedFromViewport = false
-    for (let y = boundingY; y < boundingY + boundingHeight && !linkedFromViewport; y += 1) {
-      for (let x = boundingX; x < boundingX + boundingWidth; x += 1) {
-        await canvas.click({
-          position: {
-            x: canvasBox.width / 2 + (x + 0.5 - cameraCenterX) * cameraZoom,
-            y: canvasBox.height / 2 + (y + 0.5 - cameraCenterY) * cameraZoom,
-          },
-        })
-        linkedFromViewport = (await canvas.getAttribute('data-last-hit-label')) === targetLabel
-        if (linkedFromViewport) break
-      }
-    }
-    expect({
-      linkedFromViewport,
-      lastHitLabel: await canvas.getAttribute('data-last-hit-label'),
-      targetLabel,
-    }).toEqual({ linkedFromViewport: true, lastHitLabel: targetLabel, targetLabel })
+    // All particles of this image are round, so the middle of the box is inside.
+    await canvas.click({
+      position: {
+        x: canvasBox.width / 2 + (boundingX + boundingWidth / 2 - cameraCenterX) * cameraZoom,
+        y: canvasBox.height / 2 + (boundingY + boundingHeight / 2 - cameraCenterY) * cameraZoom,
+      },
+    })
+    await expect(canvas).toHaveAttribute('data-last-hit-label', targetLabel ?? '')
     await expect(firstLabel).toHaveAttribute('aria-pressed', 'true')
   }
 

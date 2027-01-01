@@ -188,7 +188,7 @@ test('@a11y keeps example actions visible and the search on the active theme', a
   expect(searchTheme.color).toBe(hexToRgb(searchTheme.expectedColor))
 })
 
-test('@a11y remains usable at a 200-percent-equivalent CSS viewport', async ({ page }) => {
+test('@a11y keeps the page and the library usable at a view of 200 percent', async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 450 })
   await page.reload()
   await waitForWorkbenchSettled(page)
@@ -200,16 +200,6 @@ test('@a11y remains usable at a 200-percent-equivalent CSS viewport', async ({ p
     scrollWidth: document.documentElement.scrollWidth,
   }))
   expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth)
-  await openSample(page)
-  await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
-})
-
-test('@a11y keeps the example catalog operable at a 200-percent-equivalent viewport', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 640, height: 450 })
-  await page.reload()
-  await waitForWorkbenchSettled(page)
   await panelButton(page, 'Examples').click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
   const results = gallery.locator('.example-gallery__results')
@@ -226,6 +216,9 @@ test('@a11y keeps the example catalog operable at a 200-percent-equivalent viewp
   expect(
     await gallery.evaluate((element) => element.scrollWidth - element.clientWidth),
   ).toBeLessThanOrEqual(0)
+  await page.keyboard.press('Escape')
+  await openSample(page)
+  await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
 })
 
 test('@a11y honors reduced motion for interactive shell controls', async ({ page }) => {

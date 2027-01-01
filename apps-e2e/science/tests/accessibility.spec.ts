@@ -23,18 +23,36 @@ test.afterEach(async ({ page }, testInfo) => {
   })
 })
 
-test('@a11y the first screen and the library have no serious violations in both themes', async ({
-  page,
-}) => {
-  await checkBothThemes(page, 'the first screen')
+test('@a11y the first screen and the library have no problem in both themes', async ({ page }) => {
+  // One example does not load, and another one is still on its way.
+  await page.route('**/examples/corpus/titan-ch3cn.fits', (route) => route.abort())
+  await page.route('**/examples/corpus/image_7.mi', () => new Promise(() => undefined))
+  const start = page.locator('.start')
+  const titan = start.getByRole('listitem').filter({ hasText: 'Titan, seen by ALMA' })
+  const library = page.getByRole('dialog', { name: 'Example library' })
   const trigger = panelButton(page, 'Examples')
   for (const theme of ['Light theme', 'Dark theme']) {
     await page.getByRole('button', { name: theme, exact: true }).click()
+    await titan.getByRole('button', { name: 'Titan, seen by ALMA' }).click()
+    await expect(titan.getByRole('alert')).toBeVisible()
+    await page.mouse.move(0, 0)
+    expect.soft(await allProblems(page, 'body', '.start'), `failed, ${theme}`).toEqual([])
+    await start.getByRole('button', { name: 'Step height grid' }).click()
+    await expect(titan.getByRole('alert')).toBeHidden()
+    expect.soft(await allProblems(page, '.start', '.start'), `opening, ${theme}`).toEqual([])
     await trigger.click()
     await expect(page.getByRole('searchbox', { name: 'Search' })).toBeFocused()
-    expect.soft(await seriousProblems(new AxeBuilder({ page })), `library, ${theme}`).toEqual([])
+    await library.getByRole('button', { name: 'About' }).first().click()
+    await expect(library.getByText('What you learn').first()).toBeVisible()
+    expect
+      .soft(await allProblems(page, 'body', '.example-gallery'), `library, ${theme}`)
+      .toEqual([])
+    // The first Escape stops the example that is on its way, and the second one closes the library.
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog', { name: 'Example library' })).toBeHidden()
+    await expect(start.getByText(/^Opening/u)).toHaveCount(0)
+    await expect(library).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(library).toBeHidden()
     await expect(trigger).toBeFocused()
   }
 })
@@ -123,6 +141,19 @@ async function seriousProblems(builder: AxeBuilder): Promise<readonly string[]> 
   return violations
     .filter(({ impact }) => impact === 'critical' || impact === 'serious')
     .map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target).join(', ')}`)
+}
+
+/** The serious problems of one part of the page, and the small ones too inside of another part. */
+async function allProblems(page: Page, part: string, strict: string): Promise<readonly string[]> {
+  const { violations } = await new AxeBuilder({ page }).include(part).analyze()
+  const inside = await page.locator(strict).evaluate(
+    (element, targets) => targets.map((target) => element.querySelector(target) !== null),
+    violations.flatMap(({ nodes }) => nodes.map(({ target }) => target.join(' '))),
+  )
+  return violations
+    .flatMap(({ id, impact, nodes }) => nodes.map(({ target }) => ({ id, impact, target })))
+    .filter(({ impact }, at) => impact === 'critical' || impact === 'serious' || inside[at])
+    .map(({ id, target }) => `${id}: ${target.join(' ')}`)
 }
 
 test('@a11y results, steps and files have no serious violations in both themes', async ({

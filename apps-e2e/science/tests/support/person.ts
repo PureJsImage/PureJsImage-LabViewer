@@ -36,6 +36,17 @@ export async function reach(target: Locator): Promise<void> {
     await page.keyboard.press(
       near === 'away' ? next : near === 'below' ? 'ArrowDown' : 'ArrowRight',
     )
+    // The focus can come one frame after the key. A person sees it before the next key.
+    await page
+      .waitForFunction(
+        (before) =>
+          Array.from(document.querySelectorAll('*')).indexOf(
+            document.activeElement ?? document.body,
+          ) !== before,
+        at,
+        { timeout: 500 },
+      )
+      .catch(() => undefined)
   }
   throw new Error(`The keyboard does not reach ${target}`)
 }
