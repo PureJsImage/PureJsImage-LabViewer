@@ -100,11 +100,13 @@ export interface ExampleCardV1 {
   readonly facts: string
   /** The one thing to do first. */
   readonly task: string
+  /** How to do it, for the moment when the file is open. */
+  readonly how?: string | undefined
   /** Who made the data, and the license in short. The full credit is in the license. */
   readonly credit: string
 }
 
-/** How the example should open. Plane and pixel count from 0. */
+/** How the example should open. Plane and pixel count from 0. In a paper the plane is a page. */
 export interface ExampleViewV1 {
   readonly plane?: number | undefined
   readonly point?: Readonly<{ x: number; y: number }> | undefined

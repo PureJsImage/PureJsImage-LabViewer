@@ -59,6 +59,18 @@ describe('examples taken from PureJsImage-corpus', () => {
     }
   })
 
+  it('names the five cards of the first screen with one task and how to do it', () => {
+    const first = corpusManifest.scenarios.filter(({ corpus }) => corpus !== undefined)
+    expect(first.map(({ title, card }) => [title, card.task])).toEqual([
+      ['Gold nanoparticles', 'Measure a particle about 5 nm wide'],
+      ['Step height grid', 'Read heights with their unit'],
+      ['Titan, seen by ALMA', 'Click a pixel and read its spectrum'],
+      ['Petal cells in a paper', 'Cite one panel of Figure 2'],
+      ['Microtubules in a HeLa cell', 'Step through 3.6 µm of depth'],
+    ])
+    for (const { card, id } of first) expect(card.how, id).toMatch(/^[A-Z].+\.$/u)
+  })
+
   it('offers the paper with steps for a person instead of a script', () => {
     expect(resolveExampleFixture('takehara.plos-0232992').locator).toMatchObject({
       kind: 'bundled',

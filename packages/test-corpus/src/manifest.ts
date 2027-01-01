@@ -746,7 +746,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     caseId: 'scientific/gsf/gold-hrtem-crop',
     title: 'Gold nanoparticles',
     summary:
-      'Measure a particle about 5 nm wide. Gold particles on a carbon film, cropped from a larger electron micrograph. The field is 15.5 nm wide and the lattice rows are visible.',
+      'Gold particles on a carbon film, cropped from a larger electron micrograph. The field is 15.5 nm wide and the lattice rows are visible.',
     modality: 'Electron microscopy (real)',
     vendor: 'Sytwu and others',
     format: 'GSF',
@@ -763,6 +763,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     card: {
       facts: 'Electron microscope, 15.5 nm wide',
       task: 'Measure a particle about 5 nm wide',
+      how: 'Drag a rectangle over one.',
       credit: 'Sytwu and others 2023, CC0',
     },
     previewCredit:
@@ -788,7 +789,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     caseId: 'scientific/mi/keysight-grid',
     title: 'Step height grid',
     summary:
-      'Read heights with their unit. An atomic force microscope height map of a calibration grid. The record of the data names a 5 µm pitch, but the file has no pixel size, so lateral lengths are in pixels.',
+      'An atomic force microscope height map of a calibration grid. The record of the data names a 5 µm pitch, but the file has no pixel size, so lateral lengths are in pixels.',
     modality: 'Atomic force microscopy',
     vendor: 'Keysight AFM · Christian Rankl',
     format: 'MI',
@@ -805,6 +806,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     card: {
       facts: 'Atomic force microscope, height map',
       task: 'Read heights with their unit',
+      how: 'Drag a rectangle over a bright dot.',
       credit: 'Rankl 2016, CC BY 4.0',
     },
     previewCredit: 'Thumbnail: part of the height map, not leveled, as gray levels.',
@@ -832,7 +834,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     caseId: 'scientific/fits/alma-titan-ch3cn-2016',
     title: 'Titan, seen by ALMA',
     summary:
-      'Click a pixel and read its spectrum. A radio telescope cube of methyl cyanide on Titan: 51 × 51 pixels at 131 frequencies. The first row is at the top, as in the file.',
+      'A radio telescope cube of methyl cyanide on Titan: 51 × 51 pixels at 131 frequencies. The first row is at the top, as in the file.',
     modality: 'Radio astronomy',
     vendor: 'ALMA · Cordiner and Garcia-Berrios',
     format: 'FITS',
@@ -849,10 +851,11 @@ const scenarios: readonly ExampleScenarioV1[] = [
     card: {
       facts: 'Radio telescope, 131 frequencies',
       task: 'Click a pixel and read its spectrum',
+      how: 'The curve is from pixel 24, 38. Click another one.',
       credit: 'Cordiner and Garcia-Berrios 2020, CC BY 4.0',
     },
     previewCredit: 'Thumbnail: one frequency channel, cut and enlarged, as gray levels.',
-    view: { plane: 9, point: { x: 24, y: 38 }, tool: 'point' },
+    view: { plane: 9, point: { x: 24, y: 38 }, tool: 'move' },
     tags: ['real-data', 'FITS', 'astronomy', 'spectrum', 'stack'],
     learningGoals: ['Read a spectrum at one pixel', 'Step through frequencies'],
     workflow: describeWorkflow('real.titan.describe', 'Check the cube', 'builtin.titan-inspection'),
@@ -871,8 +874,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     id: 'takehara.plos-0232992',
     caseId: 'document/pdf/plos-0232992',
     title: 'Petal cells in a paper',
-    summary:
-      'Cite one panel of Figure 2. An open access paper with electron micrographs of fresh plants.',
+    summary: 'An open access paper with electron micrographs of fresh plants.',
     modality: 'Scientific paper',
     vendor: 'PLOS ONE · Takehara and others',
     format: 'PDF',
@@ -889,9 +891,12 @@ const scenarios: readonly ExampleScenarioV1[] = [
     card: {
       facts: 'PDF, 8 pages, PLOS ONE',
       task: 'Cite one panel of Figure 2',
+      how: 'Drag over one panel on this page.',
       credit: 'Takehara and others 2020, CC BY 4.0, cut from Figure 2',
     },
     previewCredit: 'Thumbnail: cut from Figure 2 (panel A, page 4) and scaled, in gray levels.',
+    // Page 4 has the figure.
+    view: { plane: 3, tool: 'rectangle' },
     tags: ['real-data', 'PDF', 'paper', 'SEM'],
     learningGoals: ['Cite one panel of a figure'],
     capabilities: ['paper.cite-and-check'],
@@ -916,8 +921,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     id: 'morone.tubulin',
     caseId: 'scientific/tiff/tubulin-zstack',
     title: 'Microtubules in a HeLa cell',
-    summary:
-      'Step through 3.6 µm of depth. A confocal Z stack of tubulin: 26 planes of 256 × 256 pixels.',
+    summary: 'A confocal Z stack of tubulin: 26 planes of 256 × 256 pixels.',
     modality: 'Confocal microscopy',
     vendor: 'Diego Morone',
     format: 'TIFF',
@@ -934,6 +938,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     card: {
       facts: 'Confocal microscope, 26 planes',
       task: 'Step through 3.6 µm of depth',
+      how: 'Move the slider below the image.',
       credit: 'Morone 2025, CC BY 4.0',
     },
     previewCredit: 'Thumbnail: part of plane 16 of 26, enlarged, with gray levels stretched.',

@@ -478,8 +478,9 @@ function validateScenario(value: unknown, index: number, issues: CorpusValidatio
   const card = value['card']
   if (!record(card)) issues.push({ path: `${path}/card`, message: 'Card words are required.' })
   else {
-    rejectUnknownKeys(card, ['facts', 'task', 'credit'], `${path}/card`, issues)
+    rejectUnknownKeys(card, ['facts', 'task', 'how', 'credit'], `${path}/card`, issues)
     for (const key of ['facts', 'task', 'credit']) text(card[key], `${path}/card/${key}`, issues)
+    if (card['how'] !== undefined) text(card['how'], `${path}/card/how`, issues)
   }
   if (value['view'] !== undefined) validateView(value['view'], `${path}/view`, issues)
   if (value['corpus'] !== undefined)
