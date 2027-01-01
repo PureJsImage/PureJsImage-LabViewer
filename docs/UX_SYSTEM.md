@@ -197,28 +197,35 @@ Every command has:
 
 ## Keyboard defaults
 
-Suggested initial bindings:
+The help in the Lab shows the same list. `?` opens it.
 
 ```text
-Ctrl/Cmd+O       Open file
-Ctrl/Cmd+Shift+O Open URL
-Ctrl/Cmd+S       Save project
-Ctrl/Cmd+K       Command palette
-Ctrl/Cmd+Z       Undo
-Ctrl/Cmd+Shift+Z Redo
-F                Fit image
-1                1:1 pixels
-Space+drag       Pan
-R                Rectangle ROI
-L                Line ROI
-P                Polygon ROI
-Esc              Cancel active tool/preview
-Enter            Commit valid preview
-Delete           Delete selected ROI/layer after confirmation policy
-?                Shortcut reference
+Ctrl/Cmd+O         Open files
+Ctrl/Cmd+S         Save the project
+Ctrl/Cmd+Shift+O   Open a saved project
+Ctrl/Cmd+Z         Undo
+Ctrl/Cmd+Shift+Z   Redo
+Ctrl/Cmd+K         Search commands
+V P L R E G        Move, Point, Line, Rectangle, Ellipse, Polygon
+F                  Fit the image
+1                  One image pixel on one screen pixel
+W                  Fit the width of a page
++ and -            Zoom
+Space+drag         Move the view
+Arrow keys         Move the view
+Shift+arrow keys   Move the point or the selected region by one pixel
+[ ] Page Up/Down   Plane before and next plane
+S                  Close the spectrum
+Enter              Put a region in the middle, or close a polygon
+Esc                Cancel drawing, reading or opening
+Delete             Remove the region
+F6, Shift+F6       Next area and area before
+?                  Help with all keys
 ```
 
-Shortcuts must not fire while typing in fields and must be remappable later.
+A single letter works while the image, its tools or nothing has the focus. It does nothing in a text
+field or in a panel. A row of tools is one stop for the Tab key, and the arrow keys move inside it.
+Shortcuts must be remappable later.
 
 ## Design tokens
 

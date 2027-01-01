@@ -256,6 +256,22 @@ export function useViewChanges({
     [changeSelection, selection],
   )
 
+  /** The plane before or after this one, along the first axis that is not on the screen. */
+  const stepPlane = useCallback(
+    (step: -1 | 1, gesture?: symbol): void => {
+      const level = opened?.dataset.levels.find(({ level }) => level === selection?.resolutionLevel)
+      for (const axis of opened?.dataset.axes ?? []) {
+        const index = selection?.fixedIndices.find(({ axisId }) => axisId === axis.id)?.index
+        const length =
+          level?.axisLengths.find(({ axisId }) => axisId === axis.id)?.length ?? axis.length
+        if (index === undefined || length < 2) continue
+        if (index + step >= 0 && index + step < length) changeIndex(axis.id, index + step, gesture)
+        return
+      }
+    },
+    [changeIndex, opened, selection],
+  )
+
   const changeComponent = useCallback(
     (next: number): void => {
       discardPlaneResults()
@@ -328,6 +344,7 @@ export function useViewChanges({
     selectDataset,
     sourceDiagnostics,
     spectrum,
+    stepPlane,
   } as const
 }
 

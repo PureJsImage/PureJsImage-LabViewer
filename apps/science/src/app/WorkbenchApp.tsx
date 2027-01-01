@@ -28,6 +28,7 @@ import { useScriptStudio } from '../features/scripts/useScriptStudio.js'
 import { useWorkbenchPreferences } from '../features/settings/useWorkbenchPreferences.js'
 import { maximumBottomPanelHeight, PREFERENCE_BOUNDS } from '../preferences.js'
 import { initializeUxInstrumentation } from '../ux-instrumentation.js'
+import { focusImage } from './areas.js'
 import { BottomPanel } from './BottomPanel.js'
 import { CenterView } from './CenterView.js'
 import { HeaderBar } from './HeaderBar.js'
@@ -45,6 +46,7 @@ import { useActionHost } from './useActionHost.js'
 import { useAdvancedAnalysis } from './useAdvancedAnalysis.js'
 import { useAnalysisSession } from './useAnalysisSession.js'
 import { useCommands } from './useCommands.js'
+import { useKeyboard } from './useKeyboard.js'
 import { useMeasurements } from './useMeasurements.js'
 import { useMessages } from './useMessages.js'
 import { useOpening, useSeriesPreview } from './useOpening.js'
@@ -61,6 +63,9 @@ import { useViewChanges } from './useViewChanges.js'
 import { WorkbenchProviders, type WorkbenchServices } from './WorkbenchProviders.js'
 import { WorkbenchShell } from './WorkbenchShell.js'
 
+const KeysDialog = lazy(() =>
+  import('./KeysDialog.js').then(({ KeysDialog }) => ({ default: KeysDialog })),
+)
 const InventoryDialog = lazy(() => import('./InventoryDialog.js'))
 
 const ScriptStudioSurface = lazy(() =>
@@ -287,12 +292,14 @@ function WorkbenchRuntime({
     filesOpen,
     galleryQuery,
     inspectorTab,
+    keysOpen,
     openGallery,
     openInspector,
     paletteOpen,
     setBottomTab,
     setGalleryQuery,
     setInspectorTab,
+    setKeysOpen,
     setPaletteOpen,
     setPaletteOperationId,
     showFormats,
@@ -321,6 +328,16 @@ function WorkbenchRuntime({
 
   const paper = usePaperView()
   const citation = useCitation()
+  useKeyboard({
+    hasPaper: paper !== undefined,
+    measurements,
+    opening,
+    panels,
+    root: workbenchRoot,
+    session,
+    view,
+    viewChanges,
+  })
   const hasView = hasDataset || paper !== undefined
   const hasProject = hasView || workspace.sources.length > 0
   const bottomShown = bottomOpen && hasProject
@@ -409,6 +426,15 @@ function WorkbenchRuntime({
         style={preferenceStyle}
         workbenchReady={workbenchReady}
       >
+        {hasView ? (
+          <button className="skip-link" onClick={() => focusImage(document)} type="button">
+            Skip to the image
+          </button>
+        ) : null}
+        {/* The results stand in a panel. This says them aloud when another one is open. */}
+        <p aria-live="polite" className="visually-hidden">
+          {inspectorTab === 'analysis' || analysisState.busy ? '' : analysisState.message}
+        </p>
         <HeaderBar
           commands={commands}
           fileAccept={fileAccept}
@@ -428,21 +454,28 @@ function WorkbenchRuntime({
         <input
           aria-label="Rebind local source files"
           className="visually-hidden"
+          tabIndex={-1}
           multiple
-          onChange={(event) => void rebindFiles([...(event.target.files ?? [])])}
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])]
+            event.target.value = ''
+            void rebindFiles(files)
+          }}
           ref={rebindInput}
           type="file"
         />
         <input
           aria-label="Rebind local source folder"
           className="visually-hidden"
+          tabIndex={-1}
           multiple
           type="file"
           ref={rebindFolderInput}
           {...{ webkitdirectory: '', directory: '' }}
           onChange={(event) => {
-            void rebindFiles([...(event.target.files ?? [])])
+            const files = [...(event.target.files ?? [])]
             event.target.value = ''
+            void rebindFiles(files)
           }}
         />
 
@@ -566,6 +599,11 @@ function WorkbenchRuntime({
         <StatusBar paper={paper} status={status} view={view} />
       </WorkbenchShell>
 
+      {keysOpen ? (
+        <Suspense fallback={null}>
+          <KeysDialog onClose={() => setKeysOpen(false)} />
+        </Suspense>
+      ) : null}
       {inventoryFile ? (
         <Suspense fallback={<span role="status">Loading inventory…</span>}>
           <InventoryDialog

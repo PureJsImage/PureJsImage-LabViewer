@@ -98,6 +98,7 @@ export function ReaderPicker({
         ref={files}
         aria-label="Choose files for selected reader"
         className="visually-hidden"
+        tabIndex={-1}
         type="file"
         multiple
         onChange={(e) => open(e.currentTarget)}
@@ -106,6 +107,7 @@ export function ReaderPicker({
         ref={folder}
         aria-label="Choose folder for selected reader"
         className="visually-hidden"
+        tabIndex={-1}
         type="file"
         multiple
         {...{ webkitdirectory: '', directory: '' }}

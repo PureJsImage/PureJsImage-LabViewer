@@ -25,6 +25,7 @@ export function usePanels(
   const [bottomTab, chooseBottomTab] = useState<BottomTab>(defaultLayout.bottomTab)
   const [filesOpen, setFilesOpen] = useState(false)
   const [formatsOpen, setFormatsOpen] = useState(false)
+  const [keysOpen, setKeysOpen] = useState(false)
   const [bottomOpen, setBottomOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [paletteOperationId, setPaletteOperationId] = useState<string>()
@@ -91,6 +92,7 @@ export function usePanels(
     formatsOpen,
     galleryQuery,
     inspectorTab,
+    keysOpen,
     openGallery,
     openInspector,
     paletteOpen,
@@ -101,6 +103,7 @@ export function usePanels(
     setFormatsOpen,
     setGalleryQuery,
     setInspectorTab,
+    setKeysOpen,
     setPaletteOpen,
     setPaletteOperationId,
     setShowInspector,

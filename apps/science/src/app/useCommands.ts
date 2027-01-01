@@ -14,6 +14,7 @@ import type { PaletteCommand } from '@pji-workbench/ui'
 import { useCallback, useEffect, useMemo } from 'react'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import { ACTIVE_ACTION_SIGNAL, type ToolboxOperation } from './action-values.js'
+import { isForImage } from './keys.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import type { Messages } from './useMessages.js'
 import type { Panels } from './usePanels.js'
@@ -98,10 +99,10 @@ export function useCommands({
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent): void => {
+      if (event.defaultPrevented) return
       if (
         event.key === 'Escape' &&
         showInspector &&
-        !event.defaultPrevented &&
         event.target instanceof Element &&
         event.target.closest('.inspector-panel') &&
         !event.target.closest('[role="dialog"]')
@@ -115,6 +116,8 @@ export function useCommands({
         canRedo: historyState.redo.length > 0,
       })
       if (command === undefined) return
+      // The single letters F and 1 belong to the image.
+      if (!event.ctrlKey && !event.metaKey && !isForImage(event.target)) return
       event.preventDefault()
       executeCommand(command)
     }

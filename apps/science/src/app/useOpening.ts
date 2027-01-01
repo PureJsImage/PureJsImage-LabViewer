@@ -135,6 +135,7 @@ export function useOpening({
   const [status, setStatus] = useState<OpenStatus>('ready')
   // The name of the file that opens now. The image before stays on the screen until it is there.
   const [openingName, setOpeningName] = useState<string>()
+  const lastOpen = useRef(0)
   const [workerReady, setWorkerReady] = useState(false)
   const [inventoryFile, setInventoryFile] = useState<File>()
   const [recentSources, setRecentSources] = useState(() => readRecentSources(window.localStorage))
@@ -292,6 +293,7 @@ export function useOpening({
       const { generation: nextGeneration, signal: activitySignal } = activity.current.startOpen()
       const signal = reviewSignal ? AbortSignal.any([activitySignal, reviewSignal]) : activitySignal
       const name = openName(files, locator)
+      const turn = ++lastOpen.current
       setStatus('opening')
       setOpeningName(name)
       setError(undefined)
@@ -354,11 +356,12 @@ export function useOpening({
             }),
           )
         }
-        setStatus('ready')
+        // Another file can open already. Then this one has nothing more to say.
+        if (turn === lastOpen.current) setStatus('ready')
         if (throwOnError) throw openError
         return undefined
       } finally {
-        if (activity.current.generation === nextGeneration) setOpeningName(undefined)
+        if (turn === lastOpen.current) setOpeningName(undefined)
         finishUxTask()
       }
     },

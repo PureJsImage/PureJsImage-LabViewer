@@ -43,9 +43,11 @@ import {
   corneredRegion,
   cornersNeeded,
   drawnRegion,
+  moveRegion,
   moveRegionHandle,
   type RegionGeometry,
   regionHandles,
+  regionInTheMiddle,
 } from './region-editing.js'
 import { measureUxNextPaint } from './ux-instrumentation.js'
 
@@ -62,6 +64,9 @@ const HANDLE_DISTANCE = 9
 export interface ScientificViewportApi {
   fit(): void
   oneToOne(): void
+  /** Zooms around the middle of the view. */
+  zoomBy(factor: number): void
+  focus(): void
   exportPng(): Promise<Blob>
 }
 
@@ -487,6 +492,7 @@ export function ScientificViewport({
 
     // A region that is being drawn or changed. It is saved once, when the change is finished.
     let draft: { readonly roiId?: string; readonly geometry: RegionGeometry } | undefined
+    let nudged: { readonly roiId: string; readonly geometry: RegionGeometry } | undefined
     let corners: readonly Point[] = []
     let press:
       | {
@@ -756,6 +762,12 @@ export function ScientificViewport({
       camera = resizeCamera({ center: camera.center, zoom: 1 }, viewport, viewport, bounds)
       scheduleTiles()
     }
+    const zoomBy = (factor: number): void => {
+      const middle = { x: viewport.width / 2, y: viewport.height / 2 }
+      camera = zoomCameraAtScreenPoint(camera, middle, factor, viewport, bounds)
+      scheduleTiles()
+    }
+    const focus = (): void => canvas.focus({ preventScroll: true })
     const exportPng = async (): Promise<Blob> => {
       if (!isComplete())
         await new Promise<void>((resolve, reject) => exportsWaiting.push({ resolve, reject }))
@@ -844,6 +856,18 @@ export function ScientificViewport({
         corners = [...corners, corner]
         draft = { geometry: corneredRegion(tool, corners, bounds) }
         draw()
+      }
+    }
+    /** The part of the image that is on the screen. */
+    const shownPart = () => {
+      const part = visibleWorldBounds(camera, viewport, adapter)
+      const x = Math.max(0, part.x)
+      const y = Math.max(0, part.y)
+      return {
+        x,
+        y,
+        width: Math.min(bounds.width, part.x + part.width) - x,
+        height: Math.min(bounds.height, part.y + part.height) - y,
       }
     }
     const findHandle = (screen: Point): { roi: ViewportRoi; index: number } | undefined => {
@@ -1000,7 +1024,11 @@ export function ScientificViewport({
         return
       }
       if (event.key === 'Enter') {
-        finishCorners()
+        if (corners.length > 0) finishCorners()
+        else if (roiTool !== 'select' && press === undefined) {
+          const geometry = regionInTheMiddle(roiTool, shownPart(), bounds)
+          if (geometry !== undefined) saveDraft(geometry)
+        }
         return
       }
       if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -1022,32 +1050,44 @@ export function ScientificViewport({
       }
       if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return
       event.preventDefault()
+      const dx = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+      const dy = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
+      const selected = rois.find(({ id }) => id === selectedRoiId)
+      if (event.shiftKey && selected !== undefined && points.current.probe === undefined) {
+        if (press !== undefined) return
+        const from = [nudged, draft].find((step) => step?.roiId === selected.id) ?? selected
+        nudged = {
+          geometry: moveRegion(from.geometry, { x: dx, y: dy }, bounds),
+          roiId: selected.id,
+        }
+        draft = nudged
+        draw()
+        return
+      }
       if (event.shiftKey && probeCallback.current && roiTool === 'select') {
         const current = points.current.probe ?? {
           x: Math.floor(camera.center.x),
           y: Math.floor(camera.center.y),
         }
-        const dx = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-        const dy = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
         const x = Math.max(0, Math.min(bounds.width - 1, current.x + dx))
         const y = Math.max(0, Math.min(bounds.height - 1, current.y + dy))
         if (!points.current.probe || x !== current.x || y !== current.y) probeCallback.current(x, y)
         return
       }
       measureUxNextPaint('viewport.pan')
-      camera = panCamera(
-        camera,
-        {
-          x: event.key === 'ArrowLeft' ? -30 : event.key === 'ArrowRight' ? 30 : 0,
-          y: event.key === 'ArrowUp' ? -30 : event.key === 'ArrowDown' ? 30 : 0,
-        },
-        viewport,
-        bounds,
-      )
+      camera = panCamera(camera, { x: dx * 30, y: dy * 30 }, viewport, bounds)
       scheduleTiles()
+    }
+    // All steps until Shift is let go are one change of the region.
+    const saveNudged = (): void => {
+      if (nudged === undefined) return
+      const { geometry, roiId } = nudged
+      nudged = undefined
+      saveDraft(geometry, roiId)
     }
     const handleKeyUp = (event: KeyboardEvent): void => {
       if (event.code === 'Space') spacePressed = false
+      if (event.key === 'Shift') saveNudged()
     }
 
     canvas.addEventListener('pointerdown', handlePointerDown)
@@ -1057,9 +1097,10 @@ export function ScientificViewport({
     canvas.addEventListener('pointerleave', handlePointerLeave)
     canvas.addEventListener('wheel', handleWheel, { passive: false })
     canvas.addEventListener('keydown', handleKeyDown)
+    canvas.addEventListener('blur', saveNudged)
     window.addEventListener('keydown', handleSpace)
     window.addEventListener('keyup', handleKeyUp)
-    onReady({ exportPng, fit, oneToOne })
+    onReady({ exportPng, fit, focus, oneToOne, zoomBy })
 
     return () => {
       if (viewport.width > 1 && viewport.height > 1)
@@ -1083,6 +1124,7 @@ export function ScientificViewport({
       canvas.removeEventListener('pointerleave', handlePointerLeave)
       canvas.removeEventListener('wheel', handleWheel)
       canvas.removeEventListener('keydown', handleKeyDown)
+      canvas.removeEventListener('blur', saveNudged)
       window.removeEventListener('keydown', handleSpace)
       window.removeEventListener('keyup', handleKeyUp)
       if (rendererRef.current === renderer) rendererRef.current = null

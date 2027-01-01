@@ -537,15 +537,60 @@ export function TreeRow({ label, detail, depth = 0, selected = false, onSelect }
   )
 }
 
+/** The buttons of a row of tools, without those in its menus. */
+function toolbarButtons(toolbar: HTMLElement): readonly HTMLButtonElement[] {
+  return [...toolbar.querySelectorAll('button')].filter(
+    (button) => button.closest('[popover]') === null,
+  )
+}
+
+/**
+ * A row of tools is one stop for the Tab key. The arrow keys move inside. All buttons can be
+ * reached until one of them has the focus, so a button that a narrow window hides does no harm.
+ */
 export function Toolbar({
   label,
+  orientation = 'horizontal',
   children,
 }: {
   readonly label: string
+  readonly orientation?: 'horizontal' | 'vertical'
   readonly children: ReactNode
 }) {
   return (
-    <div aria-label={label} className="ui-toolbar" role="toolbar">
+    <div
+      aria-label={label}
+      aria-orientation={orientation}
+      className="ui-toolbar"
+      onBlur={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget)) return
+        for (const button of toolbarButtons(event.currentTarget)) button.tabIndex = 0
+      }}
+      onFocus={(event) => {
+        const target: EventTarget = event.target
+        const buttons = toolbarButtons(event.currentTarget)
+        if (!buttons.some((button) => button === target)) return
+        for (const button of buttons) button.tabIndex = button === target ? 0 : -1
+      }}
+      onKeyDown={(event) => {
+        const buttons = toolbarButtons(event.currentTarget).filter(
+          (button) => !button.disabled && button.getClientRects().length > 0,
+        )
+        const index = buttons.indexOf(event.target as HTMLButtonElement)
+        const forward = orientation === 'horizontal' ? 'ArrowRight' : 'ArrowDown'
+        const back = orientation === 'horizontal' ? 'ArrowLeft' : 'ArrowUp'
+        if (index < 0 || ![forward, back, 'Home', 'End'].includes(event.key)) return
+        event.preventDefault()
+        const next =
+          event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? -1
+              : (index + (event.key === forward ? 1 : -1)) % buttons.length
+        buttons.at(next)?.focus()
+      }}
+      role="toolbar"
+    >
       {children}
     </div>
   )
