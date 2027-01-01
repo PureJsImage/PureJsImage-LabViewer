@@ -33,9 +33,9 @@ Attributes:
 
 The V2 shell adds a compact mode rail before the navigator. Browse, ROI, Analyze, Results,
 Examples, Scripts, and Agent always have a stable location; modes without an implemented safe
-workflow are visibly disabled. Examples opens the searchable library of generated and bundled scenarios. The two
-featured specimens use the same manifest and open the library with a search already applied.
-Planned datasets cannot be opened. See [the corpus audit](CORPUS_AUDIT.md).
+workflow are visibly disabled. Examples opens the library: groups of short cards
+with a search. What one learns, the format, the scale, the license and the full credit are behind
+**About**. Planned datasets cannot be opened. See [the corpus audit](CORPUS_AUDIT.md).
 
 ### App bar
 
@@ -133,9 +133,19 @@ The status strip remains visible and shows:
 
 ## First-run experience
 
-The start screen offers local files, drag and drop, the example library and a calibrated
-particle sample. The app bar contains projects, remote URLs and an OME-Zarr menu for
-stores, directories and ZIP files. Use the empty navigator to check supported extensions.
+The first screen says what the Lab opens, and has two buttons: **Open files** and **Open a
+citation**. Files can be dropped anywhere in the window. Five cards follow, and a sixth leads to
+all examples. Their words come from the `card` of each example in the manifest. Before a click the
+page loads only the five small pictures, and their room is fixed, so nothing moves.
+
+A click on a card opens its example. The card shows that it opens, can stop it, and says when it
+did not load. The other cards stay usable, and only the last click counts. The example then opens
+with its `view`: Titan at plane 10 with the spectrum of pixel 24, 38, the gold particles with the
+Rectangle tool, the paper at the page of its figure. One line over the image names the first thing
+to do. It goes away when that is done, or with its close button.
+
+Links below the cards lead to saved projects, web addresses, OME-Zarr folders and ZIP files, and
+the list of all formats.
 
 The empty histogram starts collapsed without changing the user's saved panel height. Opening
 a dataset restores that height. On narrow screens, the mode rail opens the inspector above
@@ -197,28 +207,35 @@ Every command has:
 
 ## Keyboard defaults
 
-Suggested initial bindings:
+The help in the Lab shows the same list. `?` opens it.
 
 ```text
-Ctrl/Cmd+O       Open file
-Ctrl/Cmd+Shift+O Open URL
-Ctrl/Cmd+S       Save project
-Ctrl/Cmd+K       Command palette
-Ctrl/Cmd+Z       Undo
-Ctrl/Cmd+Shift+Z Redo
-F                Fit image
-1                1:1 pixels
-Space+drag       Pan
-R                Rectangle ROI
-L                Line ROI
-P                Polygon ROI
-Esc              Cancel active tool/preview
-Enter            Commit valid preview
-Delete           Delete selected ROI/layer after confirmation policy
-?                Shortcut reference
+Ctrl/Cmd+O         Open files
+Ctrl/Cmd+S         Save the project
+Ctrl/Cmd+Shift+O   Open a saved project
+Ctrl/Cmd+Z         Undo
+Ctrl/Cmd+Shift+Z   Redo
+Ctrl/Cmd+K         Search commands
+V P L R E G        Move, Point, Line, Rectangle, Ellipse, Polygon
+F                  Fit the image
+1                  One image pixel on one screen pixel
+W                  Fit the width of a page
++ and -            Zoom
+Space+drag         Move the view
+Arrow keys         Move the view
+Shift+arrow keys   Move the point or the selected region by one pixel
+[ ] Page Up/Down   Plane before and next plane
+S                  Close the spectrum
+Enter              Put a region in the middle, or close a polygon
+Esc                Cancel drawing, reading or opening
+Delete             Remove the region
+F6, Shift+F6       Next area and area before
+?                  Help with all keys
 ```
 
-Shortcuts must not fire while typing in fields and must be remappable later.
+A single letter works while the image, its tools or nothing has the focus. It does nothing in a text
+field or in a panel. A row of tools is one stop for the Tab key, and the arrow keys move inside it.
+Shortcuts must be remappable later.
 
 ## Design tokens
 

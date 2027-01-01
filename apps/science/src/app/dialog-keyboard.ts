@@ -9,10 +9,13 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',')
 
-function focusableElements(dialog: HTMLElement): readonly HTMLElement[] {
+/** What the Tab key reaches in a part of the page. */
+export function focusableElements(dialog: HTMLElement): readonly HTMLElement[] {
   return [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(
     (element) =>
-      element.getClientRects().length > 0 && element.getAttribute('aria-hidden') !== 'true',
+      element.tabIndex >= 0 &&
+      element.getClientRects().length > 0 &&
+      element.getAttribute('aria-hidden') !== 'true',
   )
 }
 

@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 import { grayTiff } from '../../../packages/imaging/tests/open-files.js'
 import { registeredReference } from '../../../packages/imaging/tests/registered-reference.js'
 import { openFiles } from './support/regions.js'
-import { centerViewportReadout } from './support/workbench.js'
+import { centerViewportReadout, panelButton } from './support/workbench.js'
 
 const controls = {
   A: resolve('apps/science/public/registered-control'),
@@ -29,7 +29,11 @@ test.use({ viewport: { width: 1440, height: 901 } })
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: /Open linked EDS example/ }).click()
+  await panelButton(page, 'Examples').click()
+  await page
+    .getByRole('article', { name: 'Linked EDS counts' })
+    .getByRole('button', { name: 'Open example', exact: true })
+    .click()
   await page.getByRole('button', { name: 'Inspect pair' }).click()
   await expect(page.getByRole('region', { name: 'Linked EDS', exact: true })).toContainText(
     '4 map pixels',

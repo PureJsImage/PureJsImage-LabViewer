@@ -7,7 +7,7 @@ const AREA = { width: 400, height: 300 }
 /** A canvas that writes down each line and text with the colors of that moment. */
 function recorder() {
   const strokes: { color: unknown; dash: readonly number[] }[] = []
-  const texts: { text: string; x: number; y: number; color: unknown }[] = []
+  const texts: { text: string; x: number; y: number; color: unknown; align: string }[] = []
   const boxes: { x: number; y: number; width: number; height: number }[] = []
   let dash: readonly number[] = []
   let handles = 0
@@ -34,7 +34,7 @@ function recorder() {
     restore: nothing,
     save: nothing,
     fillText: (text: string, x: number, y: number) =>
-      void texts.push({ text, x, y, color: context.fillStyle }),
+      void texts.push({ text, x, y, color: context.fillStyle, align: context.textAlign }),
     measureText: (text: string) => ({ width: text.length * 6 }) as TextMetrics,
     roundRect: (x: number, y: number, width: number, height: number) =>
       void boxes.push({ x, y, width, height }),
@@ -63,6 +63,18 @@ const CORNERS = [
 ]
 
 describe('marks on the image', () => {
+  it('writes the name at the same place before and after the scale bar', () => {
+    const canvas = recorder()
+    drawMark(canvas.context, mark({}), CORNERS, AREA)
+    // The scale centers its text. A canvas that is not restored would keep that.
+    drawScaleBar(canvas.context, { worldLength: 40, screenLength: 80, label: '2 nm' }, AREA)
+    drawMark(canvas.context, mark({}), CORNERS, AREA)
+    const names = canvas.texts.filter(({ text }) => text === 'Region 1')
+    expect(names).toHaveLength(2)
+    expect(names[1]).toEqual(names[0])
+    expect(names[0]?.align).toBe('left')
+  })
+
   it('keeps the name of a mark inside the image area', () => {
     for (const [dx, dy] of [
       [-120, -120],
@@ -80,6 +92,20 @@ describe('marks on the image', () => {
       expect(box.y + box.height).toBeLessThanOrEqual(AREA.height)
       expect(canvas.texts.map(({ text }) => text)).toEqual(['Region 1', 'Mean 953.6 nm'])
     }
+  })
+
+  it('shows only the size while a region is drawn, in pixels below', () => {
+    const canvas = recorder()
+    const { label: _name, ...drawing } = mark({ note: '1.944 × 1.944 nm', below: '96 × 96 px' })
+    drawMark(canvas.context, drawing, CORNERS, AREA)
+    expect(canvas.texts.map(({ text, x }) => [text, x])).toEqual([
+      ['1.944 × 1.944 nm', 106],
+      ['96 × 96 px', 106],
+    ])
+    const [size, pixels] = canvas.texts
+    expect(pixels?.y).toBeGreaterThan(size?.y ?? Number.POSITIVE_INFINITY)
+    const [box] = canvas.boxes
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(100)
   })
 
   it('tells a changed place from a region without color alone', () => {

@@ -103,8 +103,7 @@
   left: auto;
   transform: translateY(-3px);
 }
-.app-bar > .ui-toolbar:last-child .ui-tooltip:hover .ui-tooltip__bubble,
-.app-bar > .ui-toolbar:last-child .ui-tooltip:focus-within .ui-tooltip__bubble {
+.app-bar > .ui-toolbar:last-child .ui-tooltip[data-open] .ui-tooltip__bubble {
   transform: translateY(0);
 }
 
@@ -133,6 +132,9 @@
 }
 
 @media (max-width: 420px) {
+  .dataset-breadcrumb strong {
+    min-width: 0;
+  }
   .app-bar h1 {
     position: absolute;
     width: 1px;

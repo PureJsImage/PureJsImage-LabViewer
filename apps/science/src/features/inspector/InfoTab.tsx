@@ -260,7 +260,7 @@ export function InfoGuide() {
       <div>
         <Icon name="roi" />
         <p>
-          <strong>Mark a region</strong>Use the ROI tab to draw a line or select an area.
+          <strong>Mark a region</strong>Use the tools above the image to draw a line or an area.
         </p>
       </div>
       <div>

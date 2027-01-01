@@ -57,6 +57,9 @@ test('says what a cube is, what its axes mean and who made it', async ({ page })
   await info(page).getByText('All fields of the file header').click()
   await expect(info(page).locator('.info-fields')).toContainText('CRPIX126')
 
+  // The example opens with a spectrum, so that step is not there twice.
+  await expect(next(page).getByRole('button')).toHaveText(['Measure a region'])
+  await page.getByRole('button', { name: 'Close spectrum' }).click()
   await expect(next(page).getByRole('button')).toHaveText(['Read a spectrum', 'Measure a region'])
   await next(page).getByRole('button', { name: 'Read a spectrum' }).click()
   await expect(page.getByRole('region', { name: 'Spectrum', exact: true })).toContainText(

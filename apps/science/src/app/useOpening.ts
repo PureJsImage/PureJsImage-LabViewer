@@ -20,13 +20,13 @@ import {
 } from '@pji-workbench/test-corpus'
 import {
   commitOpenedSource,
-  formatOpenSourceError,
   localSourceLocator,
   sampleSourceLocator,
 } from '@pji-workbench/workbench-core'
 import type { WorkspaceSourceReference } from '@pji-workbench/workspace'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PublicEnvironment } from '../environment.js'
+import { atPlane } from '../features/examples/example-view.js'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import type { ScriptStudioState } from '../features/scripts/useScriptStudio.js'
 import {
@@ -39,6 +39,7 @@ import { RECENT_SOURCE_KEY, readRecentSources } from '../features/source/source-
 import { isCompanion } from '../features/source/spectrum.js'
 import { beginUxTask } from '../ux-instrumentation.js'
 import { sortChosenFiles } from './chosen-files.js'
+import { openName, openProblem } from './open-problem.js'
 import { wholePlaneRoi } from './plane-regions.js'
 import type { AdvancedAnalysis } from './useAdvancedAnalysis.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
@@ -89,7 +90,7 @@ export function useOpening({
   const { applyProjectMutation, currentSnapshot } = history
   const { executeAnalysisGraph, openedCitation } = measurements
   const { connect: connectCitation, open: readCitation } = openedCitation
-  const { appendLog, setError, setReaderNotice } = messages
+  const { appendLog, setError, setProblem, setReaderNotice } = messages
   const { setInspectorTab, setShowInspector, showSeveralFiles } = panels
   const {
     cancel: cancelPaper,
@@ -103,9 +104,7 @@ export function useOpening({
   const { setScriptArtifactId, setScriptRecipe, setScriptStudioOpen } = scripts
   const {
     activity,
-    setAdvancedMessage,
-    setAdvancedPlan,
-    setAnalysisState,
+    discardPlaneResults,
     setConnectedPlanReady,
     setConnectivity,
     setThreshold,
@@ -114,8 +113,7 @@ export function useOpening({
   } = session
   const {
     openedAt,
-    setAnalysisDataset,
-    setAnalysisOverlay,
+    openedRef,
     setComponent,
     setMapping,
     setOpened,
@@ -124,6 +122,9 @@ export function useOpening({
     viewNumber,
   } = view
   const [status, setStatus] = useState<OpenStatus>('ready')
+  // The name of the file that opens now. The image before stays on the screen until it is there.
+  const [openingName, setOpeningName] = useState<string>()
+  const lastOpen = useRef(0)
   const [workerReady, setWorkerReady] = useState(false)
   const [inventoryFile, setInventoryFile] = useState<File>()
   const [recentSources, setRecentSources] = useState(() => readRecentSources(window.localStorage))
@@ -139,7 +140,7 @@ export function useOpening({
       .then(() => setWorkerReady(true))
       .catch((initializationError: unknown) => {
         setWorkerReady(false)
-        setError(
+        appendLog(
           initializationError instanceof Error
             ? initializationError.message
             : 'Worker failed to start',
@@ -149,9 +150,9 @@ export function useOpening({
     return client.onCrash((crash) => {
       setWorkerReady(false)
       setStatus('crashed')
-      setError(`${crash.message} Your project state is unchanged; restart and reopen the source.`)
+      appendLog(crash.message)
     })
-  }, [client, setError])
+  }, [appendLog, client])
 
   useEffect(() => {
     if (environment.appEnvironment !== 'test') return
@@ -196,12 +197,8 @@ export function useOpening({
         nextDataset,
       )
       setParticleSettings(DEFAULT_PARTICLE_WORKFLOW)
-      setAnalysisDataset(undefined)
-      setAnalysisOverlay(undefined)
-      setAnalysisState({ busy: false, tableOffset: 0 })
+      discardPlaneResults()
       setBatchRows([])
-      setAdvancedPlan(undefined)
-      setAdvancedMessage(undefined)
       // The science client's replace-one policy has already released the prior handle.
       runtime.adopt(sourceMutation.source.id, nextSource, nextDataset)
       viewNumber.raise()
@@ -246,11 +243,6 @@ export function useOpening({
       rememberSource,
       runtime,
       openedAt,
-      setAdvancedMessage,
-      setAdvancedPlan,
-      setAnalysisDataset,
-      setAnalysisOverlay,
-      setAnalysisState,
       setBatchRows,
       setComponent,
       setInspectorTab,
@@ -263,6 +255,7 @@ export function useOpening({
       setSource,
       viewNumber,
       setReaderNotice,
+      discardPlaneResults,
     ],
   )
 
@@ -287,8 +280,11 @@ export function useOpening({
       asked.current += 1
       const { generation: nextGeneration, signal: activitySignal } = activity.current.startOpen()
       const signal = reviewSignal ? AbortSignal.any([activitySignal, reviewSignal]) : activitySignal
+      const name = openName(files, locator)
+      const turn = ++lastOpen.current
       cancelPaper()
       setStatus('opening')
+      setOpeningName(name)
       setError(undefined)
       try {
         const openedResult = await opener(nextGeneration, signal)
@@ -334,20 +330,20 @@ export function useOpening({
           closePaper()
           showSpectrum({ source: closed, preview, isOpen: false })
         } else if (!reviewSignal) {
-          const message = formatOpenSourceError(openError)
-          const hint =
-            files &&
-            /Scientific detection exceeds|reader detection is ambiguous|No registered scientific reader/iu.test(
-              message,
-            )
-              ? ' Choose a reader under Supported formats in the navigator.'
-              : ''
-          setError(`${message}${hint} The previous workspace remains unchanged.`)
+          setProblem(
+            openProblem(openError, {
+              files,
+              hasImage: openedRef.current !== undefined,
+              name,
+            }),
+          )
         }
-        setStatus('ready')
+        // Another file can open already. Then this one has nothing more to say.
+        if (turn === lastOpen.current) setStatus('ready')
         if (throwOnError) throw openError
         return undefined
       } finally {
+        if (turn === lastOpen.current) setOpeningName(undefined)
         finishUxTask()
       }
     },
@@ -358,8 +354,10 @@ export function useOpening({
       client,
       closePaper,
       finishOpen,
+      openedRef,
       runtime,
       setError,
+      setProblem,
       setReaderNotice,
       showSpectrum,
     ],
@@ -417,10 +415,18 @@ export function useOpening({
           }
           const locator = fixture.locator
           const opened = await runOpen(
-            (nextGeneration, openSignal) => client.openBundled(locator, nextGeneration, openSignal),
+            async (nextGeneration, openSignal) =>
+              atPlane(
+                client,
+                await client.openBundled(locator, nextGeneration, openSignal),
+                scenario.view,
+              ),
             locator,
             true,
             client,
+            undefined,
+            // The card of the example says what went wrong, not the whole window.
+            signal,
           )
           if (opened === undefined) throw new Error(`Unable to open ${scenario.title}.`)
           return opened
@@ -676,11 +682,14 @@ export function useOpening({
     inventoryFile,
     omeZarrDirectoryInput,
     omeZarrZipInput,
+    /** The number of the newest opening. An older one no longer changes the status. */
+    lastOpen,
     openExample,
     openFiles,
     openOmeZarrDirectoryFiles,
     openOmeZarrZipFile,
     openSample,
+    openingName,
     recentSources,
     requestOmeZarrDirectory,
     requestOmeZarrZip,

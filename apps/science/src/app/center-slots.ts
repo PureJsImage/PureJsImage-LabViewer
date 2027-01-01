@@ -22,6 +22,13 @@ export interface PaperView {
   readonly status: ReactNode
   /** The right side of the line at the bottom: who made the paper, and its license. */
   readonly credit?: string
+  /** Shows a page, counted from 1, ready to draw a region on it. */
+  readonly showPage?: (page: number) => void
+  /** If a person chose a region or a stored picture. */
+  readonly choice?: {
+    readonly isMade: () => boolean
+    readonly subscribe: (listener: () => void) => () => void
+  }
 }
 
 /** A place that a citation names, in pixels of the plane on the screen. */

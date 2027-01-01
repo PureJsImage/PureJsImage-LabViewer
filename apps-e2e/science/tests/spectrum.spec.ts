@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { gsfFile, paperPdf } from '../../../packages/imaging/tests/evidence-files.js'
+import { fitsWithTwoSteps } from './support/fits.js'
 import { onScreen, openFiles, selectFiles } from './support/regions.js'
 import { openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
 
@@ -85,6 +86,21 @@ test('moves through a cube with the spectrum of a pixel', async ({ page }) => {
   await panel.getByRole('button', { name: 'Close spectrum' }).click()
   await expect(panel).toHaveCount(0)
   await expect(planes(page)).toContainText('130 of 131, 349.42438 GHz')
+})
+
+test('moves along the axis of the open spectrum with the keys', async ({ page }) => {
+  await openWorkbench(page)
+  await openFiles(page, new File([new Uint8Array(fitsWithTwoSteps())], 'steps.fits'))
+  const image = page.getByRole('img', { name: /Scientific image viewport/u })
+  await image.press(']')
+  await expect(planes(page)).toContainText('2 of 3')
+  await planes(page).getByRole('button', { name: 'Read a spectrum' }).click()
+  await expect(spectrum(page)).toContainText('1 of 4')
+  await image.press(']')
+  await expect(spectrum(page)).toContainText('2 of 4')
+  await expect(planes(page)).toContainText('2 of 3')
+  await image.press('s')
+  await expect(spectrum(page)).toHaveCount(0)
 })
 
 test('compares two pixels and hands one over to Measure', async ({ page }) => {

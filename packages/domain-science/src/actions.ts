@@ -7,6 +7,7 @@ import {
 export type CommandId =
   | 'palette.open'
   | 'panel.agent'
+  | 'source.open-local'
   | 'theme.toggle'
   | 'viewport.fit'
   | 'viewport.oneToOne'
@@ -56,7 +57,6 @@ export type WorkbenchActionId =
   | 'roi.update'
   | 'roi.remove'
   | 'roi.select'
-  | 'source.open-local'
   | 'source.open-remote'
   | 'source.open-ome-zarr-remote'
   | 'source.open-ome-zarr-local-resource'
@@ -1411,17 +1411,18 @@ export const scienceActionDefinitions: readonly ActionDefinition<CommandContext>
 export const workbenchActionRegistry = new WorkbenchActionRegistry(scienceActionDefinitions)
 
 const commandPresentation: readonly CommandPresentation[] = [
-  { id: 'workspace.new', shortcut: 'Ctrl+Shift+N' },
+  { id: 'source.open-local', shortcut: 'Ctrl+O' },
+  { id: 'workspace.new' },
   { id: 'workspace.openProject', shortcut: 'Ctrl+Shift+O' },
   { id: 'workspace.save', shortcut: 'Ctrl+S' },
   { id: 'workspace.export' },
   { id: 'workspace.undo', shortcut: 'Ctrl+Z' },
   { id: 'workspace.redo', shortcut: 'Ctrl+Shift+Z' },
-  { id: 'workspace.openSample', shortcut: 'Ctrl+O' },
+  { id: 'workspace.openSample' },
   { id: 'viewport.fit', shortcut: 'F' },
   { id: 'viewport.oneToOne', shortcut: '1' },
-  { id: 'panel.agent', shortcut: 'Ctrl+Shift+A' },
-  { id: 'theme.toggle', shortcut: 'Ctrl+Shift+T' },
+  { id: 'panel.agent' },
+  { id: 'theme.toggle' },
   { id: 'palette.open', shortcut: 'Ctrl+K' },
 ]
 
@@ -1452,14 +1453,11 @@ function commandForShortcut(event: ShortcutEvent): CommandId | undefined {
   const key = event.key.toLowerCase()
   const control = event.ctrlKey || event.metaKey
   if (control && !event.shiftKey && key === 'k') return 'palette.open'
-  if (control && !event.shiftKey && key === 'o') return 'workspace.openSample'
-  if (control && event.shiftKey && key === 'n') return 'workspace.new'
+  if (control && !event.shiftKey && key === 'o') return 'source.open-local'
   if (control && event.shiftKey && key === 'o') return 'workspace.openProject'
   if (control && !event.shiftKey && key === 's') return 'workspace.save'
   if (control && !event.shiftKey && key === 'z') return 'workspace.undo'
   if (control && event.shiftKey && key === 'z') return 'workspace.redo'
-  if (control && event.shiftKey && key === 'a') return 'panel.agent'
-  if (control && event.shiftKey && key === 't') return 'theme.toggle'
   if (!control && !event.shiftKey && !event.altKey && key === 'f') return 'viewport.fit'
   if (!control && !event.shiftKey && !event.altKey && key === '1') return 'viewport.oneToOne'
   return undefined

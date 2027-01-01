@@ -6,6 +6,7 @@ import {
   type CorpusStatus,
   type CorpusTier,
   type ExampleBudgetsV1,
+  type ExampleCardV1,
   type ExampleInitialAnalysisV1,
   type ExampleScenarioV1,
   type ExampleTestPlanV1,
@@ -394,7 +395,7 @@ function generated(
   tags: readonly string[],
   learningGoals: readonly string[],
   workflows: readonly ExampleWorkflowV1[],
-  pattern: string,
+  card: Omit<ExampleCardV1, 'credit'>,
 ): ExampleScenarioV1 {
   const filename =
     generatorId === 'generated.periodic-lattice'
@@ -435,10 +436,12 @@ function generated(
     },
     license: GENERATED_LICENSE,
     preview: {
-      kind: 'generated-pattern',
-      value: pattern,
-      alt: `${title} generated preview`,
+      kind: 'bundled-image',
+      value: `/examples/thumbnails/${id.slice(id.indexOf('.') + 1)}.jpg`,
+      alt: `${title} preview`,
+      credit: 'Thumbnail: the generated image, scaled, as gray levels.',
     },
+    card: { ...card, credit: 'Made by the Lab, CC0' },
     tags,
     learningGoals,
     workflows,
@@ -454,6 +457,17 @@ function generated(
   }
 }
 
+const THUMBNAILS: Readonly<Record<string, string>> = {
+  'cdc.ecoli-sem': 'e-coli-sem',
+  'cdc.ecoli-sem-jpeg': 'e-coli-color',
+  'cdc.staph-aureus-sem': 'staph-aureus-sem',
+  'zenodo.leica-branching': 'leica-branching',
+  'zenodo.hela-z': 'hela-z',
+  'nih.hela-cells-3709': 'hela-cells-3709',
+  'nih.hela-cells-3709-jpeg': 'hela-cells-3709',
+  'nci.hhv6-em': 'hhv6-em',
+}
+
 function bundled(
   id: string,
   title: string,
@@ -464,17 +478,18 @@ function bundled(
   calibration: string,
   landingPage: string,
   file: CorpusFileV1,
+  /** The picture that older versions showed on the card. It is still served. */
   previewFile: CorpusFileV1 | undefined,
   attribution: string,
   tags: readonly string[],
   learningGoals: readonly string[],
   workflows: readonly ExampleWorkflowV1[],
   expected: ExampleScenarioV1['expected'],
+  card: ExampleCardV1,
   initialAnalysis?: ExampleInitialAnalysisV1,
   budgets: ExampleBudgetsV1 = BUNDLED_BUDGETS,
   license: CorpusLicenseV1 = PUBLIC_DOMAIN_MARK,
 ): ExampleScenarioV1 {
-  const preview = previewFile ?? file
   const files =
     previewFile === undefined || previewFile.path === file.path ? [file] : [file, previewFile]
   return {
@@ -499,9 +514,14 @@ function bundled(
     license: { ...license, attribution, citation: landingPage },
     preview: {
       kind: 'bundled-image',
-      value: `/${preview.path}`,
-      alt: `${title} real-data preview`,
+      value: `/examples/thumbnails/${THUMBNAILS[id]}.jpg`,
+      alt: `${title} preview`,
+      credit:
+        id === 'cdc.ecoli-sem-jpeg'
+          ? 'Thumbnail: part of the picture, scaled.'
+          : 'Thumbnail: part of the picture, scaled, as gray levels.',
     },
+    card,
     ...(initialAnalysis === undefined ? {} : { initialAnalysis }),
     tags,
     learningGoals,
@@ -555,6 +575,7 @@ interface CorpusExample {
   readonly mediaType: string
   readonly license: CorpusLicenseV1
   readonly previewCredit: string
+  readonly card: ExampleCardV1
   readonly view?: ExampleViewV1
   readonly tags: readonly string[]
   readonly learningGoals: readonly string[]
@@ -601,6 +622,7 @@ function corpusExample(example: CorpusExample): ExampleScenarioV1 {
       alt: `${example.title} preview`,
       credit: example.previewCredit,
     },
+    card: example.card,
     ...(example.view === undefined ? {} : { view: example.view }),
     corpus: { caseId: example.caseId, commit: CORPUS_COMMIT },
     tags: example.tags,
@@ -682,6 +704,7 @@ function external(
       value: 'research',
       alt: `${title} research candidate`,
     },
+    card: { facts: modality, task: 'Not available', credit: license.attribution },
     tags,
     learningGoals: ['Inspect source metadata', 'Review the proposed bounded workflow'],
     workflows: [
@@ -723,7 +746,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     caseId: 'scientific/gsf/gold-hrtem-crop',
     title: 'Gold nanoparticles',
     summary:
-      'Measure a particle about 5 nm wide. Gold particles on a carbon film, cropped from a larger electron micrograph. The field is 15.5 nm wide and the lattice rows are visible.',
+      'Gold particles on a carbon film, cropped from a larger electron micrograph. The field is 15.5 nm wide and the lattice rows are visible.',
     modality: 'Electron microscopy (real)',
     vendor: 'Sytwu and others',
     format: 'GSF',
@@ -737,7 +760,14 @@ const scenarios: readonly ExampleScenarioV1[] = [
       'Crop of Au_UTC_330kX_2650e_0p1596s_03.dm3 and its label from: Sytwu, K., Rangel DaCosta, L., Scott, M. (2023). Segmented high-resolution transmission electron microscopy images of nanoparticles. https://doi.org/10.7941/D1SP93. CC0 1.0.',
       'https://zenodo.org/records/8201849',
     ),
-    previewCredit: 'Thumbnail: one particle cut from the file, scaled, with gray levels stretched.',
+    card: {
+      facts: 'Electron microscope, 15.5 nm wide',
+      task: 'Measure a particle about 5 nm wide',
+      how: 'Drag a rectangle over one.',
+      credit: 'Sytwu and others 2023, CC0',
+    },
+    previewCredit:
+      'Thumbnail: one particle cut from the file, slightly blurred, with gray levels stretched.',
     view: { tool: 'rectangle' },
     tags: ['real-data', 'electron-microscopy', 'HRTEM', 'nanoparticles', 'measurement'],
     learningGoals: ['Measure a particle', 'Read the pixel size from the file'],
@@ -759,7 +789,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     caseId: 'scientific/mi/keysight-grid',
     title: 'Step height grid',
     summary:
-      'Read heights with their unit. An atomic force microscope height map of a calibration grid. The record of the data names a 5 µm pitch, but the file has no pixel size, so lateral lengths are in pixels.',
+      'An atomic force microscope height map of a calibration grid. The record of the data names a 5 µm pitch, but the file has no pixel size, so lateral lengths are in pixels.',
     modality: 'Atomic force microscopy',
     vendor: 'Keysight AFM · Christian Rankl',
     format: 'MI',
@@ -773,6 +803,12 @@ const scenarios: readonly ExampleScenarioV1[] = [
       'Christian Rankl (2016). Atomic Force Microscopy Images of Various Specimens, image_7.mi. Zenodo. https://doi.org/10.5281/zenodo.60434. CC BY 4.0. Unchanged file.',
       'https://zenodo.org/records/60434',
     ),
+    card: {
+      facts: 'Atomic force microscope, height map',
+      task: 'Read heights with their unit',
+      how: 'Drag a rectangle over a bright dot.',
+      credit: 'Rankl 2016, CC BY 4.0',
+    },
     previewCredit: 'Thumbnail: part of the height map, not leveled, as gray levels.',
     view: { tool: 'rectangle' },
     tags: ['real-data', 'AFM', 'height', 'calibration-grid', 'measurement'],
@@ -798,7 +834,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     caseId: 'scientific/fits/alma-titan-ch3cn-2016',
     title: 'Titan, seen by ALMA',
     summary:
-      'Click a pixel and read its spectrum. A radio telescope cube of methyl cyanide on Titan: 51 × 51 pixels at 131 frequencies. The first row is at the top, as in the file.',
+      'A radio telescope cube of methyl cyanide on Titan: 51 × 51 pixels at 131 frequencies. The first row is at the top, as in the file.',
     modality: 'Radio astronomy',
     vendor: 'ALMA · Cordiner and Garcia-Berrios',
     format: 'FITS',
@@ -812,8 +848,14 @@ const scenarios: readonly ExampleScenarioV1[] = [
       'Martin Cordiner and Emmanuel Garcia-Berrios (2020). ALMA Titan image cubes for CH3CN, HC3N and HNC observed August 2016 and May 2017. Zenodo. https://doi.org/10.5281/zenodo.3965930. CC BY 4.0. Unchanged file. This work makes use of the following ALMA data: ADS/JAO.ALMA#2015.1.01023.S. ALMA is a partnership of ESO (representing its member states), NSF (USA) and NINS (Japan), together with NRC (Canada), NSTC and ASIAA (Taiwan), and KASI (Republic of Korea), in cooperation with the Republic of Chile. The Joint ALMA Observatory is operated by ESO, AUI/NRAO and NAOJ.',
       'https://zenodo.org/records/3965930',
     ),
+    card: {
+      facts: 'Radio telescope, 131 frequencies',
+      task: 'Click a pixel and read its spectrum',
+      how: 'The curve is from pixel 24, 38. Click another one.',
+      credit: 'Cordiner and Garcia-Berrios 2020, CC BY 4.0',
+    },
     previewCredit: 'Thumbnail: one frequency channel, cut and enlarged, as gray levels.',
-    view: { plane: 9, point: { x: 24, y: 38 }, tool: 'point' },
+    view: { plane: 9, point: { x: 24, y: 38 }, tool: 'move' },
     tags: ['real-data', 'FITS', 'astronomy', 'spectrum', 'stack'],
     learningGoals: ['Read a spectrum at one pixel', 'Step through frequencies'],
     workflow: describeWorkflow('real.titan.describe', 'Check the cube', 'builtin.titan-inspection'),
@@ -832,8 +874,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     id: 'takehara.plos-0232992',
     caseId: 'document/pdf/plos-0232992',
     title: 'Petal cells in a paper',
-    summary:
-      'Cite one panel of Figure 2. An open access paper with electron micrographs of fresh plants.',
+    summary: 'An open access paper with electron micrographs of fresh plants.',
     modality: 'Scientific paper',
     vendor: 'PLOS ONE · Takehara and others',
     format: 'PDF',
@@ -847,7 +888,15 @@ const scenarios: readonly ExampleScenarioV1[] = [
       'Takehara S, Takaku Y, Shimomura M, Hariyama T (2020) Imaging dataset of fresh hydrous plants obtained by field-emission scanning electron microscopy conducted using a protective NanoSuit. PLoS ONE 15(5): e0232992. https://doi.org/10.1371/journal.pone.0232992. CC BY 4.0.',
       'https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0232992',
     ),
+    card: {
+      facts: 'PDF, 8 pages, PLOS ONE',
+      task: 'Cite one panel of Figure 2',
+      how: 'Drag over one panel on this page.',
+      credit: 'Takehara and others 2020, CC BY 4.0, cut from Figure 2',
+    },
     previewCredit: 'Thumbnail: cut from Figure 2 (panel A, page 4) and scaled, in gray levels.',
+    // Page 4 has the figure.
+    view: { plane: 3, tool: 'rectangle' },
     tags: ['real-data', 'PDF', 'paper', 'SEM'],
     learningGoals: ['Cite one panel of a figure'],
     capabilities: ['paper.cite-and-check'],
@@ -872,8 +921,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     id: 'morone.tubulin',
     caseId: 'scientific/tiff/tubulin-zstack',
     title: 'Microtubules in a HeLa cell',
-    summary:
-      'Step through 3.6 µm of depth. A confocal Z stack of tubulin: 26 planes of 256 × 256 pixels.',
+    summary: 'A confocal Z stack of tubulin: 26 planes of 256 × 256 pixels.',
     modality: 'Confocal microscopy',
     vendor: 'Diego Morone',
     format: 'TIFF',
@@ -887,6 +935,12 @@ const scenarios: readonly ExampleScenarioV1[] = [
       'Diego Morone (2025). Test sample for deconvolution benchmarking, small.tif. Zenodo. https://doi.org/10.5281/zenodo.17736039. CC BY 4.0. Unchanged file.',
       'https://zenodo.org/records/17736039',
     ),
+    card: {
+      facts: 'Confocal microscope, 26 planes',
+      task: 'Step through 3.6 µm of depth',
+      how: 'Move the slider below the image.',
+      credit: 'Morone 2025, CC BY 4.0',
+    },
     previewCredit: 'Thumbnail: part of plane 16 of 26, enlarged, with gray levels stretched.',
     view: { plane: 15, tool: 'move' },
     tags: ['real-data', 'microscopy', 'confocal', 'stack', 'TIFF'],
@@ -901,13 +955,17 @@ const scenarios: readonly ExampleScenarioV1[] = [
   generated(
     'generated.calibrated-particles',
     'Calibrated particle field',
-    'Ten isolated disks on a gentle calibrated SEM-style background. Default Otsu particle counting finds all ten.',
+    'Ten separate disks on an uneven background. Counting with the automatic threshold finds all ten.',
     'SEM (synthetic)',
     'generated.calibrated-particles',
     'GSF',
     '0.42 nm/px · intensity a.u.',
     ['particles', 'segmentation', 'calibrated', 'SEM'],
-    ['Choose a threshold', 'Measure a particle-size distribution', 'Inspect linked labels'],
+    [
+      'Choose a threshold',
+      'Read the sizes of all particles',
+      'Find a particle from its row in the table',
+    ],
     [
       workflow(
         'generated.particles.count',
@@ -917,18 +975,18 @@ const scenarios: readonly ExampleScenarioV1[] = [
         'The graph remains explicit, bounded, and visible in project history.',
       ),
     ],
-    'particles',
+    { facts: 'Ten disks, 0.42 nm per pixel', task: 'Count ten particles of known size' },
   ),
   generated(
     'generated.touching-particles',
     'Touching-particle watershed',
-    'Three overlapping calibrated disks. Connected components merge the touching pair; turn Watershed on to split them.',
+    'Three disks. Two of them touch and count as one particle. Turn on Watershed to split them.',
     'SEM (synthetic)',
     'generated.touching-particles',
     'GSF',
     '0.5 nm/px · intensity a.u.',
     ['particles', 'watershed', 'ground-truth', 'SEM'],
-    ['Separate touching objects', 'Compare label counts', 'Review boundary policy'],
+    ['Separate particles that touch', 'Compare the count before and after'],
     [
       workflow(
         'generated.particles.watershed',
@@ -938,18 +996,18 @@ const scenarios: readonly ExampleScenarioV1[] = [
         'The script dry-runs a shared segmentation and watershed plan.',
       ),
     ],
-    'touching',
+    { facts: 'Three disks, two of them touch', task: 'Separate two particles that touch' },
   ),
   generated(
     'generated.periodic-lattice',
     'Periodic lattice and FFT',
-    'A calibrated known-period lattice (32 px, 48 px, and a 96 px diagonal) with a deterministic reciprocal-space signature.',
+    'Three waves that repeat after 32, 48 and 96 pixels. The Fourier transform (FFT) shows each of them as a peak at a known place.',
     'HRTEM-style (synthetic)',
     'generated.periodic-lattice',
     'GSF',
     '0.08 nm/px · intensity a.u.',
     ['FFT', 'radial-profile', 'd-spacing', 'HRTEM'],
-    ['Compute a centered FFT', 'Inspect radial peaks', 'Relate frequency to spacing'],
+    ['Compute an FFT', 'Inspect radial peaks', 'Turn a frequency into a spacing'],
     [
       workflow(
         'generated.lattice.fft',
@@ -959,18 +1017,18 @@ const scenarios: readonly ExampleScenarioV1[] = [
         'The workflow uses calibrated axes and a bounded 128-bin radial profile.',
       ),
     ],
-    'lattice',
+    { facts: 'Waves of 32, 48 and 96 pixels', task: 'Find a known spacing with the FFT' },
   ),
   generated(
     'generated.afm-tilted-surface',
     'Tilted AFM surface',
-    'A deterministic plane, nanoscale texture, and raised features for leveling and roughness.',
+    'A tilted plane with a fine texture and one bump. Level it, then measure its roughness.',
     'AFM (synthetic)',
     'generated.afm-tilted-surface',
     'GSF',
     '2 nm/px · height nm',
     ['AFM', 'surface', 'leveling', 'roughness'],
-    ['Remove a first-order plane', 'Compare Ra, Rq, and Rz', 'Preserve physical units'],
+    ['Remove the tilt of a surface', 'Compare Ra, Rq and Rz'],
     [
       workflow(
         'generated.afm.roughness',
@@ -980,18 +1038,18 @@ const scenarios: readonly ExampleScenarioV1[] = [
         'The workflow documents first-order leveling and calibrated roughness metrics.',
       ),
     ],
-    'surface',
+    { facts: 'Height map, 2 nm per pixel', task: 'Level a tilted surface' },
   ),
   generated(
     'generated.batch-particles',
     'Repeatable particle batch',
-    'A mirrored copy of the isolated-disk field for local batch isolation, retry, and aggregate review. Disks stay large enough to count.',
+    'The field with ten disks, mirrored. Use it to check that the same steps give the same count on a second image.',
     'SEM batch (synthetic)',
     'generated.batch-particles',
     'GSF',
     '0.42 nm/px · intensity a.u.',
     ['batch', 'particles', 'retry', 'table'],
-    ['Review a batch plan', 'Inspect per-item failure isolation', 'Export bounded results'],
+    ['Plan one measurement for several images', 'Compare the results in one table'],
     [
       workflow(
         'generated.particles.batch',
@@ -1001,18 +1059,18 @@ const scenarios: readonly ExampleScenarioV1[] = [
         'The script requests a bounded local batch proposal with concurrency two.',
       ),
     ],
-    'batch',
+    { facts: 'The ten disks, mirrored', task: 'Repeat a count on a second image' },
   ),
   generated(
     'generated.drifting-stack',
     'Drifting calibrated stack',
-    'Eight 64×64 planes of a bright disk that walks one pixel per frame. Mean projection and alignment have a known 6-plane stack axis.',
+    'Eight planes of 64 × 64 pixels. A bright disk moves by one pixel from plane to plane.',
     'Volume (synthetic)',
     'generated.drifting-stack',
     'NRRD',
     '1 nm/px · 2 nm/plane · intensity a.u.',
     ['stack', 'volume', 'projection', 'registration', 'NRRD'],
-    ['Select the stack axis', 'Plan a mean projection', 'Inspect plane-to-plane drift'],
+    ['Step through a stack', 'Average all planes', 'Measure a drift'],
     [
       workflow(
         'generated.stack.projection',
@@ -1022,12 +1080,12 @@ const scenarios: readonly ExampleScenarioV1[] = [
         'The workflow plans a mean projection along the eight-plane stack axis.',
       ),
     ],
-    'stack',
+    { facts: 'Eight planes, 2 nm apart', task: 'Follow a disk through eight planes' },
   ),
   bundled(
     'cdc.ecoli-sem',
     'E. coli colony (real SEM)',
-    'A CDC scanning electron micrograph of an E. coli colony with instrument annotations and a 2 µm scale bar, opened as a full-resolution grayscale GSF derivative.',
+    'Bacteria in a scanning electron microscope, as a gray copy of the original JPEG. It opens with a threshold and its regions.',
     'SEM (real)',
     'CDC Public Health Image Library · Janice Haney Carr',
     'GSF',
@@ -1050,9 +1108,8 @@ const scenarios: readonly ExampleScenarioV1[] = [
     'CDC / Janice Haney Carr, PHIL 10071; public-domain source image. The GSF file is a grayscale intensity derivative retaining the original 700 by 475 dimensions.',
     ['real-data', 'SEM', 'bacteria', 'threshold', 'connected-components'],
     [
-      'Inspect authentic acquisition annotations',
-      'Review a bright-object segmentation starting point',
-      'Separate measured pixels from the visible scale-bar annotation',
+      'Change a threshold and see its regions',
+      'Notice that a text bar in the picture is counted too',
     ],
     [
       workflow(
@@ -1078,6 +1135,11 @@ const scenarios: readonly ExampleScenarioV1[] = [
       },
     ],
     {
+      facts: 'Electron microscope, 700 × 475 px',
+      task: 'See what a threshold marks',
+      credit: 'CDC, Janice Haney Carr, public domain',
+    },
+    {
       kind: 'connected-components',
       title: 'Bright-structure segmentation',
       description:
@@ -1093,7 +1155,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
   bundled(
     'cdc.staph-aureus-sem',
     'S. aureus cocci (real SEM JPEG)',
-    'A CDC scanning electron micrograph of vancomycin-intermediate Staphylococcus aureus, opened as the original 2100 by 1630 JPEG rather than a converted derivative.',
+    'Round bacteria in a scanning electron microscope, opened as the original JPEG. It opens with a threshold and its regions.',
     'SEM (real)',
     'CDC Public Health Image Library · Janice Carr',
     'JPEG',
@@ -1110,11 +1172,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     undefined,
     'CDC / Janice Carr and Matthew J. Arduino, PHIL 6486; public-domain original JPEG opened without resampling or GSF conversion.',
     ['real-data', 'SEM', 'bacteria', 'JPEG', 'threshold', 'connected-components', 'particles'],
-    [
-      'Open an original JPEG through the scientific codec adapter',
-      'Review a bright-object segmentation starting point on clustered cocci',
-      'Treat the 2 µm scale bar and instrument legend as source annotation, not measured pixels',
-    ],
+    ['Change a threshold and see its regions', 'See why cells that touch count as one'],
     [
       workflow(
         'real.staph.components',
@@ -1139,6 +1197,11 @@ const scenarios: readonly ExampleScenarioV1[] = [
       },
     ],
     {
+      facts: 'Electron microscope, 2100 × 1630 px',
+      task: 'Mark bright cells with a threshold',
+      credit: 'CDC, Carr and Arduino, public domain',
+    },
+    {
       kind: 'connected-components',
       title: 'Bright-cocci segmentation',
       description:
@@ -1157,7 +1220,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
   bundled(
     'zenodo.leica-branching',
     'Branching cell in a Leica Z stack',
-    'Follow a faint branch from the bright center to the edge. This single slice keeps the original 8-bit intensities and pixel spacing.',
+    'One plane of a cell from a Leica file. Follow a faint branch from the bright center to the edge. Values and pixel size are those of the file.',
     'Light microscopy',
     'Leica',
     'NRRD',
@@ -1180,8 +1243,8 @@ const scenarios: readonly ExampleScenarioV1[] = [
     'Peter Zentis, University of Cologne. Leica lif-file which does not open well with bioformats. Zenodo, doi:10.5281/zenodo.6606445. Extracted one channel and Z plane as NRRD with a grayscale PNG preview.',
     ['real-data', 'Leica', 'LIF', 'microscopy', 'NRRD', 'calibration', 'inspection'],
     [
-      'Follow a branch at native resolution',
-      'Compare adjacent intensities with the reference values',
+      'Look at single pixels at 1:1',
+      'Compare four values with the known ones: 85, 57, 98 and 117 from pixel 256, 256',
     ],
     [
       workflow(
@@ -1200,6 +1263,11 @@ const scenarios: readonly ExampleScenarioV1[] = [
         value: '85,57,98,117',
       },
     ],
+    {
+      facts: 'Light microscope, 240.7 nm per pixel',
+      task: 'Follow a branch to the edge',
+      credit: 'Peter Zentis, CC BY 4.0',
+    },
     undefined,
     BUNDLED_BUDGETS,
     {
@@ -1237,7 +1305,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     'Florina Marxer, Carlos Sanchez-Cano, Marta Gallego, Tomasz Wrobel, Wolfgang J. Parak, Rainer Hillenbrand and Martin Schnell. Zenodo, doi:10.5281/zenodo.15789575. Original Z field with a grayscale preview by Lab.',
     ['real-data', 'HeLa', 'AFM', 'roughness', 'height', 'inspection'],
     [
-      'On desktop, point to (144, 81) and (81, 144). The last cursor value is height in metres. The raw heights differ by 7.81 nm.',
+      'Point to pixel 144, 81 and to pixel 81, 144. The heights differ by 7.81 nm.',
       'Compare the RMS deviation Rq (6.230 nm) with the full height range Rz (141.6 nm).',
     ],
     [
@@ -1253,6 +1321,11 @@ const scenarios: readonly ExampleScenarioV1[] = [
       },
     ],
     HELA_HEIGHT_SPAN,
+    {
+      facts: 'Height map, 25 µm wide',
+      task: 'Measure the height range of a cell',
+      credit: 'Marxer and others, CC BY 4.0',
+    },
     undefined,
     BUNDLED_BUDGETS,
     {
@@ -1267,7 +1340,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
   bundled(
     'cdc.ecoli-sem-jpeg',
     'E. coli colony (original JPEG)',
-    'The exact public-domain 700 by 475 CDC SEM JPEG, opened directly through the scientific codec adapter with no format conversion.',
+    'The original JPEG of the same bacteria, with the colors that were added later. The file stores no pixel size.',
     'SEM (real)',
     'CDC Public Health Image Library · Janice Haney Carr',
     'JPEG',
@@ -1284,9 +1357,8 @@ const scenarios: readonly ExampleScenarioV1[] = [
     'CDC / Janice Haney Carr, PHIL 10071; public-domain original JPEG opened without resampling or scientific-format conversion.',
     ['real-data', 'SEM', 'bacteria', 'JPEG', 'inspection', 'original-file'],
     [
-      'Open the exact source JPEG offline',
-      'Inspect authentic acquisition annotations',
-      'Keep visible scale-bar annotation separate from machine-readable calibration',
+      'Read one color at a time',
+      'See that a scale bar in the picture is not a pixel size in the file',
     ],
     [
       workflow(
@@ -1305,11 +1377,16 @@ const scenarios: readonly ExampleScenarioV1[] = [
         value: '700x475',
       },
     ],
+    {
+      facts: 'Electron microscope, original in color',
+      task: 'Compare the original with its gray copy',
+      credit: 'CDC, Janice Haney Carr, public domain',
+    },
   ),
   bundled(
     'nih.hela-cells-3709',
     'Dividing HeLa cells (real EM)',
-    'An NIH electron micrograph showing dividing HeLa cells and dense surface ultrastructure, opened as a bounded 1024-pixel grayscale GSF derivative.',
+    'HeLa cells, one of them dividing, in a scanning electron microscope. A gray copy of the original, 1024 pixels wide.',
     'Electron microscopy (real)',
     'National Institutes of Health',
     'GSF',
@@ -1331,11 +1408,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     },
     'National Institutes of Health, image 3709-PH; public-domain source image. The GSF file is a Lanczos-resampled 1024 by 832 grayscale intensity derivative.',
     ['real-data', 'electron-microscopy', 'HeLa', 'cell-division', 'inspection'],
-    [
-      'Navigate a high-resolution real micrograph',
-      'Inspect intensity and acquisition metadata boundaries',
-      'Create a region before quantitative comparison',
-    ],
+    ['Zoom and move in a large image', 'Draw a region and read its mean'],
     [
       workflow(
         'real.hela.inspect',
@@ -1353,11 +1426,16 @@ const scenarios: readonly ExampleScenarioV1[] = [
         value: '1024x832',
       },
     ],
+    {
+      facts: 'Electron microscope, 1024 × 832 px',
+      task: 'Look around in a large micrograph',
+      credit: 'NIH, image 3709-PH, public domain',
+    },
   ),
   bundled(
     'nih.hela-cells-3709-jpeg',
     'Dividing HeLa cells (original JPEG)',
-    'The exact public-domain 3260 by 2646 NIH electron micrograph, opened directly as its original JPEG alongside the faster bounded GSF derivative.',
+    'The original JPEG of the same HeLa cells, 3260 × 2646 pixels.',
     'Electron microscopy (real)',
     'National Institutes of Health',
     'JPEG',
@@ -1373,11 +1451,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     undefined,
     'National Institutes of Health, image 3709-PH; public-domain original JPEG opened without resampling or scientific-format conversion.',
     ['real-data', 'electron-microscopy', 'HeLa', 'cell-division', 'JPEG', 'original-file'],
-    [
-      'Open the exact full-resolution source JPEG offline',
-      'Compare the original file with the bounded GSF derivative',
-      'Create a region before quantitative comparison',
-    ],
+    ['Work with an image of 8.6 megapixels', 'Compare the original with its smaller copy'],
     [
       workflow(
         'real.hela.jpeg.inspect',
@@ -1395,6 +1469,11 @@ const scenarios: readonly ExampleScenarioV1[] = [
         value: '3260x2646',
       },
     ],
+    {
+      facts: 'Electron microscope, 3260 × 2646 px',
+      task: 'Open the full original JPEG',
+      credit: 'NIH, image 3709-PH, public domain',
+    },
     undefined,
     {
       ...BUNDLED_BUDGETS,
@@ -1404,7 +1483,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
   bundled(
     'nci.hhv6-em',
     'HHV-6 virions (real TEM)',
-    'An NCI transmission electron micrograph with mature HHV-6 virions and a labeled structural inset, opened as a bounded 1024-pixel grayscale GSF derivative.',
+    'Herpes viruses (HHV-6) in a transmission electron microscope. A gray copy of the original, 1024 pixels wide. It opens with the histogram of the whole image.',
     'TEM (real)',
     'NCI Laboratory of Tumor Cell Biology · Bernard Kramarsky',
     'GSF',
@@ -1426,11 +1505,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     },
     'Bernard Kramarsky / NCI Laboratory of Tumor Cell Biology, image 2257; public-domain source image. The GSF file is a Lanczos-resampled 1024 by 690 grayscale intensity derivative.',
     ['real-data', 'TEM', 'virus', 'HHV-6', 'histogram'],
-    [
-      'Inspect authentic TEM contrast',
-      'Compare dense virion cores with the bright background',
-      'Treat the labeled inset as source annotation rather than measured pixels',
-    ],
+    ['Read a histogram', 'Compare the dark cores with the bright background'],
     [
       workflow(
         'real.hhv6.histogram',
@@ -1454,6 +1529,11 @@ const scenarios: readonly ExampleScenarioV1[] = [
         value: 706_560,
       },
     ],
+    {
+      facts: 'Electron microscope, 1024 × 690 px',
+      task: 'Read the histogram of a whole image',
+      credit: 'NCI, Bernard Kramarsky, public domain',
+    },
     {
       kind: 'histogram',
       title: 'Whole-plane intensity histogram',

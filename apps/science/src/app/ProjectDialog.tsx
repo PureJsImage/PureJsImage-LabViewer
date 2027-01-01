@@ -1,6 +1,6 @@
+import { formatBytes } from '@pji-workbench/contracts'
 import { Button } from '@pji-workbench/ui'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { fileSize } from '../features/source/source-model.js'
 import { handleDialogKeyDown } from './dialog-keyboard.js'
 import type { Project } from './useProject.js'
 import type { WorkbenchServices } from './WorkbenchProviders.js'
@@ -98,7 +98,7 @@ export function ProjectDialog({
             >
               <strong>{summary.title}</strong>
               <span>
-                {new Date(summary.updatedAt).toLocaleString()} · {fileSize(summary.bytes)}
+                {new Date(summary.updatedAt).toLocaleString()} · {formatBytes(summary.bytes)}
               </span>
             </button>
           ))}

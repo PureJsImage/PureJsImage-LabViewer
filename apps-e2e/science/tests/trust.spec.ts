@@ -191,7 +191,8 @@ async function comparePictures(
 }
 
 async function displayRange(page: Page): Promise<readonly [number, number]> {
-  await page.getByRole('tab', { name: 'Display', exact: true }).click()
+  // In a narrow window this button also opens the panel.
+  await page.getByRole('button', { name: 'Contrast', exact: true }).click()
   await page.getByLabel('Display range').selectOption('manual')
   return [
     Number(await page.getByLabel('Minimum', { exact: true }).inputValue()),
@@ -260,6 +261,10 @@ for (const { title, size, rectangle, line } of [
     ] as const) {
       await chooseTool(page, tool)
       await drag(page, from, to)
+      // The number stands at the region on the image too, as soon as it is known.
+      await expect(page.getByRole('region', { name: `${tool} 1`, exact: true })).toContainText(
+        /(?:Mean|Length) \d/u,
+      )
       await page.getByRole('tab', { name: 'Analysis', exact: true }).click()
       await expect(page.getByRole('button', { name: action, exact: true })).toBeEnabled()
       const take = async () => ({ file: await exportPng(page), area: await imageArea(page, size) })
@@ -311,9 +316,12 @@ test('takes the contrast of a height field from the whole plane', async ({ page 
   await openExample(page, HELA)
   const heights = (await helaHeights()).sort()
   const [minimum, maximum] = await displayRange(page)
-  expect(minimum).toBe(heights[0])
-  // One pixel in a thousand may be brighter than white, so that a spike does not hide the rest.
-  expect(maximum).toBe(heights[Math.floor(0.999 * (heights.length - 1))])
+  // One pixel in a thousand may be darker than black and one brighter than white, so that a dead
+  // pixel or a spike does not hide the rest.
+  const leftOut = Math.floor(heights.length / 1000)
+  expect(leftOut).toBe(90)
+  expect(minimum).toBe(heights[leftOut])
+  expect(maximum).toBe(heights[heights.length - 1 - leftOut])
 })
 
 test('never changes a measured value with the display range', async ({ page }) => {
@@ -529,12 +537,30 @@ test('draws a polygon and a polyline with one click for each corner', async ({ p
   await chooseTool(page, 'Polygon')
   for (const corner of corners.slice(0, 3)) await click(page, corner)
   await viewport(page).press('Escape')
-  await viewport(page).press('Enter')
+  expect(await regions(page)).toHaveLength(0)
   for (const corner of corners.slice(2)) await click(page, corner)
   // A click on the first corner closes the polygon without the keyboard.
   await click(page, corners[2] ?? { x: 0, y: 0 })
   await expect(regionRows(page)).toHaveCount(1)
   await expectRegion(page, { kind: 'polygon', points: corners.slice(2) })
+  await undo.click()
+  await expect.poll(async () => (await regions(page)).length).toBe(0)
+
+  // Without a corner, Enter puts a new region in the middle. It has nothing of the cancelled one.
+  await chooseTool(page, 'Polygon')
+  for (const corner of corners.slice(0, 3)) await click(page, corner)
+  await viewport(page).press('Escape')
+  await viewport(page).press('Enter')
+  await expect(regionRows(page)).toHaveCount(1)
+  const middle = (await onlyRegion(page)) as {
+    readonly points: readonly { x: number; y: number }[]
+  }
+  expect(middle.points).toHaveLength(3)
+  for (const corner of corners.slice(0, 3)) expect(middle.points).not.toContainEqual(corner)
+  for (const { x, y } of middle.points) {
+    expect(Math.abs(x - 150)).toBeLessThan(75)
+    expect(Math.abs(y - 150)).toBeLessThan(75)
+  }
 })
 
 test('forgets a number when its region changes', async ({ page }) => {
@@ -586,7 +612,8 @@ test('shows the same histogram of the plane in each view', async ({ page }) => {
   const plot = page.getByRole('img', { name: /^Values of this plane/u })
   const note = page.locator('.value-histogram__note')
   for (const [title, samples] of [
-    [HELA, ''],
+    // Its highest spikes would take more than half of the width.
+    [HELA, '90 larger values up to 1.430 µm are not drawn'],
     // The plane has 48 tiles. 16 of them are read.
     [PARTICLES, 'From 1\u2009048\u2009576 samples'],
   ] as const) {

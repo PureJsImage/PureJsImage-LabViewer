@@ -3,11 +3,10 @@ import {
   type CommandId,
   DEFAULT_SCIENCE_PROJECT_TITLE,
   scienceDomainProfile,
-  scienceFeaturedExamples,
   scienceUiContributions,
 } from '@pji-workbench/domain-science'
 import { prepareInventoryFiles } from '@pji-workbench/imaging'
-import { Button, CommandPalette, Splitter, ThemeRoot } from '@pji-workbench/ui'
+import { CommandPalette, Splitter, ThemeRoot } from '@pji-workbench/ui'
 import {
   type DomainUiContributions,
   exampleScenariosForProfile,
@@ -20,6 +19,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import type { PublicEnvironment } from '../environment.js'
 import { useCitation } from '../features/citation/useCitation.js'
 import { ExampleGallery } from '../features/examples/ExampleGallery.js'
+import { ExampleTask } from '../features/examples/ExampleTask.js'
+import { useExamples } from '../features/examples/useExamples.js'
 import { type ResizeConfig, startPanelResize } from '../features/layout/panel-resize.js'
 import { createProject } from '../features/project/project-actions.js'
 import { useWorkspaceHistory } from '../features/project/useWorkspaceHistory.js'
@@ -27,11 +28,14 @@ import { useScriptStudio } from '../features/scripts/useScriptStudio.js'
 import { useWorkbenchPreferences } from '../features/settings/useWorkbenchPreferences.js'
 import { maximumBottomPanelHeight, PREFERENCE_BOUNDS } from '../preferences.js'
 import { initializeUxInstrumentation } from '../ux-instrumentation.js'
+import { focusImage } from './areas.js'
 import { BottomPanel } from './BottomPanel.js'
 import { CenterView } from './CenterView.js'
+import { handleDialogKeyDown } from './dialog-keyboard.js'
 import { HeaderBar } from './HeaderBar.js'
 import { IdentityMismatchDialog } from './IdentityMismatchDialog.js'
 import { InspectorPanel } from './InspectorPanel.js'
+import { CrashCard, NoticeCard, ProblemCard } from './MessageCard.js'
 import { ModeRail } from './ModeRail.js'
 import { NavigatorPanel } from './NavigatorPanel.js'
 import { ProjectDialog, useProjectDialog } from './ProjectDialog.js'
@@ -42,6 +46,7 @@ import { useActionHost } from './useActionHost.js'
 import { useAdvancedAnalysis } from './useAdvancedAnalysis.js'
 import { useAnalysisSession } from './useAnalysisSession.js'
 import { useCommands } from './useCommands.js'
+import { useKeyboard } from './useKeyboard.js'
 import { useMeasurements } from './useMeasurements.js'
 import { useMessages } from './useMessages.js'
 import { useOpening } from './useOpening.js'
@@ -60,6 +65,9 @@ import { useViewChanges } from './useViewChanges.js'
 import { WorkbenchProviders, type WorkbenchServices } from './WorkbenchProviders.js'
 import { WorkbenchShell } from './WorkbenchShell.js'
 
+const KeysDialog = lazy(() =>
+  import('./KeysDialog.js').then(({ KeysDialog }) => ({ default: KeysDialog })),
+)
 const InventoryDialog = lazy(() => import('./InventoryDialog.js'))
 
 const ScriptStudioSurface = lazy(() =>
@@ -128,16 +136,6 @@ function WorkbenchRuntime({
   const readers = useMemo(() => readersForProfile(profile), [profile])
   const fileAccept = useMemo(() => fileAcceptForProfile(profile), [profile])
   const enabledExamples = useMemo(() => exampleScenariosForProfile(profile), [profile])
-  const featuredExamples = useMemo(
-    () =>
-      scienceFeaturedExamples.flatMap((item) => {
-        const scenario = enabledExamples.find(({ id }) => item.id === id)
-        return scenario?.preview.kind === 'bundled-image'
-          ? [{ ...item, image: scenario.preview.value }]
-          : []
-      }),
-    [enabledExamples],
-  )
 
   // React runs the effects of these hooks in the order of the calls, and some of them rely on it.
   // Add a hook where its effect belongs, and do not sort this list.
@@ -240,6 +238,15 @@ function WorkbenchRuntime({
     setRenderSettled,
     view,
   })
+  const examples = useExamples({
+    enabled: enabledExamples,
+    measurements,
+    messages,
+    opening,
+    paper,
+    view,
+    viewChanges,
+  })
   // While a paper lies over the image, no command changes what nobody sees.
   const visible = paper ? { ...view, hasDataset: false } : view
   const { actionHost, commandContext } = useActionHost({
@@ -282,11 +289,13 @@ function WorkbenchRuntime({
   })
 
   const { planeRois, selectedOnPlane, selectRoi } = measurements
-  const { error, readerNotice, setError, setReaderNotice } = messages
+  const { problem, readerNotice, setError, setReaderNotice } = messages
   const {
+    fileInput,
     inventoryFile,
-    openExample,
-    runExampleWorkflow,
+    openFiles,
+    requestOmeZarrDirectory,
+    requestOmeZarrZip,
     runOpen,
     setInventoryFile,
     setWorkerReady,
@@ -299,27 +308,24 @@ function WorkbenchRuntime({
     filesOpen,
     galleryQuery,
     inspectorTab,
+    keysOpen,
     openGallery,
     openInspector,
     paletteOpen,
     setBottomTab,
     setGalleryQuery,
     setInspectorTab,
+    setKeysOpen,
     setPaletteOpen,
     setPaletteOperationId,
+    showFormats,
   } = panels
   const { rebindSourceId, replayWorkspace } = project
   const { beginRebind, rebindFiles, rebindFolderInput, rebindInput } = rebind
-  const {
-    scriptArtifactId,
-    scriptRecipe,
-    scriptStudioOpen,
-    setScriptArtifactId,
-    setScriptRecipe,
-    setScriptStudioOpen,
-  } = scripts
+  const { scriptArtifactId, scriptRecipe, scriptStudioOpen, setScriptStudioOpen } = scripts
   const { activeResult, analysisState, previewResult } = session
-  const { executeCommand, paletteCommands, scriptActionManifest, scriptInvoker } = commands
+  const { executeAction, executeCommand, paletteCommands, scriptActionManifest, scriptInvoker } =
+    commands
 
   window.__PJI_WORKBENCH_METRICS__.projectId = workspace.project.id
   window.__PJI_WORKBENCH_METRICS__.invocationIds = [
@@ -331,6 +337,16 @@ function WorkbenchRuntime({
   ]
 
   const citation = useCitation()
+  useKeyboard({
+    hasPaper: paper !== undefined,
+    measurements,
+    opening,
+    panels,
+    root: workbenchRoot,
+    session,
+    view,
+    viewChanges,
+  })
   const hasView = hasDataset || paper !== undefined
   const hasProject = hasView || workspace.sources.length > 0
   const bottomShown = bottomOpen && hasProject
@@ -384,6 +400,32 @@ function WorkbenchRuntime({
   })
   const analysisSettled = !analysisState.busy && !eds.busy
 
+  const message =
+    status === 'crashed' ? (
+      <CrashCard
+        onRestart={() =>
+          void client.restart().then(async () => {
+            setWorkerReady(true)
+            runtime.clearRuntime()
+            await replayWorkspace(workspace, undefined)
+          })
+        }
+      />
+    ) : problem !== undefined ? (
+      <ProblemCard
+        onChooseAgain={() => fileInput.current?.click()}
+        onClose={() => setError(undefined)}
+        onFiles={openFiles}
+        onRebind={
+          hasView || rebindSourceId === undefined ? undefined : () => beginRebind(rebindSourceId)
+        }
+        onShowFormats={showFormats}
+        problem={problem}
+      />
+    ) : readerNotice !== undefined ? (
+      <NoticeCard onClose={() => setReaderNotice(undefined)} text={readerNotice} />
+    ) : null
+
   return (
     <ThemeRoot className="workbench-theme" theme={preferences.theme}>
       <WorkbenchShell
@@ -393,6 +435,15 @@ function WorkbenchRuntime({
         style={preferenceStyle}
         workbenchReady={workbenchReady}
       >
+        {hasView ? (
+          <button className="skip-link" onClick={() => focusImage(document)} type="button">
+            Skip to the image
+          </button>
+        ) : null}
+        {/* The results stand in a panel. This says them aloud when another one is open. */}
+        <p aria-live="polite" className="visually-hidden">
+          {panels.shownTab === 'analysis' || analysisState.busy ? '' : analysisState.message}
+        </p>
         <HeaderBar
           commands={commands}
           fileAccept={fileAccept}
@@ -409,60 +460,31 @@ function WorkbenchRuntime({
           view={view}
         />
 
-        {error === undefined ? null : (
-          <div className="source-error" role="alert">
-            <span>{error}</span>
-            {status === 'crashed' ? (
-              <Button
-                onClick={() =>
-                  void client.restart().then(async () => {
-                    setWorkerReady(true)
-                    runtime.clearRuntime()
-                    await replayWorkspace(workspace, undefined)
-                  })
-                }
-              >
-                Restart imaging Worker
-              </Button>
-            ) : rebindSourceId === undefined ? (
-              <Button onClick={() => setError(undefined)}>Dismiss</Button>
-            ) : (
-              <Button
-                onClick={() =>
-                  rebindSourceId === undefined ? undefined : beginRebind(rebindSourceId)
-                }
-              >
-                Choose source files
-              </Button>
-            )}
-          </div>
-        )}
-
-        {error !== undefined || readerNotice === undefined ? null : (
-          <div className="source-error" data-testid="reader-update" role="status">
-            <span>{readerNotice}</span>
-            <Button onClick={() => setReaderNotice(undefined)}>Dismiss</Button>
-          </div>
-        )}
-
         <input
           aria-label="Rebind local source files"
           className="visually-hidden"
+          tabIndex={-1}
           multiple
-          onChange={(event) => void rebindFiles([...(event.target.files ?? [])])}
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])]
+            event.target.value = ''
+            void rebindFiles(files)
+          }}
           ref={rebindInput}
           type="file"
         />
         <input
           aria-label="Rebind local source folder"
           className="visually-hidden"
+          tabIndex={-1}
           multiple
           type="file"
           ref={rebindFolderInput}
           {...{ webkitdirectory: '', directory: '' }}
           onChange={(event) => {
-            void rebindFiles([...(event.target.files ?? [])])
+            const files = [...(event.target.files ?? [])]
             event.target.value = ''
+            void rebindFiles(files)
           }}
         />
 
@@ -503,8 +525,14 @@ function WorkbenchRuntime({
               client={client}
               commands={commands}
               eds={eds}
+              hint={
+                examples.task === undefined ? null : (
+                  <ExampleTask onClose={examples.closeTask} task={examples.task} />
+                )
+              }
               history={history}
               measurements={measurements}
+              message={message}
               navigatorReady={navigatorReady}
               onRenderSettled={setRenderSettled}
               opening={opening}
@@ -516,13 +544,27 @@ function WorkbenchRuntime({
               session={session}
               start={
                 <StartPage
-                  commands={commands}
                   content={ui.emptyState}
-                  examples={featuredExamples}
-                  launch={eds.launch}
-                  onExamples={openGallery}
+                  examples={examples}
+                  onAction={executeAction}
+                  onFiles={openFiles}
+                  onFormats={showFormats}
+                  onGallery={(trigger) => openGallery('', trigger)}
+                  onOmeZarr={(kind) =>
+                    kind === 'zip' ? requestOmeZarrZip() : requestOmeZarrDirectory()
+                  }
+                  onOpenCitation={() => fileInput.current?.click()}
+                  onProject={(trigger) => {
+                    projectDialog.projectDialogReturnFocus.current = trigger
+                    executeCommand('workspace.openProject')
+                  }}
+                  onWebAddress={(trigger) => {
+                    urlDialog.urlDialogReturnFocus.current = trigger
+                    executeAction('source.open-remote')
+                  }}
                 />
               }
+              startOpens={examples.attempt?.failed === false}
               view={view}
               viewChanges={viewChanges}
             />
@@ -580,7 +622,6 @@ function WorkbenchRuntime({
                 results={results}
                 session={session}
                 settings={settings}
-                view={view}
               />
             </>
           ) : null}
@@ -589,6 +630,11 @@ function WorkbenchRuntime({
         <StatusBar paper={paper} status={status} view={view} />
       </WorkbenchShell>
 
+      {keysOpen ? (
+        <Suspense fallback={null}>
+          <KeysDialog onClose={() => setKeysOpen(false)} onKeyDown={handleDialogKeyDown} />
+        </Suspense>
+      ) : null}
       {inventoryFile ? (
         <Suspense fallback={<span role="status">Loading inventory…</span>}>
           <InventoryDialog
@@ -625,17 +671,13 @@ function WorkbenchRuntime({
       <IdentityMismatchDialog history={history} rebind={rebind} session={session} />
       {galleryQuery !== undefined ? (
         <ExampleGallery
-          enabledScenarios={enabledExamples}
+          examples={examples}
           initialQuery={galleryQuery}
           onClose={() => setGalleryQuery(undefined)}
-          onInspectWorkflow={(workflow) => {
+          onOpenLinkedEds={() => {
             setGalleryQuery(undefined)
-            setScriptRecipe(undefined)
-            setScriptArtifactId(workflow.artifactId)
-            setScriptStudioOpen(true)
+            void eds.openExample()
           }}
-          onOpen={openExample}
-          onRunWorkflow={runExampleWorkflow}
           returnFocusTo={exampleGalleryReturnFocus.current}
         />
       ) : null}

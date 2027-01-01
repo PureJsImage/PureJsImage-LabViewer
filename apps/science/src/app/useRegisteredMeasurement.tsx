@@ -6,7 +6,7 @@ import type {
 } from '@pji-workbench/contracts'
 import type { ViewportRoi } from '@pji-workbench/domain-science'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
-import { Button, Icon } from '@pji-workbench/ui'
+import { Button } from '@pji-workbench/ui'
 import { rpcObject } from '@pji-workbench/workbench-core'
 import { useEffect, useRef, useState } from 'react'
 import { downloadBlob } from '../features/export.js'
@@ -260,14 +260,7 @@ export function useRegisteredMeasurement(ctx: Context) {
       />
     ) : undefined
 
-  const launch = (
-    <Button className="welcome__sample" onClick={() => void example()} variant="ghost">
-      <Icon name="chart" size={16} />
-      Open linked EDS example<span>10 × 8 → 5 × 4</span>
-    </Button>
-  )
-
-  // Only a GSF image of this computer can have EDAX files. The example is on the first screen.
+  // Only a GSF image of this computer can have EDAX files. The example is in the library.
   const inspector = !(ctx.localGsf && opened) ? null : (
     <section aria-label="Linked EDS" className="eds-inspector">
       <header>
@@ -370,7 +363,7 @@ export function useRegisteredMeasurement(ctx: Context) {
   )
   return {
     inspector,
-    launch,
+    openExample: example,
     results,
     busy,
     outline: !selected && (!counts || results) ? plan?.imagePoints : undefined,

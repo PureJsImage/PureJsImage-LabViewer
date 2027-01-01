@@ -27,8 +27,10 @@ export function CenterView({
   client,
   commands,
   eds,
+  hint,
   history,
   measurements,
+  message,
   navigatorReady,
   onRenderSettled: setRenderSettled,
   opening,
@@ -39,6 +41,7 @@ export function CenterView({
   results,
   session,
   start,
+  startOpens,
   view,
   viewChanges,
 }: {
@@ -47,8 +50,12 @@ export function CenterView({
   readonly client: ImagingWorkerClient
   readonly commands: Commands
   readonly eds: RegisteredMeasurement
+  /** The first task of an example, over the image. */
+  readonly hint: ReactNode
   readonly history: WorkspaceHistoryControls
   readonly measurements: Measurements
+  /** The card at the bottom left. */
+  readonly message: ReactNode
   readonly navigatorReady: () => boolean
   readonly onRenderSettled: (settled: boolean) => void
   readonly opening: Opening
@@ -62,6 +69,8 @@ export function CenterView({
   readonly session: AnalysisSession
   /** Shown while no file is open. */
   readonly start: ReactNode
+  /** A card of the first screen shows by itself that its example opens. */
+  readonly startOpens: boolean
   readonly view: View
   readonly viewChanges: ViewChanges
 }) {
@@ -70,13 +79,15 @@ export function CenterView({
     deleteRoi,
     handleCreateRoi,
     markPixel,
+    regionNotes,
     reshapeRoi,
     roiTool,
     selectedOnPlane,
     selectRoi,
+    sizeOnScreen,
     visibleRois,
   } = measurements
-  const { openFiles, status } = opening
+  const { openFiles, openingName, status } = opening
   const { bottomOpen, bottomTab } = panels
   const { beginRebind } = rebind
   const { frequencyAnnotations, selectAnalysisLabel } = results
@@ -108,6 +119,9 @@ export function CenterView({
     spectrum,
   } = viewChanges
   const hasView = hasDataset || paper !== undefined
+  // A project that is read again has no image before.
+  const replacing = status === 'opening' && openingName === undefined
+  const cardOpens = startOpens && !hasView
   return (
     <section
       aria-label="Image viewport"
@@ -129,68 +143,72 @@ export function CenterView({
         <ViewBar commands={commands} measurements={measurements} panels={panels} view={view} />
       ) : null}
       {/* The start page and the image are two places. React must not turn one into the other. */}
-      <div
-        className={`viewport-stage${hasView ? ' viewport-stage--has-data' : ''}`}
-        key={hasView ? 'view' : 'start'}
-      >
-        {status === 'opening' ? (
-          <div className="source-opening" role="status">
-            <span className="source-opening__bar" />
-            <strong>Opening source in the imaging Worker…</strong>
-            <span>The current workspace stays available until opening succeeds.</span>
+      <div className="viewport-frame" key={hasView ? 'view' : 'start'}>
+        <div className={`viewport-stage${hasView ? ' viewport-stage--has-data' : ''}`}>
+          {replacing ? null : paper !== undefined ? (
+            paper.page
+          ) : hasDataset && opened !== undefined && selection !== undefined ? (
+            <ScientificViewport
+              key={source?.sourceId}
+              probe={
+                probeAxis && spectrum?.kind === 'pixel'
+                  ? spectrum
+                  : bottomOpen && bottomTab === 'results'
+                    ? eds.marker
+                    : undefined
+              }
+              pinnedProbe={probeAxis && spectrum?.kind === 'pixel' ? spectrum.pinned : undefined}
+              onProbe={
+                probeAxis
+                  ? (x, y) => changeSpectrum(pixelSpectrum(selection, probeAxis.id, x, y, spectrum))
+                  : undefined
+              }
+              analysisDataset={analysisDataset}
+              analysisPoints={frequencyAnnotations}
+              analysisBoundary={eds.outline}
+              analysisOverlay={analysisOverlay}
+              citation={citation}
+              client={client}
+              component={component}
+              mapping={displayMapping}
+              onReady={setViewportApi}
+              onRenderSettled={setRenderSettled}
+              onCreateRoi={handleCreateRoi}
+              onUpdateRoi={reshapeRoi}
+              onDeleteRoi={deleteRoi}
+              onSelectRoi={selectRoi}
+              onSelectLabel={selectAnalysisLabel}
+              onTile={onTile}
+              opened={calibratedOpened ?? opened}
+              placeOf={placeOf}
+              pointerReadout={pointerReadout}
+              regionNotes={regionNotes}
+              roiTool={roiTool}
+              rois={visibleRois}
+              selectedLabel={analysisState.selectedLabel}
+              selectedRoiId={selectedOnPlane?.id}
+              selection={selection}
+              sizeOf={sizeOnScreen}
+              zoomReadout={zoomReadout}
+            />
+          ) : workspace.sources.length > 0 ? (
+            <SourceMissing onRebind={beginRebind} sources={workspace.sources} />
+          ) : (
+            start
+          )}
+          {paperOpening && !cardOpens ? <PaperOpeningBar opening={paperOpening} /> : null}
+        </div>
+        {status === 'opening' && !cardOpens ? (
+          <div className="opening-notice" role="status">
+            <span className="opening-notice__bar" />
+            <span>Opening {openingName ?? 'the files of this project'}</span>
             <Button onClick={() => activity.current.cancelOpen()}>Cancel</Button>
           </div>
-        ) : paper !== undefined ? (
-          paper.page
-        ) : hasDataset && opened !== undefined && selection !== undefined ? (
-          <ScientificViewport
-            probe={
-              probeAxis && spectrum?.kind === 'pixel'
-                ? spectrum
-                : bottomOpen && bottomTab === 'results'
-                  ? eds.marker
-                  : undefined
-            }
-            pinnedProbe={probeAxis && spectrum?.kind === 'pixel' ? spectrum.pinned : undefined}
-            onProbe={
-              probeAxis
-                ? (x, y) => changeSpectrum(pixelSpectrum(selection, probeAxis.id, x, y, spectrum))
-                : undefined
-            }
-            analysisDataset={analysisDataset}
-            analysisPoints={frequencyAnnotations}
-            analysisBoundary={eds.outline}
-            analysisOverlay={analysisOverlay}
-            citation={citation}
-            client={client}
-            component={component}
-            mapping={displayMapping}
-            onReady={setViewportApi}
-            onRenderSettled={setRenderSettled}
-            onCreateRoi={handleCreateRoi}
-            onUpdateRoi={reshapeRoi}
-            onDeleteRoi={deleteRoi}
-            onSelectRoi={selectRoi}
-            onSelectLabel={selectAnalysisLabel}
-            onTile={onTile}
-            opened={calibratedOpened ?? opened}
-            placeOf={placeOf}
-            pointerReadout={pointerReadout}
-            roiTool={roiTool}
-            rois={visibleRois}
-            selectedLabel={analysisState.selectedLabel}
-            selectedRoiId={selectedOnPlane?.id}
-            selection={selection}
-            zoomReadout={zoomReadout}
-          />
-        ) : workspace.sources.length > 0 ? (
-          <SourceMissing onRebind={beginRebind} sources={workspace.sources} />
-        ) : (
-          start
-        )}
-        {paperOpening ? <PaperOpeningBar opening={paperOpening} /> : null}
+        ) : null}
+        {message}
+        {hasView ? hint : null}
       </div>
-      {status !== 'opening' && !paper && source && opened && selection && !analysisDataset ? (
+      {!replacing && !paper && source && opened && selection && !analysisDataset ? (
         <div className="viewer-controls">
           <PlaneNavigator
             key={JSON.stringify([

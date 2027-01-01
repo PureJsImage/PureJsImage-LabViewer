@@ -13,6 +13,7 @@ const CHECKED = { timeout: 20_000 }
 
 const PAPER = 'takehara.plos-0232992'
 const PLOS = 'apps/science/public/examples/corpus/plos-0232992.pdf'
+const GOLD = 'apps/science/public/examples/corpus/gold-hrtem-crop.gsf'
 
 const problems: string[] = []
 
@@ -90,8 +91,12 @@ test('@scenario opens the example paper, cites a panel of Figure 2 and finds it 
       'PLOS ONE · Takehara and others · CC BY 4.0',
     )
 
-    await page.getByRole('button', { name: 'Page 4, 1 picture' }).click()
+    // The example opens at its figure, ready to draw. A click on the figure needs the Move tool.
     await expect(page.getByRole('textbox', { name: 'Page' })).toHaveValue('4')
+    await page
+      .getByRole('toolbar', { name: 'Page tools' })
+      .getByRole('button', { name: 'Move' })
+      .click()
     await expect(room(page)).toHaveAttribute('data-settled', 'true', { timeout: 20_000 })
     const panel = page.getByRole('region', { name: 'Inspector' })
     await page.locator('.paper-figure').click({ force: true })
@@ -141,9 +146,12 @@ test('lies over the image and gives it back', async ({ page }) => {
   // An image takes the place of a paper.
   await choose(page, pdf('paper.pdf', paperPdf()))
   await showsPaper(page, 'paper.pdf')
+  const chooser = page.waitForEvent('filechooser')
   await page.keyboard.press('Control+o')
+  await (await chooser).setFiles(GOLD)
   await expect(room(page)).toHaveCount(0)
-  await expect(openFile(page)).toHaveText(name)
+  await expect(image(page)).toBeVisible()
+  await expect(openFile(page)).toContainText('gold-hrtem-crop.gsf')
 })
 
 test('stops opening also while the code of the view is still on its way', async ({ page }) => {

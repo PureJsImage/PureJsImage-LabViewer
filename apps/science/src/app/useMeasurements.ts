@@ -25,6 +25,7 @@ import { useOpenedCitation } from '../features/citation/useOpenedCitation.js'
 import { useRegionCitations } from '../features/citation/useRegionCitations.js'
 import { atLevel, inFullImage } from '../features/measure/image-level.js'
 import { nextRegionName, regionInPixels } from '../features/measure/region-shape.js'
+import { useMarkWords } from '../features/measure/useMarkWords.js'
 import { useRegionValues } from '../features/measure/useRegionValues.js'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import type { RoiTool, ViewportRoi } from '../ScientificViewport.js'
@@ -123,6 +124,7 @@ export function useMeasurements({
     setAnalysisDataset,
     setAnalysisOverlay,
     shownLevel,
+    viewNumber,
   } = view
   const planeRois = useMemo(
     () =>
@@ -165,6 +167,7 @@ export function useMeasurements({
     selected: measuredRegions.find(({ id }) => id === selectedOnPlane?.id),
     view,
   })
+  const { regionNotes, sizeOnScreen } = useMarkWords(view, measuredRegions, values)
   const citations = useRegionCitations({ client, evidence, values, view })
   const openedCitation = useOpenedCitation({ client, evidence, view })
   const hasCitation = openedCitation.citation !== undefined
@@ -491,6 +494,17 @@ export function useMeasurements({
     ): Promise<ViewportRoi | undefined> => {
       if (opened === undefined || selection === undefined) return undefined
       const id = `roi-${crypto.randomUUID()}`
+      let roi: ViewportRoi | undefined
+      // Another file or plane can come while the Worker checks the region. It does not belong there.
+      const add = viewNumber.only((checked: ViewportRoi) => {
+        roi = checked
+        // One region is one step to undo.
+        const step = Symbol('new region')
+        applyProjectMutation({ kind: 'roi.add', roi: checked }, step)
+        applyProjectMutation({ kind: 'roi.select', roiId: checked.id }, step)
+        // Somebody may have chosen the next tool while this region was being saved.
+        setRoiTool((chosen) => (chosen === roiTool ? 'select' : chosen))
+      })
       const normalized = await client.normalizeRoi(
         {
           datasetHandleId: opened.handleId,
@@ -512,15 +526,19 @@ export function useMeasurements({
         setError(String(normalized.issues[0]?.['message'] ?? 'This region is not valid.'))
         return undefined
       }
-      const roi = normalized.roi as unknown as ViewportRoi
-      // One region is one step to undo.
-      const step = Symbol('new region')
-      applyProjectMutation({ kind: 'roi.add', roi }, step)
-      applyProjectMutation({ kind: 'roi.select', roiId: roi.id }, step)
-      setRoiTool('select')
+      add(normalized.roi as unknown as ViewportRoi)
       return roi
     },
-    [applyProjectMutation, client, currentSnapshot, opened, selection, setError],
+    [
+      applyProjectMutation,
+      client,
+      currentSnapshot,
+      opened,
+      roiTool,
+      selection,
+      setError,
+      viewNumber,
+    ],
   )
 
   const updateRoi = useCallback(
@@ -697,6 +715,8 @@ export function useMeasurements({
     updateRoi,
     values,
     visibleRois,
+    regionNotes,
+    sizeOnScreen,
   } as const
 }
 

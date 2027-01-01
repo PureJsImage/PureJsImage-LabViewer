@@ -26,15 +26,37 @@ export function barText(histogram: SampleHistogram, index: number, unit?: string
     : formatRange(first, Math.min(largest, first + width - 1), unit)
 }
 
+/** The automatic contrast, and what it leaves out. */
+export function contrastText({ range, histogram }: PlaneSample, unit?: string): string {
+  const { maximum, minimum } = range
+  const low = histogram !== undefined && histogram.smallest < minimum
+  const high = histogram !== undefined && histogram.largest > maximum
+  const ends = low && high ? 'each' : low ? 'the dark' : high ? 'the bright' : undefined
+  return `Black to white: ${formatRange(minimum, maximum, unit)}${
+    ends === undefined ? '' : `, leaves out 1 in 1000 values at ${ends} end`
+  }`
+}
+
 /** What is known about the values below the plot. Nothing to say when all of them were read. */
 export function sampleText({ histogram, partial }: PlaneSample, unit?: string): string {
+  const notDrawn = (
+    count: number,
+    [name, up]: readonly [string, string],
+    furthest: number,
+  ): readonly string[] =>
+    count === 0
+      ? []
+      : [
+          `${formatCount(count)} ${name} ${count === 1 ? 'value' : 'values'} ${up} ${formatValue(furthest, unit)} ${count === 1 ? 'is' : 'are'} not drawn`,
+        ]
   return [
     ...(partial && histogram ? [`From ${formatCount(histogram.total)} samples`] : []),
-    ...(histogram && histogram.above > 0
-      ? [
-          `${formatCount(histogram.above)} larger ${histogram.above === 1 ? 'value' : 'values'} up to ${formatValue(histogram.largest, unit)} ${histogram.above === 1 ? 'is' : 'are'} not drawn`,
-        ]
-      : []),
+    ...(histogram === undefined
+      ? []
+      : [
+          ...notDrawn(histogram.below, ['smaller', 'down to'], histogram.smallest),
+          ...notDrawn(histogram.above, ['larger', 'up to'], histogram.largest),
+        ]),
     ...(unit === undefined
       ? [`${NO_UNIT_TEXT.charAt(0).toUpperCase()}${NO_UNIT_TEXT.slice(1)}`]
       : []),
@@ -78,14 +100,17 @@ export function ValueHistogram({
         <p className="value-histogram__note" />
       </div>
     )
-  const { above, counts, largest, smallest, start, whole, width } = histogram
+  const { above, below, counts, largest, smallest, start, whole, width } = histogram
   const span = counts.length * width
+  // Whole numbers stand in the middle of their bar.
+  const inset = whole ? 0.5 : 0
   const chosen = { minimum: range.minimum ?? smallest, maximum: range.maximum ?? largest }
   const place = (value: number): number => (span === 0 ? 0.5 : (value - start) / span)
   const edges = [chosen.minimum, chosen.maximum].map(place)
-  const end = above > 0 ? start + span : largest
+  const first = below > 0 ? start + inset : smallest
+  const end = above > 0 ? start + span - inset : largest
   // One prefix for both ends of the axis.
-  const greatest = Math.max(Math.abs(smallest), Math.abs(end))
+  const greatest = Math.max(Math.abs(first), Math.abs(end))
   const axisText = (value: number): string =>
     whole
       ? formatPosition(value, 10, unit ?? '', greatest)
@@ -132,8 +157,8 @@ export function ValueHistogram({
       <p className="value-histogram__axis">
         {pointed === undefined || count === undefined ? (
           <>
-            <span>{axisText(smallest)}</span>
-            {smallest === end ? null : <span>{axisText(end)}</span>}
+            <span>{axisText(first)}</span>
+            {first === end ? null : <span>{axisText(end)}</span>}
           </>
         ) : (
           <>

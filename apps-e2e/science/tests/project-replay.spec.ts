@@ -52,5 +52,7 @@ test('saves and numerically replays a semantic project after a browser reload', 
   await expect(page.getByText('Saved on this device', { exact: true })).toBeVisible()
   await page.getByRole('tab', { name: 'Analysis' }).click()
   await openLegacyAnalysisControls(page)
-  await expect(page.getByText(/Replayed saved numerical analysis/)).toBeVisible({ timeout: 15_000 })
+  await expect(
+    page.getByTestId('analysis-inspector').getByText(/Replayed saved numerical analysis/),
+  ).toBeVisible({ timeout: 15_000 })
 })

@@ -34,7 +34,9 @@ test('opens a real worker-hosted sample with calibrated numeric cursor values', 
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await expect(pointerReadout(page)).toHaveText(/x .+ nm.*y .+ nm.*Pixel \d+, \d+.*Value/u)
   await page.getByRole('tab', { name: 'Display' }).click()
-  await expect(page.getByLabel('Component')).toHaveValue('0')
+  await expect(page.getByLabel('Display range')).toHaveValue('auto')
+  // There is only one component, so there is nothing to choose.
+  await expect(page.getByLabel('Component')).toHaveCount(0)
   await expect(page.getByLabel('Plane axes')).toHaveCount(0)
 })
 
@@ -46,6 +48,6 @@ test('rejects insecure remote URLs with range guidance and retains the workspace
   await page.getByLabel('Source URL').fill('http://example.com/image.mrc')
   await page.getByRole('button', { name: 'Open URL', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Remote sources must use HTTPS')
-  await expect(page.getByRole('alert')).toContainText('previous workspace remains unchanged')
+  await expect(page.getByRole('alert')).toContainText('The image before is still open.')
   await expect(page.getByRole('img', { name: /Scientific image viewport/ })).toBeVisible()
 })

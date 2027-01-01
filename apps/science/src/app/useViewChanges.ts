@@ -8,7 +8,14 @@ import { datasetSelectMutation } from '@pji-workbench/workbench-core'
 import type { SpectrumSelection } from '@pji-workbench/workspace'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
-import { atPlane, isCompanion, seriesRequest, spectralAxes } from '../features/source/spectrum.js'
+import {
+  atPlane,
+  isCompanion,
+  planeCount,
+  seriesRequest,
+  spectralAxes,
+  steppedAxis,
+} from '../features/source/spectrum.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import type { Messages } from './useMessages.js'
 import type { View } from './useView.js'
@@ -35,7 +42,7 @@ export function useViewChanges({
   const { applyProjectMutation, currentSnapshot, historyState } = history
   const workspace = historyState.snapshot
   const { setError } = messages
-  const { activity, discardPlaneResults, setAnalysisState, setConnectedPlanReady } = session
+  const { discardPlaneResults, setConnectedPlanReady } = session
   const {
     analysisDataset,
     component,
@@ -43,8 +50,6 @@ export function useViewChanges({
     openedAt,
     openedRef,
     selection,
-    setAnalysisDataset,
-    setAnalysisOverlay,
     setComponent,
     setMapping,
     setOpened,
@@ -132,11 +137,7 @@ export function useViewChanges({
         }
         runtime.adopt(sourceReference.id, source, next)
         viewNumber.raise()
-        activity.current.analysis?.abort()
-        setAnalysisDataset(undefined)
-        setAnalysisOverlay(undefined)
-        setAnalysisState({ busy: false, tableOffset: 0 })
-        setConnectedPlanReady(false)
+        discardPlaneResults()
         setError(undefined)
         openedAt.current = performance.now()
         window.__PJI_WORKBENCH_METRICS__.firstTileMilliseconds = null
@@ -155,6 +156,12 @@ export function useViewChanges({
         )
         if (previous !== undefined) await client.closeDataset(previous.handleId, source.generation)
       } catch (datasetError) {
+        // A person who went on to another image or project does not wait for this one.
+        if (
+          sequence !== datasetSequence.current ||
+          openedRef.current?.handleId !== opened?.handleId
+        )
+          return
         setError(datasetError instanceof Error ? datasetError.message : 'Unable to open dataset')
       }
     },
@@ -167,19 +174,15 @@ export function useViewChanges({
       source,
       workspace.datasets,
       workspace.sources,
-      activity,
       openedAt,
       openedRef,
-      setAnalysisDataset,
-      setAnalysisOverlay,
-      setAnalysisState,
       setComponent,
-      setConnectedPlanReady,
       setError,
       setMapping,
       setOpened,
       setSelection,
       viewNumber,
+      discardPlaneResults,
     ],
   )
 
@@ -260,6 +263,20 @@ export function useViewChanges({
     [changeSelection, selection],
   )
 
+  /** The plane before or after this one, along the axis of the open spectrum or the first one. */
+  const stepPlane = useCallback(
+    (step: -1 | 1, gesture?: symbol): void => {
+      if (opened === undefined || selection === undefined) return
+      const axis = steppedAxis(opened.dataset, selection, spectrum)
+      const index = selection.fixedIndices.find(({ axisId }) => axisId === axis?.id)?.index
+      if (axis === undefined || index === undefined) return
+      const next = index + step
+      if (next >= 0 && next < planeCount(opened.dataset, selection, axis))
+        changeIndex(axis.id, next, gesture)
+    },
+    [changeIndex, opened, selection, spectrum],
+  )
+
   const changeComponent = useCallback(
     (next: number): void => {
       discardPlaneResults()
@@ -332,6 +349,7 @@ export function useViewChanges({
     selectDataset,
     sourceDiagnostics,
     spectrum,
+    stepPlane,
   } as const
 }
 

@@ -1,5 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
+import { fitsWithTwoImages } from './support/fits.js'
 import {
   openWorkbench,
   pointerReadout,
@@ -146,27 +147,9 @@ test('compares pinned Raman samples, exports aligned values and restores both po
 })
 
 test('switches FITS images and restores the chosen extension', async ({ page }, info) => {
-  function image(extension: boolean) {
-    const card = (key: string, value: string) =>
-      `${key.padEnd(8)}= ${value.padStart(20)}`.padEnd(80)
-    const cards = [
-      extension ? "XTENSION= 'IMAGE   '".padEnd(80) : card('SIMPLE', 'T'),
-      card('BITPIX', '8'),
-      card('NAXIS', '2'),
-      card('NAXIS1', '8'),
-      card('NAXIS2', '6'),
-      ...(extension ? [card('PCOUNT', '0'), card('GCOUNT', '1')] : [card('EXTEND', 'T')]),
-      'END',
-    ]
-    return Buffer.concat([
-      Buffer.from(cards.join('').padEnd(2880)),
-      Buffer.alloc(48, extension ? 83 : 17),
-      Buffer.alloc(2880 - 48),
-    ])
-  }
   await openWorkbench(page)
   const file = info.outputPath('two.fits')
-  await writeFile(file, Buffer.concat([image(false), image(true)]))
+  await writeFile(file, fitsWithTwoImages())
   await page.getByLabel('Choose local scientific files').setInputFiles(file)
   const pick = page.getByRole('combobox', { name: 'Image dataset' })
   await expect(pick).toHaveValue('hdu-0')
