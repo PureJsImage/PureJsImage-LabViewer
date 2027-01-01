@@ -9,7 +9,7 @@ const root = new URL('../../../', import.meta.url)
 const read = (path: string): string => readFileSync(new URL(path, root), 'utf8')
 const guides = [
   'README.md',
-  ...readdirSync(new URL('docs/', root))
+  ...[...readdirSync(new URL('docs/', root)), 'milestones/checked-numbers.md']
     .filter((name) => name.endsWith('.md'))
     .map((name) => `docs/${name}`),
 ]

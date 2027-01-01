@@ -198,7 +198,9 @@ services                   Documented future backend boundary only
 | Screen readers | Automatic checks only. Nobody has tested Lab with its users yet |
 | Phones | Lab opens, shows and measures. Some tools need a larger window |
 
-Missing: citations of lines and of web addresses, papers inside saved projects, sky directions of FITS files, and text recognition in scanned papers.
+Missing: citations of lines and of web addresses, papers inside saved projects, sky directions of FITS files, and text recognition in scanned papers. The page on [numbers that others can check](docs/milestones/checked-numbers.md) has the decisions and the open points.
+
+The standard deviation of a region divides by the number of samples. In the text of a paper, raised and lowered characters are written on the line, so compare a formula with the picture of the page.
 
 ## Architecture and deployment
 
