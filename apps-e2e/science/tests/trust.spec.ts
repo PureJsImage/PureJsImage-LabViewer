@@ -261,6 +261,10 @@ for (const { title, size, rectangle, line } of [
     ] as const) {
       await chooseTool(page, tool)
       await drag(page, from, to)
+      // The number stands at the region on the image too, as soon as it is known.
+      await expect(page.getByRole('region', { name: `${tool} 1`, exact: true })).toContainText(
+        /(?:Mean|Length) \d/u,
+      )
       await page.getByRole('tab', { name: 'Analysis', exact: true }).click()
       await expect(page.getByRole('button', { name: action, exact: true })).toBeEnabled()
       const take = async () => ({ file: await exportPng(page), area: await imageArea(page, size) })
