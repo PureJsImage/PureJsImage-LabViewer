@@ -449,7 +449,7 @@ test('opens an original from the library, then replaces it without closing the s
   await expect(gallery).toBeHidden({ timeout: 30_000 })
   await expect(page.getByTestId('file-info')).toContainText('3260 px')
   await expect(page.getByTestId('file-info')).toContainText('2646 px')
-  await expect(page.getByTestId('file-info')).toContainText('Pixel sizenot in this file')
+  await expect(page.getByTestId('file-info')).toContainText('Pixel sizenot found')
   await panelButton(page, 'Examples').click()
   await expect(gallery.getByRole('searchbox')).toHaveValue('')
   const ecoli = gallery

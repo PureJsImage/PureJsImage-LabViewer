@@ -1,7 +1,7 @@
 import { describeFile } from '@pji-workbench/contracts'
 import { StatusItem } from '@pji-workbench/ui'
 import type { PaperView } from './center-slots.js'
-import { pixelSizeText, printResolutionText, scaleText } from './open-file.js'
+import { mapText, pixelSizeText, printResolutionText, scaleText } from './open-file.js'
 import type { Opening } from './useOpening.js'
 import type { View } from './useView.js'
 
@@ -63,6 +63,7 @@ export function StatusBar({
                   pixelSizeText(dataset.axes, displayAxes),
                   analysisDataset === undefined ? 'file' : 'result',
                   activeCalibration,
+                  mapText(dataset),
                 )
               : printResolutionText(dpi)}
           </StatusItem>

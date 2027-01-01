@@ -171,7 +171,34 @@ describe('the words of the Info tab', () => {
       wordsOf(file([dataset]), { userAxes }).values.find(({ label }) => label === 'Pixel size')
     expect(size(image([axis('x', 8), axis('y', 8)]))).toEqual({
       label: 'Pixel size',
-      value: 'not in this file',
+      value: 'not found',
+    })
+    // A file with coordinates on a map has a scale, and the Lab says which.
+    const map = wordsOf(
+      file([
+        image([axis('x', 8), axis('y', 8)], {
+          spatialReference: {
+            crs: { kind: 'geographic', name: 'WGS 84' },
+            pixelInterpretation: 'pixel-is-area',
+            pixelToModel: [0.25, 0, -180, 0, -0.25, 90],
+          },
+        }),
+      ]),
+    ).values
+    expect(map).toContainEqual({
+      label: 'Map coordinates',
+      value: 'One pixel: 15′ × 15′ on the map',
+      detail: 'WGS 84. Lengths stay in pixels.',
+    })
+    expect(JSON.stringify(map)).not.toContain('not found')
+    const degrees = image([
+      axis('x', 8, { unit: 'degrees_east', step: 0.25 }),
+      axis('y', 8, { unit: 'degrees_north', step: -0.5 }),
+    ])
+    expect(size(degrees)).toEqual({
+      label: 'Pixel size',
+      value: 'One pixel: 15′ across, 30′ down',
+      detail: 'from the file. Lengths stay in pixels.',
     })
     const scaled = image([
       axis('x', 8, { unit: 'nm', step: 20 }),

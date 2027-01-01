@@ -80,7 +80,7 @@ test('takes the pixel size of a person, and keeps a print resolution apart', asy
   await openFiles(page, grayTiff(271, 2))
   const values = info(page).getByRole('region', { name: 'Values' })
   await expect(values).toContainText(
-    'Pixel sizenot in this filePrint resolution 271 dpi. That is the size on paper.',
+    'Pixel sizenot foundPrint resolution 271 dpi. That is the size on paper.',
   )
   await expect(info(page).getByRole('region', { name: 'Source' })).toHaveCount(0)
   await next(page).getByRole('button', { name: 'Set pixel size…' }).click()
