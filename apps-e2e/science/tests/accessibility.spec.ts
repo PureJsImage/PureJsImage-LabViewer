@@ -45,6 +45,26 @@ test('@a11y has no serious violations in empty and opened workspace states', asy
   await expect(examplesTrigger).toBeFocused()
 })
 
+test('@a11y the Display tab and the menus have no serious violations in both themes', async ({
+  page,
+}) => {
+  await openSample(page)
+  await page.getByRole('button', { name: 'Contrast', exact: true }).click()
+  await expect(page.getByRole('img', { name: /^Values of this plane/u })).toBeVisible()
+  for (const theme of ['Light theme', 'Dark theme']) {
+    await page.getByRole('button', { name: theme, exact: true }).click()
+    for (const menu of ['Open', 'Project', 'More']) {
+      await page.getByRole('button', { name: menu, exact: true }).click()
+      await expect(page.getByRole('menu', { name: menu })).toBeVisible()
+      const { violations } = await new AxeBuilder({ page }).analyze()
+      expect(
+        violations.filter(({ impact }) => impact === 'critical' || impact === 'serious'),
+      ).toEqual([])
+      await page.keyboard.press('Escape')
+    }
+  }
+})
+
 test('@a11y project and remote-source dialogs have no serious violations', async ({ page }) => {
   await chooseFromMenu(page, 'Project', 'Open project')
   const projectsResults = await new AxeBuilder({ page }).include('.url-dialog').analyze()
