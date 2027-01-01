@@ -1,0 +1,29 @@
+apps-e2e/science/tests/project-identity.spec.ts
+  s_8ccd3553d86d61::t_3f173080addf63 1-71
+apps/science/src/app/WorkbenchApp.tsx
+  s_8ccd3553d86d61::t_197016d99376b9 267,421-427
+apps/science/src/app/useMessages.ts
+  s_8ccd3553d86d61::t_ce7c3ffae53a95 3,6,13
+apps/science/src/app/useOpening.ts
+  s_8ccd3553d86d61::t_b9fd6e4ec4a221 108,215,267
+apps/science/src/app/useProject.ts
+  s_8ccd3553d86d61::t_19683f8006c356 79,119,181-183,266,352,381
+apps/science/src/app/useRebind.ts
+  s_8ccd3553d86d61::t_bff2b4bd2c4f25 13,58,209-210,238,261
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "25db95263297e4ad676405e6781e7ff0faf3ae93",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
