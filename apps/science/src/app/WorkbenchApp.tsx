@@ -3,7 +3,6 @@ import {
   type CommandId,
   DEFAULT_SCIENCE_PROJECT_TITLE,
   scienceDomainProfile,
-  scienceFeaturedExamples,
   scienceUiContributions,
 } from '@pji-workbench/domain-science'
 import { prepareInventoryFiles } from '@pji-workbench/imaging'
@@ -20,6 +19,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import type { PublicEnvironment } from '../environment.js'
 import { useCitation } from '../features/citation/useCitation.js'
 import { ExampleGallery } from '../features/examples/ExampleGallery.js'
+import { ExampleTask } from '../features/examples/ExampleTask.js'
+import { useExamples } from '../features/examples/useExamples.js'
 import { type ResizeConfig, startPanelResize } from '../features/layout/panel-resize.js'
 import { createProject } from '../features/project/project-actions.js'
 import { useWorkspaceHistory } from '../features/project/useWorkspaceHistory.js'
@@ -135,16 +136,6 @@ function WorkbenchRuntime({
   const readers = useMemo(() => readersForProfile(profile), [profile])
   const fileAccept = useMemo(() => fileAcceptForProfile(profile), [profile])
   const enabledExamples = useMemo(() => exampleScenariosForProfile(profile), [profile])
-  const featuredExamples = useMemo(
-    () =>
-      scienceFeaturedExamples.flatMap((item) => {
-        const scenario = enabledExamples.find(({ id }) => item.id === id)
-        return scenario?.preview.kind === 'bundled-image'
-          ? [{ ...item, image: scenario.preview.value }]
-          : []
-      }),
-    [enabledExamples],
-  )
 
   // React runs the effects of these hooks in the order of the calls, and some of them rely on it.
   // Add a hook where its effect belongs, and do not sort this list.
@@ -245,6 +236,15 @@ function WorkbenchRuntime({
     setRenderSettled,
     view,
   })
+  const examples = useExamples({
+    enabled: enabledExamples,
+    measurements,
+    messages,
+    opening,
+    paper,
+    view,
+    viewChanges,
+  })
   // While a paper lies over the image, no command changes what nobody sees.
   const visible = paper ? { ...view, hasDataset: false } : view
   const { actionHost, commandContext } = useActionHost({
@@ -291,9 +291,9 @@ function WorkbenchRuntime({
   const {
     fileInput,
     inventoryFile,
-    openExample,
     openFiles,
-    runExampleWorkflow,
+    requestOmeZarrDirectory,
+    requestOmeZarrZip,
     runOpen,
     setInventoryFile,
     setWorkerReady,
@@ -320,16 +320,10 @@ function WorkbenchRuntime({
   } = panels
   const { rebindSourceId, replayWorkspace } = project
   const { beginRebind, rebindFiles, rebindFolderInput, rebindInput } = rebind
-  const {
-    scriptArtifactId,
-    scriptRecipe,
-    scriptStudioOpen,
-    setScriptArtifactId,
-    setScriptRecipe,
-    setScriptStudioOpen,
-  } = scripts
+  const { scriptArtifactId, scriptRecipe, scriptStudioOpen, setScriptStudioOpen } = scripts
   const { activeResult, analysisState, previewResult } = session
-  const { executeCommand, paletteCommands, scriptActionManifest, scriptInvoker } = commands
+  const { executeAction, executeCommand, paletteCommands, scriptActionManifest, scriptInvoker } =
+    commands
 
   window.__PJI_WORKBENCH_METRICS__.projectId = workspace.project.id
   window.__PJI_WORKBENCH_METRICS__.invocationIds = [
@@ -529,6 +523,11 @@ function WorkbenchRuntime({
               client={client}
               commands={commands}
               eds={eds}
+              hint={
+                examples.task === undefined ? null : (
+                  <ExampleTask onClose={examples.closeTask} task={examples.task} />
+                )
+              }
               history={history}
               measurements={measurements}
               message={message}
@@ -543,13 +542,27 @@ function WorkbenchRuntime({
               session={session}
               start={
                 <StartPage
-                  commands={commands}
                   content={ui.emptyState}
-                  examples={featuredExamples}
-                  launch={eds.launch}
-                  onExamples={openGallery}
+                  examples={examples}
+                  onAction={executeAction}
+                  onFiles={openFiles}
+                  onFormats={showFormats}
+                  onGallery={(trigger) => openGallery('', trigger)}
+                  onOmeZarr={(kind) =>
+                    kind === 'zip' ? requestOmeZarrZip() : requestOmeZarrDirectory()
+                  }
+                  onOpenCitation={() => fileInput.current?.click()}
+                  onProject={(trigger) => {
+                    projectDialog.projectDialogReturnFocus.current = trigger
+                    executeCommand('workspace.openProject')
+                  }}
+                  onWebAddress={(trigger) => {
+                    urlDialog.urlDialogReturnFocus.current = trigger
+                    executeAction('source.open-remote')
+                  }}
                 />
               }
+              startOpens={examples.attempt?.failed === false}
               view={view}
               viewChanges={viewChanges}
             />
@@ -661,17 +674,13 @@ function WorkbenchRuntime({
       <IdentityMismatchDialog history={history} rebind={rebind} session={session} />
       {galleryQuery !== undefined ? (
         <ExampleGallery
-          enabledScenarios={enabledExamples}
+          examples={examples}
           initialQuery={galleryQuery}
           onClose={() => setGalleryQuery(undefined)}
-          onInspectWorkflow={(workflow) => {
+          onOpenLinkedEds={() => {
             setGalleryQuery(undefined)
-            setScriptRecipe(undefined)
-            setScriptArtifactId(workflow.artifactId)
-            setScriptStudioOpen(true)
+            void eds.openExample()
           }}
-          onOpen={openExample}
-          onRunWorkflow={runExampleWorkflow}
           returnFocusTo={exampleGalleryReturnFocus.current}
         />
       ) : null}

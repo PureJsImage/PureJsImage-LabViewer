@@ -93,7 +93,7 @@ Open the URL Vite prints. Keep credentials out of `VITE_` variables, which are v
 
 ### Link a microscope region to an EDS map
 
-In Lab, choose **Open linked EDS example**, **Inspect pair**, then **Measure counts**. Results should show **704** and **44** counts across four detector pixels. Use **Save job ZIP** to keep the measurement.
+In Lab, open **Examples**, then **Linked EDS counts**. Choose **Inspect pair**, then **Measure counts**. Results should show **704** and **44** counts across four detector pixels. Use **Save job ZIP** to keep the measurement.
 
 The [measurement guide](docs/registered-scientific-measurements.md) covers supported GSF and EDAX files, drawing a new region, replay and limits.
 

@@ -86,6 +86,6 @@ export {
   scienceDomainProfile,
 } from './profile.js'
 export { DEFAULT_SCIENCE_PROJECT_TITLE, SCIENCE_TERMINOLOGY } from './terminology.js'
-export { scienceFeaturedExamples, scienceUiContributions } from './ui-contributions.js'
+export { scienceUiContributions } from './ui-contributions.js'
 export type { RoiTool, ViewportRoi } from './viewport-roi.js'
 export { SCIENCE_WORKFLOW_RECIPES, scienceAgentPolicy } from './workflows.js'

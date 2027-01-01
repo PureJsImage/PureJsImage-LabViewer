@@ -1,227 +1,71 @@
+import { formatBytes } from '@pji-workbench/contracts'
 import type { ExampleScenarioV1, ExampleWorkflowV1 } from '@pji-workbench/test-corpus'
-import { Button, Icon } from '@pji-workbench/ui'
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Button, Icon, IconButton } from '@pji-workbench/ui'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
+
 import { handleDialogKeyDown } from '../../app/dialog-keyboard.js'
+import {
+  downloadSize,
+  exampleGroup,
+  filterExampleScenarios,
+  GROUPS,
+  LINKED_EDS,
+  matchesSearch,
+  orderExampleScenarios,
+  splitCredit,
+} from './example-model.js'
+import type { ExampleAttempt, Examples } from './useExamples.js'
 import './example-gallery.css'
 
-export const RECENT_EXAMPLES_KEY = 'pji-workbench.recent-examples.v1'
-
-interface KeyValueStorage {
-  getItem(key: string): string | null
-  setItem(key: string, value: string): void
-}
-
-export interface ExampleFilters {
-  readonly query: string
-  readonly modality: string
-  readonly format: string
-  readonly vendor: string
-  readonly task: string
-  readonly size: string
-}
-
-const EMPTY_FILTERS: ExampleFilters = {
-  query: '',
-  modality: '',
-  format: '',
-  vendor: '',
-  task: '',
-  size: '',
-}
-
-export function readRecentExampleIds(storage: KeyValueStorage): readonly string[] {
-  try {
-    const parsed: unknown = JSON.parse(storage.getItem(RECENT_EXAMPLES_KEY) ?? '[]')
-    return Array.isArray(parsed)
-      ? parsed.filter((value): value is string => typeof value === 'string').slice(0, 6)
-      : []
-  } catch {
-    return []
-  }
-}
-
-export function rememberRecentExample(
-  storage: KeyValueStorage,
-  current: readonly string[],
-  id: string,
-): readonly string[] {
-  const next = [id, ...current.filter((candidate) => candidate !== id)].slice(0, 6)
-  storage.setItem(RECENT_EXAMPLES_KEY, JSON.stringify(next))
-  return next
-}
-
-export function filterExampleScenarios(
-  scenarios: readonly ExampleScenarioV1[],
-  filters: ExampleFilters,
-): readonly ExampleScenarioV1[] {
-  const query = filters.query.trim().toLocaleLowerCase()
-  return scenarios.filter((scenario) => {
-    const searchable = [
-      scenario.title,
-      scenario.summary,
-      scenario.modality,
-      scenario.vendor ?? '',
-      scenario.format,
-      ...scenario.tags,
-      ...scenario.learningGoals,
-      ...scenario.workflows.flatMap(({ title, summary }) => [title, summary]),
-    ]
-      .join(' ')
-      .toLocaleLowerCase()
-    return (
-      (query === '' || searchable.includes(query)) &&
-      (filters.modality === '' || scenario.modality === filters.modality) &&
-      (filters.format === '' || scenario.format === filters.format) &&
-      (filters.vendor === '' || (scenario.vendor ?? '') === filters.vendor) &&
-      (filters.task === '' || scenario.tags.includes(filters.task)) &&
-      (filters.size === '' || scenario.sizeClass === filters.size)
-    )
-  })
-}
-
-function options(
-  scenarios: readonly ExampleScenarioV1[],
-  value: (scenario: ExampleScenarioV1) => string,
-) {
-  return [...new Set(scenarios.map(value).filter((item) => item !== ''))].sort((left, right) =>
-    left.localeCompare(right),
-  )
-}
-
-const GROUPS = ['First examples', 'Microscopy', 'Generated, with known answers'] as const
-
-/**
- * Files from the corpus come first, in the order of the manifest. In the other groups the
- * recently opened examples come first, then the rest by title.
- */
-export function exampleGroup(scenario: ExampleScenarioV1): (typeof GROUPS)[number] {
-  if (scenario.corpus !== undefined) return 'First examples'
-  return scenario.source.kind === 'generated' ? 'Generated, with known answers' : 'Microscopy'
-}
-
-export function orderExampleScenarios(
-  scenarios: readonly ExampleScenarioV1[],
-  recent: readonly string[] = [],
-): readonly ExampleScenarioV1[] {
-  const rank = ({ id }: ExampleScenarioV1): number =>
-    recent.includes(id) ? recent.indexOf(id) : recent.length
-  return [...scenarios].sort((left, right) => {
-    const group = GROUPS.indexOf(exampleGroup(left)) - GROUPS.indexOf(exampleGroup(right))
-    if (group !== 0) return group
-    if (left.corpus !== undefined) return 0
-    return rank(left) - rank(right) || left.title.localeCompare(right.title)
-  })
-}
-
-function formatBytes(bytes: number | undefined): string {
-  if (bytes === undefined) return 'size pending verification'
-  if (bytes === 0) return 'generated on demand'
-  const units = ['B', 'kB', 'MB', 'GB']
-  let value = bytes
-  let unit = 0
-  while (value >= 1_000 && unit < units.length - 1) {
-    value /= 1_000
-    unit += 1
-  }
-  return `${value < 10 && unit > 0 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`
-}
-
-function scenarioSize(scenario: ExampleScenarioV1): string {
-  const total = scenario.source.files.reduce<number | undefined>((sum, file) => {
-    if (sum === undefined || file.sizeBytes === undefined) return undefined
-    return sum + file.sizeBytes
-  }, 0)
-  return formatBytes(total)
-}
-
-interface Activity {
-  readonly scenarioId: string
-  readonly label: string
-  readonly controller: AbortController
-}
-
+/** All examples in groups, with a search, their credits and what one learns. */
 export function ExampleGallery({
-  enabledScenarios,
+  examples,
   initialQuery,
   onClose,
-  onInspectWorkflow,
-  onOpen,
-  onRunWorkflow,
+  onOpenLinkedEds,
   returnFocusTo,
 }: {
+  readonly examples: Examples
   readonly initialQuery: string
-  readonly enabledScenarios: readonly ExampleScenarioV1[]
   readonly onClose: () => void
-  readonly onInspectWorkflow: (workflow: ExampleWorkflowV1) => void
-  readonly onOpen: (scenario: ExampleScenarioV1, signal: AbortSignal) => Promise<void>
-  readonly onRunWorkflow: (
-    scenario: ExampleScenarioV1,
-    workflow: ExampleWorkflowV1,
-    signal: AbortSignal,
-  ) => Promise<void>
+  readonly onOpenLinkedEds: () => void
   readonly returnFocusTo: HTMLElement | null
 }) {
-  const enabled = enabledScenarios
-  const [filters, setFilters] = useState<ExampleFilters>({ ...EMPTY_FILTERS, query: initialQuery })
-  const [recent, setRecent] = useState(() => readRecentExampleIds(window.localStorage))
-  const [activity, setActivity] = useState<Activity>()
-  const [error, setError] = useState<string>()
-  const alive = useRef(true)
+  const { attempt, cancel, enabled, open, recent } = examples
+  const [query, setQuery] = useState(initialQuery)
   const returnFocus = useRef(
     returnFocusTo ??
       (document.activeElement instanceof HTMLElement ? document.activeElement : null),
   )
   const searchInput = useRef<HTMLInputElement>(null)
-  const filtered = filterExampleScenarios(enabled, filters)
-  const ordered = orderExampleScenarios(filtered, recent)
-  const taskOptions = [...new Set(enabled.flatMap(({ tags }) => tags))].sort((left, right) =>
-    left.localeCompare(right),
-  )
+  const ordered = orderExampleScenarios(filterExampleScenarios(enabled, query), recent)
+  const linkedEds = matchesSearch(query, LINKED_EDS.search)
+  const count = ordered.length + (linkedEds ? 1 : 0)
+  const opening = attempt?.failed === false
 
   useEffect(() => {
-    const galleryInput = searchInput.current
-    galleryInput?.focus()
+    const input = searchInput.current
+    input?.focus()
     return () => {
       const target = returnFocus.current
       queueMicrotask(() => {
-        if (!galleryInput?.isConnected) target?.focus()
+        if (!input?.isConnected) target?.focus()
       })
     }
   }, [])
 
   const close = (): void => {
-    alive.current = false
-    activity?.controller.abort()
+    cancel()
     onClose()
   }
-
-  const run = async (
+  const openAndClose = async (
     scenario: ExampleScenarioV1,
-    label: string,
-    action: (signal: AbortSignal) => Promise<void>,
+    script?: ExampleWorkflowV1,
   ): Promise<void> => {
-    const controller = new AbortController()
-    setError(undefined)
-    setActivity({ scenarioId: scenario.id, label, controller })
-    try {
-      await action(controller.signal)
-      if (!alive.current) return
-      const nextRecent = rememberRecentExample(window.localStorage, recent, scenario.id)
-      setRecent(nextRecent)
-      alive.current = false
-      onClose()
-    } catch (actionError) {
-      if (!alive.current) return
-      setError(
-        controller.signal.aborted
-          ? 'Example action cancelled. The previous workspace was retained.'
-          : actionError instanceof Error
-            ? actionError.message
-            : 'Example action failed.',
-      )
-    } finally {
-      if (alive.current) setActivity(undefined)
-    }
+    if (!(await open(scenario, script))) return
+    // The focus goes on to the image, not back to the button of the library.
+    returnFocus.current = null
+    onClose()
   }
 
   return (
@@ -230,251 +74,257 @@ export function ExampleGallery({
         aria-label="Example library"
         aria-modal="true"
         className="url-dialog example-gallery"
-        onKeyDown={(event) =>
-          handleDialogKeyDown(event, activity === undefined ? close : undefined)
-        }
+        onKeyDown={(event) => handleDialogKeyDown(event, opening ? cancel : close)}
         role="dialog"
       >
-        <header className="example-gallery__heading">
-          <Icon name="examples" size={18} />
-          <div>
-            <p>Local-first scientific corpus</p>
-            <h2>Example library</h2>
-          </div>
-          <span className="example-gallery__count">{enabled.length} ready</span>
-        </header>
-
-        <div className="example-gallery__controls">
-          <div className="example-gallery__filters">
-            <label>
-              Search
-              <input
-                onChange={(event) => setFilters({ ...filters, query: event.currentTarget.value })}
-                placeholder="particles, FFT, AFM…"
-                ref={searchInput}
-                type="search"
-                value={filters.query}
-              />
-            </label>
-            {[
-              ['Modality', 'modality', options(enabled, ({ modality }) => modality)],
-              ['Format', 'format', options(enabled, ({ format }) => format)],
-              ['Vendor', 'vendor', options(enabled, ({ vendor }) => vendor ?? '')],
-              ['Task', 'task', taskOptions],
-              ['Size', 'size', options(enabled, ({ sizeClass }) => sizeClass)],
-            ].map(([label, key, values]) => (
-              <label key={String(key)}>
-                {String(label)}
-                <select
-                  onChange={(event) =>
-                    setFilters({ ...filters, [String(key)]: event.currentTarget.value })
-                  }
-                  value={filters[String(key) as keyof ExampleFilters]}
-                >
-                  <option value="">All</option>
-                  {(values as readonly string[]).map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-            <Button
-              disabled={Object.values(filters).every((value) => value === '')}
-              onClick={() => setFilters(EMPTY_FILTERS)}
-            >
-              Clear filters
-            </Button>
-          </div>
-
-          {error === undefined ? null : (
-            <div className="example-gallery__error" role="alert">
-              {error}
-            </div>
-          )}
-          <p aria-live="polite" className="visually-hidden">
-            {ordered.length} ready examples shown.
+        <div className="example-gallery__head">
+          <h2>Example library</h2>
+          <p className="example-gallery__note">
+            An example loads only when you open it. Each card names its source.
           </p>
+          <label className="example-gallery__search">
+            <span className="visually-hidden">Search</span>
+            <input
+              onChange={(event) => setQuery(event.currentTarget.value)}
+              placeholder="Search, for example FITS, virus or roughness"
+              ref={searchInput}
+              type="search"
+              value={query}
+            />
+          </label>
+          <p aria-live="polite" className="example-gallery__total">
+            {count} {count === 1 ? 'example' : 'examples'}
+          </p>
+          <IconButton label="Close" onClick={close}>
+            <Icon name="close" size={16} />
+          </IconButton>
         </div>
 
-        <section aria-label="Ready examples" className="example-gallery__results">
-          {ordered.length === 0 ? (
-            <p className="example-gallery__empty">No examples match these filters.</p>
-          ) : (
-            ordered.map((scenario, index) => {
-              const busy = activity?.scenarioId === scenario.id
-              const workflow = scenario.workflows[0]
-              const local =
-                scenario.source.kind === 'generated' || scenario.source.kind === 'bundled'
-              const analyzed = scenario.initialAnalysis !== undefined
-              const previous = ordered[index - 1]
-              const group = exampleGroup(scenario)
-              const card = (
-                <article className="example-card" key={scenario.id}>
-                  {scenario.preview.kind === 'bundled-image' ? (
-                    <img
-                      alt={scenario.preview.alt}
-                      className="example-card__preview"
-                      decoding="async"
-                      loading="lazy"
-                      src={scenario.preview.value}
-                    />
-                  ) : (
-                    <div
-                      aria-label={scenario.preview.alt}
-                      className="example-card__preview"
-                      data-pattern={scenario.preview.value}
-                      role="img"
-                    />
-                  )}
-                  <div className="example-card__body">
-                    <div className="example-card__title">
-                      <div>
-                        <span
-                          className={`example-card__status example-card__status--${scenario.status}`}
-                        >
-                          {scenario.status}
-                        </span>
-                        {scenario.source.kind === 'bundled' ? (
-                          <span className="example-card__status example-card__status--real">
-                            real data
-                          </span>
-                        ) : null}
-                        {analyzed ? (
-                          <span className="example-card__status example-card__status--analyzed">
-                            analysis included
-                          </span>
-                        ) : null}
-                        <h3>{scenario.title}</h3>
-                      </div>
-                      {recent.includes(scenario.id) ? <span>Recent</span> : null}
-                    </div>
-                    <p>{scenario.summary}</p>
-                    {scenario.status === 'enabled' && workflow !== undefined ? (
-                      <div className="example-card__actions">
-                        <Button
-                          disabled={activity !== undefined}
-                          onClick={() =>
-                            void run(scenario, 'Opening', (signal) => onOpen(scenario, signal))
-                          }
-                          variant="primary"
-                        >
-                          {analyzed ? 'Open analyzed example' : 'Open example'}
-                        </Button>
-                        {workflow.artifactKind === 'steps' ? null : (
-                          <>
-                            <Button
-                              disabled={activity !== undefined}
-                              onClick={() =>
-                                void run(scenario, 'Preparing workflow', (signal) =>
-                                  onRunWorkflow(scenario, workflow, signal),
-                                )
-                              }
-                            >
-                              Run workflow
-                            </Button>
-                            <Button
-                              disabled={activity !== undefined}
-                              onClick={() => onInspectWorkflow(workflow)}
-                            >
-                              Inspect {workflow.artifactKind}
-                            </Button>
-                          </>
-                        )}
-                        {busy ? (
-                          <Button onClick={() => activity?.controller.abort()}>Cancel</Button>
-                        ) : null}
-                      </div>
-                    ) : (
-                      <p className="example-card__unavailable">
-                        <strong>Not available:</strong> {scenario.statusReason}
-                      </p>
-                    )}
-                    {workflow?.artifactKind === 'steps' ? (
-                      <p className="example-card__analysis">
-                        <strong>Try this:</strong> {workflow.summary}
-                      </p>
-                    ) : null}
-                    {scenario.initialAnalysis === undefined ? null : (
-                      <p className="example-card__analysis">
-                        <strong>Opens analyzed:</strong> {scenario.initialAnalysis.title}.{' '}
-                        {scenario.initialAnalysis.description}
-                      </p>
-                    )}
-                    <dl className="example-card__facts">
-                      <div>
-                        <dt>Modality</dt>
-                        <dd>{scenario.modality}</dd>
-                      </div>
-                      <div>
-                        <dt>Format</dt>
-                        <dd>{scenario.format}</dd>
-                      </div>
-                      <div>
-                        <dt>Delivery</dt>
-                        <dd>
-                          {local ? 'Local' : 'Remote'} · {scenarioSize(scenario)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Calibration</dt>
-                        <dd>{scenario.calibration}</dd>
-                      </div>
-                    </dl>
-                    <details>
-                      <summary>Learning goals and tags</summary>
-                      <div className="example-card__tags">
-                        {scenario.tags.slice(0, 5).map((tag) => (
-                          <span key={tag}>{tag}</span>
-                        ))}
-                      </div>
-                      <p className="example-card__goal">{scenario.learningGoals.join(' · ')}</p>
-                    </details>
-                    <p className="example-card__license">
-                      <a href={scenario.license.url} rel="noreferrer" target="_blank">
-                        {scenario.license.id}
-                      </a>{' '}
-                      · {scenario.license.attribution}
-                      {scenario.preview.credit === undefined ? null : ` ${scenario.preview.credit}`}
-                      {scenario.source.kind === 'generated' ? null : (
-                        <>
-                          {' · '}
-                          <a href={scenario.source.landingPage} rel="noreferrer" target="_blank">
-                            Source
-                          </a>
-                        </>
-                      )}
-                    </p>
-                    {busy ? (
-                      <div className="example-card__progress" role="status">
-                        <span />
-                        {activity?.label}…
-                      </div>
-                    ) : null}
-                  </div>
-                </article>
-              )
-              // A heading takes a whole row of the grid.
-              return previous !== undefined && exampleGroup(previous) === group ? (
-                card
-              ) : (
-                <Fragment key={scenario.id}>
-                  <h3 className="example-gallery__group">{group}</h3>
-                  {card}
-                </Fragment>
-              )
-            })
-          )}
-        </section>
-
-        <div className="url-dialog__actions">
-          <span>External assets are never fetched until an enabled action requests them.</span>
-          <Button onClick={close} variant="primary">
-            Close
-          </Button>
+        <div className="example-gallery__results">
+          {count === 0 ? (
+            <div className="example-gallery__none">
+              <p>No example matches “{query.trim()}”.</p>
+              <Button
+                onClick={() => {
+                  setQuery('')
+                  searchInput.current?.focus()
+                }}
+              >
+                Show all examples
+              </Button>
+            </div>
+          ) : null}
+          {GROUPS.map((group) => {
+            const scenarios = ordered.filter((scenario) => exampleGroup(scenario) === group)
+            const withEds = linkedEds && group === LINKED_EDS.group
+            return scenarios.length === 0 && !withEds ? null : (
+              <section aria-label={group} className="example-gallery__group" key={group}>
+                <h3>{group}</h3>
+                {withEds ? <LinkedEdsCard onOpen={onOpenLinkedEds} /> : null}
+                {scenarios.map((scenario) => (
+                  <ScenarioCard
+                    attempt={attempt?.id === scenario.id ? attempt : undefined}
+                    key={scenario.id}
+                    onCancel={cancel}
+                    onOpen={(script) => void openAndClose(scenario, script)}
+                    recent={recent.includes(scenario.id)}
+                    scenario={scenario}
+                  />
+                ))}
+              </section>
+            )
+          })}
         </div>
       </section>
     </div>
+  )
+}
+
+/** The same form for every card: picture, words, buttons, and more on demand. */
+function Card({
+  actions,
+  children,
+  facts,
+  line,
+  picture,
+  recent = false,
+  task,
+  title,
+}: {
+  readonly actions: ReactNode
+  /** What the card tells when a person chooses "About". */
+  readonly children: ReactNode
+  readonly facts: string
+  /** The credit, or how far the example is. */
+  readonly line: ReactNode
+  readonly picture: { readonly alt: string; readonly src: string }
+  readonly recent?: boolean
+  readonly task: string
+  readonly title: string
+}) {
+  const id = useId()
+  const [more, setMore] = useState(false)
+  return (
+    <article aria-labelledby={id} className="example-card">
+      <img
+        alt={picture.alt}
+        className="example-card__picture"
+        decoding="async"
+        height={300}
+        loading="lazy"
+        src={picture.src}
+        width={400}
+      />
+      <div className="example-card__words">
+        <h4 id={id}>
+          {title} {recent ? <span className="example-card__recent">Recent</span> : null}
+        </h4>
+        <p>{facts}</p>
+        <p className="example-card__task">{task}</p>
+        <div className="example-card__line">{line}</div>
+      </div>
+      <div className="example-card__buttons">
+        {actions}
+        <Button
+          aria-controls={`${id}-more`}
+          aria-expanded={more}
+          onClick={() => setMore(!more)}
+          variant="ghost"
+        >
+          About <Icon name="down" size={14} />
+        </Button>
+      </div>
+      <div className="example-card__more" hidden={!more} id={`${id}-more`}>
+        {children}
+      </div>
+    </article>
+  )
+}
+
+function ScenarioCard({
+  attempt,
+  onCancel,
+  onOpen,
+  recent,
+  scenario,
+}: {
+  readonly attempt: ExampleAttempt | undefined
+  readonly onCancel: () => void
+  /** With a script the script opens too, next to the image. */
+  readonly onOpen: (script?: ExampleWorkflowV1) => void
+  readonly recent: boolean
+  readonly scenario: ExampleScenarioV1
+}) {
+  const { calibration, card, format, initialAnalysis, learningGoals, license } = scenario
+  const { modality, preview, source, summary, title } = scenario
+  const [before, words, after] = splitCredit(scenario)
+  const workflow = scenario.workflows[0]
+  const size = downloadSize(scenario)
+  return (
+    <Card
+      actions={
+        <>
+          <Button onClick={() => onOpen()}>
+            {initialAnalysis === undefined ? 'Open example' : 'Open analyzed example'}
+          </Button>
+          {workflow === undefined || workflow.artifactKind === 'steps' ? null : (
+            <Button onClick={() => onOpen(workflow)} variant="ghost">
+              Show the script
+            </Button>
+          )}
+        </>
+      }
+      facts={card.facts}
+      line={
+        attempt === undefined ? (
+          <small>
+            {before}
+            <a href={license.url} rel="noreferrer" target="_blank">
+              {words}
+            </a>
+            {after}
+          </small>
+        ) : attempt.failed ? (
+          <strong className="example-card__problem" role="alert">
+            It did not open. Check the connection and try again.
+          </strong>
+        ) : (
+          <div className="example-card__opening" role="status">
+            <span>{size === 0 ? 'Opening' : `Opening, ${formatBytes(size)}`}</span>
+            <Button onClick={onCancel}>Cancel</Button>
+          </div>
+        )
+      }
+      picture={{ alt: preview.alt, src: preview.value }}
+      recent={recent}
+      task={card.task}
+      title={title}
+    >
+      <p>{summary}</p>
+      {initialAnalysis === undefined ? null : (
+        <p>
+          <strong>Opens with a result:</strong> {initialAnalysis.title}.{' '}
+          {initialAnalysis.description}
+        </p>
+      )}
+      {workflow?.artifactKind === 'steps' ? (
+        <p>
+          <strong>Try this:</strong> {workflow.summary}
+        </p>
+      ) : null}
+      <strong>What you learn</strong>
+      <ul>
+        {learningGoals.map((goal) => (
+          <li key={goal}>{goal}</li>
+        ))}
+      </ul>
+      <dl>
+        <dt>Kind of image</dt>
+        <dd>{modality}</dd>
+        <dt>Format</dt>
+        <dd>{format}</dd>
+        <dt>Size</dt>
+        <dd>{size === 0 ? 'Made on this device' : formatBytes(size)}</dd>
+        <dt>Scale</dt>
+        <dd>{calibration}</dd>
+        <dt>License</dt>
+        <dd>
+          <a href={license.url} rel="noreferrer" target="_blank">
+            {license.id}
+          </a>
+        </dd>
+        <dt>Credit</dt>
+        <dd>
+          {license.attribution} {preview.credit}{' '}
+          {source.kind === 'generated' ? null : (
+            <a href={source.landingPage} rel="noreferrer" target="_blank">
+              Source
+            </a>
+          )}
+        </dd>
+      </dl>
+    </Card>
+  )
+}
+
+/** These files belong together, and the Lab has its own tool for them. They are no scenario. */
+function LinkedEdsCard({ onOpen }: { readonly onOpen: () => void }) {
+  return (
+    <Card
+      actions={<Button onClick={onOpen}>Open example</Button>}
+      facts={LINKED_EDS.facts}
+      line={<small>{LINKED_EDS.credit}</small>}
+      picture={{ alt: `${LINKED_EDS.title} preview`, src: LINKED_EDS.picture }}
+      task={LINKED_EDS.task}
+      title={LINKED_EDS.title}
+    >
+      <p>{LINKED_EDS.summary}</p>
+      <strong>What you learn</strong>
+      <ul>
+        {LINKED_EDS.goals.map((goal) => (
+          <li key={goal}>{goal}</li>
+        ))}
+      </ul>
+    </Card>
   )
 }

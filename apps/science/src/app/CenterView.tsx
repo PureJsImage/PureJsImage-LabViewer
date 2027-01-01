@@ -28,6 +28,7 @@ export function CenterView({
   client,
   commands,
   eds,
+  hint,
   history,
   measurements,
   message,
@@ -41,6 +42,7 @@ export function CenterView({
   results,
   session,
   start,
+  startOpens,
   view,
   viewChanges,
 }: {
@@ -49,6 +51,8 @@ export function CenterView({
   readonly client: ImagingWorkerClient
   readonly commands: Commands
   readonly eds: RegisteredMeasurement
+  /** The first task of an example, over the image. */
+  readonly hint: ReactNode
   readonly history: WorkspaceHistoryControls
   readonly measurements: Measurements
   /** The card at the bottom left. */
@@ -66,6 +70,8 @@ export function CenterView({
   readonly session: AnalysisSession
   /** Shown while no file is open. */
   readonly start: ReactNode
+  /** A card of the first screen shows by itself that its example opens. */
+  readonly startOpens: boolean
   readonly view: View
   readonly viewChanges: ViewChanges
 }) {
@@ -114,6 +120,7 @@ export function CenterView({
   const hasView = hasDataset || paper !== undefined
   // A project that is read again has no image before.
   const replacing = status === 'opening' && openingName === undefined
+  const cardOpens = startOpens && !hasView
   return (
     <section
       aria-label="Image viewport"
@@ -185,9 +192,9 @@ export function CenterView({
           ) : (
             start
           )}
-          {paperOpening ? <PaperOpeningBar opening={paperOpening} /> : null}
+          {paperOpening && !cardOpens ? <PaperOpeningBar opening={paperOpening} /> : null}
         </div>
-        {status === 'opening' ? (
+        {status === 'opening' && !cardOpens ? (
           <div className="opening-notice" role="status">
             <span className="opening-notice__bar" />
             <span>Opening {openingName ?? 'the files of this project'}</span>
@@ -195,6 +202,7 @@ export function CenterView({
           </div>
         ) : null}
         {message}
+        {hasView ? hint : null}
       </div>
       {!replacing && !paper && source && opened && selection && !analysisDataset ? (
         <div className="viewer-controls">

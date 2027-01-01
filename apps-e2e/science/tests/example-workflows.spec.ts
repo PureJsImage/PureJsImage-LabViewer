@@ -19,8 +19,8 @@ test('browses, filters, opens, and prepares verified example workflows without n
 }) => {
   await panelButton(page, 'Examples').click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
-  await expect(gallery).toContainText(`${prScenarios.length} ready`)
-  await expect(gallery.locator('.example-card')).toHaveCount(prScenarios.length)
+  await expect(gallery).toContainText(`${prScenarios.length + 1} examples`)
+  await expect(gallery.locator('.example-card')).toHaveCount(prScenarios.length + 1)
   await gallery.getByRole('searchbox', { name: 'Search' }).fill('roughness')
   const afm = gallery.locator('.example-card').filter({ hasText: 'Tilted AFM surface' })
   await expect(afm).toContainText('CC0-1.0')
@@ -57,7 +57,7 @@ test('browses, filters, opens, and prepares verified example workflows without n
   ).toContainText('Recent')
   await gallery.getByRole('searchbox', { name: 'Search' }).fill('radial peaks')
   const fft = gallery.locator('.example-card').filter({ hasText: 'Periodic lattice and FFT' })
-  await fft.getByRole('button', { name: 'Run workflow' }).click()
+  await fft.getByRole('button', { name: 'Show the script' }).click()
   const studio = page.getByRole('dialog', { name: 'Script Studio' })
   await expect(studio).toBeVisible()
   await expect(studio.locator('.script-studio__artifact[aria-pressed="true"]')).toContainText(
@@ -75,7 +75,7 @@ test('browses, filters, opens, and prepares verified example workflows without n
   await gallery.getByRole('searchbox', { name: 'Search' }).fill('Petal cells')
   const paper = gallery.locator('.example-card')
   await expect(paper).toHaveCount(1)
-  await expect(paper.getByRole('button')).toHaveText(['Open example'])
+  await expect(paper.getByRole('button')).toHaveText(['Open example', 'About'])
   await expect(paper).toContainText('Try this:')
 })
 
@@ -86,7 +86,7 @@ test('prepares the NIH original with its own Script Studio fixture', async ({ pa
   const original = gallery
     .locator('.example-card')
     .filter({ hasText: 'Dividing HeLa cells (original JPEG)' })
-  await original.getByRole('button', { name: 'Run workflow' }).click()
+  await original.getByRole('button', { name: 'Show the script' }).click()
   const studio = page.getByRole('dialog', { name: 'Script Studio' })
   await expect(studio.getByLabel('Test fixture')).toHaveValue('nih.hela-cells-3709-jpeg')
   await expect(studio.locator('.script-studio__artifact[aria-pressed="true"]')).toContainText(

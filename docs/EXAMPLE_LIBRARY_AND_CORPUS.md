@@ -14,7 +14,7 @@ The manifest in `packages/test-corpus` enables 19 offline examples. Five are fil
 PureJsImage-corpus, six are generated, six come from four public-domain electron micrographs, and
 two use calibrated data from Zenodo. One corpus file is a paper as PDF. It opens in the paper view,
 and its workflow is a list of steps for a person, not a script. The corpus examples carry their
-corpus case ID and commit and an optional view (plane, point, tool). The Leica slice records
+corpus case ID and commit. The Leica slice records
 intensity. The HeLa GSF records height in metres and supports surface roughness measurements. The
 same descriptors drive the workbench gallery, fixture resolver, workflow buttons, optional
 initial-analysis presets, project replay, and tests. Other researched datasets remain in a separate
@@ -34,10 +34,11 @@ interface ExampleScenarioV1 {
   readonly source: ExampleSource
   readonly license: ExampleLicense
   readonly preview: ExamplePreview
+  readonly card: ExampleCardV1
+  readonly view?: ExampleViewV1
   readonly initialAnalysis?: ExampleInitialAnalysisV1
   readonly tags: readonly string[]
   readonly learningGoals: readonly string[]
-  readonly defaultView?: ExampleViewState
   readonly workflows: readonly ExampleWorkflowV1[]
   readonly expected: readonly ExampleExpectedAssertionV1[]
   readonly budgets: ExampleBudgetsV1
@@ -45,9 +46,13 @@ interface ExampleScenarioV1 {
 }
 ```
 
+`card` has the words that a person reads first: what the file is, the one task, how to do it, and
+who made the data. `view` says how the example opens: the plane (in a paper the page), the pixel
+of the first spectrum, and the tool.
+
 The same normalized descriptor should drive:
 
-- the home-page example gallery;
+- the five cards of the first screen and the example library;
 - the test-corpus downloader/cache;
 - E2E fixture setup;
 - workflow buttons;

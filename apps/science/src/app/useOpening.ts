@@ -31,6 +31,7 @@ import {
 import type { WorkspaceSourceReference } from '@pji-workbench/workspace'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PublicEnvironment } from '../environment.js'
+import { atPlane } from '../features/examples/example-view.js'
 import { isPaper } from '../features/paper/usePaper.js'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import type { ScriptStudioState } from '../features/scripts/useScriptStudio.js'
@@ -432,10 +433,18 @@ export function useOpening({
           }
           const locator = fixture.locator
           const opened = await runOpen(
-            (nextGeneration, openSignal) => client.openBundled(locator, nextGeneration, openSignal),
+            async (nextGeneration, openSignal) =>
+              atPlane(
+                client,
+                await client.openBundled(locator, nextGeneration, openSignal),
+                scenario.view,
+              ),
             locator,
             true,
             client,
+            undefined,
+            // The card of the example says what went wrong, not the whole window.
+            signal,
           )
           if (opened === undefined) throw new Error(`Unable to open ${scenario.title}.`)
           return opened

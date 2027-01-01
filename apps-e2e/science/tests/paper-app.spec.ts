@@ -91,8 +91,12 @@ test('@scenario opens the example paper, cites a panel of Figure 2 and finds it 
       'PLOS ONE · Takehara and others · CC BY 4.0',
     )
 
-    await page.getByRole('button', { name: 'Page 4, 1 picture' }).click()
+    // The example opens at its figure, ready to draw. A click on the figure needs the Move tool.
     await expect(page.getByRole('textbox', { name: 'Page' })).toHaveValue('4')
+    await page
+      .getByRole('toolbar', { name: 'Page tools' })
+      .getByRole('button', { name: 'Move' })
+      .click()
     await expect(room(page)).toHaveAttribute('data-settled', 'true', { timeout: 20_000 })
     const panel = page.getByRole('region', { name: 'Inspector' })
     await page.locator('.paper-figure').click({ force: true })

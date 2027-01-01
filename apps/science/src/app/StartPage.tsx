@@ -1,93 +1,158 @@
 import type { WorkbenchActionId } from '@pji-workbench/domain-science'
-import { Button, Icon } from '@pji-workbench/ui'
+import { Button, Icon, Menu } from '@pji-workbench/ui'
 import type { DomainUiContributions } from '@pji-workbench/workbench-core'
 import type { SemanticSourceId, WorkspaceSnapshot } from '@pji-workbench/workspace'
-import type { ReactNode } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 
-import type { Commands } from './useCommands.js'
+import { ExampleTile } from '../features/examples/ExampleTile.js'
+import type { Examples } from '../features/examples/useExamples.js'
+
+/**
+ * Before a file is open, files can be dropped anywhere in the window. Outside the image area the
+ * browser would leave the Lab and show the file by itself. True while files are over the window.
+ */
+function useFileDrop(onFiles: (files: readonly File[]) => void): boolean {
+  const [over, setOver] = useState(false)
+  const open = useEffectEvent(onFiles)
+  useEffect(() => {
+    let timer: number | undefined
+    const drag = (event: DragEvent): void => {
+      if (!event.dataTransfer?.types.includes('Files')) return
+      event.preventDefault()
+      setOver(true)
+      // The browser repeats this event while files are over the window, and then stops.
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => setOver(false), 500)
+    }
+    const drop = (event: DragEvent): void => {
+      setOver(false)
+      // The image area has opened them.
+      if (event.defaultPrevented || !event.dataTransfer?.files.length) return
+      event.preventDefault()
+      open([...event.dataTransfer.files])
+    }
+    window.addEventListener('dragover', drag)
+    window.addEventListener('drop', drop)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('dragover', drag)
+      window.removeEventListener('drop', drop)
+    }
+  }, [])
+  return over
+}
 
 /** What the center shows before a file is open. */
 export function StartPage({
-  commands,
   content,
-  examples: featuredExamples,
-  launch,
-  onExamples: openGallery,
+  examples,
+  onAction,
+  onFiles,
+  onFormats,
+  onGallery,
+  onOpenCitation,
+  onOmeZarr,
+  onProject,
+  onWebAddress,
 }: {
-  readonly commands: Commands
   readonly content: DomainUiContributions['emptyState']
-  readonly examples: readonly FeaturedExample[]
-  /** The button for the linked EDS example. */
-  readonly launch: ReactNode
-  readonly onExamples: (query: string, trigger: HTMLElement) => void
+  readonly examples: Examples
+  readonly onAction: (id: WorkbenchActionId) => void
+  readonly onFiles: (files: readonly File[]) => void
+  /** Shows the list of all formats. */
+  readonly onFormats: () => void
+  readonly onGallery: (trigger: HTMLElement) => void
+  /** A citation alone, or together with its file. */
+  readonly onOpenCitation: () => void
+  readonly onOmeZarr: (kind: 'directory' | 'zip') => void
+  /** The dialogs of these two give the focus back to `trigger`. */
+  readonly onProject: (trigger: HTMLElement) => void
+  readonly onWebAddress: (trigger: HTMLElement) => void
 }) {
-  const { executeAction, executeCommand } = commands
+  const { attempt, cancel, featured, open, others } = examples
+  const { body, heading, primaryActionId } = content
+  const dropping = useFileDrop(onFiles)
   return (
-    <section className="welcome" aria-labelledby="empty-start-title">
-      <div className="welcome__drop">
-        <p className="panel-kicker">{content.kicker}</p>
-        <h2 id="empty-start-title">{content.heading}</h2>
-        <p>{content.body}</p>
-        <div className="welcome__actions">
+    <section aria-labelledby="start-title" className="start" data-dropping={dropping}>
+      <div className="start__open">
+        <h2 id="start-title">{heading}</h2>
+        <div className="start__actions">
           <Button
             onClick={() => {
-              const actionId = content.primaryActionId
-              if (actionId !== undefined) executeAction(actionId as WorkbenchActionId)
+              if (primaryActionId !== undefined) onAction(primaryActionId as WorkbenchActionId)
             }}
             variant="primary"
           >
-            <Icon name="open" size={17} /> Open local file
+            <Icon name="open" size={16} /> Open files
           </Button>
-          <Button onClick={(event) => openGallery('', event.currentTarget)}>
-            <Icon name="examples" size={17} /> Browse examples
+          <Button onClick={onOpenCitation}>
+            <QuoteIcon /> Open a citation
           </Button>
+          <p>{body}</p>
         </div>
-        <p className="welcome__privacy">
-          <Icon name="shield" size={15} /> Local files stay on this device
-        </p>
       </div>
-      {featuredExamples.length === 0 ? null : (
-        <div className="welcome__examples">
-          <h3>Explore real images</h3>
-          <div className="welcome__grid">
-            {featuredExamples.map((item) => (
-              <Button
-                key={item.id}
-                className="specimen"
-                onClick={(event) => openGallery(item.query, event.currentTarget)}
-              >
-                <span className="specimen__image" data-example={item.id}>
-                  <img alt="" src={item.image} draggable={false} />
-                </span>
-                <span className="specimen__caption">
-                  <strong>{item.name}</strong>
-                  <small>{item.credit}</small>
-                </span>
-                <Icon name="right" size={16} />
-              </Button>
-            ))}
-          </div>
-        </div>
-      )}
-      {launch}
-      <Button
-        className="welcome__sample"
-        variant="ghost"
-        onClick={() => executeCommand('workspace.openSample')}
-      >
-        <Icon name="analyze" size={16} /> Try generated calibrated sample
-        <span>0.42 nm/px</span>
-      </Button>
+      <h3 id="start-examples">Examples</h3>
+      <ul aria-labelledby="start-examples" className="start__examples">
+        {featured.map((scenario) => (
+          <ExampleTile
+            attempt={attempt?.id === scenario.id ? attempt : undefined}
+            key={scenario.id}
+            onCancel={cancel}
+            onOpen={() => void open(scenario)}
+            scenario={scenario}
+          />
+        ))}
+        <li className="example-tile example-tile--all">
+          <strong>All examples</strong>
+          <p>
+            {others} more: bacteria, viruses, cells, linked EDS counts, and generated images with
+            known answers.
+          </p>
+          <Button onClick={(event) => onGallery(event.currentTarget)}>
+            <Icon name="examples" size={16} /> Show all examples
+          </Button>
+        </li>
+      </ul>
+      <div className="start__links">
+        <Button onClick={(event) => onProject(event.currentTarget)} variant="ghost">
+          Saved project
+        </Button>
+        <Button onClick={(event) => onWebAddress(event.currentTarget)} variant="ghost">
+          Web address
+        </Button>
+        <Menu
+          items={[
+            { id: 'directory', label: 'OME-Zarr folder', onSelect: () => onOmeZarr('directory') },
+            { id: 'zip', label: 'OME-Zarr ZIP', onSelect: () => onOmeZarr('zip') },
+          ]}
+          label="OME-Zarr folder or ZIP"
+        />
+        <Button onClick={onFormats} variant="ghost">
+          Which files can I open?
+        </Button>
+      </div>
     </section>
   )
 }
 
-export interface FeaturedExample {
-  readonly id: string
-  readonly name: string
-  readonly credit: string
-  readonly query: string
-  readonly image: string
+/** Two marks of a quotation, in the line width of the other icons. */
+function QuoteIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="ui-icon"
+      fill="none"
+      height={16}
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={1.7}
+      viewBox="0 0 24 24"
+      width={16}
+    >
+      <path d="M10 5H4v7h6V5Zm0 7c0 4-2 6-5 7M20 5h-6v7h6V5Zm0 7c0 4-2 6-5 7" />
+    </svg>
+  )
 }
 
 /** What the center shows when the project is open and its file is not. */

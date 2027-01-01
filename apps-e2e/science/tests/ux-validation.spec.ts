@@ -123,9 +123,7 @@ test('@a11y themes modal surfaces, contains keyboard focus, and restores the tri
   await expect(urlTrigger).toBeFocused()
 })
 
-test('@a11y keeps example actions visible and native filters on the active theme', async ({
-  page,
-}) => {
+test('@a11y keeps example actions visible and the search on the active theme', async ({ page }) => {
   await panelButton(page, 'Examples').click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
   const firstCard = gallery.locator('.example-card').first()
@@ -143,8 +141,8 @@ test('@a11y keeps example actions visible and native filters on the active theme
     )
   }
 
-  const modality = gallery.getByLabel('Modality')
-  const modalityTheme = await modality.evaluate((element) => {
+  const search = gallery.getByRole('searchbox', { name: 'Search' })
+  const searchTheme = await search.evaluate((element) => {
     const style = getComputedStyle(element)
     return {
       background: style.backgroundColor,
@@ -153,15 +151,17 @@ test('@a11y keeps example actions visible and native filters on the active theme
       expectedColor: style.getPropertyValue('--wb-text').trim(),
     }
   })
-  expect(modalityTheme.background).toBe(hexToRgb(modalityTheme.expectedBackground))
-  expect(modalityTheme.color).toBe(hexToRgb(modalityTheme.expectedColor))
+  expect(searchTheme.background).toBe(hexToRgb(searchTheme.expectedBackground))
+  expect(searchTheme.color).toBe(hexToRgb(searchTheme.expectedColor))
 })
 
 test('@a11y remains usable at a 200-percent-equivalent CSS viewport', async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 450 })
   await page.reload()
   await waitForWorkbenchSettled(page)
-  await expect(page.getByRole('heading', { name: 'Open a scientific image' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'Open a scientific image, stack, spectrum or paper' }),
+  ).toBeVisible()
   const overflow = await page.evaluate(() => ({
     clientWidth: document.documentElement.clientWidth,
     scrollWidth: document.documentElement.scrollWidth,

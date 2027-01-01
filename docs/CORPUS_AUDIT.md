@@ -66,9 +66,12 @@ corpus commit in the manifest. It asks the corpus for nothing at run time.
 Corpus commit: `e8d202a17636bd2377be61fd3f620c376992326f`. The full credit of each file is in the
 manifest, word for word from the corpus.
 
-The thumbnails in `examples/thumbnails/` are made from these files by
-`node packages/imaging/scripts/make-example-thumbnails.ts`, which needs purejsimage 0.34.0. Each
-has a note on what was cut and changed. The paper thumbnail is cut from Figure 2.
+The thumbnails in `examples/thumbnails/` are made from these files, from the other served files and
+from the code of the generated images. Run
+`node --experimental-transform-types packages/imaging/scripts/make-example-thumbnails.ts`, which
+needs purejsimage 0.34.0. Each thumbnail has 400 x 300 pixels and a note on what was cut and
+changed. The paper thumbnail is cut from Figure 2. The gold thumbnail shows one whole particle. A
+slight blur takes out the grain that hides the lattice rows at the size of a card.
 
 ## Authoritative research records
 

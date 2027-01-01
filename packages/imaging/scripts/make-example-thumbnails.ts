@@ -1,7 +1,9 @@
-// Draws the thumbnails of the five example files from the files that the Lab serves.
-// Run: node packages/imaging/scripts/make-example-thumbnails.ts
+// Draws the small pictures of all examples from the files that the Lab serves, and from the code
+// that makes the generated images.
+// Run: node --experimental-transform-types packages/imaging/scripts/make-example-thumbnails.ts
 // It needs a purejsimage version that reads MI height files and PDF pictures (0.34.0).
 import { readFile, writeFile } from 'node:fs/promises'
+import { registerHooks } from 'node:module'
 import { createImageLibrary } from 'purejsimage'
 import { jpegCodec } from 'purejsimage/codecs/jpeg'
 import { openPdf } from 'purejsimage/readers/pdf'
@@ -15,11 +17,30 @@ import {
   loadScientificBrowserReader,
 } from 'purejsimage/scientific/browser'
 
+import type { GeneratedSampleId } from '../src/worker-host/source-rpc.js'
+
+// The sources name each other with the ending .js, as the built files do.
+registerHooks({
+  resolve: (name, context, next) => {
+    try {
+      return next(name, context)
+    } catch (error) {
+      if (!/^\..*\.js$/u.test(name)) throw error
+      return next(name.replace(/\.js$/u, '.ts'), context)
+    }
+  },
+})
+const { generatedSampleDefinition, sampleValues } = await import(
+  new URL('../src/worker-host/source-rpc.ts', import.meta.url).href
+)
+
 const library = createImageLibrary([jpegCodec])
 const WIDTH = 400
 const HEIGHT = 300
-const served = new URL('../../../apps/science/public/examples/corpus/', import.meta.url)
-const output = new URL('../../../apps/science/public/examples/thumbnails/', import.meta.url)
+const examples = new URL('../../../apps/science/public/examples/', import.meta.url)
+const served = new URL('corpus/', examples)
+const real = new URL('real/', examples)
+const output = new URL('thumbnails/', examples)
 
 /** Part of one plane in source pixels. The shape is always 4:3. */
 interface Crop {
@@ -62,8 +83,13 @@ async function readPlane(dataset: ScientificDataset, index?: number): Promise<Pl
   return { width: x.length, height: y.length, values }
 }
 
-async function scientificPlane(name: string, reader: string, index?: number): Promise<Plane> {
-  const bytes = await readFile(new URL(name, served))
+async function scientificPlane(
+  name: string,
+  reader: string,
+  index?: number,
+  folder = served,
+): Promise<Plane> {
+  const bytes = await readFile(new URL(name, folder))
   const context = createScientificFileContext(new File([bytes], name))
   const document = await createScientificLibrary({
     readers: [await loadScientificBrowserReader(reader)],
@@ -81,6 +107,34 @@ async function figureTwo(): Promise<Plane> {
   const figure = pdf.pictures.findIndex(({ page, width }) => page === 4 && width > 2_000)
   if (figure < 0) throw new Error('Figure 2 was not found on page 4.')
   return readPlane(await pdf.select({ dataset: figure }))
+}
+
+/** Takes the grain out of a picture that is shown much smaller than its file. */
+function smooth({ width, height, values }: Plane, sigma: number): Plane {
+  const reach = Math.ceil(3 * sigma)
+  const weights = Array.from({ length: 2 * reach + 1 }, (_, index) =>
+    Math.exp(-((index - reach) ** 2) / (2 * sigma ** 2)),
+  )
+  const along = (source: Float64Array, across: boolean): Float64Array =>
+    source.map((_, index) => {
+      const [x, y] = [index % width, Math.floor(index / width)]
+      let [sum, total] = [0, 0]
+      for (const [step, weight] of weights.entries()) {
+        const column = across ? x + step - reach : x
+        const row = across ? y : y + step - reach
+        if (column < 0 || row < 0 || column >= width || row >= height) continue
+        sum += weight * (source[row * width + column] ?? 0)
+        total += weight
+      }
+      return sum / total
+    })
+  return { width, height, values: along(along(values, true), false) }
+}
+
+/** The first plane of an image that the Lab makes itself. */
+function generated(id: GeneratedSampleId): Plane {
+  const { width, height } = generatedSampleDefinition(id)
+  return { width, height, values: Float64Array.from(sampleValues(width, height, id)) }
 }
 
 /** Mean of the source area under each target pixel, or linear steps between samples to enlarge. */
@@ -139,11 +193,11 @@ async function draw(name: string, plane: Plane, crop: Crop, quality: number): Pr
   console.log(`${name}.jpg ${jpeg.byteLength} bytes`)
 }
 
-// One gold particle with clear lattice fringes, not the whole field.
+// The whole lower gold particle with its lattice fringes. The full field looks like noise on a card.
 await draw(
   'gold-hrtem-crop',
-  await scientificPlane('gold-hrtem-crop.gsf', 'purejsimage/gsf'),
-  { x: 228, y: 508, width: 320, height: 240 },
+  smooth(await scientificPlane('gold-hrtem-crop.gsf', 'purejsimage/gsf'), 1.5),
+  { x: 176, y: 444, width: 432, height: 324 },
   72,
 )
 await draw(
@@ -167,4 +221,92 @@ await draw(
   await scientificPlane('tubulin.tif', 'purejsimage/tiff', 15),
   { x: 0, y: 32, width: 256, height: 192 },
   75,
+)
+
+const gsf = (name: string): Promise<Plane> => scientificPlane(name, 'purejsimage/gsf', 0, real)
+await draw('e-coli-sem', await gsf('e-coli-sem.gsf'), { x: 0, y: 0, width: 528, height: 396 }, 72)
+await draw(
+  'hela-cells-3709',
+  await gsf('hela-cells-3709.gsf'),
+  { x: 8, y: 180, width: 680, height: 510 },
+  72,
+)
+await draw('hhv6-em', await gsf('hhv6-em.gsf'), { x: 0, y: 0, width: 720, height: 540 }, 72)
+await draw('hela-z', await gsf('hela-z.gsf'), { x: 0, y: 60, width: 300, height: 225 }, 80)
+await draw(
+  'leica-branching',
+  await scientificPlane('leica-branching.nrrd', 'purejsimage/nrrd', 0, real),
+  { x: 0, y: 64, width: 512, height: 384 },
+  78,
+)
+
+/** An original JPEG keeps its colors. */
+async function shrink(name: string, source: string, crop: Crop, quality: number): Promise<void> {
+  const image = await library.open(await readFile(new URL(source, real)))
+  const jpeg = await image
+    .crop(crop)
+    .resize({ width: WIDTH, height: HEIGHT })
+    .jpeg({ quality })
+    .toUint8Array()
+  await writeFile(new URL(`${name}.jpg`, output), jpeg)
+  console.log(`${name}.jpg ${jpeg.byteLength} bytes`)
+}
+await shrink('e-coli-color', 'e-coli-sem.jpg', { x: 0, y: 0, width: 528, height: 396 }, 72)
+await shrink(
+  'staph-aureus-sem',
+  'staph-aureus-sem.jpg',
+  { x: 0, y: 0, width: 1880, height: 1410 },
+  72,
+)
+
+const field = { x: 0, y: 0, width: 2048, height: 1536 }
+await draw('calibrated-particles', generated('generated.calibrated-particles'), field, 70)
+await draw('touching-particles', generated('generated.touching-particles'), field, 70)
+await draw('batch-particles', generated('generated.batch-particles'), field, 70)
+await draw(
+  'periodic-lattice',
+  generated('generated.periodic-lattice'),
+  { x: 0, y: 0, width: 384, height: 288 },
+  75,
+)
+await draw(
+  'afm-tilted-surface',
+  generated('generated.afm-tilted-surface'),
+  { x: 0, y: 0, width: 1024, height: 768 },
+  80,
+)
+await draw(
+  'drifting-stack',
+  generated('generated.drifting-stack'),
+  { x: 0, y: 8, width: 64, height: 48 },
+  80,
+)
+
+/** Each sample as a block of 40 pixels, as the Lab draws it. */
+function blocks({ width, height, values }: Plane): Plane {
+  const wide = width * 40
+  return {
+    width: wide,
+    height: height * 40,
+    values: Float64Array.from(
+      { length: wide * height * 40 },
+      (_, index) =>
+        values[
+          Math.floor(Math.floor(index / wide) / 40) * width + Math.floor((index % wide) / 40)
+        ] ?? 0,
+    ),
+  }
+}
+await draw(
+  'linked-eds',
+  blocks(
+    await scientificPlane(
+      'image.gsf',
+      'purejsimage/gsf',
+      0,
+      new URL('../../../apps/science/public/registered-control/', import.meta.url),
+    ),
+  ),
+  { x: 0, y: 10, width: 400, height: 300 },
+  80,
 )
