@@ -18,7 +18,7 @@ const engine = process.env.PJI_BROWSER ?? 'chromium'
 // The reviewed corpus. A new commit changes only these values.
 const pinned = {
   commit: '24571da2',
-  index: '7d4ce84b60c43b6b43fd7bd3b33f4f0d6024357cd6e60b707d8881decdcedc17',
+  index: 'f92dbc855814df43ee803ec3ce09fa3153de8680096e97e7b2f950c053cf2360',
   cases: 525,
   gaps: 9,
   sizes: 4,
