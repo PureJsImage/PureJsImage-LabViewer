@@ -46,7 +46,11 @@ export function StatusBar({
   return (
     <footer className="status-bar">
       {paper === undefined ? (
-        <span className="status-bar__pointer" data-testid="pointer-readout" ref={pointerReadout} />
+        <span
+          className="status-bar__pointer status-bar__pointer--image"
+          data-testid="pointer-readout"
+          ref={pointerReadout}
+        />
       ) : (
         <span className="status-bar__pointer">{paper.status}</span>
       )}

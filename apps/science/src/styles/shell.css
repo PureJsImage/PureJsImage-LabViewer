@@ -456,6 +456,7 @@
   white-space: nowrap;
 }
 .status-bar {
+  position: relative;
   padding: 0 12px;
   overflow: hidden;
   border-top: 1px solid var(--wb-border);
@@ -567,6 +568,16 @@
   .viewport-toolbar .ui-tooltip:has([aria-label="Actual pixels"]),
   .status-bar__state .ui-status-item:last-child:not(:only-of-type) {
     display: none;
+  }
+  /* The value comes first here, because there is no room for the whole line. */
+  .status-bar__pointer {
+    overflow: hidden;
+    flex: 0 1 auto;
+    gap: 12px;
+  }
+  .status-bar__pointer--image > :last-child {
+    flex: none;
+    order: -1;
   }
 }
 

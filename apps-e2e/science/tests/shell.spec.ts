@@ -602,3 +602,18 @@ test('ends a long status with three dots on a phone', async ({ page }) => {
   await expect(credit).toHaveCSS('text-overflow', 'ellipsis')
   expect((await credit.boundingBox())?.width).toBeGreaterThan(20)
 })
+
+test('keeps the value under the pointer in sight on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: /^Titan, seen by ALMA/u }).click()
+  const image = page.getByRole('img', { name: /Scientific image viewport/u })
+  await waitForWorkbenchSettled(page)
+  await image.hover()
+  const value = page.getByTestId('pointer-readout').getByText(/^Value/u)
+  await expect(value).toContainText('Jy/beam')
+  const box = await value.boundingBox()
+  if (box === null) throw new Error('The value is on the screen.')
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(390)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+})
