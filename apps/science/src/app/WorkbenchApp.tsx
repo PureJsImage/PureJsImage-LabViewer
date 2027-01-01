@@ -18,7 +18,6 @@ import {
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import type { PublicEnvironment } from '../environment.js'
 import { useCitation } from '../features/citation/useCitation.js'
-import { ExampleGallery } from '../features/examples/ExampleGallery.js'
 import { ExampleTask } from '../features/examples/ExampleTask.js'
 import { useExamples } from '../features/examples/useExamples.js'
 import { type ResizeConfig, startPanelResize } from '../features/layout/panel-resize.js'
@@ -29,12 +28,12 @@ import { useWorkbenchPreferences } from '../features/settings/useWorkbenchPrefer
 import { maximumBottomPanelHeight, PREFERENCE_BOUNDS } from '../preferences.js'
 import { initializeUxInstrumentation } from '../ux-instrumentation.js'
 import { focusImage } from './areas.js'
-import { BottomPanel } from './BottomPanel.js'
 import { CenterView } from './CenterView.js'
 import { handleDialogKeyDown } from './dialog-keyboard.js'
 import { HeaderBar } from './HeaderBar.js'
 import { IdentityMismatchDialog } from './IdentityMismatchDialog.js'
 import { InspectorPanel } from './InspectorPanel.js'
+import { later, loadLaterParts } from './later.js'
 import { CrashCard, NoticeCard, ProblemCard } from './MessageCard.js'
 import { ModeRail } from './ModeRail.js'
 import { NavigatorPanel } from './NavigatorPanel.js'
@@ -65,6 +64,10 @@ import { useViewChanges } from './useViewChanges.js'
 import { WorkbenchProviders, type WorkbenchServices } from './WorkbenchProviders.js'
 import { WorkbenchShell } from './WorkbenchShell.js'
 
+const ExampleGallery = later(() =>
+  import('../features/examples/ExampleGallery.js').then(({ ExampleGallery }) => ExampleGallery),
+)
+const BottomPanel = later(() => import('./BottomPanel.js').then(({ BottomPanel }) => BottomPanel))
 const KeysDialog = lazy(() =>
   import('./KeysDialog.js').then(({ KeysDialog }) => ({ default: KeysDialog })),
 )
@@ -361,6 +364,16 @@ function WorkbenchRuntime({
   )
 
   const workbenchReady = workerReady && status === 'ready'
+  // The first screen is there and the Worker has started. Safari has no requestIdleCallback.
+  useEffect(() => {
+    if (!workerReady) return
+    if (typeof window.requestIdleCallback !== 'function') {
+      const timer = window.setTimeout(loadLaterParts, 200)
+      return () => window.clearTimeout(timer)
+    }
+    const idle = window.requestIdleCallback(loadLaterParts, { timeout: 2000 })
+    return () => window.cancelIdleCallback(idle)
+  }, [workerReady])
   const eds = useRegisteredMeasurement({
     client,
     opened,
