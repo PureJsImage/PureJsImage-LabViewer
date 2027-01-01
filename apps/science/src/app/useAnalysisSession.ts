@@ -339,9 +339,6 @@ export function useAnalysisSession({
     }
   }, [client, opened])
 
-  // Opening an image or a project still calls this. The forms check their settings themselves now.
-  const setConnectedPlanReady = useCallback((_ready: boolean) => undefined, [])
-
   // Another image, a saved project or a new result can take the place of a preview.
   const previewedTask =
     previewed !== undefined &&
@@ -368,7 +365,6 @@ export function useAnalysisSession({
     releaseAnalysisHandle,
     setAnalysisState,
     setAnalysisTask,
-    setConnectedPlanReady,
     setConnectivity,
     setPreviewEnabled,
     setTableFilter,
