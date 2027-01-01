@@ -469,6 +469,9 @@ Initial budgets, enforced by tests where practical:
 
 - first shell interaction within 1 second on a warm local development build;
 - no application route chunk above 300 KB gzip without an explicit budget update;
+- the first screen of Science within 8 requests and 500 KB gzip of scripts, without pictures. All
+  modules of the start lie in one file for the page and one for the imaging Worker. Parts that need an
+  open image or a click use `later` in `apps/science/src/app/later.tsx` and come while the page is idle;
 - PureJsImage reader bundles loaded lazily by format or workflow;
 - pan/zoom input-to-frame target below 50 ms, with 60 fps as the normal steady-state goal;
 - no React commit required for every pointer move or tile upload;

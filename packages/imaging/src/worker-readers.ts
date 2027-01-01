@@ -9,17 +9,15 @@ import {
 import {
   candidateScientificBrowserReaders,
   loadScientificBrowserReader,
-  scientificBrowserReaderCatalog,
 } from 'purejsimage/scientific/browser'
 
+import { READER_LIST } from './reader-list.js'
 import { tiffOpenLimits } from './tiff-open-limits.js'
 
-// Only the small descriptor projection crosses the Worker boundary. Reader implementations
-// stay in the package's separate dynamic chunks until we have the resource's header.
+// Only these fields cross the Worker boundary. Reader implementations stay in the package's
+// separate dynamic chunks until we have the resource's header.
 export const SUPPORTED_READERS: readonly ReaderDescriptor[] = Object.freeze(
-  scientificBrowserReaderCatalog.map(({ id, version, format, extensions, mediaTypes }) =>
-    Object.freeze({ id, version, format, extensions, mediaTypes }),
-  ),
+  READER_LIST.map((reader) => Object.freeze(reader)),
 )
 
 export const OME_ZARR_ZIP_FILE_ACCEPT = '.ozx,.zip,.zarr.zip,.ome.zarr.zip'
@@ -97,6 +95,13 @@ export async function openScientificSource(
   }
   await document.close?.()
   return specialized
+}
+
+/** Starts to load the readers that list the ending of the name. The bytes still decide later. */
+export function loadReadersByExtension(name: string): void {
+  const extension = name.slice(name.lastIndexOf('.') + 1).toLowerCase()
+  for (const { id, extensions } of SUPPORTED_READERS)
+    if (extensions.includes(extension)) void loadScientificBrowserReader(id).catch(() => undefined)
 }
 
 export async function loadReadersForSource(

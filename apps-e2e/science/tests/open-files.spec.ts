@@ -147,6 +147,8 @@ test('closes a citation with its file, and keeps one that waits for its file', a
 
 test('closes a paper for a citation that is about data', async ({ page }) => {
   await selectFiles(page, data())
+  // The empty page is settled too. Without the image the paper would take its place.
+  await expect(image(page)).toBeVisible()
   await waitForWorkbenchSettled(page)
   await selectFiles(page, paper())
   await showsPaper(page, 'figure.bin')

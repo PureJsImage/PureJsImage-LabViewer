@@ -107,6 +107,10 @@
     animation: example-opening 1.2s ease-in-out infinite alternate;
   }
 }
+.example-tile[data-read="true"] .example-tile__picture::after {
+  width: var(--read);
+  animation: none;
+}
 .example-tile[data-state="failed"] {
   border-color: var(--wb-danger);
 }

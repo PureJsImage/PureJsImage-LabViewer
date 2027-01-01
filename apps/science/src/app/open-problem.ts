@@ -63,7 +63,7 @@ export function openName(
   if (typeof locator === 'function') return 'this address'
   if (locator.kind === 'remote')
     return locator.url.split(/[?#]/u)[0]?.split('/').pop() || locator.url
-  return 'this file'
+  return locator.kind === 'bundled' ? locator.name : 'this file'
 }
 
 /** What the card says when a file did not open: the reason in plain words, and one action. */

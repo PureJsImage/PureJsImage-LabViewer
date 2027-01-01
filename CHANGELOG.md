@@ -68,6 +68,9 @@ The application is not yet versioned for release (`0.0.0`).
 - The Files panel, saved projects, command search, Script Studio and the agent use the same sizes,
   colors and words. Files shows an open paper or spectrum above the image of the project.
 - A large window shows the examples with larger pictures.
+- Lab starts with 6 files in place of 63, without pictures. The panels for an open image, the results, the agent and the
+  example library load after the first screen, while nobody waits for them.
+- A file or an example that takes longer than half a second to open shows how much has arrived.
 - Updated the library and project provenance to `purejsimage@0.34.0`. Lab now opens DNG and
   OpenEXR files and compact Keysight MI scans. Scans of probe microscopes (JPK, NanoScope, Nanosurf NID, Nanonis
   and Igor) start with the top line, so their picture is turned upside down compared with
@@ -95,6 +98,9 @@ The application is not yet versioned for release (`0.0.0`).
 - The code in Script Studio is visible again. Typed text is no longer lost when another script opens.
 - **Save** and **Close** of a paper stay inside a narrow window.
 - The example library closes when another file opens before the chosen example.
+- Ctrl+O, Ctrl+Shift+O and Ctrl+S work while a slider or a field of Lab has the focus. Before, the
+  browser opened the file in place of Lab.
+- A tab that is clicked right after drawing a region stays open.
 - Projects saved before a reader update open again. Lab checks that the file, the reader and the
   dataset are the same, and accepts a newer version of the reader. Results are calculated again.
 - Filters, thresholds, surface corrections and projections leave out every sample that the file

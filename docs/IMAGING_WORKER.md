@@ -373,6 +373,12 @@ range/CORS failures return structured errors. A tile request ID maps to an `Abor
 `request.cancel` message aborts that exact operation. Stale work is rejected by source and dataset
 handle identity plus that source's revision; a Worker epoch increments only on reset/dispose.
 
+While the Worker reads an example or local files for an open call, it also sends `source.progress`
+messages with the generation, the bytes read and the size of the files. They are no answers and have
+no request ID. There are at most ten per second, none in the first tenth of a second and none after
+the open call. `ImagingWorkerClient.onOpenProgress` passes them on. The page shows numbers only for an
+opening that takes longer than half a second.
+
 ## Source and dataset lifecycle
 
 One imaging Worker owns a map of source records keyed by a stable source handle. Each source owns

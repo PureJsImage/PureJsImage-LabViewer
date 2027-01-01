@@ -29,11 +29,18 @@ export interface MissingCompanions {
 export class ReadAheadFileSource extends BlobSource {
   readonly #windows: Window[]
   readonly #onRead: (() => void) | undefined
+  readonly #onBytes: ((bytes: number) => void) | undefined
   // Where recent small reads ended. Several tiles can read at the same time.
   readonly #trails: number[] = []
 
-  constructor(file: Blob, windows: Window[] = [], onRead?: () => void) {
+  constructor(
+    file: Blob,
+    windows: Window[] = [],
+    onRead?: () => void,
+    onBytes?: (bytes: number) => void,
+  ) {
     super(file)
+    this.#onBytes = onBytes
     this.#windows = windows
     this.#onRead = onRead
   }
@@ -46,7 +53,7 @@ export class ReadAheadFileSource extends BlobSource {
     this.#onRead?.()
     const end = offset + length
     if (!(offset >= 0 && length > 0 && length <= WINDOW_BYTES / 4 && end <= this.size))
-      return super.read(offset, length, options)
+      return this.#readFile(offset, length, options)
     const trail = this.#trails.findIndex((last) => offset >= last && offset - last <= MAX_GAP_BYTES)
     if (trail >= 0) this.#trails.splice(trail, 1)
     else if (this.#trails.length === MAX_TRAILS) this.#trails.shift()
@@ -56,12 +63,22 @@ export class ReadAheadFileSource extends BlobSource {
     )
     if (!window) {
       // A single read far from the others stays small.
-      if (trail < 0) return super.read(offset, length, options)
+      if (trail < 0) return this.#readFile(offset, length, options)
       window = this.#open(offset)
     }
     const data = await window.data
     options.signal?.throwIfAborted()
     return data.slice(offset - window.start, end - window.start)
+  }
+
+  async #readFile(
+    offset: number,
+    length: number,
+    options?: Parameters<BlobSource['read']>[2],
+  ): Promise<Uint8Array<ArrayBuffer>> {
+    const bytes = await super.read(offset, length, options)
+    this.#onBytes?.(bytes.byteLength)
+    return bytes
   }
 
   // No signal here, because other reads may wait for the same window.
@@ -70,7 +87,7 @@ export class ReadAheadFileSource extends BlobSource {
       source: this,
       start,
       end: Math.min(this.size, start + WINDOW_BYTES),
-      data: super.read(start, WINDOW_BYTES),
+      data: this.#readFile(start, WINDOW_BYTES),
     }
     if (this.#windows.length === MAX_WINDOWS) this.#windows.shift()
     this.#windows.push(window)
@@ -84,12 +101,14 @@ export class ReadAheadFileSource extends BlobSource {
 
 /**
  * `createScientificFileContext` with read-ahead for the file and its companions. It keeps `missing`
- * up to date, so that a failed open can name the files that it needs.
+ * up to date, so that a failed open can name the files that it needs. `onBytes` gets the size of each
+ * read from one of the files.
  */
 export function createFileContext(
   primary: File,
   options: Readonly<ScientificFileContextOptions> = {},
   missing?: MissingCompanions,
+  onBytes?: (bytes: number) => void,
 ): ReturnType<typeof createScientificFileContext> {
   const windows: Window[] = []
   const found = () => {
@@ -107,11 +126,14 @@ export function createFileContext(
   for (const file of companions)
     sources.set(
       createScientificFileContext(file).primary.name,
-      new ReadAheadFileSource(file, windows, found),
+      new ReadAheadFileSource(file, windows, found, onBytes),
     )
   return {
     ...context,
-    primary: { ...context.primary, source: new ReadAheadFileSource(primary, windows, found) },
+    primary: {
+      ...context.primary,
+      source: new ReadAheadFileSource(primary, windows, found, onBytes),
+    },
     ...(resolver === undefined
       ? {}
       : {

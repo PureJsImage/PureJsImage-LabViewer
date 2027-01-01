@@ -51,6 +51,11 @@ import {
   type WorkerResponse,
 } from '@pji-workbench/contracts'
 import { type LocalReaderSelection, matchingDataset } from './local-files.js'
+import {
+  isOpenProgressMessage,
+  type OpenProgress,
+  type OpenProgressMessage,
+} from './open-progress.js'
 
 export class ImagingRpcError extends Error {
   readonly detail: StructuredRpcError
@@ -128,6 +133,7 @@ export class ImagingWorkerClient {
   readonly #files = new WeakMap<OpenedSourceDescriptor, () => Promise<File>>()
   #nextRequest = 1
   #crashListeners = new Set<CrashListener>()
+  readonly #progressListeners = new Set<(progress: OpenProgress) => void>()
 
   constructor(workerFactoryOrOptions: (() => Worker) | ImagingWorkerClientOptions) {
     const options =
@@ -143,6 +149,15 @@ export class ImagingWorkerClient {
   onCrash(listener: CrashListener): () => void {
     this.#crashListeners.add(listener)
     return () => this.#crashListeners.delete(listener)
+  }
+
+  /**
+   * Tells how much of an example or of local files the Worker has read while it opens them. It is
+   * called at most ten times per second, and not at all for an opening below a tenth of a second.
+   */
+  onOpenProgress(listener: (progress: OpenProgress) => void): () => void {
+    this.#progressListeners.add(listener)
+    return () => this.#progressListeners.delete(listener)
   }
 
   /** False for a source that is made, or that has several files. */
@@ -826,13 +841,20 @@ export class ImagingWorkerClient {
   }
 
   #bindWorker(): void {
-    this.#worker.addEventListener('message', (event: MessageEvent<WorkerResponse>) => {
-      const pending = this.#pending.get(event.data.requestId)
-      if (pending === undefined) return
-      this.#pending.delete(event.data.requestId)
-      if (event.data.ok) pending.resolve(event.data)
-      else pending.reject(new ImagingRpcError(event.data.error))
-    })
+    this.#worker.addEventListener(
+      'message',
+      (event: MessageEvent<WorkerResponse | OpenProgressMessage>) => {
+        if (isOpenProgressMessage(event.data)) {
+          for (const listener of this.#progressListeners) listener(event.data.payload)
+          return
+        }
+        const pending = this.#pending.get(event.data.requestId)
+        if (pending === undefined) return
+        this.#pending.delete(event.data.requestId)
+        if (event.data.ok) pending.resolve(event.data)
+        else pending.reject(new ImagingRpcError(event.data.error))
+      },
+    )
     this.#worker.addEventListener('error', (event) => {
       event.preventDefault()
       const error = new Error(event.message || 'The imaging Worker crashed.')

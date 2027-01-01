@@ -436,6 +436,10 @@
   animation: source-progress 1.2s ease-in-out infinite alternate;
   background: var(--wb-accent);
 }
+.opening-notice[data-read="true"] .opening-notice__bar {
+  width: var(--read);
+  animation: none;
+}
 @keyframes source-progress {
   to {
     width: 100%;
