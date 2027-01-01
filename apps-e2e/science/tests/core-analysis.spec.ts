@@ -134,6 +134,7 @@ test('chains crop and filtering into a line profile and bounded CSV export', asy
   await page.mouse.down()
   await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5)
   await page.mouse.up()
+  await page.getByRole('tab', { name: 'Analysis', exact: true }).click()
   await page.getByRole('button', { name: 'Line profile' }).click()
   const results = page.getByTestId('analysis-results')
   await expect(results).toContainText('profile', { timeout: 15_000 })

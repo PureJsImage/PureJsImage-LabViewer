@@ -13,7 +13,7 @@ test.afterEach(async ({ page }, testInfo) => {
   })
 })
 
-test('draws and measures an ROI with bounded Worker results', async ({ page }) => {
+test('draws a region and pins its histogram', async ({ page }) => {
   await openSample(page)
   await page.getByRole('tab', { name: 'ROI' }).click()
   await page.getByRole('button', { name: 'Rectangle', exact: true }).click()
@@ -28,9 +28,12 @@ test('draws and measures an ROI with bounded Worker results', async ({ page }) =
   await expect(
     page.getByRole('list', { name: 'Regions of interest' }).getByRole('listitem'),
   ).toHaveCount(1)
-  await page.getByRole('button', { name: 'Statistics' }).click()
-  await expect(page.getByTestId('analysis-results')).toContainText(/mean |1 result/u)
-  await expect(page.getByTestId('analysis-results')).toContainText('statistics')
+  await expect(page.getByRole('region', { name: 'Rectangle 1', exact: true })).toContainText(
+    /Mean \d/u,
+  )
+  await page.getByRole('tab', { name: 'Analysis', exact: true }).click()
+  await page.getByRole('button', { name: 'Histogram', exact: true }).click()
+  await expect(page.getByTestId('analysis-results')).toContainText('histogram')
   await page.getByRole('button', { name: 'Pin result' }).click()
   await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible()
 })
@@ -73,9 +76,10 @@ test('creates every ROI geometry with calibrated measurements', async ({ page })
 
   const regions = page.getByRole('list', { name: 'Regions of interest' })
   await expect(regions.getByRole('listitem')).toHaveCount(tools.length)
-  for (const kind of ['point', 'line-segment', 'polyline', 'rectangle', 'ellipse', 'polygon'])
-    await expect(regions).toContainText(`${kind} ROI`)
-  await expect(regions).toContainText('nm')
+  for (const tool of tools) await expect(regions).toContainText(`${tool} 1`)
+  await expect(regions.getByRole('listitem').filter({ hasText: /^Line 1/u })).toContainText(
+    /[nµ]m$/u,
+  )
 })
 
 test('calibrates from a known line, measures in physical units, and reloads the override', async ({
@@ -92,12 +96,13 @@ test('calibrates from a known line, measures in physical units, and reloads the 
   await page.mouse.down()
   await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5)
   await page.mouse.up()
+  await page.getByRole('button', { name: 'Change', exact: true }).click()
   await page.getByLabel('Known line distance').fill('10')
   await page.getByRole('button', { name: 'Calibrate from selected line' }).click()
   await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText(
     'project known-line override',
   )
-  await expect(page.getByRole('list', { name: 'Regions of interest' })).toContainText('10.00 nm')
+  await expect(page.getByRole('list', { name: 'Regions of interest' })).toContainText('10 nm')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('Saved locally', { exact: true })).toBeVisible()
   await page.reload()

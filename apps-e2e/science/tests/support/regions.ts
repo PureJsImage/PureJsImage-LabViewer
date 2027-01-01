@@ -47,7 +47,9 @@ export async function draw(
   from: readonly [x: number, y: number],
   to = from,
 ): Promise<void> {
-  await page.getByRole('button', { name: tool, exact: true }).click()
+  const button = page.getByRole('button', { name: tool, exact: true })
+  if (!(await button.isVisible())) await openMeasureTab(page)
+  await button.click()
   const [start, end] = await onScreen(page, from, to)
   if (start === undefined || end === undefined) throw new Error('The image has no place')
   await page.mouse.move(start.x, start.y)
