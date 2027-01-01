@@ -250,7 +250,17 @@ function CiteBlock({
               {content.file.sha256.slice(0, 12)}…
             </code>,
           ],
-          ['Place', place],
+          [
+            'Place',
+            choice.kind === 'page-region' ? (
+              <>
+                {place}
+                <small>in whole pixels of the page</small>
+              </>
+            ) : (
+              place
+            ),
+          ],
         ]}
       </Rows>
       <div className="paper-buttons">

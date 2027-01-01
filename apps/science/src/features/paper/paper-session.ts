@@ -703,7 +703,11 @@ export class PaperSession {
           }
     this.evidence.cite(request, { signal: control.signal }).then(
       (answer) => {
-        if (!control.signal.aborted) this.#set({ cite: { state: 'done', answer } })
+        if (control.signal.aborted) return
+        // A citation counts in whole pixels of the page. From now on the region has that size too.
+        const { area } = answer.check
+        const cited = choice.kind === 'page-region' && area ? { ...choice, area } : choice
+        this.#set({ cite: { state: 'done', answer }, choice: cited })
       },
       (error: unknown) => {
         if (control.signal.aborted) return

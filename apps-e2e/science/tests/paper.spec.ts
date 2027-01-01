@@ -413,6 +413,9 @@ test('cites a region, saves it, and opens it with the same and with another file
   await expect(panel).toContainText('Depth 25 nm')
   await page.getByRole('button', { name: 'Cite', exact: true }).click()
   await expect(panel).toContainText('Citation checked against the file', CHECKED)
+  // A citation has whole pixels of the page. The region takes its size, and there is one number.
+  const size = /Size on the page\s*([\d.]+ × [\d.]+ mm)/u.exec(await panel.innerText())?.[1]
+  expect(size).toBeDefined()
   const citation = await saved(page, 'Save citation')
   expect(citation.name).toBe('paper-page-1-region.citation.json')
   const json = JSON.parse(citation.bytes.toString())
@@ -433,6 +436,7 @@ test('cites a region, saves it, and opens it with the same and with another file
   await goTo(page, 4)
   await choose(page, 'mine.citation.json', citation.bytes)
   await expect(panel).toContainText('This file matches the citation', CHECKED)
+  await expect(panel).toContainText(`${size}, `)
   await expect(page.getByRole('textbox', { name: 'Page' })).toHaveValue('1')
   await settled(page)
   const cited = await inPoints(page, page.locator('.paper-cited'), 612)
