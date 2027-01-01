@@ -33,6 +33,12 @@ describe('the example paper', () => {
     })
   })
 
+  it('has words for the license, and not its short name', () => {
+    expect(creditOf(scenarioOf('cdc.ecoli-sem-jpeg')).short).toBe(
+      'CDC Public Health Image Library · Janice Haney Carr · public domain',
+    )
+  })
+
   it('opens only the reviewed bytes', async () => {
     const bytes = new Uint8Array(await readFile(`apps/science/public/${file.path}`))
     const { signal } = new AbortController()

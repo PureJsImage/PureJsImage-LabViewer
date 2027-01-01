@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   exampleGroup,
+  exampleOfFile,
   filterExampleScenarios,
   orderExampleScenarios,
   RECENT_EXAMPLES_KEY,
@@ -44,6 +45,23 @@ describe('example gallery model', () => {
         expect(workflow.expected.length).toBeGreaterThan(0)
       }
     }
+  })
+
+  it('describes each file with the record that opens it', () => {
+    const scenarios = enabledExampleScenarios()
+    const of = (path: string) => exampleOfFile(scenarios, (file) => file.path === path)
+    for (const scenario of scenarios) {
+      const [file] = scenario.source.files
+      if (file?.path !== undefined) expect(of(file.path)?.id).toBe(scenario.id)
+    }
+    // The record of the gray copy names this JPEG too, as the image that it was made from.
+    const jpeg = of('examples/real/e-coli-sem.jpg')
+    expect(jpeg?.id).toBe('cdc.ecoli-sem-jpeg')
+    expect(jpeg?.summary).not.toContain('gray copy')
+    expect(jpeg?.license.attribution).toContain('original JPEG')
+    // An original without a record of its own still has its credit.
+    expect(of('examples/real/hhv6-em.jpg')?.id).toBe('nci.hhv6-em')
+    expect(of('elsewhere.jpg')).toBeUndefined()
   })
 
   it('finds examples by their kind, format, maker, task and learning goals', () => {

@@ -18,6 +18,7 @@ import {
 } from '../citation/lab-block.js'
 import { RegionCitationPart } from '../citation/RegionCitationPart.js'
 import { planeText, regionText } from '../citation/region-text.js'
+import { exampleOfFile } from '../examples/example-model.js'
 import { exportName } from '../export.js'
 import { ShapeMark } from '../measure/marks.js'
 import { PixelSizePart } from '../measure/PixelSizeEditor.js'
@@ -165,9 +166,8 @@ export function MeasureTab({
     const state = citations.citationOf(region)
     if (state?.state !== 'checked' || source === undefined) return
     const { citation, file } = state.checked
-    const credit = enabledExampleScenarios().find(({ source: example }) =>
-      example.files.some(({ sha256 }) => sha256 === file.sha256),
-    )?.license.attribution
+    const credit = exampleOfFile(enabledExampleScenarios(), ({ sha256 }) => sha256 === file.sha256)
+      ?.license.attribution
     const name = region.name ?? region.id
     const lab: LabBlock = {
       kind: fileKind(source) === 'Picture file' ? 'Picture file' : 'Data file',

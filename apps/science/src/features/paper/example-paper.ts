@@ -1,5 +1,6 @@
 import type { CorpusFileV1, ExampleScenarioV1 } from '@pji-workbench/test-corpus'
 
+import { licenseWords } from '../examples/example-model.js'
 import type { PaperCredit } from './paper-view-types.js'
 
 /** The one file of an example that is a paper. */
@@ -11,7 +12,7 @@ export function paperOf(scenario: ExampleScenarioV1) {
 }
 
 export const creditOf = ({ license, vendor }: ExampleScenarioV1): PaperCredit => ({
-  short: [vendor, license.id.replace(/^CC-BY-/u, 'CC BY ')].filter(Boolean).join(' · '),
+  short: [vendor, licenseWords(license.id)].filter(Boolean).join(' · '),
   full: license.attribution,
   ...(license.citation ? { url: license.citation } : {}),
 })
