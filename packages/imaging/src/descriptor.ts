@@ -1,6 +1,8 @@
 import {
   type AxisDescriptor,
+  DATASET_FACTS_METADATA_KEY,
   type DatasetDescriptor,
+  type DatasetFacts,
   type GeoGridGeometryV1,
   type GeoRasterDescriptorV1,
   type GeoZarrStructuralDiagnosticsV1,
@@ -21,6 +23,8 @@ import type {
   ScientificNoData,
   ScientificSpatialReference,
 } from 'purejsimage/scientific'
+
+import { missingSamples } from './worker-host/missing-samples.js'
 
 type ImagingDocument =
   | Readonly<{ kind: 'scientific'; value: ScientificDocument }>
@@ -195,8 +199,36 @@ function resolutionLevelDescriptor(
   }
 }
 
+/** What the page needs to describe a file, and what a descriptor does not carry. */
+function datasetFacts(descriptor: NormalizedScientificDatasetDescriptor): DatasetFacts {
+  const missing = missingSamples(descriptor)
+  const headings = descriptor.axes.flatMap(({ id, direction }) =>
+    direction === undefined ? [] : [[id, direction] as const],
+  )
+  const lastCoordinates = descriptor.axes.flatMap(({ id, coordinates }) => {
+    const last = coordinates.type === 'lookup' ? coordinates.values.at(-1) : undefined
+    return last !== undefined &&
+      coordinates.type === 'lookup' &&
+      coordinates.values.length > RPC_LIMITS.maxItems
+      ? [[id, last] as const]
+      : []
+  })
+  return {
+    ...(missing === undefined ? {} : { missing }),
+    ...(headings.length === 0 ? {} : { headings: Object.fromEntries(headings) }),
+    ...(lastCoordinates.length === 0
+      ? {}
+      : { lastCoordinates: Object.fromEntries(lastCoordinates) }),
+  }
+}
+
 export function datasetDescriptor(summary: ScientificDatasetSummary): DatasetDescriptor {
   const descriptor = summary.descriptor
+  const facts = datasetFacts(descriptor)
+  const metadata = {
+    ...(descriptor.metadata === undefined ? {} : boundedMetadata(descriptor.metadata)),
+    ...(Object.keys(facts).length === 0 ? {} : { [DATASET_FACTS_METADATA_KEY]: facts }),
+  }
   const componentCount = descriptor.components.length
   return {
     id: summary.id,
@@ -221,9 +253,7 @@ export function datasetDescriptor(summary: ScientificDatasetSummary): DatasetDes
             componentCount,
           ),
         }),
-    ...(descriptor.metadata === undefined
-      ? {}
-      : { metadata: boundedMetadata(descriptor.metadata) }),
+    ...(descriptor.metadata === undefined && Object.keys(facts).length === 0 ? {} : { metadata }),
   }
 }
 

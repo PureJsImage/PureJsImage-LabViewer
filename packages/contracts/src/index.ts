@@ -85,6 +85,7 @@ import type { SpatialReference } from './spatial-reference.js'
 
 export * from './analysis.js'
 export * from './evidence.js'
+export * from './file-description.js'
 export * from './geo-analysis.js'
 export * from './geo-raster.js'
 export * from './ome-zarr.js'
