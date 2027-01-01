@@ -1,0 +1,23 @@
+apps/science/src/ScientificViewport.tsx
+  s_8ccd3553d86d61::t_43985159bf3d4d 40,350,353
+apps/science/src/image-marks.ts
+  s_8ccd3553d86d61::t_64e2866f78dd7f 90-139,151-154,169-172,178,200
+apps/science/tests/image-marks.test.ts
+  s_8ccd3553d86d61::t_c23cc347abaa4e 3,78-114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "72121edd3bd6883f3442e0e69d10ab1e40b3b7af",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
