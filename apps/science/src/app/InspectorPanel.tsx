@@ -25,6 +25,7 @@ export function InspectorPanel({
     return (
       <Panel className={`inspector-panel${open}`} label="Inspector">
         {paper.panel}
+        {closeButton ? <span className="paper-panel-close">{closeButton}</span> : null}
       </Panel>
     )
   return (

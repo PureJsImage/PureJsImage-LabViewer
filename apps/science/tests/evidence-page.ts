@@ -1,11 +1,13 @@
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { extname, join, resolve } from 'node:path'
+import react from '@vitejs/plugin-react'
 import { build } from 'vite'
 
 const app = resolve(import.meta.dirname, '..')
 const types: Readonly<Record<string, string>> = {
   '.js': 'text/javascript',
+  '.css': 'text/css',
   '.html': 'text/html; charset=utf-8',
 }
 
@@ -22,39 +24,52 @@ async function publishedHeaders(): Promise<Record<string, string>> {
   return headers
 }
 
-/**
- * A page with nothing but the client of the evidence Worker and a file input. It is built like the
- * app and served with the headers of the app.
- */
-export async function serveEvidencePage(): Promise<{ url: string; close: () => Promise<void> }> {
+interface ServedPage {
+  readonly url: string
+  close(): Promise<void>
+}
+
+/** A page with nothing but the client of the evidence Worker and a file input. */
+export const serveEvidencePage = (): Promise<ServedPage> => servePage('evidence-page-entry.ts')
+
+/** The paper view in an empty frame, with a file input. */
+export const servePaperPage = (): Promise<ServedPage> => servePage('paper-page-entry.tsx')
+
+/** It is built like the app and served with the headers of the app. */
+async function servePage(entry: string): Promise<ServedPage> {
   const output = await build({
     root: app,
     configFile: false,
     logLevel: 'error',
+    plugins: [react()],
     worker: { format: 'es' },
     build: {
       write: false,
       copyPublicDir: false,
       rollupOptions: {
-        input: join(app, 'tests/evidence-page-entry.ts'),
+        input: join(app, 'tests', entry),
         output: { entryFileNames: 'page.js' },
       },
     },
   })
-  const files = new Map<string, string | Uint8Array>([
-    [
-      '/',
-      '<!doctype html><title>Evidence</title><link rel="icon" href="data:,"><input type="file" multiple><script type="module" src="/page.js"></script>',
-    ],
-  ])
+  const files = new Map<string, string | Uint8Array>()
   for (const bundle of Array.isArray(output) ? output : [output]) {
     if (!('output' in bundle)) throw new Error('Expected a production build')
     for (const item of bundle.output)
       files.set(`/${item.fileName}`, item.type === 'chunk' ? item.code : item.source)
   }
+  const styles = [...files.keys()].filter((path) => path.endsWith('.css'))
+  files.set(
+    '/',
+    `<!doctype html><html lang="en"><title>Evidence</title><link rel="icon" href="data:,">${styles
+      .map((path) => `<link rel="stylesheet" href="${path}">`)
+      .join(
+        '',
+      )}<div id="root"></div><input aria-label="Choose local scientific files" type="file" multiple><script type="module" src="/page.js"></script></html>`,
+  )
   const headers = await publishedHeaders()
   const server = createServer((request, response) => {
-    const path = request.url ?? ''
+    const { pathname: path } = new URL(request.url ?? '/', 'http://127.0.0.1')
     const body = files.get(path)
     response.writeHead(body === undefined ? 404 : 200, {
       ...headers,

@@ -11,6 +11,7 @@ export const SCIENCE_EXAMPLE_SCENARIO_IDS = Object.freeze([
   'sytwu.gold-hrtem',
   'rankl.keysight-grid',
   'cordiner.titan-ch3cn',
+  'takehara.plos-0232992',
   'morone.tubulin',
   'generated.calibrated-particles',
   'generated.touching-particles',

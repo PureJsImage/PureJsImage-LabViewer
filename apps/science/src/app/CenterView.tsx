@@ -1,6 +1,7 @@
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import { Button } from '@pji-workbench/ui'
 import type { ReactNode } from 'react'
+import { PaperOpeningBar } from '../features/paper/usePaper.js'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import { pixelSpectrum } from '../features/source/spectrum.js'
 import { ScientificViewport } from '../ScientificViewport.js'
@@ -13,6 +14,7 @@ import type { Commands } from './useCommands.js'
 import type { Measurements } from './useMeasurements.js'
 import type { Opening } from './useOpening.js'
 import type { Panels } from './usePanels.js'
+import type { Papers } from './usePapers.js'
 import type { Rebind } from './useRebind.js'
 import type { RegisteredMeasurement } from './useRegisteredMeasurement.js'
 import type { Results } from './useResults.js'
@@ -33,6 +35,7 @@ export function CenterView({
   opening,
   panels,
   paper,
+  paperOpening,
   rebind,
   results,
   session,
@@ -53,6 +56,8 @@ export function CenterView({
   readonly panels: Panels
   /** An opened paper. It takes the place of the image and brings its own tools. */
   readonly paper: PaperView | undefined
+  /** A paper on its way. The view before stays until its first page is drawn. */
+  readonly paperOpening: Papers['opening']
   readonly rebind: Rebind
   readonly results: Results
   readonly session: AnalysisSession
@@ -179,6 +184,7 @@ export function CenterView({
         ) : (
           start
         )}
+        {paperOpening ? <PaperOpeningBar opening={paperOpening} /> : null}
       </div>
       {status !== 'opening' && !paper && source && opened && selection && !analysisDataset ? (
         <div className="viewer-controls">

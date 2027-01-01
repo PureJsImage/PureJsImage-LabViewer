@@ -32,6 +32,7 @@ import {
 import type { WorkspaceSourceReference } from '@pji-workbench/workspace'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PublicEnvironment } from '../environment.js'
+import { isPaper } from '../features/paper/usePaper.js'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import type { ScriptStudioState } from '../features/scripts/useScriptStudio.js'
 import {
@@ -49,6 +50,7 @@ import type { AnalysisSession } from './useAnalysisSession.js'
 import type { AnalysisGraphOutcome, Measurements } from './useMeasurements.js'
 import type { Messages } from './useMessages.js'
 import type { Panels } from './usePanels.js'
+import type { Papers } from './usePapers.js'
 import type { ParticleAnalysis } from './useParticleAnalysis.js'
 import type { View } from './useView.js'
 import type { WorkbenchServices } from './WorkbenchProviders.js'
@@ -81,6 +83,7 @@ export function useOpening({
   measurements,
   messages,
   panels,
+  papers,
   particles,
   runtime,
   scripts,
@@ -95,6 +98,7 @@ export function useOpening({
   readonly measurements: Measurements
   readonly messages: Messages
   readonly panels: Panels
+  readonly papers: Papers
   readonly particles: ParticleAnalysis
   readonly runtime: WorkbenchServices['runtime']
   readonly scripts: ScriptStudioState
@@ -107,6 +111,13 @@ export function useOpening({
   const { executeAnalysisGraph } = measurements
   const { appendLog, setError, setReaderNotice } = messages
   const { setInspectorTab, setShowInspector, showSeveralFiles } = panels
+  const {
+    cancel: cancelPaper,
+    close: closePaper,
+    openExample: openPaperExample,
+    openFiles: openPaperFiles,
+    openPaper,
+  } = papers
   const { setParticleSettings } = particles
   const { setScriptArtifactId, setScriptRecipe, setScriptStudioOpen } = scripts
   const {
@@ -211,6 +222,7 @@ export function useOpening({
       // The science client's replace-one policy has already released the prior handle.
       runtime.adopt(sourceMutation.source.id, nextSource, nextDataset)
       viewNumber.raise()
+      closePaper()
       setReaderNotice(undefined)
       setShowInspector(false)
       setSource(nextSource)
@@ -244,6 +256,7 @@ export function useOpening({
     [
       appendLog,
       applyProjectMutation,
+      closePaper,
       currentSnapshot,
       rememberSource,
       runtime,
@@ -288,6 +301,7 @@ export function useOpening({
       const finishUxTask = beginUxTask('source.open')
       const { generation: nextGeneration, signal: activitySignal } = activity.current.startOpen()
       const signal = reviewSignal ? AbortSignal.any([activitySignal, reviewSignal]) : activitySignal
+      cancelPaper()
       setStatus('opening')
       setError(undefined)
       try {
@@ -358,7 +372,7 @@ export function useOpening({
         finishUxTask()
       }
     },
-    [appendLog, client, finishOpen, runtime, activity, setError, setSeriesPreview],
+    [appendLog, cancelPaper, client, finishOpen, runtime, activity, setError, setSeriesPreview],
   )
 
   const openSample = useCallback(
@@ -396,6 +410,7 @@ export function useOpening({
 
   const openExample = useCallback(
     async (scenario: ExampleScenarioV1, signal: AbortSignal): Promise<void> => {
+      if (await openPaperExample(scenario, signal)) return
       const fixture = resolveExampleFixture(scenario.id)
       const cancel = (): void => {
         activity.current.cancelOpen()
@@ -500,6 +515,7 @@ export function useOpening({
       appendLog,
       client,
       executeAnalysisGraph,
+      openPaperExample,
       openSample,
       runOpen,
       runtime,
@@ -545,6 +561,7 @@ export function useOpening({
         setInventoryFile(input[0])
         return
       }
+      if (!selection && openPaperFiles(input)) return
       let files: readonly File[]
       try {
         files = prepareLocalFiles(input, selection?.readerId)
@@ -554,16 +571,24 @@ export function useOpening({
       }
       const primary = files[0]
       if (primary === undefined) return
+      let paper = false
       void runOpen(
-        (nextGeneration, signal) =>
-          client.openLocal(files, primary, nextGeneration, signal, selection, 'paged'),
+        async (nextGeneration, signal) => {
+          // A PDF can have any name. Its first bytes tell.
+          paper = !selection && (await isPaper(primary))
+          if (paper) activity.current.cancelOpen()
+          signal.throwIfAborted()
+          return client.openLocal(files, primary, nextGeneration, signal, selection, 'paged')
+        },
         localSourceLocator(files),
         false,
         client,
         files,
-      )
+      ).then(() => {
+        if (paper) void openPaper(primary)
+      })
     },
-    [client, runOpen, setError],
+    [activity, client, openPaper, openPaperFiles, runOpen, setError],
   )
 
   const openOmeZarrDirectoryFiles = useCallback(

@@ -45,7 +45,13 @@ describe('examples taken from PureJsImage-corpus', () => {
     expect(total).toBeLessThan(120_000)
   })
 
-  it('does not open the paper before the paper view exists', () => {
-    expect(() => resolveExampleFixture('takehara.plos-0232992')).toThrow('not an enabled fixture')
+  it('offers the paper with steps for a person instead of a script', () => {
+    expect(resolveExampleFixture('takehara.plos-0232992').locator).toMatchObject({
+      kind: 'bundled',
+      name: 'plos-0232992.pdf',
+      mediaType: 'application/pdf',
+    })
+    const paper = corpusManifest.scenarios.find(({ id }) => id === 'takehara.plos-0232992')
+    expect(paper?.workflows.map(({ artifactKind }) => artifactKind)).toEqual(['steps'])
   })
 })

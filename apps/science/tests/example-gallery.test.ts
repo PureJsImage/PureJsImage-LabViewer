@@ -24,11 +24,16 @@ class MemoryStorage {
 }
 
 describe('example gallery model', () => {
-  it('resolves every enabled workflow to a tested Script Studio artifact', async () => {
+  it('resolves every workflow with a script to a tested Script Studio artifact', async () => {
     const builtIns = await createBuiltInScriptStudioExamples()
     const byId = new Map(builtIns.map((example) => [example.id, example]))
     for (const scenario of enabledExampleScenarios()) {
       for (const workflow of scenario.workflows) {
+        // The steps for a paper are done by hand. paper-app.spec.ts does them in a browser.
+        if (workflow.artifactKind === 'steps') {
+          expect(scenario.id).toBe('takehara.plos-0232992')
+          continue
+        }
         expect(byId.has(workflow.artifactId)).toBe(true)
         const artifact = byId.get(workflow.artifactId)
         expect(artifact?.tests.length).toBeGreaterThan(0)
@@ -89,10 +94,11 @@ describe('example gallery model', () => {
 describe('example gallery order', () => {
   it('lists the corpus examples first and groups the rest', () => {
     const ordered = orderExampleScenarios(enabledExampleScenarios())
-    expect(ordered.slice(0, 4).map(({ title }) => title)).toEqual([
+    expect(ordered.slice(0, 5).map(({ title }) => title)).toEqual([
       'Gold nanoparticles',
       'Step height grid',
       'Titan, seen by ALMA',
+      'Petal cells in a paper',
       'Microtubules in a HeLa cell',
     ])
     expect([...new Set(ordered.map(exampleGroup))]).toEqual([

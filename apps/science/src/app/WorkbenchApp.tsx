@@ -21,7 +21,6 @@ import type { PublicEnvironment } from '../environment.js'
 import { useCitation } from '../features/citation/useCitation.js'
 import { ExampleGallery } from '../features/examples/ExampleGallery.js'
 import { type ResizeConfig, startPanelResize } from '../features/layout/panel-resize.js'
-import { usePaperView } from '../features/paper/usePaperView.js'
 import { createProject } from '../features/project/project-actions.js'
 import { useWorkspaceHistory } from '../features/project/useWorkspaceHistory.js'
 import { useScriptStudio } from '../features/scripts/useScriptStudio.js'
@@ -48,6 +47,7 @@ import { useMeasurements } from './useMeasurements.js'
 import { useMessages } from './useMessages.js'
 import { useOpening, useSeriesPreview } from './useOpening.js'
 import { usePanels } from './usePanels.js'
+import { usePapers } from './usePapers.js'
 import { useParticleAnalysis } from './useParticleAnalysis.js'
 import { useProject } from './useProject.js'
 import { useRebind } from './useRebind.js'
@@ -178,6 +178,16 @@ function WorkbenchRuntime({
   })
   const advanced = useAdvancedAnalysis({ client, history, measurements, session, view })
   const results = useResults({ client, history, measurements, messages, session, view })
+  const papers = usePapers({
+    messages,
+    onChooseFile: () => opening.fileInput.current?.click(),
+    panels,
+    panelWidth: preferences.rightPanelWidth,
+    projectId: workspace.project.id,
+    session,
+    workbenchRoot,
+  })
+  const paper = papers.view
   const opening = useOpening({
     advanced,
     client,
@@ -186,6 +196,7 @@ function WorkbenchRuntime({
     measurements,
     messages,
     panels,
+    papers,
     particles,
     runtime,
     scripts,
@@ -227,6 +238,8 @@ function WorkbenchRuntime({
     setRenderSettled,
     view,
   })
+  // While a paper lies over the image, no command changes what nobody sees.
+  const visible = paper ? { ...view, hasDataset: false } : view
   const { actionHost, commandContext } = useActionHost({
     advanced,
     client,
@@ -244,7 +257,7 @@ function WorkbenchRuntime({
     settings,
     threshold,
     urlDialog,
-    view,
+    view: visible,
     viewChanges,
   })
   const agent = useScienceAgent({
@@ -263,7 +276,7 @@ function WorkbenchRuntime({
     messages,
     panels,
     session,
-    view,
+    view: visible,
   })
 
   const { planeRois, selectedOnPlane, selectRoi } = measurements
@@ -315,7 +328,6 @@ function WorkbenchRuntime({
     ),
   ]
 
-  const paper = usePaperView()
   const citation = useCitation()
   const hasView = hasDataset || paper !== undefined
   const hasProject = hasView || workspace.sources.length > 0
@@ -496,6 +508,7 @@ function WorkbenchRuntime({
               opening={opening}
               panels={panels}
               paper={paper}
+              paperOpening={papers.opening}
               rebind={rebind}
               results={results}
               session={session}
