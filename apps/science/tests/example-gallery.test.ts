@@ -135,6 +135,9 @@ describe('the first task of an example', () => {
     expect(taskIsDone(view, nothing)).toBe(false)
     expect(taskIsDone(view, { ...nothing, plane: 3 })).toBe(false)
     expect(taskIsDone(view, { ...nothing, regions: 1 })).toBe(true)
+    // A height is the difference of two regions.
+    expect(taskIsDone({ ...view, regions: 2 }, { ...nothing, regions: 1 })).toBe(false)
+    expect(taskIsDone({ ...view, regions: 2 }, { ...nothing, regions: 2 })).toBe(true)
   })
 
   it('stays until another pixel than the first one gives a spectrum', () => {

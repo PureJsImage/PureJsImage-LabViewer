@@ -98,8 +98,9 @@ const overlap = (a: TagBox, b: TagBox): boolean =>
   b.y < a.y + a.height + GAP
 
 /**
- * The place of a name: above its mark and inside the image area. The names of a result can be
- * many and close together. They go to a free side of their mark, and nowhere when there is none.
+ * The place of a name: above its mark and inside the image area, or at another side when a name is
+ * there. Without a free side a region keeps its name, because a person gave it. The names of a
+ * result can be many and close together, so they are left out then.
  */
 function tagBox(
   { style }: ImageMark,
@@ -119,14 +120,14 @@ function tagBox(
     height,
   })
   const above = inside(left, top - height - 6)
-  if (style !== 'result') return above
   const middle = (top + bottom - height) / 2
-  return [
+  const free = [
     above,
     inside(left, bottom + 6),
     inside(right + 6, middle),
     inside(left - width - 6, middle),
   ].find((box) => !taken.some((other) => overlap(box, other)))
+  return free ?? (style === 'result' ? undefined : above)
 }
 
 /** The name of a mark, and a number behind it. */
@@ -168,7 +169,7 @@ function tag(
 
 /**
  * Draw one mark over the image. `points` are its points on the screen. Give the same list `taken`
- * for all marks of one picture, so that the names of a result do not cover others.
+ * for all marks of one picture, so that a name does not cover another one.
  */
 export function drawMark(
   context: Context,

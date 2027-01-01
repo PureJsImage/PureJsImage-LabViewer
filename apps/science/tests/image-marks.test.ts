@@ -104,6 +104,16 @@ describe('marks on the image', () => {
             b.y + b.height <= a.y,
         ).toBe(true)
 
+    // Two regions beside each other, whose names are wider than both.
+    const regions: TagBox[] = []
+    drawMark(canvas.context, mark({ note: 'Mean 956.6 nm' }), CORNERS, AREA, regions)
+    const beside = CORNERS.map(({ x, y }) => ({ x: x - 90, y }))
+    drawMark(canvas.context, mark({ note: 'Mean 873.6 nm' }), beside, AREA, regions)
+    expect(regions.map(({ x, y }) => [x, y])).toEqual([
+      [100, 74],
+      [10, 166],
+    ])
+
     // The name of a region is never left out. A person gave it.
     const before = canvas.texts.length
     drawMark(canvas.context, mark({}), CORNERS, AREA, [

@@ -161,6 +161,6 @@ export function taskIsDone(view: ExampleViewV1 | undefined, now: TaskProgress): 
   if (view === undefined) return false
   if (view.point !== undefined)
     return now.point !== undefined && (now.point.x !== view.point.x || now.point.y !== view.point.y)
-  if (view.tool === 'rectangle') return now.regions > 0
+  if (view.tool === 'rectangle') return now.regions >= (view.regions ?? 1)
   return now.plane !== undefined && now.plane !== view.plane
 }
