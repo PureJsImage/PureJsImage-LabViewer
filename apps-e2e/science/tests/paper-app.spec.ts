@@ -8,6 +8,9 @@ import { paperPdf } from '../../../packages/imaging/tests/evidence-files.js'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
 import { chooseFromMenu, openSample, openWorkbench, panelButton } from './support/workbench.js'
 
+/** The Lab reads the place again before it says so. On a busy machine that took 3 to 5 s. */
+const CHECKED = { timeout: 20_000 }
+
 const PAPER = 'takehara.plos-0232992'
 const PLOS = 'apps/science/public/examples/corpus/plos-0232992.pdf'
 
@@ -100,7 +103,7 @@ test('@scenario opens the example paper, cites a panel of Figure 2 and finds it 
     await drawRegion(page, 612, [446.2, 285.5], [571.7, 458])
     await expect(panel.locator('.paper-chip')).toHaveText('Page region')
     await page.getByRole('button', { name: 'Cite', exact: true }).click()
-    await expect(panel).toContainText('Citation checked against the file')
+    await expect(panel).toContainText('Citation checked against the file', CHECKED)
     const citation = await savedCitation(page)
 
     await page.getByRole('button', { name: 'Close paper' }).click()
@@ -110,7 +113,7 @@ test('@scenario opens the example paper, cites a panel of Figure 2 and finds it 
     // The file and its citation, chosen together.
     await choose(page, citation, pdf('copy.pdf', await readFile(PLOS)))
     await showsPaper(page, 'copy.pdf')
-    await expect(panel).toContainText('This file matches the citation')
+    await expect(panel).toContainText('This file matches the citation', CHECKED)
     await expect(page.getByRole('textbox', { name: 'Page' })).toHaveValue('4')
   } finally {
     await attachScenarioEvidence(page, testInfo, artifact, {
@@ -218,7 +221,7 @@ test('checks the same citation in another file', async ({ page }) => {
   ])
   await chooser.setFiles(pdf('value.pdf', paperPdf({ depth: '85' })))
   await showsPaper(page, 'value.pdf')
-  await expect(panel).toContainText('This file matches the citation')
+  await expect(panel).toContainText('This file matches the citation', CHECKED)
 
   // A person who closes the citation is done with it.
   await page.getByRole('button', { name: 'Close citation' }).click()
@@ -237,7 +240,7 @@ test('reaches the panel in a narrow window', async ({ page }) => {
   await page.getByRole('button', { name: 'Open the panel' }).click()
   await expect(panel.getByRole('tab', { name: 'Place' })).toBeFocused()
   await page.getByRole('button', { name: 'Cite', exact: true }).click()
-  await expect(panel).toContainText('Citation checked against the file')
+  await expect(panel).toContainText('Citation checked against the file', CHECKED)
   await page.getByRole('button', { name: 'Close panel' }).click()
   await expect(panel).toBeHidden()
   await expect(page.getByRole('button', { name: 'Open the panel' })).toBeFocused()

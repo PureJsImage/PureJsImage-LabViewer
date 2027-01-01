@@ -43,6 +43,9 @@ const choose = (page: Page, name: string, bytes: FileBytes | Buffer) =>
     .getByLabel('Choose local scientific files')
     .setInputFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) })
 
+/** The Lab reads the place again before it says so. On a busy machine that took 3 to 5 s. */
+const CHECKED = { timeout: 20_000 }
+
 const settled = (page: Page) =>
   expect(page.locator('.paper-room')).toHaveAttribute('data-settled', 'true', { timeout: 20_000 })
 
@@ -402,7 +405,7 @@ test('cites a region, saves it, and opens it with the same and with another file
   await expect(panel).toContainText('Words in this region')
   await expect(panel).toContainText('Depth 25 nm')
   await page.getByRole('button', { name: 'Cite', exact: true }).click()
-  await expect(panel).toContainText('Citation checked against the file')
+  await expect(panel).toContainText('Citation checked against the file', CHECKED)
   const citation = await saved(page, 'Save citation')
   expect(citation.name).toBe('paper-page-1-region.citation.json')
   const json = JSON.parse(citation.bytes.toString())
@@ -422,7 +425,7 @@ test('cites a region, saves it, and opens it with the same and with another file
   await page.getByRole('button', { name: 'Remove region' }).click()
   await goTo(page, 4)
   await choose(page, 'mine.citation.json', citation.bytes)
-  await expect(panel).toContainText('This file matches the citation')
+  await expect(panel).toContainText('This file matches the citation', CHECKED)
   await expect(page.getByRole('textbox', { name: 'Page' })).toHaveValue('1')
   await settled(page)
   const cited = await inPoints(page, page.locator('.paper-cited'), 612)
@@ -467,7 +470,7 @@ test('shows and cites a stored picture with its own pixels', async ({ page }) =>
   await page.getByRole('tab', { name: 'Place' }).click()
   await expect(panel.locator('.paper-chip')).toHaveText('Stored picture')
   await page.getByRole('button', { name: 'Cite', exact: true }).click()
-  await expect(panel).toContainText('Citation checked against the file')
+  await expect(panel).toContainText('Citation checked against the file', CHECKED)
   const citation = await saved(page, 'Save citation')
   expect(JSON.parse(citation.bytes.toString())).toMatchObject({
     lab: { kind: 'Stored picture' },
@@ -480,7 +483,7 @@ test('shows and cites a stored picture with its own pixels', async ({ page }) =>
   await page.getByRole('button', { name: 'Back to page 1' }).first().click()
   await goTo(page, 4)
   await choose(page, 'picture.citation.json', citation.bytes)
-  await expect(panel).toContainText('This file matches the citation')
+  await expect(panel).toContainText('This file matches the citation', CHECKED)
   await expect(page.locator('.paper-cited')).toBeVisible()
 })
 
@@ -560,11 +563,11 @@ for (const theme of ['dark', 'light'])
     await page.getByRole('button', { name: 'Edit position' }).click()
     await page.getByRole('button', { name: 'Cite', exact: true }).click()
     const panel = page.getByRole('region', { name: 'Inspector' })
-    await expect(panel).toContainText('Citation checked against the file')
+    await expect(panel).toContainText('Citation checked against the file', CHECKED)
     await scan()
     const { bytes } = await saved(page, 'Save citation')
     await choose(page, 'mine.citation.json', bytes)
-    await expect(panel).toContainText('This file matches the citation')
+    await expect(panel).toContainText('This file matches the citation', CHECKED)
     await scan()
   })
 
