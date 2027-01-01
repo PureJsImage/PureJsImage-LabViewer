@@ -312,7 +312,10 @@ Suggested jobs:
 2. `build`: package builds, workbench build, bundle budgets, Cloudflare dry run.
 3. `browser`: science and geo Playwright on the Ubuntu runner, two jobs for each of Chromium,
    Firefox and WebKit. Each job runs one half of the science tests (`--shard=1/2` or `2/2`), and
-   the first one also runs geo. A job installs only its own browser with
+   the first one also runs geo. On a pull request Chrome runs every test. Firefox and WebKit leave
+   out the files listed in `playwright.config.ts`: what those check does not depend on the browser.
+   After a merge all three run every test. To get that before a merge, start the workflow by hand
+   for the branch, or run `pnpm test:e2e:science`. A job installs only its own browser with
    `playwright install --with-deps`: stable Chrome, or the matching Firefox or WebKit build. The
    Chromium project uses the Chrome channel with sandboxing enabled. Science uses three workers
    and geo uses four, on computers with four cores.

@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
@@ -134,5 +134,18 @@ describe('Playwright e2e scripts and CI wiring', () => {
     expect(geoConfig).toContain("workers: process.env.CI ? 4 : '50%'")
     expect(geoConfig).toContain("name: 'firefox'")
     expect(geoConfig).toContain("name: 'webkit'")
+    expect(browser).toContain(
+      `E2E_SCOPE: \${{ github.event_name == 'pull_request' && 'pull-request' || 'all' }}`,
+    )
+  })
+
+  it('names only files that exist among the tests that need one browser', async () => {
+    const config = await readFile(`${root}/playwright.config.ts`, 'utf8')
+    const names = [...config.matchAll(/'\*\*\/([\w-]+\.spec\.ts)'/gu)].map(([, name]) => name)
+    expect(names.length).toBeGreaterThan(0)
+    expect(await readdir(`${root}/apps-e2e/science/tests`)).toEqual(expect.arrayContaining(names))
+    // The whole journeys, the mouse, the keys and the files are about the browser.
+    for (const name of ['journeys', 'keyboard', 'measure', 'open-files', 'switching'])
+      expect(names).not.toContain(`${name}.spec.ts`)
   })
 })

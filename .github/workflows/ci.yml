@@ -4,6 +4,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Runs all browser tests for a branch before its merge.
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -62,7 +64,7 @@ jobs:
           - chromium
           - firefox
           - webkit
-        # Each half runs other tests. Both together are the whole Science suite.
+        # Each half runs other tests. Both together are the whole suite of this run.
         half:
           - 1/2
           - 2/2
@@ -86,6 +88,8 @@ jobs:
       - name: Science Playwright
         env:
           E2E_EXPECTED_PROJECTS: ${{ matrix.browser }}
+          # A pull request runs all tests in Chrome, and the ones about the browser in the others.
+          E2E_SCOPE: ${{ github.event_name == 'pull_request' && 'pull-request' || 'all' }}
         run: pnpm test:e2e:science --project=${{ matrix.browser }} --shard=${{ matrix.half }}
       - name: Geo Playwright
         if: ${{ !cancelled() && matrix.half == '1/2' }}
