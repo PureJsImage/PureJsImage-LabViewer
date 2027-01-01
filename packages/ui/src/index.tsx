@@ -44,6 +44,7 @@ import {
   SlidersHorizontal,
   Square,
   SquareDashed,
+  Star,
   Sun,
   Table2,
   Undo2,
@@ -303,6 +304,7 @@ export type IconName =
   | 'shapes'
   | 'shield'
   | 'sliders'
+  | 'star'
   | 'sun'
   | 'undo'
   | 'zoom'
@@ -355,6 +357,7 @@ const iconComponents: Readonly<Record<IconName, LucideIcon>> = {
   shapes: Shapes,
   shield: ShieldCheck,
   sliders: SlidersHorizontal,
+  star: Star,
   sun: Sun,
   undo: Undo2,
   zoom: ScanLine,
