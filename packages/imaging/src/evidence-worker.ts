@@ -14,6 +14,7 @@ import {
 import {
   type CitedFile,
   checkCitation,
+  checkFile,
   citeData,
   citePage,
   citePicture,
@@ -138,7 +139,7 @@ export class EvidenceWorkerHost {
         const { citation, source } = request.payload
         if (source.kind === 'file')
           return this.#queue.run('asked', signal, () =>
-            checkCitation(citation, citedFile(source.file), signal),
+            checkFile(citation, citedFile(source.file), signal),
           )
         return this.#withPaper(source.paperId, 'asked', signal, (paper, both) =>
           checkCitation(citation, fileOf(paper), both, widthIn(paper)),

@@ -16,18 +16,23 @@ import {
   histogramGraph,
   lineProfileGraph,
   type MaterialsPanelState,
-  statisticsGraph,
   toolboxOperationGraph,
 } from '@pji-workbench/domain-science'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import type { WorkspaceSnapshot } from '@pji-workbench/workspace'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useOpenedCitation } from '../features/citation/useOpenedCitation.js'
+import { useRegionCitations } from '../features/citation/useRegionCitations.js'
+import { atLevel, inFullImage } from '../features/measure/image-level.js'
+import { nextRegionName, regionInPixels } from '../features/measure/region-shape.js'
+import { useRegionValues } from '../features/measure/useRegionValues.js'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import type { RoiTool, ViewportRoi } from '../ScientificViewport.js'
 import { beginUxTask, measureUxNextPaint } from '../ux-instrumentation.js'
 import { abortSignal, type ToolboxOperation } from './action-values.js'
 import { matchesRoiPlane } from './plane-regions.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
+import { useEvidence } from './useEvidence.js'
 import type { Messages } from './useMessages.js'
 import type { Panels } from './usePanels.js'
 import type { View } from './useView.js'
@@ -90,10 +95,11 @@ export function useMeasurements({
   readonly session: AnalysisSession
   readonly view: View
 }) {
+  const evidence = useEvidence()
   const { applyProjectMutation, currentSnapshot, historyState } = history
   const workspace = historyState.snapshot
   const { appendLog, setError } = messages
-  const { setBottomTab } = panels
+  const { openInspector, setBottomTab, setInspectorTab } = panels
   const {
     activeResult,
     activity,
@@ -116,6 +122,7 @@ export function useMeasurements({
     selection,
     setAnalysisDataset,
     setAnalysisOverlay,
+    shownLevel,
   } = view
   const planeRois = useMemo(
     () =>
@@ -127,11 +134,44 @@ export function useMeasurements({
   )
   const selectedOnPlane =
     selectedRegion && planeRois.includes(selectedRegion) ? selectedRegion : undefined
-  const visibleRois = useMemo(
-    () => planeRois.filter((roi) => roi.presentation?.style?.['visible'] !== false),
-    [planeRois],
-  )
   const [roiTool, setRoiTool] = useState<RoiTool>('select')
+  const measuredRegions = useMemo(
+    () =>
+      planeRois.flatMap((roi) => {
+        const region = opened && regionInPixels(roi, opened.dataset.axes)
+        return region === undefined ? [] : [region]
+      }),
+    [opened, planeRois],
+  )
+  /** What the image area draws: the regions in the pixels of the level on the screen. */
+  const visibleRois = useMemo(
+    () =>
+      measuredRegions
+        .filter((roi) => roi.presentation?.style?.['visible'] !== false)
+        .map((roi) =>
+          shownLevel === undefined ? roi : { ...roi, geometry: atLevel(roi.geometry, shownLevel) },
+        ),
+    [measuredRegions, shownLevel],
+  )
+  // A region on top of a result is measured in that result, so its graph is needed again.
+  const resultGraphs = useRef(new Map<string, WorkspaceSnapshot['analysis']['graph']>())
+  const graphOf = useCallback((handle: string) => resultGraphs.current.get(handle), [])
+  const values = useRegionValues({
+    client,
+    graphOf,
+    regions: measuredRegions,
+    selected: measuredRegions.find(({ id }) => id === selectedOnPlane?.id),
+    view,
+  })
+  const citations = useRegionCitations({ client, evidence, values, view })
+  const openedCitation = useOpenedCitation({ client, evidence, view })
+  const hasCitation = openedCitation.citation !== undefined
+  const { source } = view
+  // The answer about an opened citation stays in front, also when its file opens.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each new image shows another tab.
+  useEffect(() => {
+    if (hasCitation) openInspector('roi')
+  }, [hasCitation, openInspector, source])
 
   const loadTablePage = useCallback(
     async (
@@ -286,6 +326,7 @@ export function useMeasurements({
           options.overlay === undefined
             ? execution.outputs.find(({ kind }) => kind === 'dataset')
             : undefined
+        if (derivedDataset !== undefined) resultGraphs.current.set(execution.resultHandleId, graph)
         setAnalysisDataset(
           derivedDataset?.kind === 'dataset'
             ? {
@@ -440,7 +481,10 @@ export function useMeasurements({
   const createRoi = useCallback(
     async (
       geometry: ViewportRoi['geometry'],
-      name = `${geometry.kind} ROI`,
+      name = nextRegionName(
+        geometry.kind,
+        currentSnapshot().analysis.roiSet.rois.map((roi) => roi.name),
+      ),
       signal?: AbortSignal,
     ): Promise<ViewportRoi | undefined> => {
       if (opened === undefined || selection === undefined) return undefined
@@ -463,7 +507,7 @@ export function useMeasurements({
         signal,
       )
       if (!normalized.valid || normalized.roi === undefined) {
-        setError(String(normalized.issues[0]?.['message'] ?? 'The ROI is invalid.'))
+        setError(String(normalized.issues[0]?.['message'] ?? 'This region is not valid.'))
         return undefined
       }
       const roi = normalized.roi as unknown as ViewportRoi
@@ -474,7 +518,7 @@ export function useMeasurements({
       setRoiTool('select')
       return roi
     },
-    [applyProjectMutation, client, opened, selection, setError],
+    [applyProjectMutation, client, currentSnapshot, opened, selection, setError],
   )
 
   const updateRoi = useCallback(
@@ -530,28 +574,32 @@ export function useMeasurements({
       measureUxNextPaint('roi.create')
       const finish = beginUxTask('roi.create')
       try {
-        await createRoi(geometry)
+        // The numbers stand in this tab.
+        if ((await createRoi(inFullImage(geometry, shownLevel))) !== undefined)
+          setInspectorTab('roi')
       } catch (error) {
         setError(error instanceof Error ? error.message : 'The region could not be saved.')
       } finally {
         finish()
       }
     },
-    [createRoi, setError],
+    [createRoi, setError, setInspectorTab, shownLevel],
   )
 
   const reshapeRoi = useCallback(
     async (roiId: string, geometry: ViewportRoi['geometry']): Promise<void> => {
-      const roi = currentSnapshot().analysis.roiSet.rois.find(({ id }) => id === roiId)
+      const stored = currentSnapshot().analysis.roiSet.rois.find(({ id }) => id === roiId)
+      const roi = stored && opened && regionInPixels(stored, opened.dataset.axes)
       if (roi === undefined) return
       try {
-        if ((await updateRoi({ ...roi, geometry }, undefined, true)) === undefined)
+        const next = inFullImage(geometry, shownLevel, roi.geometry)
+        if ((await updateRoi({ ...roi, geometry: next }, undefined, true)) === undefined)
           setError('The region could not be changed.')
       } catch (error) {
         setError(error instanceof Error ? error.message : 'The region could not be changed.')
       }
     },
-    [currentSnapshot, updateRoi, setError],
+    [currentSnapshot, opened, updateRoi, setError, shownLevel],
   )
 
   useEffect(() => {
@@ -563,16 +611,14 @@ export function useMeasurements({
   }, [discardPlaneResults, workspace.analysis.roiSet.rois, measuredRegion])
 
   const measureSelectedRoi = useCallback(
-    (kind: 'statistics' | 'histogram' | 'profile'): void => {
+    (kind: 'histogram' | 'profile'): void => {
       if (selection === undefined) return
       const roi = planeRois.find(({ id }) => id === workspace.workflow.selectedRoiId)
       if (roi === undefined) return
       const graph =
-        kind === 'statistics'
-          ? statisticsGraph(selection, component)
-          : kind === 'histogram'
-            ? histogramGraph(selection, component)
-            : lineProfileGraph(selection, component)
+        kind === 'histogram'
+          ? histogramGraph(selection, component)
+          : lineProfileGraph(selection, component)
       try {
         const canReuseAnalysis =
           analysisDataset !== undefined && workspace.analysis.graph.outputs.length === 1
@@ -608,12 +654,15 @@ export function useMeasurements({
   )
 
   return {
+    citations,
     createRoi,
     deleteRoi,
     executeAnalysisGraph,
     handleCreateRoi,
     loadTablePage,
+    measuredRegions,
     measureSelectedRoi,
+    openedCitation,
     planeRois,
     reshapeRoi,
     roiTool,
@@ -623,6 +672,7 @@ export function useMeasurements({
     selectRoi,
     setRoiTool,
     updateRoi,
+    values,
     visibleRois,
   } as const
 }

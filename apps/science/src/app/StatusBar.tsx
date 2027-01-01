@@ -19,6 +19,7 @@ export function StatusBar({
     activeCalibration,
     analysisDataset,
     calibratedOpened,
+    opened,
     pointerReadout,
     selection,
     source,
@@ -26,11 +27,12 @@ export function StatusBar({
   const dataset = analysisDataset?.descriptor ?? calibratedOpened?.dataset
   const displayAxes = selection?.displayAxes
   const dpi =
-    analysisDataset !== undefined || !source || !calibratedOpened || !selection
+    analysisDataset !== undefined || !source || !opened || !selection
       ? undefined
       : describeFile(
           source,
-          { dataset: calibratedOpened.dataset, selection },
+          // The calibrated image has no print resolution any more.
+          { dataset: opened.dataset, selection },
           activeCalibration?.axisIds,
         )?.pixelSize?.dpi
   const state =

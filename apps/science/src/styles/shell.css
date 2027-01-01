@@ -1056,10 +1056,6 @@ table,
 .workbench-theme .ui-button:not(.ui-icon-button) {
   font-size: 12px;
 }
-/* The tools stand above the image now. The Measure tab still has its own copy of them. */
-.inspector-panel .tool-grid {
-  display: none;
-}
 .workbench-theme .ui-button--primary {
   font-weight: 700;
 }

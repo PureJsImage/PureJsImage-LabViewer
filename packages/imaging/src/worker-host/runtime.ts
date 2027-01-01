@@ -71,6 +71,8 @@ export interface DatasetRecord {
     descriptor: GeoRasterDescriptor
   }>
   readonly analysisDataset: ScientificDataset
+  /** The type of the tiles for the screen. */
+  readonly displayType: 'float32' | 'float64'
   readonly readerId: string
   readonly runtime: TileRuntime
   readonly tileSource: TileSource

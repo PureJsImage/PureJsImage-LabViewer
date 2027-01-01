@@ -18,6 +18,7 @@ const GEO_TOTAL_GZIP_BYTES = 2 * 1024 * 1024
 const SCIENCE_REQUIRED_CHUNKS = [
   'index.js',
   'imaging-worker-entry.js',
+  EVIDENCE_WORKER,
   'language.worker.js',
   'sandbox.worker.js',
 ]

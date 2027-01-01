@@ -1,0 +1,141 @@
+import { readFile } from 'node:fs/promises'
+import { expect, type Page, test } from '@playwright/test'
+import { gsfFile, scaledCube } from '../../../packages/imaging/tests/evidence-files.js'
+import { grayTiff } from '../../../packages/imaging/tests/open-files.js'
+import { chooseFiles, draw, openFiles, openMeasureTab } from './support/regions.js'
+import { openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
+
+test.beforeEach(({ page }) => openWorkbench(page))
+
+const regions = (page: Page) => page.getByRole('list', { name: 'Regions of interest' })
+const details = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
+const scale = (page: Page) => page.getByRole('region', { name: 'Pixel size', exact: true })
+
+test('reads the numbers of every shape right after drawing', async ({ page }) => {
+  // The value is x + y / 8.
+  await openFiles(page, new File([gsfFile()], 'ramp.gsf'))
+
+  // The number needs no button. It comes with the end of the drawing.
+  await draw(page, 'Rectangle', [4, 8], [14, 16])
+  const rectangle = details(page, 'Rectangle 1')
+  await expect(rectangle).toContainText('Mean 9.938')
+  await expect(rectangle).toContainText('The file gives no unit for its values.')
+  await expect(rectangle).toContainText('Minimum to maximum5 to 14.88')
+  await expect(rectangle).toContainText('Samples80, none missing')
+  await expect(rectangle).toContainText('Size10 × 8 px')
+  await expect(rectangle).toContainText('Top left corner4, 8 px')
+  await expect(page.getByTestId('region-number')).toHaveText('Mean 9.938')
+  await expect(page.getByRole('button', { name: 'Statistics' })).toHaveCount(0)
+
+  await draw(page, 'Point', [20.5, 8.5])
+  await expect(details(page, 'Point 1')).toContainText('Value 21')
+  await expect(details(page, 'Point 1')).toContainText('Pixel20, 8')
+  await draw(page, 'Line', [5, 20], [25, 20])
+  await expect(details(page, 'Line 1')).toContainText('Length 20 px')
+  await draw(page, 'Ellipse', [10, 10], [20, 20])
+  await expect(details(page, 'Ellipse 1')).toContainText(/Mean 1[56]/u)
+  await draw(page, 'Rectangle', [0, 0], [2, 2])
+  await expect(regions(page).getByRole('listitem')).toHaveText([
+    /^Rectangle 19\.938$/u,
+    /^Point 121$/u,
+    /^Line 120 px$/u,
+    /^Ellipse 11[56]/u,
+    /^Rectangle 20\.5625$/u,
+  ])
+
+  const saving = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save numbers as CSV' }).click()
+  const saved = await saving
+  expect(saved.suggestedFilename()).toBe('ramp-regions.csv')
+  const [names, first, second] = (await readFile(await saved.path(), 'utf8')).split('\n')
+  expect(names).toContain('Region,Shape,Mean or value,Minimum,Maximum,Standard deviation,Samples')
+  expect(first).toMatch(/^Rectangle 1,Rectangle,9\.9375,5,14\.875,\d\.\d+,80,0,,,4,8,10,8$/u)
+  expect(second).toBe('Point 1,Point,21,,,,1,0,,,20,8,1,1')
+})
+
+test('moves a region to an exact place, hides it, renames it and deletes it', async ({ page }) => {
+  await openFiles(page, new File([gsfFile()], 'ramp.gsf'))
+  await draw(page, 'Rectangle', [4, 8], [14, 16])
+  const rectangle = details(page, 'Rectangle 1')
+  await rectangle.getByRole('button', { name: 'Edit position' }).click()
+  await rectangle.getByLabel('width').fill('40')
+  await expect(rectangle.getByRole('alert')).toHaveText('Whole pixels inside of 40 × 30 px.')
+  await expect(rectangle.getByRole('button', { name: 'Move region' })).toBeDisabled()
+  await rectangle.getByLabel('x', { exact: true }).fill('0')
+  await rectangle.getByLabel('y', { exact: true }).fill('0')
+  await rectangle.getByLabel('width').fill('3')
+  await rectangle.getByLabel('height').fill('1')
+  await rectangle.getByLabel('height').press('Enter')
+  await expect(rectangle).toContainText('Mean 1')
+  await expect(rectangle).toContainText('Size3 × 1 px')
+
+  await rectangle.getByLabel('Rename Rectangle 1').fill('Corner')
+  await rectangle.getByLabel('Rename Rectangle 1').press('Enter')
+  const corner = details(page, 'Corner')
+  await corner.getByRole('button', { name: 'Hide' }).click()
+  await expect(corner.getByRole('button', { name: 'Show' })).toBeVisible()
+  await expect(corner).toContainText('Mean 1')
+  await corner.getByRole('button', { name: 'Delete' }).click()
+  await expect(corner).toHaveCount(0)
+  await expect(page.getByText('Draw a rectangle to read its mean')).toBeVisible()
+})
+
+test('shows the value of a file with a scale, and its stored count beside it', async ({ page }) => {
+  // Both first samples are missing, each with another marker.
+  await openFiles(page, new File([scaledCube(-32_768, -32_767)], 'counts.cub'))
+  await draw(page, 'Point', [3.5, 0.5])
+  await expect(details(page, 'Point 1')).toContainText('Value 11.5')
+  await expect(details(page, 'Point 1')).toContainText('Stored count3')
+
+  await draw(page, 'Rectangle', [0, 0], [6, 1])
+  const row = details(page, 'Rectangle 1')
+  await expect(row).toContainText('Mean 11.75')
+  await expect(row).toContainText('Mean of the stored counts3.5')
+  await expect(row).toContainText('Samples4, 2 missing')
+  await draw(page, 'Rectangle', [0, 0], [2, 1])
+  await expect(details(page, 'Rectangle 2')).toContainText(
+    'No valid number here. All 2 samples are marked as missing.',
+  )
+  await expect(details(page, 'Rectangle 2').getByRole('button', { name: 'Cite' })).toHaveCount(0)
+})
+
+test('asks before it measures a very large region, and can stop', async ({ page }) => {
+  test.setTimeout(90_000)
+  await chooseFiles(page, grayTiff(0, 2, 5_000, 4_000))
+  // 20 million pixels take several seconds to draw.
+  await expect(page.locator('[data-render-settled="true"]')).toBeVisible({ timeout: 60_000 })
+  await waitForWorkbenchSettled(page)
+  await draw(page, 'Rectangle', [0, 0], [5_000, 4_000])
+  const all = details(page, 'Rectangle 1')
+  await expect(all).toContainText('This region has 20 million pixels.')
+  await all.getByRole('button', { name: 'Cancel' }).click()
+  await expect(all).toContainText('This region was not measured.')
+  await all.getByRole('button', { name: 'Measure', exact: true }).click()
+  await expect(all).toContainText('Samples20\u2009000\u2009000, none missing', { timeout: 60_000 })
+})
+
+test('a resolution for printing gives no length until a person sets the pixel size', async ({
+  page,
+}) => {
+  await openFiles(page, grayTiff(271, 2, 64, 48))
+  await openMeasureTab(page)
+  await expect(scale(page)).toContainText('Print resolution 271 dpi. Lengths are in pixels.')
+  await draw(page, 'Rectangle', [8, 8], [40, 24])
+  const rectangle = details(page, 'Rectangle 1')
+  await expect(rectangle).toContainText('Area512 px²')
+  await expect(rectangle).not.toContainText(/[µnmc]m/u)
+  await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText(
+    'Print resolution 271 dpi',
+  )
+
+  await scale(page).getByRole('button', { name: 'Set pixel size…' }).click()
+  await scale(page).getByLabel('Across').fill('20')
+  await scale(page).getByLabel('Down').fill('20')
+  await scale(page).getByLabel('Unit').fill('nm')
+  await scale(page).getByRole('button', { name: 'Set pixel size', exact: true }).click()
+  await expect(scale(page)).toContainText('20 nm per pixel, set by you.')
+  await expect(rectangle).toContainText('Size640 × 320 nm')
+  await expect(rectangle).toContainText('Area204\u2009800 nm²')
+  await scale(page).getByRole('button', { name: 'Remove pixel size' }).click()
+  await expect(rectangle).toContainText('Area512 px²')
+})

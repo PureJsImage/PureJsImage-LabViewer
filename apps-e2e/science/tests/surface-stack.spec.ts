@@ -36,8 +36,10 @@ async function measureSurface(page: Page, correction: 'first-order-plane' | 'non
   await expect(materials).toContainText('SURFACE plan admitted', { timeout: 15_000 })
   await surface.getByRole('button', { name: 'Run AFM surface' }).click()
   await waitForWorkbenchSettled(page)
-  await expect(page.getByTestId('analysis-results')).toContainText('roughness', { timeout: 15_000 })
-  await expect(page.getByTestId('analysis-results')).toContainText('surfaceProfile')
+  await expect(page.getByTestId('analysis-results')).toContainText('Surface roughness', {
+    timeout: 15_000,
+  })
+  await expect(page.getByTestId('analysis-results')).toContainText('Surface profile: Height')
   await expect(page.locator('.dataset-breadcrumb')).toContainText(
     correction === 'none' ? 'raw surface' : 'leveled surface',
   )
@@ -82,7 +84,7 @@ test('@scenario measures HeLa topography without leveling', async ({ page }, tes
 
     await measureSurface(page, 'none')
     await expect(page.getByTestId('analysis-results')).toContainText(
-      'Rq 6.230e-9 · Ra 4.332e-9 · Rz 1.416e-7',
+      'Rq 6.230 nm · Ra 4.332 nm · Rz 141.6 nm',
     )
   } finally {
     await attachScenarioEvidence(page, testInfo, scenario, {

@@ -227,13 +227,21 @@ export interface ComponentDescriptor {
   readonly id: string
   readonly name?: string
   readonly kind: string
+  /** The unit of the values that the Worker gives. */
   readonly unit?: string
+  /** The file stores counts. The Worker gives `count * scale + offset`. */
+  readonly storedCounts?: Readonly<{ scale: number; offset: number }>
   readonly color?: number
 }
 
 export interface ResolutionLevelDescriptor {
   readonly level: number
   readonly axisLengths: readonly Readonly<{ axisId: string; length: number }>[]
+  /** Origin and step of the axes at this level. The axes of the dataset belong to level 0. */
+  readonly axisCoordinates?: readonly Readonly<{
+    axisId: string
+    coordinates: AxisDescriptor['coordinates']
+  }>[]
   readonly spatialReference?: SpatialReference
 }
 

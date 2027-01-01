@@ -68,3 +68,39 @@ export function enviFiles(size: {
     new File([values], 'scan.img', { lastModified: 1 }),
   ]
 }
+
+/** A gray TIFF with resolution tags, such as 271 per inch (2) or centimeter (3). A sample is y + x. */
+export function grayTiff(perUnit: number, unit: 2 | 3, width = 2, height = 2): File {
+  const pixels = 172
+  const entries = [
+    [256, 3, width],
+    [257, 3, height],
+    [258, 3, 8],
+    [259, 3, 1],
+    [262, 3, 1],
+    [273, 4, pixels],
+    [277, 3, 1],
+    [278, 3, height],
+    [279, 4, width * height],
+    [282, 5, 160],
+    [283, 5, 160],
+    [296, 3, unit],
+  ] as const
+  const view = new DataView(new ArrayBuffer(pixels + width * height))
+  view.setUint16(0, 0x4949)
+  view.setUint16(2, 42, true)
+  view.setUint32(4, 8, true)
+  view.setUint16(8, entries.length, true)
+  entries.forEach(([tag, type, value], index) => {
+    const at = 10 + 12 * index
+    view.setUint16(at, tag, true)
+    view.setUint16(at + 2, type, true)
+    view.setUint32(at + 4, 1, true)
+    view.setUint32(at + 8, value, true)
+  })
+  view.setUint32(160, perUnit, true)
+  view.setUint32(164, 1, true)
+  for (let index = 0; index < width * height; index += 1)
+    view.setUint8(pixels + index, (Math.floor(index / width) + (index % width)) % 256)
+  return new File([view.buffer], `gray-${perUnit}-${unit}.tif`)
+}

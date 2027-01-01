@@ -24,6 +24,7 @@ import type {
   ScientificSpatialReference,
 } from 'purejsimage/scientific'
 
+import { valueUnit } from './worker-host/file-values.js'
 import { missingSamples } from './worker-host/missing-samples.js'
 
 type ImagingDocument =
@@ -191,6 +192,14 @@ function resolutionLevelDescriptor(
   const descriptor: DatasetDescriptor['levels'][number] = {
     level: level.level,
     axisLengths: level.axisLengths.map(({ axisId, length }) => ({ axisId, length })),
+    ...(level.axisCoordinates === undefined
+      ? {}
+      : {
+          axisCoordinates: level.axisCoordinates.map(({ axisId, coordinates }) => ({
+            axisId,
+            coordinates: boundedValue(coordinates, 0) as AxisDescriptor['coordinates'],
+          })),
+        }),
   }
   if (level.spatialReference === undefined) return descriptor
   return {
@@ -236,13 +245,18 @@ export function datasetDescriptor(summary: ScientificDatasetSummary): DatasetDes
     ...(summary.name === undefined ? {} : { name: summary.name }),
     sampleType: descriptor.sampleType,
     axes: descriptor.axes.map(axisDescriptor),
-    components: descriptor.components.map((component) => ({
-      id: component.id,
-      ...(component.name === undefined ? {} : { name: component.name }),
-      kind: component.kind,
-      ...(component.unit === undefined ? {} : { unit: component.unit }),
-      ...(component.color === undefined ? {} : { color: component.color }),
-    })),
+    components: descriptor.components.map((component, index) => {
+      const { scale, offset } = component.conversion ?? {}
+      const unit = valueUnit(descriptor, index)
+      return {
+        id: component.id,
+        ...(component.name === undefined ? {} : { name: component.name }),
+        kind: component.kind,
+        ...(unit === undefined ? {} : { unit }),
+        ...(scale === undefined || offset === undefined ? {} : { storedCounts: { scale, offset } }),
+        ...(component.color === undefined ? {} : { color: component.color }),
+      }
+    }),
     levels: descriptor.levels.map((level) => resolutionLevelDescriptor(level, componentCount)),
     capabilities: datasetCapabilities(descriptor.capabilities),
     ...(descriptor.spatialReference === undefined

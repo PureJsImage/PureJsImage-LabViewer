@@ -140,7 +140,7 @@ describe('materials analysis UI contracts', () => {
     expect(shouldShowResultPreview(execution, undefined)).toBe(true)
   })
 
-  it('formats ROI statistics as a mean headline instead of a raw JSON dump', () => {
+  it('formats statistics as a mean headline instead of a raw JSON dump', () => {
     const execution: AnalysisExecutionResponse = {
       resultHandleId: 'stats-result' as AnalysisExecutionResponse['resultHandleId'],
       outputs: [
@@ -167,7 +167,7 @@ describe('materials analysis UI contracts', () => {
         tableOffset: 0,
         execution,
       }),
-    ).toBe('mean 8.500 a.u.')
+    ).toBe('Mean 8.500 a.u.')
   })
 
   it('formats AFM roughness as the results headline', () => {
@@ -191,14 +191,14 @@ describe('materials analysis UI contracts', () => {
       provenance: {},
       elapsedMilliseconds: 40,
     }
-    expect(formatRoughnessHeadline(execution)).toBe('Rq 1.500 nm · Ra 1.250 nm · Rz 4.000 nm')
+    expect(formatRoughnessHeadline(execution)).toBe('Rq 1.500 nm · Ra 1.250 nm · Rz 4 nm')
     expect(
       analysisResultHeadline({
         busy: false,
         tableOffset: 0,
         execution,
       }),
-    ).toBe('Rq 1.500 nm · Ra 1.250 nm · Rz 4.000 nm')
+    ).toBe('Rq 1.500 nm · Ra 1.250 nm · Rz 4 nm')
   })
 
   it('names connected regions and their threshold, and keeps the name of counted particles', () => {

@@ -15,7 +15,7 @@ import { DisplayTab } from './DisplayTab.js'
 import { HistoryTab } from './HistoryTab.js'
 import { InfoGuide, InfoTab } from './InfoTab.js'
 import type { InspectorTab } from './inspector-tabs.js'
-import { MeasureTab } from './MeasureTab.js'
+import { MeasureGuide, MeasureTab } from './MeasureTab.js'
 
 export interface InspectorContentProps {
   readonly tab: InspectorTab
@@ -59,9 +59,9 @@ export function InspectorContent({
     )
   if (source === undefined || opened === undefined || selection === undefined) {
     if (tab === 'info') return <InfoGuide />
-    const emptyCopy: Readonly<Record<Exclude<InspectorTab, 'info' | 'agent'>, string>> = {
+    if (tab === 'roi') return <MeasureGuide controls={measurements.openedCitation} />
+    const emptyCopy: Readonly<Record<Exclude<InspectorTab, 'info' | 'roi' | 'agent'>, string>> = {
       display: 'Open a dataset to adjust display mapping without changing source pixels.',
-      roi: 'Open a dataset to draw regions and measure them.',
       analysis: 'Open a dataset to run a guided analysis recipe.',
       history: 'Open a dataset to inspect project history.',
     }
@@ -87,8 +87,8 @@ export function InspectorContent({
         history={history}
         measurements={measurements}
         opened={opened}
-        session={session}
         view={view}
+        viewChanges={viewChanges}
       />
     )
   if (tab === 'analysis')

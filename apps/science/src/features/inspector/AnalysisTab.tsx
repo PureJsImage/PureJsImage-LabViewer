@@ -3,6 +3,7 @@ import {
   AnalysisInspector,
   ParticleAnalysisWorkflow,
 } from '@pji-workbench/domain-science'
+import { Button } from '@pji-workbench/ui'
 import type { AdvancedAnalysis } from '../../app/useAdvancedAnalysis.js'
 import type { AnalysisSession } from '../../app/useAnalysisSession.js'
 import type { Commands } from '../../app/useCommands.js'
@@ -45,7 +46,7 @@ export function AnalysisTab({
     surfaceGraphFor,
   } = advanced
   const { executeAction, requestToolboxOperation } = commands
-  const { executeAnalysisGraph, planeRois } = measurements
+  const { executeAnalysisGraph, measureSelectedRoi, planeRois, selectedOnPlane } = measurements
   const { paletteOperationId } = panels
   const {
     currentParticleDryRun,
@@ -83,9 +84,34 @@ export function AnalysisTab({
     thresholdMode,
   } = session
   const { component, opened, selection } = view
+  const canMeasure = selectedOnPlane !== undefined && !analysisState.busy
+  const shape = selectedOnPlane?.geometry.kind
+  const isLine = shape === 'line-segment' || shape === 'polyline'
   return (
     <div className="analysis-surfaces">
       {eds.inspector}
+      <section aria-label="Selected region" className="measure-section measure">
+        <h3>Selected region</h3>
+        <p className="measure-note">
+          {selectedOnPlane === undefined
+            ? 'Draw or select a region to see how its values are spread.'
+            : (selectedOnPlane.name ?? selectedOnPlane.id)}
+        </p>
+        <div className="measure-buttons">
+          <Button disabled={!canMeasure || isLine} onClick={() => measureSelectedRoi('histogram')}>
+            Histogram
+          </Button>
+          <Button disabled={!canMeasure || !isLine} onClick={() => measureSelectedRoi('profile')}>
+            Line profile
+          </Button>
+        </div>
+        {/* The open controls below show the same message. */}
+        {analysisState.message === undefined || thresholdControlsOpen ? null : (
+          <p aria-live="polite" className="analysis-message">
+            {analysisState.message}
+          </p>
+        )}
+      </section>
       {opened === undefined || particleGraph === undefined ? null : (
         <ParticleAnalysisWorkflow
           busy={analysisState.busy}
@@ -146,7 +172,7 @@ export function AnalysisTab({
           onPlanFft={(settings) => {
             const workflow = fftGraphFor(settings)
             if (workflow === undefined) {
-              setAdvancedMessage('FFT requires a rectangular source ROI.')
+              setAdvancedMessage('The spatial frequencies need a rectangle.')
               return
             }
             void planAdvanced('fft', advancedPlanIdentity(settings), workflow.graph, workflow.roi)
