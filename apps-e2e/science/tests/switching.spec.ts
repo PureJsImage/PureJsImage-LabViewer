@@ -50,6 +50,9 @@ const image = (page: Page) => page.getByRole('img', { name: /Scientific image vi
 
 async function settled(page: Page): Promise<void> {
   await expect(page.getByRole('status', { name: 'Workbench status' })).not.toContainText('Opening')
+  // The library stays when its example did not open, because another file was faster.
+  if (await page.getByRole('dialog', { name: 'Example library' }).isVisible())
+    await page.keyboard.press('Escape')
   const paper = page.locator('.paper-room')
   if ((await paper.count()) > 0) await expect(paper).toHaveAttribute('data-settled', 'true')
   else if ((await image(page).count()) > 0) await waitForWorkbenchSettled(page)

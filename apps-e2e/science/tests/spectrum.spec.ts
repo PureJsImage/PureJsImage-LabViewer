@@ -16,6 +16,8 @@ const planes = (page: Page) => page.getByRole('region', { name: 'Dataset navigat
 const spectrum = (page: Page) => page.getByRole('region', { name: 'Spectrum', exact: true })
 
 async function clickPixel(page: Page, x: number, y: number): Promise<void> {
+  // The image gets another height when the spectrum gets another row.
+  await waitForWorkbenchSettled(page)
   const [spot] = await onScreen(page, [x + 0.5, y + 0.5])
   if (spot === undefined) throw new Error('The image has no place')
   await page.mouse.click(spot.x, spot.y)
