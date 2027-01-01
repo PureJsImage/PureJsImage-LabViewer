@@ -1,0 +1,65 @@
+apps-e2e/science/tests/info.spec.ts
+  s_8ccd3553d86d61::t_0e965b88a22159 1-94
+apps-e2e/science/tests/readers.spec.ts
+  s_8ccd3553d86d61::t_1a4681188973ff 30,69
+apps-e2e/science/tests/shell.spec.ts
+  s_8ccd3553d86d61::t_c988fb59f7a8c5 157-161,296-298,306-307
+apps-e2e/science/tests/source-viewer.spec.ts
+  s_8ccd3553d86d61::t_68304a2990aab2 24-26
+apps/science/src/app/PlaneNavigator.tsx
+  s_8ccd3553d86d61::t_b132b6435c7d3d 19,238
+apps/science/src/app/useMeasurements.ts
+  s_8ccd3553d86d61::t_7d2831dbb2229a 138-139,692-696
+apps/science/src/features/inspector/Details.tsx
+  s_8ccd3553d86d61::t_f0f965a2a47d75 1-18
+apps/science/src/features/inspector/InfoTab.tsx
+  s_8ccd3553d86d61::t_c0c78e608b4295 2,8-177,179-180,182-186,190-193,195-200,204-233,235-244
+apps/science/src/features/inspector/InspectorContent.tsx
+  s_8ccd3553d86d61::t_7a83b4382c7474 13,109-112,115,117-139
+apps/science/src/features/inspector/MeasureTab.tsx
+  s_8ccd3553d86d61::t_5004367735c503 90,289,302
+apps/science/src/features/inspector/file-words.ts
+  s_8ccd3553d86d61::t_c66bc995c2c27e 1-275
+apps/science/src/features/inspector/header-fields.ts
+  s_8ccd3553d86d61::t_a7d47def6d99fa 1-102
+apps/science/src/features/inspector/technical-facts.ts
+  s_8ccd3553d86d61::t_772381e1198313 1-110
+apps/science/src/features/measure/PixelSizeEditor.tsx
+  s_8ccd3553d86d61::t_f13ca461e33e32 9,56-57,71,135,138,148,151,172,189
+apps/science/src/features/source/axis-words.ts
+  s_8ccd3553d86d61::t_3046e31e15ae46 37
+apps/science/src/features/source/source-model.ts
+  s_8ccd3553d86d61::t_14d6aaccefdc17 1
+apps/science/src/features/source/spectrum.ts
+  s_8ccd3553d86d61::t_67cab5f7bab2f8 74-86
+apps/science/src/styles/info.css
+  s_8ccd3553d86d61::t_8dfc213f818c0e 3,5-14,16,18,20-24,26-53,55-57,59,61-92
+apps/science/tests/file-words.test.ts
+  s_8ccd3553d86d61::t_0cc90a56bac0e6 1-270
+apps/science/tests/pixel-size.test.ts
+  s_8ccd3553d86d61::t_4969faebbc9f01 1,6-7,47-49,51-61,71-75,82
+packages/contracts/src/file-description.ts
+  s_8ccd3553d86d61::t_1023803a4d6a57 255-259,415-417,420-425
+packages/contracts/src/quantity.ts
+  s_8ccd3553d86d61::t_e7d9ea10749825 47-49
+packages/contracts/tests/file-description.test.ts
+  s_8ccd3553d86d61::t_2a4f21a866af08 206-212
+packages/contracts/tests/quantity.test.ts
+  s_8ccd3553d86d61::t_36be6616a7aa57 137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a01ee6e39787bf65e7471af45f59c70b3b3cc6ea",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
