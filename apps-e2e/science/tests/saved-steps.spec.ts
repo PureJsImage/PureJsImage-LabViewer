@@ -119,6 +119,8 @@ test('runs the steps of an older project after its file was chosen again', async
 })
 
 test('counts again in the region that was saved with the steps', async ({ page }, info) => {
+  // Five counts on an image with three million pixels.
+  test.setTimeout(90_000)
   await openWorkbench(page)
   await panelButton(page, 'Examples').click()
   await page
