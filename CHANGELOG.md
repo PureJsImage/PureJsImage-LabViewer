@@ -81,7 +81,6 @@ The application is not yet versioned for release (`0.0.0`).
 - Filters, thresholds, surface corrections and projections leave out every sample that the file
   marks as missing: a list of values, a range, or values outside the valid range. Masks and
   labels no longer inherit these marks.
-- The Worker no longer bundles the photo converter of the library, which it does not use.
 
 - Lab and Atlas keep a single imaging Worker handler when WebKit reloads a reader
   module. This prevents stale dataset errors on the first tile.

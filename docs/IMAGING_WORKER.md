@@ -194,6 +194,11 @@ for spectra of up to 100,000 samples. Above that limit, **Page CSV** exports
 the current page with its original sample indices. The 16 MiB CSV size limit
 applies to both modes.
 
+The library reads a narrow region of a raw file row by row, and every read of a local file
+is a round trip in a browser. `worker-host/file-source.ts` therefore reads rows that lie at
+most 64 KiB apart in windows of 256 KiB. One document keeps at most 16 windows, 4 MiB.
+Reads that lie further apart stay as small as the reader asks for.
+
 JPEG, PNG, WebP, BMP and JP2 adapters cache one decoded plane to support interior
 tile requests. No `purejsimage/src` path is permitted. The boundary check in
 `tooling/scripts/check-boundaries.mjs` covers static and dynamic imports.
