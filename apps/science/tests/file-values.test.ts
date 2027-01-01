@@ -1,4 +1,9 @@
-import type { RpcJsonObject } from '@pji-workbench/contracts'
+import {
+  type CiteAnswer,
+  type CiteRequest,
+  EVIDENCE_SCHEMA_VERSION,
+  type RpcJsonObject,
+} from '@pji-workbench/contracts'
 import {
   appendDatasetAnalysisGraph,
   regionGraph,
@@ -6,10 +11,10 @@ import {
   thresholdGraph,
 } from '@pji-workbench/domain-science'
 import { ImagingWorkerClient, ImagingWorkerHost } from '@pji-workbench/imaging'
+import { EvidenceWorkerHost } from '@pji-workbench/imaging/evidence'
 import type { AnalysisGraph, RoiV1 } from '@pji-workbench/materials-analysis'
 import { expect, it } from 'vitest'
 
-import { citeData } from '../../../packages/imaging/src/evidence/citations.js'
 import { scaledCube } from '../../../packages/imaging/tests/evidence-files.js'
 import { HostWorker } from '../../../packages/imaging/tests/open-files.js'
 import { regionValue } from '../src/features/measure/region-values.js'
@@ -83,10 +88,11 @@ async function open(bytes: Uint8Array<ArrayBuffer>) {
       if (statistics?.kind !== 'result') throw new Error('There is no result')
       return statistics.summary.preview as Record<string, { preview: unknown }>
     },
-    cite: (region: { x: number; y: number; width: number; height: number }, shown: number) =>
-      citeData(
-        { name: file.name, input: file },
-        {
+    async cite(region: { x: number; y: number; width: number; height: number }, shown: number) {
+      const payload: CiteRequest = {
+        kind: 'data',
+        file: { name: file.name, blob: file },
+        place: {
           dataset: 0,
           axes: opened.dataset.axes.map(({ id, length }) => ({ id, length })),
           components: 1,
@@ -96,8 +102,16 @@ async function open(bytes: Uint8Array<ArrayBuffer>) {
           measure: region.width * region.height === 1 ? 'sample' : 'mean',
           shown,
         },
-        new AbortController().signal,
-      ),
+      }
+      const { response } = await new EvidenceWorkerHost().handle({
+        schemaVersion: EVIDENCE_SCHEMA_VERSION,
+        requestId: 'cite',
+        kind: 'cite',
+        payload,
+      })
+      if (!response.ok || response.kind !== 'cite') throw new Error('There is no citation')
+      return response.payload as CiteAnswer
+    },
   }
 }
 

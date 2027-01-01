@@ -16,6 +16,7 @@ import {
   type LabBlock,
   labPixelSize,
 } from '../citation/lab-block.js'
+import { RegionCitationPart } from '../citation/RegionCitationPart.js'
 import { planeText, regionText } from '../citation/region-text.js'
 import { ShapeMark } from '../measure/marks.js'
 import { PixelSizePart } from '../measure/PixelSizeEditor.js'
@@ -250,19 +251,13 @@ export function MeasureTab({
               ? (components[image.component]?.name ?? String(image.component + 1))
               : undefined
           }
-          citation={citations.citationOf(selected)}
           image={image}
           key={selected.id}
-          obstacle={citations.obstacle(selected)}
           onCancel={() => values.cancel(selected)}
-          onCancelCitation={() => citations.cancel(selected)}
-          onCite={() => void citations.cite(selected)}
-          onCopyText={() => copyText(() => textOf(selected))}
           onDelete={() => deleteRoi(selected.id)}
           onGeometry={(geometry) => void updateRoi({ ...selected, geometry })}
           onMeasure={() => values.measure(selected)}
           onRename={(name) => change(selected, { name: name.trim() || selected.id })}
-          onSaveCitation={() => save(selected)}
           onVisible={(visible) =>
             change(selected, {
               presentation: {
@@ -275,7 +270,16 @@ export function MeasureTab({
           reading={reading}
           region={selected}
           size={size}
-        />
+        >
+          <RegionCitationPart
+            citation={citations.citationOf(selected)}
+            obstacle={citations.obstacle(selected)}
+            onCancel={() => citations.cancel(selected)}
+            onCite={() => void citations.cite(selected)}
+            onCopyText={() => copyText(() => textOf(selected))}
+            onSave={() => save(selected)}
+          />
+        </RegionDetails>
       )}
       <PixelSizePart
         calibration={activeCalibration}

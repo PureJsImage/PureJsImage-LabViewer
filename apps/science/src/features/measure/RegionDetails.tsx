@@ -1,9 +1,7 @@
 import { formatCount, formatValue } from '@pji-workbench/contracts'
 import { Button, IconButton } from '@pji-workbench/ui'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { ViewportRoi } from '../../ScientificViewport.js'
-import { RegionCitationPart } from '../citation/RegionCitationPart.js'
-import type { RegionCitation } from '../citation/useRegionCitations.js'
 import { Facts } from './Facts.js'
 import { Mark } from './marks.js'
 import { PositionEditor } from './PositionEditor.js'
@@ -99,18 +97,13 @@ function numberFacts(
 /** Everything about the selected region. */
 export function RegionDetails({
   channel,
-  citation,
+  children,
   image,
-  obstacle,
   onCancel,
-  onCancelCitation,
-  onCite,
-  onCopyText,
   onDelete,
   onGeometry,
   onMeasure,
   onRename,
-  onSaveCitation,
   onVisible,
   plane,
   reading,
@@ -119,18 +112,14 @@ export function RegionDetails({
 }: {
   /** The component that was measured, when the image has several. */
   readonly channel: string | undefined
-  readonly citation: RegionCitation | undefined
+  /** What can be done with the number. It is not shown without one. */
+  readonly children: ReactNode
   readonly image: MeasuredImage | undefined
-  readonly obstacle: string | undefined
   readonly onCancel: () => void
-  readonly onCancelCitation: () => void
-  readonly onCite: () => void
-  readonly onCopyText: () => Promise<void>
   readonly onDelete: () => void
   readonly onGeometry: (next: ViewportRoi['geometry']) => void
   readonly onMeasure: () => void
   readonly onRename: (name: string) => void
-  readonly onSaveCitation: () => void
   readonly onVisible: (visible: boolean) => void
   readonly plane: Readonly<{ width: number; height: number }>
   readonly reading: RegionReading | undefined
@@ -205,16 +194,7 @@ export function RegionDetails({
           Edit position
         </button>
       )}
-      {hasSamples && value?.value === undefined ? null : (
-        <RegionCitationPart
-          citation={citation}
-          obstacle={obstacle}
-          onCancel={onCancelCitation}
-          onCite={onCite}
-          onCopyText={onCopyText}
-          onSave={onSaveCitation}
-        />
-      )}
+      {hasSamples && value?.value === undefined ? null : children}
     </section>
   )
 }
