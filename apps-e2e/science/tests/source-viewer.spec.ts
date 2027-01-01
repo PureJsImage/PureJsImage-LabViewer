@@ -21,9 +21,9 @@ test('opens a real worker-hosted sample with calibrated numeric cursor values', 
   page,
 }) => {
   await openSample(page)
-  await expect(page.getByText('Gwyddion Simple Field', { exact: true })).toBeVisible()
-  await expect(page.locator('.inspector-facts')).toContainText('x 2048 × y 1536')
-  await expect(page.locator('.inspector-facts')).toContainText('x (nm) · y (nm)')
+  const info = page.getByTestId('file-info')
+  await expect(info).toContainText('Gwyddion Simple Field file')
+  await expect(info).toContainText('X2048 px420 pm eachY1536 px420 pm each')
   await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText(
     '420 pm per pixel, from the file',
   )

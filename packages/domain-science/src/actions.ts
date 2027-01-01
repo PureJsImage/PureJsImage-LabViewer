@@ -90,6 +90,8 @@ export interface CommandContext {
   readonly hasResult?: boolean
   readonly canUndo?: boolean
   readonly canRedo?: boolean
+  /** A paper or a spectrum lies over the image. A step back would change what nobody sees. */
+  readonly isCovered?: boolean
 }
 
 interface CommandPresentation {
@@ -238,10 +240,19 @@ function descriptor(
 
 const requiresDataset = ({ hasDataset }: CommandContext) =>
   hasDataset ? { available: true } : { available: false, reason: 'Open a dataset first.' }
-const requiresUndo = ({ canUndo }: CommandContext) =>
-  canUndo === true ? { available: true } : { available: false, reason: 'Nothing to undo.' }
-const requiresRedo = ({ canRedo }: CommandContext) =>
-  canRedo === true ? { available: true } : { available: false, reason: 'Nothing to redo.' }
+const COVERED = { available: false, reason: 'Close the view over the image first.' } as const
+const requiresUndo = ({ canUndo, isCovered }: CommandContext) =>
+  isCovered === true
+    ? COVERED
+    : canUndo === true
+      ? { available: true }
+      : { available: false, reason: 'Nothing to undo.' }
+const requiresRedo = ({ canRedo, isCovered }: CommandContext) =>
+  isCovered === true
+    ? COVERED
+    : canRedo === true
+      ? { available: true }
+      : { available: false, reason: 'Nothing to redo.' }
 const requiresResult = ({ hasResult }: CommandContext) =>
   hasResult === true
     ? { available: true }

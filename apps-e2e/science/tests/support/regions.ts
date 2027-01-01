@@ -11,6 +11,13 @@ export async function openFiles(page: Page, ...files: readonly File[]): Promise<
 export async function chooseFiles(page: Page, ...files: readonly File[]): Promise<void> {
   const [first] = files
   if (first === undefined) throw new Error('No file to open')
+  await selectFiles(page, ...files)
+  await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
+  await expect(page.getByText(first.name).first()).toBeVisible()
+}
+
+/** Chooses any files and waits for nothing. */
+export async function selectFiles(page: Page, ...files: readonly File[]): Promise<void> {
   await page.getByLabel('Choose local scientific files').setInputFiles(
     await Promise.all(
       files.map(async (file) => ({
@@ -20,8 +27,25 @@ export async function chooseFiles(page: Page, ...files: readonly File[]): Promis
       })),
     ),
   )
-  await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
-  await expect(page.getByText(first.name).first()).toBeVisible()
+}
+
+/** Drops any files on the image area and waits for nothing. */
+export async function dropFiles(page: Page, ...files: readonly File[]): Promise<void> {
+  const parts = await Promise.all(
+    files.map(async (file) => ({
+      name: file.name,
+      base64: Buffer.from(await file.arrayBuffer()).toString('base64'),
+    })),
+  )
+  const dataTransfer = await page.evaluateHandle((dropped) => {
+    const transfer = new DataTransfer()
+    for (const { base64, name } of dropped)
+      transfer.items.add(
+        new File([Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0))], name),
+      )
+    return transfer
+  }, parts)
+  await page.getByRole('region', { name: 'Image viewport' }).dispatchEvent('drop', { dataTransfer })
 }
 
 /** Where pixels of the image lie in the window. A whole number is the corner of a pixel. */

@@ -1,21 +1,26 @@
+import type { CitationContent } from '@pji-workbench/contracts'
 import type { ExampleScenarioV1 } from '@pji-workbench/test-corpus'
-import { type RefObject, useCallback, useEffect, useRef } from 'react'
+import { type RefObject, useCallback } from 'react'
 
+import { readLabBlock } from '../features/citation/lab-block.js'
 import { creditOf, loadExample, paperOf } from '../features/paper/example-paper.js'
+import type { PaperCitation } from '../features/paper/paper-view-types.js'
 import { usePaper } from '../features/paper/usePaper.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import { useEvidence } from './useEvidence.js'
 import type { Messages } from './useMessages.js'
 import type { Panels } from './usePanels.js'
+import type { SpectrumFiles } from './useSpectrumFile.js'
 
-/** A citation is a small text. A larger JSON file is something else. */
-const LARGEST_CITATION = 1_000_000
 const RAIL = 44
 const PAGES = 160
 const TOOLS = 36
 
-const isPdf = ({ name, type }: File): boolean => type === 'application/pdf' || /\.pdf$/iu.test(name)
-const isJson = ({ name, size }: File): boolean => /\.json$/iu.test(name) && size <= LARGEST_CITATION
+/** A page is only in a paper. A stored picture is told by the name of its file, or by the Lab. */
+const isOfPaper = ({ file, lab, page }: CitationContent): boolean =>
+  page !== undefined ||
+  /\.pdf$/iu.test(file.name ?? '') ||
+  readLabBlock(lab)?.kind === 'Stored picture'
 
 /** Papers in the workbench. A paper lies over the image, and closing it shows the image again. */
 export function usePapers({
@@ -23,21 +28,22 @@ export function usePapers({
   onChooseFile,
   panels,
   panelWidth,
-  projectId,
   session,
+  spectrumFile,
   workbenchRoot,
 }: {
   readonly messages: Messages
   readonly onChooseFile: () => void
   readonly panels: Panels
   readonly panelWidth: number
-  readonly projectId: string
   readonly session: AnalysisSession
+  readonly spectrumFile: SpectrumFiles
   readonly workbenchRoot: RefObject<HTMLDivElement | null>
 }) {
   const { appendLog, setError, setReaderNotice } = messages
   const { openInspector, setFilesOpen, setInspectorTab, setShowInspector } = panels
   const { activity } = session
+  const { close: closeSpectrum } = spectrumFile
   const evidence = useEvidence()
   const { cancel, check, close, open, opening, view } = usePaper({
     evidence,
@@ -56,6 +62,7 @@ export function usePapers({
       activity.current.cancelOpen()
       setError(undefined)
       if (!(await open(file, options))) return false
+      closeSpectrum()
       setReaderNotice(undefined)
       setInspectorTab('info')
       setShowInspector(false)
@@ -66,6 +73,7 @@ export function usePapers({
     [
       activity,
       appendLog,
+      closeSpectrum,
       open,
       setError,
       setFilesOpen,
@@ -75,74 +83,64 @@ export function usePapers({
     ],
   )
 
-  /** Opens a PDF, with the citation that was chosen together with it. */
+  const read = useCallback(
+    async (file: File): Promise<PaperCitation> => {
+      const text = await file.text()
+      return { name: file.name, text, content: await evidence.readCitation(text) }
+    },
+    [evidence],
+  )
+
+  /** Opens a PDF with its citation. False when it did not open. */
   const openPaper = useCallback(
-    async (file: File, saved?: File): Promise<void> => {
+    async (file: File, saved?: File): Promise<boolean> => {
       try {
-        const text = await saved?.text()
-        const citation =
-          saved && text !== undefined
-            ? { name: saved.name, text, content: await evidence.readCitation(text) }
-            : undefined
-        await show({ name: file.name, blob: file }, citation ? { citation } : {})
+        const citation = saved && (await read(saved))
+        return await show({ name: file.name, blob: file }, citation ? { citation } : {})
       } catch (error) {
         setError(error instanceof Error ? error.message : 'The paper could not be opened.')
+        return false
       }
     },
-    [evidence, setError, show],
+    [read, setError, show],
   )
 
-  /** For the open paper. */
+  /** For the open paper. False when no paper is open, or when the citation is about other data. */
   const checkCitation = useCallback(
-    async (file: File): Promise<void> => {
+    async (file: File): Promise<boolean> => {
+      if (view === undefined) return false
       try {
         setError(undefined)
-        const text = await file.text()
-        check({ name: file.name, text, content: await evidence.readCitation(text) })
+        const citation = await read(file)
+        return isOfPaper(citation.content) && check(citation)
       } catch (error) {
         setError(error instanceof Error ? error.message : 'The citation could not be read.')
+        return true
       }
     },
-    [check, evidence, setError],
-  )
-
-  /** True when the files were for a paper. All others are for the readers of images. */
-  const openFiles = useCallback(
-    (files: readonly File[]): boolean => {
-      const paper = files.find(isPdf)
-      const citation = files.find(isJson)
-      if (paper) void openPaper(paper, citation)
-      else if (view && citation && files.length === 1) void checkCitation(citation)
-      else return false
-      return true
-    },
-    [checkCitation, openPaper, view],
+    [check, read, setError, view],
   )
 
   /** False when the example is not a paper. */
   const openExample = useCallback(
-    async (scenario: ExampleScenarioV1, signal: AbortSignal): Promise<boolean> => {
+    async (scenario: ExampleScenarioV1, signal: AbortSignal, saved?: File): Promise<boolean> => {
       const example = paperOf(scenario)
       if (!example) return false
+      const citation = saved && (await read(saved))
       const file = await loadExample(example, signal)
-      const shown = await show(file, { credit: creditOf(scenario), signal })
+      const shown = await show(file, {
+        credit: creditOf(scenario),
+        signal,
+        ...(citation ? { citation } : {}),
+      })
       signal.throwIfAborted()
       if (!shown) throw new DOMException('Another file was opened.', 'AbortError')
       return true
     },
-    [show],
+    [read, show],
   )
 
-  // A paper is a view and no part of a project. Another project starts without it.
-  const project = useRef(projectId)
-  useEffect(() => {
-    if (project.current === projectId) return
-    project.current = projectId
-    cancel()
-    close()
-  }, [cancel, close, projectId])
-
-  return { cancel, close, openExample, openFiles, opening, openPaper, view } as const
+  return { cancel, checkCitation, close, openExample, opening, openPaper, view } as const
 }
 
 export type Papers = ReturnType<typeof usePapers>

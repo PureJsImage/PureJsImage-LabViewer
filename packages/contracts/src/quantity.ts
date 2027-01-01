@@ -44,6 +44,9 @@ const ANGLE_UNITS: Readonly<Record<string, number>> = {
   deg: 1,
   degree: 1,
   degrees: 1,
+  // The names of the CF conventions, which GRIB and netCDF files use.
+  degrees_east: 1,
+  degrees_north: 1,
   '°': 1,
   arcmin: 1 / 60,
   '′': 1 / 60,
@@ -193,11 +196,12 @@ export function formatAngle(value: number, unit = 'deg'): string {
 /**
  * One value with its unit. Units that take a prefix get one, angles get ° ′ ″,
  * and every other unit stays as it is written in the file.
+ * Values that stand together take the largest one as `reference`, for one prefix.
  */
-export function formatValue(value: number, unit?: string): string {
+export function formatValue(value: number, unit?: string, reference = value): string {
   if (unit !== undefined && ANGLE_UNITS[unit] !== undefined) return formatAngle(value, unit)
   if (!Number.isFinite(value)) return nonFinite(value)
-  const scale = scaleFor(unit ?? '', value)
+  const scale = scaleFor(unit ?? '', reference)
   return `${plainNumber(scale.apply(value))}${scale.suffix}`
 }
 
@@ -243,6 +247,15 @@ export function formatArea(value: number, sideUnit?: string): string {
   return `${plainNumber(scaled)} ${PREFIX_SYMBOLS[exponent] ?? ''}m²`
 }
 
+/** An angle on an axis with small steps is given in seconds of arc, and in degrees otherwise. */
+function angleScale(step: number, degreesPerUnit: number): Scale {
+  const factor = degreesPerUnit * (step * degreesPerUnit < 1 / 60 ? 3600 : 1)
+  return {
+    apply: (value) => value * factor,
+    suffix: step * degreesPerUnit < 1 / 60 ? '″' : '°',
+  }
+}
+
 function fixedToStep(
   value: number,
   step: number,
@@ -257,7 +270,11 @@ function fixedToStep(
   // What is left over from origin + index * step is zero.
   const snapped = Math.abs(value) <= size * 1e-6 ? 0 : value
   const basis = reference === value ? snapped : reference
-  const scale = scaleFor(unit, largestMagnitude([basis]) || size)
+  const angle = ANGLE_UNITS[unit]
+  const scale =
+    angle === undefined
+      ? scaleFor(unit, largestMagnitude([basis]) || size)
+      : angleScale(size, angle)
   const scaled = scale.apply(snapped)
   const stepPlace = Math.floor(Math.log10(Math.abs(scale.apply(size))))
   const largest = Math.abs(scale.apply(basis))
@@ -285,6 +302,33 @@ export function formatAxisValue(
   reference = value,
 ): string {
   return fixedToStep(value, step, unit ?? '', 1, reference, SIGNIFICANT_DIGITS)
+}
+
+/** Numbers beside an axis that lie `step` apart: one prefix for all, and the unit by itself. */
+export function formatTicks(
+  values: readonly number[],
+  step: number,
+  unit = '',
+): Readonly<{ texts: readonly string[]; suffix: string }> {
+  const size = Math.abs(step)
+  const angle = ANGLE_UNITS[unit]
+  const scale =
+    angle === undefined ? scaleFor(unit, largestMagnitude(values)) : angleScale(size, angle)
+  const scaled = Math.abs(scale.apply(size))
+  const place = Math.floor(Math.log10(scaled) + 1e-9)
+  // Steps such as 0.2 or 50 need no digit more than their own.
+  const round = [1, 2, 5].some((digit) => Math.abs(scaled / 10 ** place - digit) < 1e-6)
+  const decimals = Math.max(0, (round ? 0 : 1) - place)
+  return {
+    texts: values.map((value) => {
+      const number = Math.abs(value) <= size * 1e-6 ? 0 : scale.apply(value)
+      if (number === 0) return '0'
+      return !Number.isFinite(place) || decimals > 6 || Math.abs(number) >= 1e7
+        ? plainNumber(number)
+        : typeset(number.toFixed(decimals))
+    }),
+    suffix: scale.suffix,
+  }
 }
 
 /** A place, exact to a tenth of a pixel. `pixelStep` is the size of one pixel. */

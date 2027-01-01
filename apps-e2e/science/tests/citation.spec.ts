@@ -244,20 +244,21 @@ test('asks for the cited file, and says what is wrong with other files', async (
   // A citation of the library alone, and one with a block that is not right, open as well.
   for (const lab of [undefined, { kind: '<b>', pixelSize: { across: -1 } }]) {
     await openCitation(page, JSON.stringify({ ...library, lab }))
-    await expect(citation).toContainText('This citation needs ramp.gsf')
+    // The file that was chosen above is the open image now.
+    await expect(citation).toContainText('This file matches the citation')
     await expect(citation).not.toContainText('Written by the Lab')
   }
 })
 
 test('shows the cited plane of a cube and its place', async ({ page }) => {
   await openFiles(page, new File([fitsCube()], 'cube.fits'))
-  await page.getByRole('button', { name: 'Next slice' }).first().click()
-  await page.getByRole('button', { name: 'Next slice' }).first().click()
+  await page.getByRole('button', { name: 'Next frequency' }).first().click()
+  await page.getByRole('button', { name: 'Next frequency' }).first().click()
   await draw(page, 'Point', [2.5, 1.5])
   const point = details(page, 'Point 1')
   await expect(point).toContainText('Value 212 Jy/beam')
   const saved = await cite(page, 'Point 1')
-  await page.getByRole('button', { name: 'Previous slice' }).first().click()
+  await page.getByRole('button', { name: 'Frequency before' }).first().click()
   await waitForWorkbenchSettled(page)
   await openCitation(page, saved.text)
   await expect(opened(page)).toContainText('This file matches the citation')

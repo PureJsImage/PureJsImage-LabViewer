@@ -7,7 +7,6 @@ import { pixelSpectrum } from '../features/source/spectrum.js'
 import { ScientificViewport } from '../ScientificViewport.js'
 import type { CitationView, PaperView } from './center-slots.js'
 import { PlaneNavigator } from './PlaneNavigator.js'
-import { SpectrumPanel } from './SpectrumPanel.js'
 import { SourceMissing } from './StartPage.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import type { Commands } from './useCommands.js'
@@ -34,6 +33,7 @@ export function CenterView({
   message,
   navigatorReady,
   onRenderSettled: setRenderSettled,
+  onReplay,
   opening,
   panels,
   paper,
@@ -59,6 +59,8 @@ export function CenterView({
   readonly message: ReactNode
   readonly navigatorReady: () => boolean
   readonly onRenderSettled: (settled: boolean) => void
+  /** Reads the files of the project again. */
+  readonly onReplay: () => void
   readonly opening: Opening
   readonly panels: Panels
   /** An opened paper. It takes the place of the image and brings its own tools. */
@@ -79,6 +81,7 @@ export function CenterView({
   const {
     deleteRoi,
     handleCreateRoi,
+    markPixel,
     regionNotes,
     reshapeRoi,
     roiTool,
@@ -101,6 +104,7 @@ export function CenterView({
     hasDataset,
     onTile,
     opened,
+    placeOf,
     pointerReadout,
     selection,
     setViewportApi,
@@ -135,7 +139,9 @@ export function CenterView({
       }}
     >
       {paper !== undefined ? (
-        <div className="viewport-toolbar">{paper.viewBar}</div>
+        paper.viewBar === undefined ? null : (
+          <div className="viewport-toolbar">{paper.viewBar}</div>
+        )
       ) : hasDataset ? (
         <ViewBar commands={commands} measurements={measurements} panels={panels} view={view} />
       ) : null}
@@ -177,6 +183,7 @@ export function CenterView({
               onSelectLabel={pickInImage}
               onTile={onTile}
               opened={calibratedOpened ?? opened}
+              placeOf={placeOf}
               pointerReadout={pointerReadout}
               regionNotes={regionNotes}
               roiTool={roiTool}
@@ -188,7 +195,12 @@ export function CenterView({
               zoomReadout={zoomReadout}
             />
           ) : workspace.sources.length > 0 ? (
-            <SourceMissing onRebind={beginRebind} sources={workspace.sources} />
+            <SourceMissing
+              active={workspace.active?.sourceId}
+              onOpenAgain={onReplay}
+              onRebind={beginRebind}
+              sources={workspace.sources}
+            />
           ) : (
             start
           )}
@@ -222,18 +234,11 @@ export function CenterView({
             onSpectrum={changeSpectrum}
             onIndex={changeIndex}
             canAdvance={navigatorReady}
+            client={client}
+            onCite={markPixel}
+            pageRequest={pageRequest}
+            pinnedRequest={pinnedRequest}
           />
-          {pageRequest && spectrum ? (
-            <SpectrumPanel
-              key={JSON.stringify([pageRequest, pinnedRequest])}
-              pinnedRequest={pinnedRequest}
-              client={client}
-              request={pageRequest}
-              selection={spectrum}
-              onChange={changeSpectrum}
-              onSlice={selection.displayAxes.includes(pageRequest.axisId) ? undefined : changeIndex}
-            />
-          ) : null}
         </div>
       ) : null}
     </section>

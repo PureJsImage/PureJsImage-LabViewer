@@ -74,9 +74,11 @@ export class WorkspaceRuntimeReconciler {
 
   constructor(readonly port: WorkspaceRuntimePort) {}
 
+  /** `signal` stops reading the source. Another call stops it as well. */
   async reconcile(
     previous: WorkspaceSnapshot | undefined,
     current: WorkspaceSnapshot,
+    signal?: AbortSignal,
   ): Promise<WorkspaceRuntimeReconciliation> {
     this.#controller?.abort(new DOMException('Superseded workspace revision', 'AbortError'))
     const controller = new AbortController()
@@ -100,7 +102,12 @@ export class WorkspaceRuntimeReconciler {
     if (sourceLocatorRequiresRebind(source.locator) && !source.bound) {
       return { status: 'needs-rebind', source }
     }
-    const actual = await this.port.materialize(source, dataset, current.active, controller.signal)
+    const actual = await this.port.materialize(
+      source,
+      dataset,
+      current.active,
+      signal === undefined ? controller.signal : AbortSignal.any([controller.signal, signal]),
+    )
     const identity = sourceIdentityDecision(source.identity, actual)
     return {
       status: identity.kind === 'mismatch' ? 'identity-mismatch' : 'ready',

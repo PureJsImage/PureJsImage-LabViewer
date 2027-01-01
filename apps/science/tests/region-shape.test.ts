@@ -19,7 +19,7 @@ const axis = (id: string, step: number, unit?: string): AxisDescriptor =>
     id,
     kind: 'spatial',
     length: 1_000,
-    coordinates: { type: 'linear', origin: 7, step },
+    coordinates: { type: 'linear', origin: 0, step },
     ...(unit === undefined ? {} : { unit }),
   }) as AxisDescriptor
 const shown = ['x', 'y'] as const

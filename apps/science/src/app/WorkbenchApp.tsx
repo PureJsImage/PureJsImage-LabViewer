@@ -39,7 +39,6 @@ import { CrashCard, NoticeCard, ProblemCard } from './MessageCard.js'
 import { ModeRail } from './ModeRail.js'
 import { NavigatorPanel } from './NavigatorPanel.js'
 import { ProjectDialog, useProjectDialog } from './ProjectDialog.js'
-import { SeriesPreviewDialog } from './SeriesPreviewDialog.js'
 import { StartPage } from './StartPage.js'
 import { StatusBar } from './StatusBar.js'
 import { UrlDialog, useUrlDialog } from './UrlDialog.js'
@@ -50,7 +49,7 @@ import { useCommands } from './useCommands.js'
 import { useKeyboard } from './useKeyboard.js'
 import { useMeasurements } from './useMeasurements.js'
 import { useMessages } from './useMessages.js'
-import { useOpening, useSeriesPreview } from './useOpening.js'
+import { useOpening } from './useOpening.js'
 import { usePanels } from './usePanels.js'
 import { usePapers } from './usePapers.js'
 import { useParticleAnalysis } from './useParticleAnalysis.js'
@@ -59,6 +58,7 @@ import { useRebind } from './useRebind.js'
 import { useRegisteredMeasurement } from './useRegisteredMeasurement.js'
 import { useResults } from './useResults.js'
 import { useScienceAgent } from './useScienceAgent.js'
+import { useSpectrumFile } from './useSpectrumFile.js'
 import { useThreshold } from './useThreshold.js'
 import { useView } from './useView.js'
 import { useViewChanges } from './useViewChanges.js'
@@ -139,8 +139,8 @@ function WorkbenchRuntime({
 
   // React runs the effects of these hooks in the order of the calls, and some of them rely on it.
   // Add a hook where its effect belongs, and do not sort this list.
-  const [seriesPreview, setSeriesPreview] = useSeriesPreview(client)
   const panels = usePanels(ui.defaultLayout, workbenchRoot)
+  const spectrumFile = useSpectrumFile(client, panels.openInspector)
   const messages = useMessages()
   const scripts = useScriptStudio()
   const view = useView({
@@ -181,11 +181,20 @@ function WorkbenchRuntime({
     onChooseFile: () => opening.fileInput.current?.click(),
     panels,
     panelWidth: preferences.rightPanelWidth,
-    projectId: workspace.project.id,
     session,
+    spectrumFile,
     workbenchRoot,
   })
-  const paper = papers.view
+  // One view at a time covers the image: a paper, or a file with only spectra.
+  const paper = papers.view ?? spectrumFile.view
+  const { cancel: cancelPaper, close: closePaper } = papers
+  const { close: closeSpectrum } = spectrumFile
+  /** Nothing that lies over the image is a part of a project. */
+  const uncover = useCallback((): void => {
+    cancelPaper()
+    closePaper()
+    closeSpectrum()
+  }, [cancelPaper, closePaper, closeSpectrum])
   const opening = useOpening({
     advanced,
     client,
@@ -199,7 +208,7 @@ function WorkbenchRuntime({
     runtime,
     scripts,
     session,
-    setSeriesPreview,
+    spectrumFile,
     view,
   })
   const project = useProject({
@@ -214,6 +223,7 @@ function WorkbenchRuntime({
     runtime,
     session,
     setProjectDialog: projectDialog.setProjectDialog,
+    uncover,
     view,
   })
   const rebind = useRebind({
@@ -225,6 +235,7 @@ function WorkbenchRuntime({
     project,
     runtime,
     session,
+    uncover,
     view,
   })
   const viewChanges = useViewChanges({
@@ -251,6 +262,7 @@ function WorkbenchRuntime({
     advanced,
     client,
     history,
+    isCovered: paper !== undefined,
     measurements,
     messages,
     opening,
@@ -280,6 +292,7 @@ function WorkbenchRuntime({
     actionHost,
     commandContext,
     history,
+    isCovered: paper !== undefined,
     messages,
     panels,
     session,
@@ -516,7 +529,7 @@ function WorkbenchRuntime({
                   value={preferences.leftPanelWidth}
                 />
               </>
-            ) : paper === undefined ? null : (
+            ) : paper?.pages === undefined ? null : (
               <div className="page-strip">{paper.pages}</div>
             )}
 
@@ -535,6 +548,7 @@ function WorkbenchRuntime({
               message={message}
               navigatorReady={navigatorReady}
               onRenderSettled={setRenderSettled}
+              onReplay={() => void replayWorkspace(workspace, undefined)}
               opening={opening}
               panels={panels}
               paper={paper}
@@ -569,7 +583,9 @@ function WorkbenchRuntime({
               viewChanges={viewChanges}
             />
 
-            {hasView || inspectorTab === 'agent' ? (
+            {hasView ||
+            inspectorTab === 'agent' ||
+            measurements.openedCitation.citation !== undefined ? (
               <>
                 <Splitter
                   label="Resize inspector"
@@ -658,13 +674,6 @@ function WorkbenchRuntime({
             }}
           />
         </Suspense>
-      ) : null}
-      {seriesPreview ? (
-        <SeriesPreviewDialog
-          client={client}
-          {...seriesPreview}
-          onClose={() => setSeriesPreview(undefined)}
-        />
       ) : null}
       {urlDialog.urlDialog ? (
         <UrlDialog client={client} dialog={urlDialog} onOpen={runOpen} />

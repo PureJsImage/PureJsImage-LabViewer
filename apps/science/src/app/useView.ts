@@ -9,12 +9,14 @@ import {
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import type { CalibrationOverride, WorkspaceSnapshot } from '@pji-workbench/workspace'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { axesOfLevel, levelGrid } from '../features/measure/image-level.js'
+import { axesOfLevel, inFullImage, levelGrid } from '../features/measure/image-level.js'
+import { imagePlaces } from '../features/measure/image-places.js'
 import type {
   AnalysisDatasetSelection,
   AnalysisOverlaySelection,
   ScientificViewportApi,
 } from '../ScientificViewport.js'
+import type { ReadoutItem } from './pointer-readout.js'
 import { useDisplayRange } from './useDisplayRange.js'
 import type { Messages } from './useMessages.js'
 import { createViewNumber } from './view-number.js'
@@ -124,6 +126,20 @@ export function useView({
     const axes = axesOfLevel(fullImage.dataset.axes, selection.displayAxes, shownLevel)
     return { ...fullImage, dataset: { ...fullImage.dataset, axes } }
   }, [fullImage, selection, shownLevel])
+  /** The place under the pointer, counted as the Measure tab counts it. */
+  const placeOf = useMemo(() => {
+    const axes = (analysisDataset?.descriptor ?? fullImage?.dataset)?.axes
+    const from = activeCalibration === undefined ? 'file' : 'person'
+    const places = axes && selection && imagePlaces(axes, selection.displayAxes, from)
+    if (places === undefined) return undefined
+    return (at: Readonly<{ x: number; y: number }>): readonly ReadoutItem[] => {
+      const full = inFullImage({ kind: 'point', point: at }, shownLevel)
+      const point = full.kind === 'point' ? full.point : at
+      const [x, y] = places.texts(point)
+      const period = places.period(point)
+      return [['x', x], ['y', y], ...(period === undefined ? [] : [['d', period] as const])]
+    }
+  }, [activeCalibration, analysisDataset, fullImage, selection, shownLevel])
   const analysisCalibration =
     activeCalibration === undefined
       ? undefined
@@ -188,6 +204,7 @@ export function useView({
     opened,
     openedAt,
     openedRef,
+    placeOf,
     planeSample,
     pointerReadout,
     selection,

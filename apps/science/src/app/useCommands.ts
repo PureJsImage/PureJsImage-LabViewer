@@ -47,6 +47,7 @@ export function useCommands({
   actionHost,
   commandContext,
   history,
+  isCovered,
   messages,
   panels,
   session,
@@ -55,6 +56,8 @@ export function useCommands({
   readonly actionHost: WorkbenchActionHost<CommandContext>
   readonly commandContext: CommandContext
   readonly history: WorkspaceHistoryControls
+  /** Something lies over the image, such as a paper. */
+  readonly isCovered: boolean
   readonly messages: Messages
   readonly panels: Panels
   readonly session: AnalysisSession
@@ -147,6 +150,7 @@ export function useCommands({
         hasDataset,
         canUndo: historyState.undo.length > 0,
         canRedo: historyState.redo.length > 0,
+        isCovered,
       })
       if (command === undefined) return
       // The single letters F and 1 belong to the image.
@@ -162,6 +166,7 @@ export function useCommands({
     closeInspector,
     executeCommand,
     hasDataset,
+    isCovered,
     historyState.redo.length,
     historyState.undo.length,
     showInspector,
@@ -172,6 +177,7 @@ export function useCommands({
       hasDataset,
       canUndo: historyState.undo.length > 0,
       canRedo: historyState.redo.length > 0,
+      isCovered,
     })
     const commands = workbenchCommands.flatMap(({ id, label, shortcut }) => {
       const words = COMMAND_WORDS[id]
@@ -206,7 +212,7 @@ export function useCommands({
         })
       : []
     return [...commands, ...operations]
-  }, [analysisCatalog, hasDataset, historyState.redo.length, historyState.undo.length])
+  }, [analysisCatalog, hasDataset, isCovered, historyState.redo.length, historyState.undo.length])
 
   /** The folder picker, or the picker for a ZIP archive. */
   const openLocalOmeZarr = (kind: 'directory' | 'zip'): void =>

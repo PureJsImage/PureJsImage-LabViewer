@@ -1,17 +1,20 @@
 import type { Bounds } from '@pji-workbench/viewport'
 import type { ReactNode } from 'react'
+import type { FileKind } from './open-file.js'
 
 /**
- * A paper in the place of the image. The frame puts each part where it belongs. The paper view
- * owns its page, its tools and its tabs.
+ * A paper, or a file with only spectra, in the place of the image. The frame puts each part where
+ * it belongs. The view owns its page, its tools and its tabs.
  */
 export interface PaperView {
   /** The name of the file, for the bar at the top. */
   readonly name: string
+  /** Missing for a paper. */
+  readonly kind?: FileKind
   /** The strip of pages, 160 px wide. The Files panel opens over the same column. */
-  readonly pages: ReactNode
+  readonly pages?: ReactNode
   /** The tools for the page, 36 px high. */
-  readonly viewBar: ReactNode
+  readonly viewBar?: ReactNode
   readonly page: ReactNode
   /** The panel at the right with the tabs Place, Pictures and Info. */
   readonly panel: ReactNode
@@ -20,9 +23,9 @@ export interface PaperView {
   /** The right side of the line at the bottom: who made the paper, and its license. */
   readonly credit?: string
   /** Shows a page, counted from 1, ready to draw a region on it. */
-  readonly showPage: (page: number) => void
+  readonly showPage?: (page: number) => void
   /** If a person chose a region or a stored picture. */
-  readonly choice: {
+  readonly choice?: {
     readonly isMade: () => boolean
     readonly subscribe: (listener: () => void) => () => void
   }
