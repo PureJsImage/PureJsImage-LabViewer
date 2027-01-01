@@ -412,7 +412,10 @@ export function Tabs<Id extends string>({
           ? items.length - 1
           : (index + (event.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length
     const next = items[nextIndex]
-    if (next !== undefined) onSelect(next.id)
+    if (next === undefined) return
+    onSelect(next.id)
+    const tab = event.currentTarget.parentElement?.children[nextIndex]
+    if (tab instanceof HTMLElement) tab.focus()
   }
 
   return (

@@ -372,6 +372,18 @@ test('persists theme, panel preferences, and source names without file contents'
   await expect(files.getByRole('listitem').getByText('sample-sem.gsf')).toBeVisible()
 })
 
+test('moves through the tabs with the arrow keys', async ({ page }) => {
+  await openSample(page)
+  const tabs = page.getByRole('region', { name: 'Inspector' }).getByRole('tab')
+  await tabs.first().focus()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await expect(tabs.nth(2)).toBeFocused()
+  await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Home')
+  await expect(tabs.first()).toBeFocused()
+})
+
 test('closes a hint when a panel opens', async ({ page }) => {
   await openSample(page)
   const files = panelButton(page, 'Files')
