@@ -1,0 +1,282 @@
+{
+  "corpusCommit": "e8d202a17636bd2377be61fd3f620c376992326f",
+  "cases": {
+    "sytwu.gold-hrtem": {
+      "caseId": "scientific/gsf/gold-hrtem-crop",
+      "file": "gold-hrtem-crop.gsf",
+      "bytes": 2359492,
+      "sha256": "010d70fb17074c401fe8e5b6e9ffb39d564c9564d3317bded5057c9ff1534b19",
+      "attribution": "Crop of Au_UTC_330kX_2650e_0p1596s_03.dm3 and its label from: Sytwu, K., Rangel DaCosta, L., Scott, M. (2023). Segmented high-resolution transmission electron microscopy images of nanoparticles. https://doi.org/10.7941/D1SP93. CC0 1.0.",
+      "regions": [
+        {
+          "x": 13,
+          "y": 7,
+          "width": 1,
+          "height": 1,
+          "fixedIndices": [],
+          "values": [524.7595825195312]
+        },
+        {
+          "x": 7,
+          "y": 13,
+          "width": 1,
+          "height": 1,
+          "fixedIndices": [],
+          "values": [856.9639892578125]
+        },
+        {
+          "x": 340,
+          "y": 560,
+          "width": 5,
+          "height": 3,
+          "fixedIndices": [],
+          "values": [
+            613.4686889648438, 666.4758911132812, 727.74853515625, 773.9761962890625,
+            765.4331665039062, 591.0204467773438, 557.050537109375, 595.4939575195312,
+            626.1939086914062, 634.4892578125, 603.4786376953125, 566.50537109375,
+            629.6710205078125, 610.225341796875, 617.1456298828125
+          ]
+        }
+      ]
+    },
+    "rankl.keysight-grid": {
+      "caseId": "scientific/mi/keysight-grid",
+      "file": "image_7.mi",
+      "bytes": 2097902,
+      "sha256": "d38514378efe521c97361f81ca440900ff56073b0cace6c88f6d23f30b633c4d",
+      "attribution": "Christian Rankl (2016). Atomic Force Microscopy Images of Various Specimens, image_7.mi. Zenodo. https://doi.org/10.5281/zenodo.60434. CC BY 4.0. Unchanged file.",
+      "regions": [
+        {
+          "x": 144,
+          "y": 81,
+          "width": 5,
+          "height": 3,
+          "fixedIndices": [],
+          "values": [
+            0.8084807832126679, 0.8106568362942135, 0.8078647711892437, 0.8073564474478152,
+            0.8091978835087413, 0.8072590746480534, 0.8059131723823861, 0.810369667901938,
+            0.8091524965739645, 0.8070304937488165, 0.8029011902393695, 0.8020504068403161,
+            0.806372396413996, 0.8114589322142478, 0.8116928758908631
+          ]
+        },
+        {
+          "x": 81,
+          "y": 144,
+          "width": 5,
+          "height": 3,
+          "fixedIndices": [],
+          "values": [
+            0.7675070980308657, 0.7669500884291254, 0.7675083363419719, 0.7671650533018861,
+            0.7671823831825424, 0.7658146121808704, 0.7663188092977502, 0.7662895160908,
+            0.7662239120410624, 0.7666695195066271, 0.7663117954388969, 0.7652406865479808,
+            0.7650884352532384, 0.7653335194132559, 0.7649287594875506
+          ]
+        },
+        {
+          "x": 0,
+          "y": 253,
+          "width": 5,
+          "height": 3,
+          "fixedIndices": [],
+          "values": [
+            0.7415033773936074, 0.75236260446219, 0.7514519952589919, 0.7471588893593081,
+            0.7502595804408967, 0.7261587738293223, 0.7340476896772085, 0.7395918000463025,
+            0.7348733037960149, 0.7355862774675395, 0.7191887155776099, 0.7191515818919307,
+            0.7213086561696217, 0.7276367075769256, 0.7265825125588823
+          ]
+        }
+      ]
+    },
+    "cordiner.titan-ch3cn": {
+      "caseId": "scientific/fits/alma-titan-ch3cn-2016",
+      "file": "titan-ch3cn.fits",
+      "bytes": 1370880,
+      "sha256": "c3d29acfe44e102d2b6a938dc0e1e676569ad0fa8a2d9547c6204c4613bd40da",
+      "attribution": "Martin Cordiner and Emmanuel Garcia-Berrios (2020). ALMA Titan image cubes for CH3CN, HC3N and HNC observed August 2016 and May 2017. Zenodo. https://doi.org/10.5281/zenodo.3965930. CC BY 4.0. Unchanged file. This work makes use of the following ALMA data: ADS/JAO.ALMA#2015.1.01023.S. ALMA is a partnership of ESO (representing its member states), NSF (USA) and NINS (Japan), together with NRC (Canada), NSTC and ASIAA (Taiwan), and KASI (Republic of Korea), in cooperation with the Republic of Chile. The Joint ALMA Observatory is operated by ESO, AUI/NRAO and NAOJ.",
+      "regions": [
+        {
+          "x": 13,
+          "y": 7,
+          "width": 1,
+          "height": 1,
+          "fixedIndices": [
+            {
+              "axisId": "axis-3",
+              "index": 9
+            }
+          ],
+          "values": [0.08272455632686615]
+        },
+        {
+          "x": 7,
+          "y": 13,
+          "width": 1,
+          "height": 1,
+          "fixedIndices": [
+            {
+              "axisId": "axis-3",
+              "index": 9
+            }
+          ],
+          "values": [0.09643293172121048]
+        },
+        {
+          "x": 24,
+          "y": 37,
+          "width": 5,
+          "height": 3,
+          "fixedIndices": [
+            {
+              "axisId": "axis-3",
+              "index": 9
+            }
+          ],
+          "values": [
+            0.45642077922821045, 0.45488134026527405, 0.4518505036830902, 0.44782814383506775,
+            0.4431474804878235, 0.45714855194091797, 0.45618027448654175, 0.4530850946903229,
+            0.4483846127986908, 0.44243124127388, 0.4465855658054352, 0.4462954103946686,
+            0.44330212473869324, 0.4381331205368042, 0.43116214871406555
+          ]
+        },
+        {
+          "x": 13,
+          "y": 7,
+          "width": 1,
+          "height": 1,
+          "fixedIndices": [
+            {
+              "axisId": "axis-3",
+              "index": 65
+            }
+          ],
+          "values": [0.012573745101690292]
+        },
+        {
+          "x": 7,
+          "y": 13,
+          "width": 1,
+          "height": 1,
+          "fixedIndices": [
+            {
+              "axisId": "axis-3",
+              "index": 65
+            }
+          ],
+          "values": [0.016421925276517868]
+        },
+        {
+          "x": 24,
+          "y": 37,
+          "width": 5,
+          "height": 3,
+          "fixedIndices": [
+            {
+              "axisId": "axis-3",
+              "index": 65
+            }
+          ],
+          "values": [
+            0.08479148894548416, 0.08750947564840317, 0.09003496170043945, 0.09203524887561798,
+            0.09315630048513412, 0.0872587114572525, 0.08995947986841202, 0.09234199672937393,
+            0.09407742321491241, 0.09479715675115585, 0.08643539994955063, 0.08912992477416992,
+            0.0913848876953125, 0.09288547188043594, 0.09326941519975662
+          ]
+        }
+      ]
+    },
+    "takehara.plos-0232992": {
+      "caseId": "document/pdf/plos-0232992",
+      "file": "plos-0232992.pdf",
+      "bytes": 2427455,
+      "sha256": "7ab411a4e3b628b5cffde58cdce40f8d4e73e89966f7ec5a42e3f18ba2542562",
+      "attribution": "Takehara S, Takaku Y, Shimomura M, Hariyama T (2020) Imaging dataset of fresh hydrous plants obtained by field-emission scanning electron microscopy conducted using a protective NanoSuit. PLoS ONE 15(5): e0232992. https://doi.org/10.1371/journal.pone.0232992. CC BY 4.0."
+    },
+    "morone.tubulin": {
+      "caseId": "scientific/tiff/tubulin-zstack",
+      "file": "tubulin.tif",
+      "bytes": 2151716,
+      "sha256": "8c047712feb1474a972e19d1d2ef0d0c28d605d8a79e0c77131bc11c89491fca",
+      "attribution": "Diego Morone (2025). Test sample for deconvolution benchmarking, small.tif. Zenodo. https://doi.org/10.5281/zenodo.17736039. CC BY 4.0. Unchanged file.",
+      "regions": [
+        {
+          "x": 13,
+          "y": 7,
+          "width": 1,
+          "height": 1,
+          "fixedIndices": [
+            {
+              "axisId": "z",
+              "index": 0
+            }
+          ],
+          "values": [7]
+        },
+        {
+          "x": 7,
+          "y": 13,
+          "width": 1,
+          "height": 1,
+          "fixedIndices": [
+            {
+              "axisId": "z",
+              "index": 0
+            }
+          ],
+          "values": [23]
+        },
+        {
+          "x": 13,
+          "y": 7,
+          "width": 1,
+          "height": 1,
+          "fixedIndices": [
+            {
+              "axisId": "z",
+              "index": 7
+            }
+          ],
+          "values": [4]
+        },
+        {
+          "x": 7,
+          "y": 13,
+          "width": 1,
+          "height": 1,
+          "fixedIndices": [
+            {
+              "axisId": "z",
+              "index": 7
+            }
+          ],
+          "values": [4]
+        },
+        {
+          "x": 13,
+          "y": 7,
+          "width": 1,
+          "height": 1,
+          "fixedIndices": [
+            {
+              "axisId": "z",
+              "index": 13
+            }
+          ],
+          "values": [7]
+        },
+        {
+          "x": 7,
+          "y": 13,
+          "width": 1,
+          "height": 1,
+          "fixedIndices": [
+            {
+              "axisId": "z",
+              "index": 13
+            }
+          ],
+          "values": [8]
+        }
+      ]
+    }
+  }
+}

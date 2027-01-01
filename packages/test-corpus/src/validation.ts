@@ -280,6 +280,44 @@ function validateInitialAnalysis(
     issues.push({ path: `${path}/component`, message: 'Component must be a non-negative integer.' })
 }
 
+const isIndex = (value: unknown): boolean => Number.isSafeInteger(value) && Number(value) >= 0
+
+function validateView(value: unknown, path: string, issues: CorpusValidationIssue[]): void {
+  if (!record(value)) {
+    issues.push({ path, message: 'Expected a view object.' })
+    return
+  }
+  rejectUnknownKeys(value, ['plane', 'point', 'tool'], path, issues)
+  if (value['plane'] !== undefined && !isIndex(value['plane']))
+    issues.push({ path: `${path}/plane`, message: 'Plane must be a non-negative integer.' })
+  const point = value['point']
+  if (point !== undefined) {
+    if (!record(point) || !isIndex(point['x']) || !isIndex(point['y']))
+      issues.push({ path: `${path}/point`, message: 'Point must hold two non-negative integers.' })
+    else rejectUnknownKeys(point, ['x', 'y'], `${path}/point`, issues)
+  }
+  if (
+    value['tool'] !== undefined &&
+    !['move', 'point', 'rectangle'].includes(String(value['tool']))
+  )
+    issues.push({ path: `${path}/tool`, message: 'Unknown tool.' })
+}
+
+function validateCorpusReference(
+  value: unknown,
+  path: string,
+  issues: CorpusValidationIssue[],
+): void {
+  if (!record(value)) {
+    issues.push({ path, message: 'Expected a corpus reference.' })
+    return
+  }
+  rejectUnknownKeys(value, ['caseId', 'commit'], path, issues)
+  text(value['caseId'], `${path}/caseId`, issues)
+  if (!/^[0-9a-f]{40}$/u.test(String(value['commit'])))
+    issues.push({ path: `${path}/commit`, message: 'Expected a full Git commit ID.' })
+}
+
 function validateBudgets(value: unknown, path: string, issues: CorpusValidationIssue[]): void {
   if (!record(value)) {
     issues.push({ path, message: 'Explicit scenario budgets are required.' })
@@ -357,6 +395,8 @@ function validateScenario(value: unknown, index: number, issues: CorpusValidatio
       'source',
       'license',
       'preview',
+      'view',
+      'corpus',
       'initialAnalysis',
       'tags',
       'learningGoals',
@@ -424,12 +464,16 @@ function validateScenario(value: unknown, index: number, issues: CorpusValidatio
   const preview = value['preview']
   if (!record(preview)) issues.push({ path: `${path}/preview`, message: 'Preview is required.' })
   else {
-    rejectUnknownKeys(preview, ['kind', 'value', 'alt'], `${path}/preview`, issues)
+    rejectUnknownKeys(preview, ['kind', 'value', 'alt', 'credit'], `${path}/preview`, issues)
+    if (preview['credit'] !== undefined) text(preview['credit'], `${path}/preview/credit`, issues)
     if (!['generated-pattern', 'bundled-image'].includes(String(preview['kind'])))
       issues.push({ path: `${path}/preview/kind`, message: 'Invalid preview kind.' })
     text(preview['value'], `${path}/preview/value`, issues)
     text(preview['alt'], `${path}/preview/alt`, issues)
   }
+  if (value['view'] !== undefined) validateView(value['view'], `${path}/view`, issues)
+  if (value['corpus'] !== undefined)
+    validateCorpusReference(value['corpus'], `${path}/corpus`, issues)
   if (value['initialAnalysis'] !== undefined)
     validateInitialAnalysis(value['initialAnalysis'], `${path}/initialAnalysis`, issues)
 
@@ -609,6 +653,8 @@ function freezeScenario(scenario: ExampleScenarioV1): ExampleScenarioV1 {
     }),
     license: Object.freeze({ ...scenario.license }),
     preview: Object.freeze({ ...scenario.preview }),
+    ...(scenario.view === undefined ? {} : { view: Object.freeze({ ...scenario.view }) }),
+    ...(scenario.corpus === undefined ? {} : { corpus: Object.freeze({ ...scenario.corpus }) }),
     ...(scenario.initialAnalysis === undefined
       ? {}
       : { initialAnalysis: Object.freeze({ ...scenario.initialAnalysis }) }),

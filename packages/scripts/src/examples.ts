@@ -84,6 +84,34 @@ globalThis.__scriptMain = main
   )
 }
 
+function describeDataset(
+  id: string,
+  title: string,
+  description: string,
+  fixtureId: string,
+  datasetId: string,
+  sampleType: string,
+  axes: readonly Readonly<{ id: string; length: number; unit?: string }>[],
+): Promise<BuiltInScriptStudioExampleV1> {
+  return script(
+    id,
+    title,
+    description,
+    `import { lab } from '@lab/api'
+
+export async function main() {
+  const image = await lab.datasets.describe({ datasetId: '${datasetId}' })
+  return { sampleType: image.sampleType, axes: image.axes }
+}
+
+globalThis.__scriptMain = main
+`,
+    fixtureId,
+    ['dataset.read-descriptor'],
+    { sampleType, axes: axes.map((axis) => ({ ...axis })) },
+  )
+}
+
 export async function createBuiltInScriptStudioExamples(): Promise<
   readonly BuiltInScriptStudioExampleV1[]
 > {
@@ -358,6 +386,56 @@ globalThis.__scriptMain = main
       'generated.batch-particles',
       ['analysis.execute'],
       { workflow: 'batch-measurement', concurrency: 2 },
+    ),
+    await describeDataset(
+      'builtin.gold-inspection',
+      'Gold micrograph check',
+      'Check the sample type, axis lengths and unit of the gold micrograph.',
+      'sytwu.gold-hrtem',
+      'surface',
+      'float32',
+      [
+        { id: 'x', length: 768, unit: 'm' },
+        { id: 'y', length: 768, unit: 'm' },
+      ],
+    ),
+    await describeDataset(
+      'builtin.grid-inspection',
+      'Height grid check',
+      'Check the sample type and axis lengths of the height map. It has no lateral unit.',
+      'rankl.keysight-grid',
+      'height',
+      'float64',
+      [
+        { id: 'x', length: 256 },
+        { id: 'y', length: 256 },
+      ],
+    ),
+    await describeDataset(
+      'builtin.titan-inspection',
+      'Titan cube check',
+      'Check the sample type, axis lengths and units of the ALMA cube.',
+      'cordiner.titan-ch3cn',
+      'hdu-0',
+      'float32',
+      [
+        { id: 'x', length: 51, unit: 'deg' },
+        { id: 'y', length: 51, unit: 'deg' },
+        { id: 'axis-3', length: 131, unit: 'Hz' },
+      ],
+    ),
+    await describeDataset(
+      'builtin.tubulin-inspection',
+      'Tubulin stack check',
+      'Check the sample type, axis lengths and units of the confocal stack.',
+      'morone.tubulin',
+      'series-0',
+      'uint8',
+      [
+        { id: 'x', length: 256, unit: 'µm' },
+        { id: 'y', length: 256, unit: 'µm' },
+        { id: 'z', length: 26, unit: 'µm' },
+      ],
     ),
   ]
 }

@@ -1,0 +1,51 @@
+import { createHash } from 'node:crypto'
+import { readFile, stat } from 'node:fs/promises'
+import { describe, expect, it } from 'vitest'
+
+import { corpusManifest, resolveExampleFixture } from '../src/index.js'
+import fixture from './fixtures/corpus-examples.json' with { type: 'json' }
+
+const examples = Object.entries(fixture.cases)
+const publicFile = (path: string): URL =>
+  new URL(`../../../apps/science/public/${path}`, import.meta.url)
+
+describe('examples taken from PureJsImage-corpus', () => {
+  it('holds exactly the five reviewed files', () => {
+    expect(
+      corpusManifest.scenarios.filter(({ corpus }) => corpus !== undefined).map(({ id }) => id),
+    ).toEqual(examples.map(([id]) => id))
+  })
+
+  for (const [id, expected] of examples) {
+    it(`serves ${expected.file} with the corpus hash, size and credit`, async () => {
+      const scenario = corpusManifest.scenarios.find((candidate) => candidate.id === id)
+      expect(scenario?.corpus).toEqual({ caseId: expected.caseId, commit: fixture.corpusCommit })
+      expect(scenario?.license.attribution).toBe(expected.attribution)
+      expect(scenario?.license.redistribution).toBe('approved')
+      expect(scenario?.source.files).toHaveLength(1)
+      const file = scenario?.source.files[0]
+      expect(file).toMatchObject({
+        path: `examples/corpus/${expected.file}`,
+        sizeBytes: expected.bytes,
+        sha256: expected.sha256,
+      })
+      const bytes = await readFile(publicFile(`examples/corpus/${expected.file}`))
+      expect(bytes.byteLength).toBe(expected.bytes)
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(expected.sha256)
+    })
+  }
+
+  it('keeps all five thumbnails below 120 kB together and says what they were made from', async () => {
+    let total = 0
+    for (const [id] of examples) {
+      const preview = corpusManifest.scenarios.find((candidate) => candidate.id === id)?.preview
+      expect(preview?.credit, id).toMatch(/^Thumbnail: /u)
+      total += (await stat(publicFile(preview?.value.slice(1) ?? ''))).size
+    }
+    expect(total).toBeLessThan(120_000)
+  })
+
+  it('does not open the paper before the paper view exists', () => {
+    expect(() => resolveExampleFixture('takehara.plos-0232992')).toThrow('not an enabled fixture')
+  })
+})

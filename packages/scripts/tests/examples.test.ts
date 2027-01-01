@@ -22,6 +22,10 @@ describe('Script Studio built-in examples', () => {
       'builtin.real-hhv6-histogram',
       'builtin.stack-mean-projection',
       'builtin.batch-measurement',
+      'builtin.gold-inspection',
+      'builtin.grid-inspection',
+      'builtin.titan-inspection',
+      'builtin.tubulin-inspection',
     ])
     expect(examples.flatMap(({ tests }) => tests.map(({ fixtureId }) => fixtureId))).toEqual([
       'generated.calibrated-particles',
@@ -38,6 +42,10 @@ describe('Script Studio built-in examples', () => {
       'nci.hhv6-em',
       'generated.drifting-stack',
       'generated.batch-particles',
+      'sytwu.gold-hrtem',
+      'rankl.keysight-grid',
+      'cordiner.titan-ch3cn',
+      'morone.tubulin',
     ])
     for (const example of examples) {
       const validation =

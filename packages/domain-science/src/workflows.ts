@@ -123,6 +123,30 @@ export const SCIENCE_WORKFLOW_RECIPES: readonly DomainWorkflowRecipe[] = Object.
     summary: 'Bounded local batch recipe proposal with per-item isolation.',
     kind: 'script',
   },
+  {
+    id: 'builtin.gold-inspection',
+    title: 'Gold micrograph check',
+    summary: 'Check the shape and axis units of the gold micrograph.',
+    kind: 'script',
+  },
+  {
+    id: 'builtin.grid-inspection',
+    title: 'Height grid check',
+    summary: 'Check the shape of the height map.',
+    kind: 'script',
+  },
+  {
+    id: 'builtin.titan-inspection',
+    title: 'Titan cube check',
+    summary: 'Check the shape and axis units of the ALMA cube.',
+    kind: 'script',
+  },
+  {
+    id: 'builtin.tubulin-inspection',
+    title: 'Tubulin stack check',
+    summary: 'Check the shape and axis units of the confocal stack.',
+    kind: 'script',
+  },
 ])
 
 function scienceAgentDecision(permission: AgentPermission): AgentDecision {

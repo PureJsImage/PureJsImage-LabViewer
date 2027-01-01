@@ -227,6 +227,10 @@ describe('science workbench characterization', () => {
 
   it('still exposes the current enabled science examples', () => {
     expect(enabledExampleScenarios().map(({ id }) => id)).toEqual([
+      'sytwu.gold-hrtem',
+      'rankl.keysight-grid',
+      'cordiner.titan-ch3cn',
+      'morone.tubulin',
       'generated.calibrated-particles',
       'generated.touching-particles',
       'generated.periodic-lattice',
@@ -247,6 +251,10 @@ describe('science workbench characterization', () => {
         .filter(({ source }) => source.kind === 'bundled')
         .map(({ id }) => id),
     ).toEqual([
+      'sytwu.gold-hrtem',
+      'rankl.keysight-grid',
+      'cordiner.titan-ch3cn',
+      'morone.tubulin',
       'cdc.ecoli-sem',
       'cdc.staph-aureus-sem',
       'zenodo.leica-branching',

@@ -54,6 +54,10 @@
     "pji-workbench.materials.surface.analyze"
   ],
   "enabledBundledExampleIds": [
+    "sytwu.gold-hrtem",
+    "rankl.keysight-grid",
+    "cordiner.titan-ch3cn",
+    "morone.tubulin",
     "cdc.ecoli-sem",
     "cdc.staph-aureus-sem",
     "zenodo.leica-branching",
@@ -64,6 +68,10 @@
     "nci.hhv6-em"
   ],
   "enabledExampleIds": [
+    "sytwu.gold-hrtem",
+    "rankl.keysight-grid",
+    "cordiner.titan-ch3cn",
+    "morone.tubulin",
     "generated.calibrated-particles",
     "generated.touching-particles",
     "generated.periodic-lattice",

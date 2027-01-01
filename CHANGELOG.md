@@ -9,6 +9,10 @@ The application is not yet versioned for release (`0.0.0`).
 
 ### Added
 
+- Five example files from PureJsImage-corpus with thumbnails and full credits: a gold
+  micrograph, a step height grid, an ALMA cube of Titan, a confocal stack and a paper. The
+  first four open from the start page and the library, which lists them first. The paper waits
+  for the paper view. The library no longer has a tab for planned datasets.
 - Lab links local GSF images to EDAX maps. Inspect a pair, measure a region,
   save the detector counts as a job ZIP and verify it with the original files.
 - Lab loads all 140 scientific browser readers from PureJsImage 0.34.0 on demand.

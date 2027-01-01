@@ -110,12 +110,17 @@ test('opens a featured original, then replaces it without closing the source twi
   test.setTimeout(60_000)
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  const featured = page.getByRole('button', { name: /Dividing HeLa cells/ })
+  const featured = page.getByRole('button', { name: /Gold nanoparticles/ })
   await featured.click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
-  await expect(gallery.getByRole('searchbox')).toHaveValue('HeLa')
+  await expect(gallery.getByRole('searchbox')).toHaveValue('Gold nanoparticles')
   const cards = gallery.locator('.example-card')
-  await expect(cards).toHaveCount(3)
+  await expect(cards).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(featured).toBeFocused()
+  await page.getByRole('button', { name: 'Examples mode' }).click()
+  await gallery.getByRole('searchbox').fill('HeLa')
+  await expect(cards).toHaveCount(4)
   for (const name of [
     'Dividing HeLa cells (original JPEG)',
     'Dividing HeLa cells (real EM)',
@@ -123,9 +128,6 @@ test('opens a featured original, then replaces it without closing the source twi
   ]) {
     await expect(cards.getByRole('heading', { name, exact: true })).toBeVisible()
   }
-  await page.keyboard.press('Escape')
-  await expect(featured).toBeFocused()
-  await featured.click()
   const original = gallery
     .locator('.example-card')
     .filter({ hasText: 'Dividing HeLa cells (original JPEG)' })
@@ -170,7 +172,7 @@ test('shows all source actions and a dismissible inspector at phone width', asyn
   const toolbar = page.getByRole('toolbar', { name: 'Workspace actions' })
   expect(await toolbar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   await expect(page.getByRole('button', { name: 'OME-Zarr', exact: true })).toBeInViewport()
-  const specimen = page.getByRole('button', { name: /Dividing HeLa cells/ })
+  const specimen = page.getByRole('button', { name: /Gold nanoparticles/ })
   await specimen.click()
   const search = page.getByRole('searchbox', { name: 'Search' })
   await expect(search).toBeFocused()
