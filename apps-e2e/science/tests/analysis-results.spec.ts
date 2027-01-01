@@ -46,8 +46,22 @@ test.beforeEach(async ({ page }) => {
   await openWorkbench(page)
 })
 
+/** Counts from now on how often the tiles of the image or its colors change. */
+async function watchTiles(page: Page): Promise<() => Promise<number>> {
+  const changes = await viewport(page).evaluateHandle((canvas) => {
+    const seen = { count: 0 }
+    new MutationObserver((records) => {
+      seen.count += records.length
+    }).observe(canvas, { attributeFilter: ['data-tile-count', 'data-overlay-tile-count'] })
+    return seen
+  })
+  return () => changes.evaluate(({ count }) => count)
+}
+
 test('shows the row of a region that is clicked in the image, on any page', async ({ page }) => {
   await openEcoli(page)
+  // The image stays as it is while the table turns. A click in the meantime would hit nothing.
+  const changes = await watchTiles(page)
   await expect(pages(page)).toContainText('1 to 50 of 152')
   await pages(page).getByRole('button', { name: 'Next' }).click()
   await expect(pages(page)).toContainText('51 to 100 of 152')
@@ -61,6 +75,7 @@ test('shows the row of a region that is clicked in the image, on any page', asyn
   ]
   await pages(page).getByRole('button', { name: 'Previous' }).click()
   await expect(pages(page)).toContainText('1 to 50 of 152')
+  expect(await changes()).toBe(0)
 
   // A wide region that fills its box has its center inside, so a click there hits it.
   const sizes = pixels.map((area, index) => {

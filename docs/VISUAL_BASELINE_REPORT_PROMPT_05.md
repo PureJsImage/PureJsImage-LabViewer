@@ -2,6 +2,9 @@
 
 Date: 2026-08-14
 
+This is the record of that day. The interface and its pictures have changed since then.
+[Quality gates](QUALITY_GATES.md#visual-tests) says what is compared today.
+
 ## Deterministic environment
 
 - Canonical renderer: Chromium with Linux-named goldens on every host.

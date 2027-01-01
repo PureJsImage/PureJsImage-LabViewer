@@ -90,6 +90,17 @@ async function download(page: Page, name: string): Promise<Buffer> {
 
 const exportPng = (page: Page) => download(page, 'Save this view as PNG')
 
+/** The limits of the contrast in the exported project, with all their digits. */
+async function savedRange(page: Page): Promise<readonly [unknown, unknown]> {
+  await page.waitForTimeout(DOWNLOAD_PAUSE)
+  const started = page.waitForEvent('download')
+  await chooseFromMenu(page, 'Project', 'Export')
+  const text = await readFile(await (await started).path(), 'utf8')
+  const found = /"mapping":(\{[^{}]*\})/u.exec(text)?.[1]
+  const mapping: Record<string, unknown> = JSON.parse(found ?? '{}')
+  return [mapping['minimum'], mapping['maximum']]
+}
+
 /** The regions of the exported project, with full numbers. */
 async function regions(page: Page) {
   await page.waitForTimeout(DOWNLOAD_PAUSE)
@@ -315,13 +326,23 @@ test('takes the contrast of a height field from the whole plane', async ({ page 
   await openWorkbench(page)
   await openExample(page, HELA)
   const heights = (await helaHeights()).sort()
-  const [minimum, maximum] = await displayRange(page)
+  const shown = await displayRange(page)
   // One pixel in a thousand may be darker than black and one brighter than white, so that a dead
   // pixel or a spike does not hide the rest.
   const leftOut = Math.floor(heights.length / 1000)
   expect(leftOut).toBe(90)
-  expect(minimum).toBe(heights[leftOut])
-  expect(maximum).toBe(heights[heights.length - 1 - leftOut])
+  const exact = [heights[leftOut] ?? 0, heights[heights.length - 1 - leftOut] ?? 0]
+  expect(shown).toEqual(exact.map((limit) => Number(limit.toPrecision(6))))
+  expect(shown).not.toEqual(exact)
+
+  // A field that nobody types in keeps every digit, also when the other one gets a new number.
+  const minimum = page.getByLabel('Minimum', { exact: true })
+  await minimum.focus()
+  for (const key of ['Tab', 'Tab']) await page.keyboard.press(key)
+  expect(await savedRange(page)).toEqual(exact)
+  await minimum.fill('0.000001')
+  await expect(page.getByLabel('Maximum', { exact: true })).toHaveValue(String(shown[1]))
+  expect(await savedRange(page)).toEqual([0.000001, exact[1]])
 })
 
 test('never changes a measured value with the display range', async ({ page }) => {

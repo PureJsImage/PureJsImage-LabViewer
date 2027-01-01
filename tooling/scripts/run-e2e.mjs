@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 export const SCIENCE_PLAYWRIGHT_ARGS = ['test']
 export const GEO_PLAYWRIGHT_ARGS = ['test', '-c', 'playwright.geo.config.ts']
 export const SCIENCE_QUICK_E2E_FILES = [
+  'apps-e2e/science/tests/journeys.spec.ts',
   'apps-e2e/science/tests/agent.spec.ts',
   'apps-e2e/science/tests/particle-analysis.spec.ts',
   'apps-e2e/science/tests/roi-measurement.spec.ts',

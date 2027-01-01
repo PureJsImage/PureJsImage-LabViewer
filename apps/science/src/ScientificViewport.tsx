@@ -26,7 +26,7 @@ import {
   worldToScreen,
   zoomCameraAtScreenPoint,
 } from '@pji-workbench/viewport'
-import { type RefObject, useEffect, useRef } from 'react'
+import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
 import { type CitationView, citedMark } from './app/center-slots.js'
 import { tileProblem } from './app/open-problem.js'
 import { type ReadoutItem, writeReadout } from './app/pointer-readout.js'
@@ -482,10 +482,15 @@ export function ScientificViewport({
   const placeOfRef = useRef(placeOf)
   placeOfRef.current = placeOf
 
+  // The effect below runs after the first frame. Until then the image must not count as drawn.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each of these asks for a new drawing.
+  useLayoutEffect(() => {
+    onRenderSettled?.(false)
+  }, [analysisDataset, analysisOverlay, component, onRenderSettled, opened, selection])
+
   useEffect(() => {
     const canvas = canvasRef.current
     if (canvas === null) return
-    onRenderSettled?.(false)
     const plane = displayedPlane(client, opened, selection, analysisDataset)
     const { bounds } = plane
     const viewKey = JSON.stringify([
@@ -505,6 +510,8 @@ export function ScientificViewport({
     rendererRef.current = renderer
     if (calibration)
       renderer.calibration = { unitsPerPixel: calibration.stepX, unit: calibration.unit }
+    // The browser tells the size after the first frame. Until then there is no zoom to show.
+    let hasSize = false
     let viewport: Size = { width: 1, height: 1 }
     let camera: Camera = {
       center: { x: bounds.width / 2, y: bounds.height / 2 },
@@ -633,6 +640,7 @@ export function ScientificViewport({
     const draw = (): void => {
       cancelAnimationFrame(frameRequest)
       frameRequest = requestAnimationFrame(() => {
+        if (!hasSize) return
         renderer.render(frame())
         showPointer()
         placeMarker(probeMarker.current, points.current.probe)
@@ -828,6 +836,7 @@ export function ScientificViewport({
     const resizeObserver = new ResizeObserver(([entry]) => {
       if (entry === undefined) return
       const previous = viewport
+      hasSize = true
       viewport = {
         width: Math.max(1, entry.contentRect.width),
         height: Math.max(1, entry.contentRect.height),

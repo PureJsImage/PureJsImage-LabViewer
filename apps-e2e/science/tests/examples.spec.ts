@@ -140,45 +140,37 @@ test('loads only thumbnails of the examples before a click', async ({ page }) =>
   expect(requested.filter((path) => /\.(gsf|mi|fits|tif|pdf|nrrd)$/u.test(path))).toEqual([])
 })
 
-for (const id of [
-  'sytwu.gold-hrtem',
-  'rankl.keysight-grid',
-  'cordiner.titan-ch3cn',
-  'morone.tubulin',
-]) {
-  test(`@scenario runs the file check of ${id} against the opened file`, async ({ page }) => {
-    const artifact = scenarioArtifact(id)
-    await panelButton(page, 'Examples').click()
-    const gallery = page.getByRole('dialog', { name: 'Example library' })
-    await gallery.getByRole('searchbox', { name: 'Search' }).fill(artifact.scenarioTitle)
-    await gallery
-      .locator('.example-card')
-      .filter({ hasText: artifact.scenarioTitle })
-      .getByRole('button', { name: 'Show the script' })
-      .click()
-    const studio = page.getByRole('dialog', { name: 'Script Studio' })
-    await studio.getByRole('tab', { name: 'Tests' }).click()
-    await expect(studio.getByText(id, { exact: true })).toBeVisible()
-    await studio.getByRole('button', { name: 'Test', exact: true }).click()
-    await expect(studio).toContainText('1 test passed.', { timeout: 15_000 })
-  })
-}
-
-test('@scenario checks the HeLa height grid in Script Studio', async ({ page }, testInfo) => {
-  const artifact = scenarioArtifact('zenodo.hela-z')
+test('@scenario runs the file checks of five examples in Script Studio', async ({
+  page,
+}, testInfo) => {
+  const studio = page.getByRole('dialog', { name: 'Script Studio' })
   try {
-    await panelButton(page, 'Examples').click()
-    const gallery = page.getByRole('dialog', { name: 'Example library' })
-    await gallery.getByRole('searchbox', { name: 'Search' }).fill('topography')
-    const card = gallery.locator('.example-card').filter({ hasText: artifact.scenarioTitle })
-    await card.getByRole('button', { name: 'Show the script' }).click()
-    const studio = page.getByRole('dialog', { name: 'Script Studio' })
-    await studio.getByRole('tab', { name: 'Tests' }).click()
-    await expect(studio.getByText('zenodo.hela-z', { exact: true })).toBeVisible()
-    await studio.getByRole('button', { name: 'Test', exact: true }).click()
-    await expect(studio).toContainText('1 test passed.', { timeout: 15_000 })
+    for (const id of [
+      'sytwu.gold-hrtem',
+      'rankl.keysight-grid',
+      'cordiner.titan-ch3cn',
+      'morone.tubulin',
+      'zenodo.hela-z',
+    ])
+      await test.step(id, async () => {
+        const { scenarioTitle } = scenarioArtifact(id)
+        await panelButton(page, 'Examples').click()
+        const gallery = page.getByRole('dialog', { name: 'Example library' })
+        await gallery.getByRole('searchbox', { name: 'Search' }).fill(scenarioTitle)
+        await gallery
+          .locator('.example-card')
+          .filter({ hasText: scenarioTitle })
+          .getByRole('button', { name: 'Show the script' })
+          .click()
+        await studio.getByRole('tab', { name: 'Tests' }).click()
+        await expect(studio.getByText(id, { exact: true })).toBeVisible()
+        await studio.getByRole('button', { name: 'Test', exact: true }).click()
+        await expect(studio).toContainText('1 test passed.', { timeout: 15_000 })
+        await studio.getByRole('button', { name: 'Close Script Studio' }).click()
+        await expect(studio).toBeHidden()
+      })
   } finally {
-    await attachScenarioEvidence(page, testInfo, artifact, {
+    await attachScenarioEvidence(page, testInfo, scenarioArtifact('zenodo.hela-z'), {
       capabilities: ['scripts.sandbox-recipe-replay'],
     })
   }

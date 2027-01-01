@@ -23,6 +23,7 @@ import {
   spectralAxes,
   steppedAxis,
 } from '../features/source/spectrum.js'
+import { focusImage } from './areas.js'
 import { SpectrumPanel } from './SpectrumPanel.js'
 
 const SPEEDS = [1, 2, 4, 8, 12] as const
@@ -68,6 +69,14 @@ export function PlaneNavigator({
     plane.fixedIndices.find(({ axisId }) => axisId === id)?.index ?? 0
   const fixed = planeAxes(image, plane)
   const open = pageRequest === undefined ? undefined : spectrum
+  const isOpen = open !== undefined
+  const wasOpen = useRef(isOpen)
+  useEffect(() => {
+    if (wasOpen.current === isOpen) return
+    wasOpen.current = isOpen
+    // The button that opened or closed the spectrum is gone. The keys go on at the image.
+    if (document.activeElement === document.body) focusImage(document)
+  }, [isOpen])
   // The head of an open spectrum has the buttons for its planes.
   const axes = fixed.filter(({ id }) => !(open?.kind === 'pixel' && open.axisId === id))
   const axis = axes.find(({ id }) => id === chosen) ?? axes[0]

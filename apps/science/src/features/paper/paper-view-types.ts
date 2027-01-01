@@ -6,6 +6,7 @@ export interface PaperCredit {
   readonly short: string
   /** The whole credit with the license, for the Info tab and for saved texts. */
   readonly full: string
+  readonly licenseUrl: string
   readonly url?: string
 }
 

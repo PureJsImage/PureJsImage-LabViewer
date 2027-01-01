@@ -66,12 +66,15 @@ export function CompareBlock({
                 This is from PureJsImage-corpus, which measured both files. The Lab did not measure
                 it.
               </p>
-              <p className="paper-note">
-                {compared.known.credit}{' '}
+              <p className="paper-note">{compared.known.credit}</p>
+              <div className="paper-links">
                 <a href={compared.known.source} rel="noreferrer" target="_blank">
                   Source
                 </a>
-              </p>
+                <a href={compared.known.licenseUrl} rel="noreferrer" target="_blank">
+                  License
+                </a>
+              </div>
             </>
           ) : (
             <p className="paper-note">

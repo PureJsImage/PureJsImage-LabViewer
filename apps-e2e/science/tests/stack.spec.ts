@@ -1,6 +1,8 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
+import { fitsCube } from '../../../packages/imaging/tests/evidence-files.js'
 import { fitsWithTwoImages } from './support/fits.js'
+import { openFiles } from './support/regions.js'
 import {
   openWorkbench,
   pointerReadout,
@@ -209,6 +211,49 @@ test('keeps time, channel and depth selections independent', async ({ page }) =>
   await axis.selectOption('axis3')
   await expect(slice).toHaveValue('4')
   await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('keeps the zoom on the screen while the planes change', async ({ page }) => {
+  await openWorkbench(page)
+  await openFiles(page, new File([fitsCube()], 'cube.fits'))
+  const zoom = page.getByTestId('zoom')
+  await expect(zoom).toHaveText(/^\d{3,4}\u00a0%$/u)
+  const fitted = await zoom.textContent()
+  expect(fitted).not.toBe('100\u00a0%')
+  await zoom.evaluate((element) => {
+    const seen = new Set<string>()
+    Reflect.set(window, 'zoomSeen', seen)
+    new MutationObserver(() => seen.add(element.textContent ?? '')).observe(element, {
+      childList: true,
+    })
+  })
+  const slider = page.getByRole('region', { name: 'Dataset navigation' }).getByRole('slider')
+  for (const plane of ['2', '3', '4']) {
+    await slider.press('ArrowRight')
+    await expect(slider).toHaveValue(plane)
+    await waitForWorkbenchSettled(page)
+  }
+  expect(await page.evaluate(() => [...(Reflect.get(window, 'zoomSeen') as Set<string>)])).toEqual([
+    fitted,
+  ])
+})
+
+test('does not say that an image is drawn before it is', async ({ page }) => {
+  await page.addInitScript(() => {
+    const seen: (string | null | undefined)[] = []
+    Reflect.set(window, 'saidAtFirst', seen)
+    new MutationObserver((changes) => {
+      for (const { addedNodes } of changes)
+        for (const node of addedNodes) {
+          const canvas = node instanceof Element ? node.querySelector('canvas[role="img"]') : null
+          if (canvas)
+            seen.push(canvas.closest('[data-render-settled]')?.getAttribute('data-render-settled'))
+        }
+    }).observe(document, { childList: true, subtree: true })
+  })
+  await openWorkbench(page)
+  await openFiles(page, new File([fitsCube()], 'cube.fits'))
+  expect(await page.evaluate(() => Reflect.get(window, 'saidAtFirst'))).toEqual(['false'])
 })
 
 test('pages through long spectra while keeping the current plane', async ({ page }) => {

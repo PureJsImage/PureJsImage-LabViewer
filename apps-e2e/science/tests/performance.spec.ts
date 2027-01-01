@@ -60,3 +60,33 @@ test('@performance reaches an interactive shell within the warm budget', async (
   })
   expect(interactiveMilliseconds).toBeLessThan(budgets.warmShellInteractiveMilliseconds)
 })
+
+test('@performance writes down when the first screen is ready from a cold start', async ({
+  browser,
+}, testInfo) => {
+  const times: number[] = []
+  for (let visit = 0; visit < 5; visit += 1) {
+    const context = await browser.newContext()
+    const page = await context.newPage()
+    await page.addInitScript(() => {
+      const look = (): void => {
+        const ready = document.querySelector('[data-workbench-ready="true"] .start button')
+        if (ready === null) requestAnimationFrame(look)
+        else performance.mark('first-screen')
+      }
+      requestAnimationFrame(look)
+    })
+    await page.goto('/')
+    const ready = await page.waitForFunction(
+      () => performance.getEntriesByName('first-screen')[0]?.startTime,
+    )
+    times.push((await ready.jsonValue()) ?? Number.NaN)
+    await context.close()
+  }
+  const median = times.sort((a, b) => a - b)[2] ?? Number.NaN
+  testInfo.annotations.push({ type: 'first screen', description: `${Math.round(median)} ms` })
+  expect(median).toBeGreaterThan(0)
+  // A shared machine says nothing about speed. The limit counts where somebody asks for it.
+  if (process.env['PJI_TIMING'] === '1')
+    expect(median).toBeLessThan(budgets.firstScreenMilliseconds)
+})

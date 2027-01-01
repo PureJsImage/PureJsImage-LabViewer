@@ -53,6 +53,7 @@ describe('science workbench bundle inventory', () => {
         evidenceWorkerEntryGzipBytes: EVIDENCE_BUDGET,
         firstScreenRequests: 8,
         firstScreenScriptGzipBytes: 500 * 1024,
+        firstScreenMilliseconds: 400,
         warmShellInteractiveMilliseconds: 1_000,
         largestTilePixels: 256 * 256,
       },

@@ -101,7 +101,7 @@ async function saidLast(page: Page): Promise<string> {
     const before = last
     last = await said(page)
     expect(last).toBe(before)
-  }).toPass({ timeout: 30_000 })
+  }).toPass({ timeout: 30_000, intervals: [100] })
   return last
 }
 
@@ -173,7 +173,7 @@ test('says nothing about the files before, in any order', async ({ page }) => {
     await ITEMS[name]?.(page)
     await expect(async () => {
       expect(await said(page), order.join(', ')).toBe(fresh.get(name))
-    }).toPass({ timeout: 20_000 })
+    }).toPass({ timeout: 20_000, intervals: [100] })
     if (below(2) === 0) await work(page)
   }
 })

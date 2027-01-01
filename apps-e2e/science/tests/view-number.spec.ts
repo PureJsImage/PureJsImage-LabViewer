@@ -1,8 +1,10 @@
 import { resolve } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
+import { citedByLibrary } from '../../../packages/imaging/tests/cited-by-library.js'
+import { gsfFile } from '../../../packages/imaging/tests/evidence-files.js'
 import { fitsWithTwoImages } from './support/fits.js'
 import { held, holdNext, keepAnswersBack, release } from './support/late-answers.js'
-import { draw } from './support/regions.js'
+import { draw, selectFiles } from './support/regions.js'
 import {
   chooseFromMenu,
   openAnalysisTask,
@@ -145,5 +147,24 @@ test('a region does not go into a file that opens while it is being saved', asyn
   await release(page)
   await page.getByRole('tab', { name: 'Measure', exact: true }).click()
   await expect(page.getByText('Rectangle 1')).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('a citation with its file stays when the file chosen before opens late', async ({ page }) => {
+  await holdNext(page, 'source.open-local')
+  await selectFiles(page, new File([gsfFile(50)], 'before.gsf'))
+  await expect.poll(() => held(page)).toBe(1)
+  await holdNext(page, 'check')
+  const region = { x: 4, y: 8, width: 10, height: 8 }
+  const citation = await citedByLibrary(gsfFile(), { name: 'ramp.gsf', region, measure: 'mean' })
+  await selectFiles(page, new File([citation], 'number.json'), new File([gsfFile()], 'ramp.gsf'))
+  await expect.poll(() => held(page)).toBe(2)
+  // The older file comes while the citation is compared with its own file.
+  await release(page, 1)
+  await release(page)
+  await expect(page.locator('.open-file')).toContainText('ramp.gsf')
+  await waitForWorkbenchSettled(page)
+  const opened = page.getByRole('region', { name: 'Opened citation' })
+  await expect(opened.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'yes')
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
