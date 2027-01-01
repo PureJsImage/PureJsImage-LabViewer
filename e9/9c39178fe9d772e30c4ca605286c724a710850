@@ -1,0 +1,25 @@
+packages/domain-science/src/MaterialsPanels.tsx
+  s_8ccd3553d86d61::t_826ee968d551a8 11
+packages/domain-science/src/analysis-workflows.ts
+  s_8ccd3553d86d61::t_4a5a0504e94237 260-267,283,347,349,408-416
+packages/domain-science/src/index.ts
+  s_8ccd3553d86d61::t_08fef63c1a7e00 45
+packages/domain-science/tests/calibration.test.ts
+  s_8ccd3553d86d61::t_76d4169498ffc0 32-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e99c39178fe9d772e30c4ca605286c724a710850",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
