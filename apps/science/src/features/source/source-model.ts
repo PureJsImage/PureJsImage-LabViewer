@@ -1,10 +1,4 @@
-import {
-  formatValue,
-  type OpenedDatasetDescriptor,
-  type OpenedSourceDescriptor,
-  printResolution,
-} from '@pji-workbench/contracts'
-import { displayCalibration } from '@pji-workbench/domain-science'
+import type { OpenedDatasetDescriptor, OpenedSourceDescriptor } from '@pji-workbench/contracts'
 
 export const RECENT_SOURCE_KEY = 'pji-workbench.recent-source-names.v1'
 
@@ -77,22 +71,6 @@ export function datasetNavigatorDetail(
     dataset.descriptor.levels.length > 1 ? `${dataset.descriptor.levels.length} levels` : undefined,
   ].filter((part): part is string => typeof part === 'string' && part.length > 0)
   return parts.join(' · ')
-}
-
-export function calibrationLabel(opened: OpenedDatasetDescriptor | undefined): string {
-  if (opened === undefined) return 'Uncalibrated'
-  const { dataset, selection } = opened
-  const [axis, vertical] = selection.displayAxes.map((displayed) =>
-    dataset.axes.find(({ id }) => id === displayed),
-  )
-  if (axis?.coordinates.type !== 'linear' || axis.unit === undefined) return 'Uncalibrated'
-  const dpi = printResolution(dataset, axis)
-  if (dpi !== undefined) return `Print resolution ${formatValue(dpi)} dpi`
-  if (axis.unit === 'm') {
-    const display = displayCalibration(axis, vertical)
-    if (display) return `${Number(display.stepX.toPrecision(12))} ${display.unit}/px`
-  }
-  return `${axis.coordinates.step} ${axis.unit}/px`
 }
 
 export function sourceSummary(source: OpenedSourceDescriptor | undefined): string {

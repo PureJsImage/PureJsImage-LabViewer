@@ -10,6 +10,7 @@ import {
   formatPosition,
   formatRange,
   formatSize,
+  formatTicks,
   formatValue,
   NO_UNIT_TEXT,
 } from '../src/index.js'
@@ -133,6 +134,7 @@ describe('formatAngle', () => {
     [0.01, '°', '36″'],
     [1, 'deg', '1°'],
     [12.5, 'degrees', '12.5°'],
+    [10, 'degrees_east', '10°'],
     [90, 'deg', '90°'],
     [59.9999999 / 3600, 'deg', '1′'],
     [0.99999999, 'deg', '1°'],
@@ -182,11 +184,49 @@ describe('formatAxisValue', () => {
   })
 })
 
+describe('formatTicks', () => {
+  it('writes round steps without more digits than they need', () => {
+    expect(formatTicks([0, 0.2, 0.4], 0.2, 'Jy/beam')).toEqual({
+      texts: ['0', '0.2', '0.4'],
+      suffix: ' Jy/beam',
+    })
+    expect(formatTicks([-50, 0, 50], 50).texts).toEqual(['−50', '0', '50'])
+    expect(formatTicks([0, 20_000, 40_000], 20_000).texts).toEqual([
+      '0',
+      `20${thin}000`,
+      `40${thin}000`,
+    ])
+  })
+
+  it('gives all numbers one prefix and tells steps apart that are not round', () => {
+    expect(formatTicks([0, 1e-10, 2e-10], 1e-10, 'A')).toEqual({
+      texts: ['0', '100', '200'],
+      suffix: ' pA',
+    })
+    expect(formatTicks([349.4559e9, 349.448e9, 349.4401e9], 7.9e6, 'Hz')).toEqual({
+      texts: ['349.4559', '349.4480', '349.4401'],
+      suffix: ' GHz',
+    })
+  })
+
+  it('keeps numbers short that are very small, very large or without a step', () => {
+    expect(formatTicks([0, 2e-9], 2e-9).texts).toEqual(['0', '2.000 × 10⁻⁹'])
+    expect(formatTicks([0, 5e9], 5e9).texts).toEqual(['0', '5.000 × 10⁹'])
+    expect(formatTicks([7], 0, 'eV')).toEqual({ texts: ['7'], suffix: ' eV' })
+  })
+})
+
 describe('formatPosition', () => {
   it('is exact to a tenth of a pixel', () => {
     expect(formatPosition(12, 1, 'px')).toBe('12.0 px')
     expect(formatPosition(1.944e-9, 20.25e-12, 'm')).toBe('1.944 nm')
     expect(formatPosition(-3.5e-6, -1e-6, 'm')).toBe('−3.5 µm')
+  })
+
+  it('gives small angles in seconds of arc, and all places of an image in one unit', () => {
+    expect(formatPosition(-0.0000139, 0.025 / 3600, 'deg')).toBe('−0.050″')
+    expect(formatPosition(0.5, 5 / 3600, 'degree')).toBe(`1800.0″`)
+    expect(formatPosition(12.5, 0.5, 'deg')).toBe('12.50°')
   })
 })
 

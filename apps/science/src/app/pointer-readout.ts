@@ -1,5 +1,3 @@
-import { formatPosition } from '@pji-workbench/contracts'
-
 /** A name and its value, such as `x` and `7.916 nm`. */
 export type ReadoutItem = readonly [name: string, value: string]
 
@@ -18,11 +16,4 @@ export function writeReadout(element: HTMLElement | null, items: readonly Readou
       return item
     }),
   )
-}
-
-/** A place on an axis. Small steps of an angle are given in seconds of arc. */
-export function placeText(value: number, step: number, unit: string): string {
-  return unit === 'deg' && Math.abs(step) < 1 / 60
-    ? `${formatPosition(value * 3600, step * 3600, '')}″`
-    : formatPosition(value, step, unit)
 }

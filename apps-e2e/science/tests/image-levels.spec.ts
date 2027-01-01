@@ -85,12 +85,12 @@ for (const translation of [true, false])
       await expect(details(page, 'Point 1')).toContainText('Value 200')
     }
 
-    // One place of the object has one position, and the regions lie on it at both levels.
+    // One place of the object has one position, and the regions lie on it at both levels. It counts
+    // from the image corner, as the corner of a region does.
     await chooseImageTool(page, 'Move')
-    expect(await positionAt(page, 8, 6)).toMatch(/x 3\.75 µm.*y 2\.75 µm/u)
+    expect(await positionAt(page, 8, 6)).toMatch(/x 4\.00 µm.*y 3\.00 µm/u)
     await showLevel(page, 1)
-    // A position is as exact as a tenth of a pixel, and the pixels are larger here.
-    expect(await positionAt(page, 4, 3)).toMatch(/x 3\.8 µm.*y 2\.8 µm/u)
+    expect(await positionAt(page, 4, 3)).toMatch(/x 4\.00 µm.*y 3\.00 µm/u)
     await openMeasureTab(page)
     await list.getByRole('button', { name: /^Point 1/u }).click()
     const [corner] = await onScreen(page, [6, 4])

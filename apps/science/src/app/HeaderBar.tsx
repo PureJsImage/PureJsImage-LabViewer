@@ -67,6 +67,8 @@ export function HeaderBar({
   const { rebindFiles } = rebind
   const { urlDialogReturnFocus } = urlDialog
   const { analysisDataset, datasetName, source } = view
+  // Undo would change the image that nobody sees.
+  const closeFirst = paper && (paper.kind === undefined ? 'Close the paper' : 'Close the spectrum')
   const saved = savedProjectJson === projectJson
   // A new project without a change has nothing to save.
   const projectState = saved
@@ -76,7 +78,7 @@ export function HeaderBar({
       : 'Unsaved changes'
   const file =
     paper !== undefined
-      ? { name: paper.name, kind: 'Paper' }
+      ? { name: paper.name, kind: paper.kind ?? 'Paper' }
       : source === undefined
         ? undefined
         : { name: source.source.name, kind: fileKind(source) }
@@ -167,15 +169,17 @@ export function HeaderBar({
         {workspace.revision === 0 && historyState.redo.length === 0 ? null : (
           <span className="app-bar__history app-bar__wide">
             <IconButton
-              disabled={historyState.undo.length === 0}
+              disabled={closeFirst !== undefined || historyState.undo.length === 0}
               label="Undo"
+              tooltip={closeFirst === undefined ? 'Undo' : `${closeFirst} to undo`}
               onClick={() => executeCommand('workspace.undo')}
             >
               <Icon name="undo" size={16} />
             </IconButton>
             <IconButton
-              disabled={historyState.redo.length === 0}
+              disabled={closeFirst !== undefined || historyState.redo.length === 0}
               label="Redo"
+              tooltip={closeFirst === undefined ? 'Redo' : `${closeFirst} to redo`}
               onClick={() => executeCommand('workspace.redo')}
             >
               <Icon name="redo" size={16} />

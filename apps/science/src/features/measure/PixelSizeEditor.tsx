@@ -6,7 +6,7 @@ import {
 import { convertCalibration } from '@pji-workbench/materials-analysis'
 import { Button } from '@pji-workbench/ui'
 import type { CalibrationOverride } from '@pji-workbench/workspace'
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { printResolutionText, scaleText } from '../../app/open-file.js'
 import { NumberField } from './NumberField.js'
 import type { PixelSize } from './region-shape.js'
@@ -53,6 +53,8 @@ function PixelSizeEditor({
   const [down, setDown] = useState(first?.y ?? Number.NaN)
   const [unit, setUnit] = useState(first?.unit ?? 'nm')
   const [known, setKnown] = useState(calibration?.knownDistance ?? Number.NaN)
+  const form = useRef<HTMLFormElement>(null)
+  useEffect(() => form.current?.querySelector('input')?.focus(), [])
   const isUsable = across > 0 && down > 0 && unit.trim() !== ''
   const save = (event: FormEvent): void => {
     event.preventDefault()
@@ -66,7 +68,7 @@ function PixelSizeEditor({
     onClose()
   }
   return (
-    <form aria-label="Pixel size" className="measure-form" onSubmit={save}>
+    <form aria-label="Pixel size" className="measure-form" onSubmit={save} ref={form}>
       <div className="measure-fields">
         <NumberField label="Across" onChange={setAcross} value={across} />
         <NumberField label="Down" onChange={setDown} value={down} />
@@ -130,8 +132,10 @@ export function PixelSizePart({
   calibration,
   displayAxes,
   fileSize,
+  isOpen,
   linePixels,
   onChange,
+  onOpen,
   opened,
   shownLevel,
   size,
@@ -141,8 +145,10 @@ export function PixelSizePart({
   readonly displayAxes: PlaneSelection['displayAxes']
   /** The size that the file gives, without the change of a person. */
   readonly fileSize: PixelSize | undefined
+  readonly isOpen: boolean
   readonly linePixels: number | undefined
   readonly onChange: (next: PixelSizeChange | undefined) => void
+  readonly onOpen: (isOpen: boolean) => void
   readonly opened: OpenedDatasetDescriptor
   /** The smaller resolution level on the screen, when it is not the full image. */
   readonly shownLevel: number | undefined
@@ -150,7 +156,6 @@ export function PixelSizePart({
   /** "20.25 pm per pixel" */
   readonly sizeText: string | undefined
 }) {
-  const [isOpen, setIsOpen] = useState(false)
   const [across, down] = displayAxes.map((id) => {
     const axis = opened.dataset.axes.find((candidate) => candidate.id === id)
     return axis && printResolution(opened.dataset, axis)
@@ -164,7 +169,7 @@ export function PixelSizePart({
       <p>
         {from}.{size === undefined ? ' Lengths are in pixels.' : ''}{' '}
         {isOpen ? null : (
-          <button className="measure-link" onClick={() => setIsOpen(true)} type="button">
+          <button className="measure-link" onClick={() => onOpen(true)} type="button">
             {size === undefined ? 'Set pixel size…' : 'Change'}
           </button>
         )}{' '}
@@ -181,7 +186,7 @@ export function PixelSizePart({
           key={sizeText ?? 'none'}
           linePixels={linePixels}
           onChange={onChange}
-          onClose={() => setIsOpen(false)}
+          onClose={() => onOpen(false)}
           size={size}
           sizeText={sizeText}
         />

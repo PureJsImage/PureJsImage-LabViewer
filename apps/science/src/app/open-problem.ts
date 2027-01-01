@@ -1,4 +1,4 @@
-import { openFailureOf } from '@pji-workbench/contracts'
+import { formatBytes, formatCount, type OpenFailure, openFailureOf } from '@pji-workbench/contracts'
 import { ImagingRpcError } from '@pji-workbench/imaging'
 import { formatOpenSourceError } from '@pji-workbench/workbench-core'
 import type { WorkspaceSourceReference } from '@pji-workbench/workspace'
@@ -28,6 +28,25 @@ function listed(names: readonly string[]): string {
   return names.length < 2
     ? names.join('')
     : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`
+}
+
+function endingOf(name: string): string {
+  return name.slice(name.lastIndexOf('.') + 1).toLowerCase()
+}
+
+/** Both numbers when the library gives them, and its own words otherwise. */
+function numbersOf({
+  allowed,
+  reason,
+  required,
+  unit,
+}: Extract<OpenFailure, { code: 'too-large' }>): string {
+  if (allowed === undefined || required === undefined) return sentence(reason)
+  const amount = (value: number): string =>
+    unit === 'bytes'
+      ? formatBytes(value)
+      : `${formatCount(value)}${unit === undefined ? '' : ` ${unit}`}`
+  return `It needs ${amount(required)}, and the limit is ${amount(allowed)}.`
 }
 
 function sentence(text: string): string {
@@ -81,6 +100,16 @@ export function openProblem(
   switch (failure?.code) {
     case 'companion-missing': {
       const names = likelyNames(failure.names)
+      const [missing = ''] = names
+      if (missing.includes('/'))
+        return problem(
+          `${name} needs the other files of its folder, such as ${missing}. Choose its format in the list, and then the folder.`,
+          { kind: 'show-formats' },
+          needsSecond,
+        )
+      // Both files are images then, and the chosen one has pixels too.
+      if (endingOf(missing) === endingOf(name))
+        return problem(`Other parts of this image are in ${listed(names)}.`, addFile, needsSecond)
       const place = names.length < 2 ? `in ${listed(names)}` : `in a file such as ${listed(names)}`
       return problem(`${name} describes the image. The pixels are ${place}.`, addFile, needsSecond)
     }
@@ -102,7 +131,13 @@ export function openProblem(
     case 'damaged':
       return problem(`This file is damaged. ${sentence(failure.reason)}`)
     case 'too-large':
-      return problem(`This file is too large. ${sentence(failure.reason)}`)
+      // The search for the format has a limit of its own. It says nothing about the image.
+      if (failure.reason.startsWith('Scientific detection'))
+        return problem(
+          'The Lab could not find out what kind of file this is. Choose its format in the list.',
+          { kind: 'show-formats' },
+        )
+      return problem(`This file needs more memory than the Lab allows. ${numbersOf(failure)}`)
     case undefined: {
       const text = sentence(formatOpenSourceError(error))
       // The name of the file does not tell the format. A person can.

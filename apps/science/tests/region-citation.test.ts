@@ -10,7 +10,7 @@ import {
 } from '../src/features/citation/lab-block.js'
 import { regionText } from '../src/features/citation/region-text.js'
 import { answerOf } from '../src/features/citation/useRegionCitations.js'
-import { shapeFacts } from '../src/features/measure/region-shape.js'
+import { pixelSize, shapeFacts } from '../src/features/measure/region-shape.js'
 
 const content: CitationContent = {
   file: { name: 'a.gsf', bytes: 10, sha256: 'ab' },
@@ -172,10 +172,16 @@ describe('the block of the Lab', () => {
 
 describe('Copy as text', () => {
   const rectangle = { kind: 'rectangle', x: 340, y: 560, width: 96, height: 96 } as const
-  const size = {
-    across: { step: 2.025e-11, unit: 'm' },
-    down: { step: 2.025e-11, unit: 'm' },
-  }
+  const size = pixelSize(
+    ['x', 'y'].map((id) => ({
+      id,
+      kind: 'space',
+      length: 1_024,
+      unit: 'm',
+      coordinates: { type: 'linear', origin: 0, step: 2.025e-11 },
+    })),
+    ['x', 'y'],
+  )
   const file = { kind: 'Data file', name: 'a.gsf', bytes: 10, sha256: 'ab' }
   const end = { source: 'a.gsf', version: '0.34.0' }
 

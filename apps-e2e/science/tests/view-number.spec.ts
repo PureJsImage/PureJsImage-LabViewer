@@ -1,6 +1,8 @@
 import { resolve } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { fitsWithTwoImages } from './support/fits.js'
+import { held, holdNext, keepAnswersBack, release } from './support/late-answers.js'
+import { draw } from './support/regions.js'
 import {
   chooseFromMenu,
   openSample,
@@ -14,66 +16,6 @@ import {
 
 const HEIGHTS = resolve('apps/science/public/registered-control/image.gsf')
 const STACK = 'Drifting calibrated stack'
-
-/** Lets the page keep back the answer to the next request of one kind. */
-async function keepAnswersBack(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const held: (() => void)[] = []
-    let waiting: string | undefined
-    let heldRequest: unknown
-    Object.assign(window, {
-      holdNext: (kind: string) => {
-        waiting = kind
-      },
-      release: () => {
-        for (const deliver of held.splice(0)) deliver()
-      },
-      held: () => held.length,
-    })
-    const post = Worker.prototype.postMessage
-    Worker.prototype.postMessage = function (this: Worker, message: unknown, ...rest: unknown[]) {
-      if (
-        waiting !== undefined &&
-        typeof message === 'object' &&
-        message !== null &&
-        'kind' in message
-      ) {
-        if (message.kind === waiting && 'requestId' in message) {
-          waiting = undefined
-          heldRequest = message.requestId
-        }
-      }
-      Reflect.apply(post, this, [message, ...rest])
-    }
-    const listen = Worker.prototype.addEventListener
-    Worker.prototype.addEventListener = function (
-      this: Worker,
-      type: string,
-      listener: (event: Event) => void,
-      ...rest: unknown[]
-    ) {
-      const late = (event: Event): void => {
-        const data: unknown = event instanceof MessageEvent ? event.data : undefined
-        const isHeld =
-          typeof data === 'object' &&
-          data !== null &&
-          'requestId' in data &&
-          heldRequest !== undefined &&
-          data.requestId === heldRequest
-        if (isHeld) held.push(() => listener(event))
-        else listener(event)
-      }
-      Reflect.apply(listen, this, [type, type === 'message' ? late : listener, ...rest])
-    }
-  })
-}
-const holdNext = (page: Page, kind: string) => page.evaluate(`window.holdNext('${kind}')`)
-const held = (page: Page) => page.evaluate('window.held()')
-async function release(page: Page): Promise<void> {
-  await page.evaluate('window.release()')
-  // Long enough for a wrong answer to arrive.
-  await page.waitForTimeout(300)
-}
 
 async function openStack(page: Page): Promise<void> {
   await panelButton(page, 'Examples').click()
@@ -189,4 +131,18 @@ test('a new project shows no error of an image that was chosen before', async ({
   await release(page)
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(image(page)).toHaveCount(0)
+})
+
+test('a region does not go into a file that opens while it is being saved', async ({ page }) => {
+  await openSample(page)
+  await holdNext(page, 'analysis.normalize-roi')
+  await draw(page, 'Rectangle', [100, 100], [200, 200])
+  await expect.poll(() => held(page)).toBe(1)
+  await page.getByLabel('Choose local scientific files').setInputFiles(HEIGHTS)
+  await expect(page.locator('.open-file')).toContainText('image.gsf')
+  await waitForWorkbenchSettled(page)
+  await release(page)
+  await page.getByRole('tab', { name: 'Measure', exact: true }).click()
+  await expect(page.getByText('Rectangle 1')).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
 })

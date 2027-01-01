@@ -51,6 +51,7 @@ import type { WorkbenchServices } from './WorkbenchProviders.js'
 export function useActionHost({
   client,
   history,
+  isCovered,
   measurements,
   messages,
   opening,
@@ -70,6 +71,8 @@ export function useActionHost({
 }: {
   readonly client: ImagingWorkerClient
   readonly history: WorkspaceHistoryControls
+  /** Something lies over the image, such as a paper. */
+  readonly isCovered: boolean
   readonly measurements: Measurements
   readonly messages: Messages
   readonly opening: Opening
@@ -182,10 +185,12 @@ export function useActionHost({
       hasResult: analysisState.execution !== undefined && activeResult.current !== undefined,
       canUndo: historyState.undo.length > 0,
       canRedo: historyState.redo.length > 0,
+      isCovered,
     }),
     [
       analysisState.execution,
       hasDataset,
+      isCovered,
       historyState.redo.length,
       historyState.undo.length,
       activeResult,

@@ -203,6 +203,13 @@ describe('describeFile', () => {
       curves: 1,
       length: 51,
     })
+    const profile = (length: number) => dataset([{ ...x, length, ...scaled(5, 'mm') }])
+    expect(describeFile(file(profile(512), profile(20), profile(512)))?.content).toEqual({
+      kind: 'curve-only',
+      curves: 3,
+      length: 20,
+      longest: 512,
+    })
     expect(describeFile(file())).toBeUndefined()
   })
 
