@@ -98,6 +98,9 @@ function parseRegion(value: unknown) {
       values: list(r.values ?? []).map((v) => (v === null ? null : number(v))),
       unknown: [] as number[],
       tolerance: number(r.tolerance ?? 0),
+      // The number that the file writes for a missing sample. The digest holds it.
+      marker: undefined as number | undefined,
+      valueUnit: undefined as string | undefined,
     },
   ]
 }
@@ -152,6 +155,27 @@ const missingIsNaN = (r: Region) => ({
   ...r,
   values: r.values.map((value) => (value === 9999 ? null : value)),
 })
+// The index holds the counts that a file stores. The Lab gives count * scale + offset in the unit of
+// the file, and NaN for a missing sample. These numbers are written here as they are in the files.
+interface Meaning {
+  scale?: number
+  offset?: number
+  unit?: string
+  missing?: readonly number[]
+}
+const valuesOf =
+  ({ scale = 1, offset = 0, unit, missing = [] }: Meaning) =>
+  (r: Region): Region => {
+    assert(r.digest === undefined || (scale === 1 && offset === 0 && missing.length === 1))
+    return {
+      ...r,
+      marker: missing[0],
+      valueUnit: unit,
+      values: r.values.map((value) =>
+        value === null || missing.includes(value) ? null : value * scale + offset,
+      ),
+    }
+  }
 const readDifferently = new Map<string, (r: Region) => Region>([
   ['scientific/dm3/digitalmicrograph-2d-test-23-dm3', threeComponents],
   ['scientific/dm3/digitalmicrograph-3d-test-23-dm3', threeComponents],
@@ -167,9 +191,35 @@ const readDifferently = new Map<string, (r: Region) => Region>([
   ['scientific/mar345/fe3o4-023-101-mar2560', overflowOnePixelLater],
   ['scientific/mar345/lab6-260210-mar3450', overflowOnePixelLater],
   ['scientific/nanonis-sxm/a151216-123306-02602-sxm', topLineFirst(128)],
-  ['scientific/nanoscope/old-bruker-004', topLineFirst(256)],
-  ['scientific/nanoscope/plasmids-spm', topLineFirst(512)],
-  ['scientific/nid/nid-1-nid', topLineFirst(256)],
+  ['scientific/grib2/grib-one-value-and-nodata-points-grb2', valuesOf({ missing: [9999] })],
+  ['scientific/grib2/minimum-temperature-spatial', valuesOf({ missing: [9999] })],
+  ['scientific/hdf5/hdf5-scale-offset-h5', valuesOf({ scale: 0.01, offset: 1.5 })],
+  [
+    'scientific/nanoscope/old-bruker-004',
+    (r) => valuesOf({ scale: 0.10421081546813965, unit: 'nm' })(topLineFirst(256)(r)),
+  ],
+  [
+    'scientific/nanoscope/plasmids-spm',
+    (r) => valuesOf({ scale: 4.895030040577053e-7, unit: 'nm' })(topLineFirst(512)(r)),
+  ],
+  [
+    'scientific/netcdf-4/packed-nc',
+    valuesOf({ scale: 0.5, offset: 273.15, unit: 'K', missing: [-32768, -999, -998] }),
+  ],
+  ['scientific/nexrad-level2/kdmx-20240521', valuesOf({ missing: [0] })],
+  [
+    'scientific/nid/nid-1-nid',
+    // 10.152 µm for the 32 bits of a count.
+    (r) => valuesOf({ scale: 2.3636966943740846e-15, unit: 'm' })(topLineFirst(256)(r)),
+  ],
+  [
+    'scientific/odim-h5/71-20181220-060628-pvol-h5',
+    valuesOf({ scale: Math.fround(0.1), offset: -32, missing: [0] }),
+  ],
+  [
+    'scientific/pds4/nafc0002-0667129561-000rasln0010052aut-04096-0a02i3j02-xml',
+    valuesOf({ scale: 1e-5, missing: [0] }),
+  ],
 ])
 // purejsimage 0.34.0 does not read these files, or reads less than they hold.
 // They run too and must fail for exactly this reason. They never count as a pass.
@@ -391,6 +441,8 @@ async function checkCase(c: Case) {
       const summary = r.id ? source.datasets.find((d) => d.id === r.id) : source.datasets[0]
       if (!summary || summary.sampleType !== r.sampleType)
         throw Error(`Dataset or sample type mismatch: ${r.id}`)
+      if (r.valueUnit !== undefined && summary.components[0]?.unit !== r.valueUnit)
+        throw Error(`Value unit mismatch: ${summary.components[0]?.unit}`)
       for (const axis of r.axes) {
         const a = summary.axes.find((v) => v.id === axis.id)
         if (!a || a.length !== axis.length || (axis.unit !== undefined && a.unit !== axis.unit))
@@ -445,8 +497,10 @@ async function checkCase(c: Case) {
         if (r.digest && !type) throw Error(`No digest check for ${r.sampleType}`)
         return r.digest ? new DataView(new ArrayBuffer(count * type[0])) : undefined
       }
-      const store = (native: DataView, index: number, value: number | undefined) => {
-        if (value === undefined) throw Error('Missing sample')
+      const store = (native: DataView, index: number, read: number | undefined) => {
+        if (read === undefined) throw Error('Missing sample')
+        if (read === r.marker) throw Error(`The marker ${read} is not a value`)
+        const value = r.marker !== undefined && Number.isNaN(read) ? r.marker : read
         const [bytes, low, high] = type
         if (r.sampleType === 'float64') native.setFloat64(index * 8, value)
         else if (r.sampleType === 'float32') native.setFloat32(index * 4, value)
