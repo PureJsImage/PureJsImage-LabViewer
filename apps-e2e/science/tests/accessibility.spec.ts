@@ -1,6 +1,9 @@
+import { readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
+import { gsfFile } from '../../../packages/imaging/tests/evidence-files.js'
+import { draw, dropFiles, openFiles, openMeasureTab } from './support/regions.js'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
 import {
   chooseFromMenu,
@@ -20,35 +23,20 @@ test.afterEach(async ({ page }, testInfo) => {
   })
 })
 
-test('@a11y analysis controls and results have no serious violations', async ({ page }) => {
-  await openSample(page)
-  await page.getByRole('tab', { name: 'Analysis' }).click()
-  const results = await new AxeBuilder({ page }).analyze()
-  expect(
-    results.violations.filter(({ impact }) => impact === 'critical' || impact === 'serious'),
-  ).toEqual([])
-})
-
-test('@a11y has no serious violations in empty and opened workspace states', async ({ page }) => {
-  const emptyResults = await new AxeBuilder({ page }).analyze()
-  expect(
-    emptyResults.violations.filter(({ impact }) => impact === 'critical' || impact === 'serious'),
-  ).toEqual([])
-  await openSample(page)
-  const openedResults = await new AxeBuilder({ page }).analyze()
-  expect(
-    openedResults.violations.filter(({ impact }) => impact === 'critical' || impact === 'serious'),
-  ).toEqual([])
-  const examplesTrigger = panelButton(page, 'Examples')
-  await examplesTrigger.click()
-  await expect(page.getByRole('searchbox', { name: 'Search' })).toBeFocused()
-  const galleryResults = await new AxeBuilder({ page }).analyze()
-  expect(
-    galleryResults.violations.filter(({ impact }) => impact === 'critical' || impact === 'serious'),
-  ).toEqual([])
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog', { name: 'Example library' })).toBeHidden()
-  await expect(examplesTrigger).toBeFocused()
+test('@a11y the first screen and the library have no serious violations in both themes', async ({
+  page,
+}) => {
+  await checkBothThemes(page, 'the first screen')
+  const trigger = panelButton(page, 'Examples')
+  for (const theme of ['Light theme', 'Dark theme']) {
+    await page.getByRole('button', { name: theme, exact: true }).click()
+    await trigger.click()
+    await expect(page.getByRole('searchbox', { name: 'Search' })).toBeFocused()
+    expect.soft(await seriousProblems(new AxeBuilder({ page })), `library, ${theme}`).toEqual([])
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog', { name: 'Example library' })).toBeHidden()
+    await expect(trigger).toBeFocused()
+  }
 })
 
 test('@a11y the Display tab and the menus have no serious violations in both themes', async ({
@@ -176,4 +164,49 @@ test('@a11y the script studio has no serious violations in both themes', async (
     }
     await page.keyboard.press('Escape')
   }
+})
+
+/** The library reads the cited place again. */
+const SLOW = { timeout: 20_000 }
+
+/** The whole page, or one part of it, in both themes. */
+async function checkBothThemes(page: Page, state: string, part = 'body'): Promise<void> {
+  for (const theme of ['Light theme', 'Dark theme']) {
+    await page.getByRole('button', { name: theme, exact: true }).click()
+    await page.mouse.move(0, 0)
+    const problems = await seriousProblems(new AxeBuilder({ page }).include(part))
+    expect.soft(problems, `${state}, ${theme}`).toEqual([])
+  }
+}
+
+test('@a11y an image, a checked citation and a failed opening have no serious violations', async ({
+  page,
+}) => {
+  const inspector = page.getByRole('region', { name: 'Inspector' })
+  await openFiles(page, new File([gsfFile()], 'ramp.gsf'))
+  await checkBothThemes(page, 'an open image')
+  for (const name of ['Info', 'Analysis', 'Measure']) {
+    await page.getByRole('tab', { name, exact: true }).click()
+    await checkBothThemes(page, name, '.inspector-panel')
+  }
+  await draw(page, 'Rectangle', [4, 8], [14, 16])
+  await inspector.getByRole('button', { name: 'Cite', exact: true }).click()
+  const save = inspector.getByRole('button', { name: 'Save citation' })
+  await expect(save).toBeVisible(SLOW)
+  await checkBothThemes(page, 'a region with its number and citation')
+  const [saved] = await Promise.all([page.waitForEvent('download'), save.click()])
+  await openMeasureTab(page)
+  await page
+    .getByLabel('Citation file')
+    .last()
+    .setInputFiles({
+      name: 'ramp.citation.json',
+      mimeType: 'application/json',
+      buffer: await readFile(await saved.path()),
+    })
+  await expect(inspector).toContainText('This file matches the citation', SLOW)
+  await checkBothThemes(page, 'the check of a citation', '.inspector-panel')
+  await dropFiles(page, new File(['not a picture'], 'broken.tif'))
+  await expect(page.getByRole('alert')).toContainText('Could not open broken.tif')
+  await checkBothThemes(page, 'a failed opening', '.viewport-stage')
 })
