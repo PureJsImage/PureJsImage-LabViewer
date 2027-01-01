@@ -1,0 +1,71 @@
+apps-e2e/science/tests/example-workflows.spec.ts
+  s_8ccd3553d86d61::t_8b22a6145bb97b 22-23,60,78,89
+apps-e2e/science/tests/examples.spec.ts
+  s_8ccd3553d86d61::t_89351e338f2a76 34-37,157,173
+apps-e2e/science/tests/paper-app.spec.ts
+  s_8ccd3553d86d61::t_83c5f8f9548cd5 93,95-98
+apps-e2e/science/tests/registered.spec.ts
+  s_8ccd3553d86d61::t_04fcde33ae4959 7,32-36
+apps-e2e/science/tests/shell.spec.ts
+  s_8ccd3553d86d61::t_dded5a016ca4a9 84,262,268-269,271,275,337-338,344
+apps-e2e/science/tests/start-page.spec.ts
+  s_8ccd3553d86d61::t_81a7298312537a 1-316
+apps-e2e/science/tests/support/workbench.ts
+  s_8ccd3553d86d61::t_faf1ccf5cd2d14 53,55-56
+apps-e2e/science/tests/ux-validation.spec.ts
+  s_8ccd3553d86d61::t_3b9774a39d00fd 126,144-145,154-155,162-164
+apps/science/src/app/CenterView.tsx
+  s_8ccd3553d86d61::t_6b480a6b2b1f21 31,44,53-54,70-71,116,140,194-195
+apps/science/src/app/StartPage.tsx
+  s_8ccd3553d86d61::t_7298617da42007 2,6-7,12-19,22-32,34-35,37-40,43,47,49-50,52,55-94,99-116
+apps/science/src/app/WorkbenchApp.tsx
+  s_8ccd3553d86d61::t_87f1b11e6b4a33 22-23,232-240,285,287-288,305,313,315-316,500-504,519-534,537,645,648,650
+apps/science/src/app/center-slots.ts
+  s_8ccd3553d86d61::t_d02bb031fc14e0 22-28
+apps/science/src/app/useRegisteredMeasurement.tsx
+  s_8ccd3553d86d61::t_7c773d70bbffe7 9,263,366
+apps/science/src/features/examples/ExampleGallery.tsx
+  s_8ccd3553d86d61::t_72c5c6db4fa0e7 1,3-5,7-17,20,22,25,28,31,34-35,41-44,47-48,52,58,61,63,65-68,77,80-96,98-100,103-136,142-330
+apps/science/src/features/examples/ExampleTask.tsx
+  s_8ccd3553d86d61::t_99e2fcb9766d41 1-23
+apps/science/src/features/examples/ExampleTile.tsx
+  s_8ccd3553d86d61::t_622fa5c3241fab 1-68
+apps/science/src/features/examples/example-gallery.css
+  s_8ccd3553d86d61::t_271bcf08a92005 1,3-55,58-67,69-74,76-254
+apps/science/src/features/examples/example-model.ts
+  s_8ccd3553d86d61::t_2c40efc6f61cba 1-149
+apps/science/src/features/examples/example-task.css
+  s_8ccd3553d86d61::t_e0941c10a37bdb 1-31
+apps/science/src/features/examples/example-tile.css
+  s_8ccd3553d86d61::t_7c157ce1c17c06 1-144
+apps/science/src/features/examples/useExamples.ts
+  s_8ccd3553d86d61::t_50aab47769115d 1-152
+apps/science/src/features/paper/paper-view.tsx
+  s_8ccd3553d86d61::t_b89fb775ef9039 63-70
+apps/science/src/styles/start.css
+  s_8ccd3553d86d61::t_8f964817d41395 3-113,119,122,125-126,128,137,146-149,151,155,160,162,166
+apps/science/tests/example-gallery.test.ts
+  s_8ccd3553d86d61::t_9816e113395d12 3,12-15,49-57,101-171
+packages/domain-science/src/index.ts
+  s_8ccd3553d86d61::t_c56ab66aff5e7e 89
+packages/domain-science/src/ui-contributions.ts
+  s_8ccd3553d86d61::t_39f17acdf03961 8-9
+packages/domain-science/tests/science-profile.test.ts
+  s_8ccd3553d86d61::t_e2d784278f65cb 3,80-82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0207b630e5f37e1035e352b543e2a8f3b7c6f9a8",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
