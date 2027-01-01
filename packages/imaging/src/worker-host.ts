@@ -86,7 +86,7 @@ import {
   displayStatisticsCacheKey,
   sampleRasterPoint,
 } from './worker-host/display-rpc.js'
-import { createFileContext } from './worker-host/file-source.js'
+import { createFileContext, type MissingCompanions } from './worker-host/file-source.js'
 import {
   directoryMembersForOpen,
   directoryOmeZarrIdentity,
@@ -99,6 +99,7 @@ import {
   openOmeZarrScientificDocument,
   zipOmeZarrIdentity,
 } from './worker-host/ome-zarr-rpc.js'
+import { knownOpenFailure, openFailure, withOpenFailure } from './worker-host/open-failure.js'
 import {
   abortError,
   errorResult,
@@ -789,11 +790,16 @@ export class ImagingWorkerHost {
         geoTiffStructure = await opened.inspectStructure()
         cogInspection = cogInspectionFromGeoTiffStructure(geoTiffStructure)
       } else {
-        const context = createFileContext(primary, {
-          companions: files,
-          signal,
-          ...(readerId === undefined ? {} : { readerId }),
-        })
+        const missing: MissingCompanions = { names: [], unnamed: false }
+        const context = createFileContext(
+          primary,
+          {
+            companions: files,
+            signal,
+            ...(readerId === undefined ? {} : { readerId }),
+          },
+          missing,
+        )
         const readers = await loadReadersForSource(
           primary.name,
           context.primary.source,
@@ -806,12 +812,14 @@ export class ImagingWorkerHost {
           const opened = await openScientificSource(readers, context)
           document = { kind: 'scientific', value: opened }
         } catch (error) {
-          throw await this.#enrichTiffOpenFailure(
+          const failure = await openFailure(error, readers, context, missing)
+          const enriched = await this.#enrichTiffOpenFailure(
             error,
             blobSourceFromFile(primary),
             primary.name,
             signal,
           )
+          throw withOpenFailure(enriched, failure)
         }
         cogInspection = shouldInspectScientificTiff(primary.name, document.value.reader.id)
           ? await inspectReadableTiff(blobSourceFromFile(primary), signal)
@@ -926,7 +934,11 @@ export class ImagingWorkerHost {
           const opened = await openScientificSource(readers, context)
           document = { kind: 'scientific', value: opened }
         } catch (error) {
-          throw await this.#enrichTiffOpenFailure(error, primary, name, signal)
+          const failure = await openFailure(error, readers, context)
+          throw withOpenFailure(
+            await this.#enrichTiffOpenFailure(error, primary, name, signal),
+            failure,
+          )
         }
         cogInspection = shouldInspectScientificTiff(name, document.value.reader.id)
           ? await inspectReadableTiff(primary, signal)
@@ -2573,7 +2585,17 @@ export class ImagingWorkerHost {
   }
 
   #openFailure(error: unknown): StructuredRpcError {
-    return structuredError(error, 'SOURCE_OPEN_FAILED')
+    const structured = structuredError(error, 'SOURCE_OPEN_FAILED')
+    const openFailure = knownOpenFailure(error)
+    // A server that refuses to answer says nothing about the file.
+    const aboutFile = [
+      'LIMIT_EXCEEDED',
+      'MALFORMED_METADATA',
+      'UNSUPPORTED',
+      'UNSUPPORTED_COMPRESSION',
+      'UNSUPPORTED_LAYOUT',
+    ].includes(structured.code)
+    return openFailure && aboutFile ? { ...structured, details: { openFailure } } : structured
   }
 
   async #enrichTiffOpenFailure(

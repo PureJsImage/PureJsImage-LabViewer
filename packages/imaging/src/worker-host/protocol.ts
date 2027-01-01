@@ -1,4 +1,5 @@
 import {
+  type OpenFailure,
   RPC_SCHEMA_VERSION,
   RpcValidationError,
   type StructuredRpcError,
@@ -64,12 +65,16 @@ export function structuredError(
   }
   if (code === 'LIMIT_EXCEEDED') return { code: 'LIMIT_EXCEEDED', message, retryable: false }
   if (code === 'STALE_ID') return { code: 'STALE_ID', message, retryable: false }
-  if (
-    code === 'TRUNCATED_INPUT' ||
-    (code === 'INVALID_INPUT' && !/HTTP range (?:probe|request)/iu.test(combined))
-  ) {
+  // Some files open and end only where a tile needs them.
+  if (code === 'TRUNCATED_INPUT')
+    return {
+      code: 'MALFORMED_METADATA',
+      message,
+      retryable: false,
+      details: { openFailure: { code: 'cut-off' } satisfies OpenFailure },
+    }
+  if (code === 'INVALID_INPUT' && !/HTTP range (?:probe|request)/iu.test(combined))
     return { code: 'MALFORMED_METADATA', message, retryable: false }
-  }
   if (
     code === 'UNSUPPORTED_FORMAT' ||
     code === 'UNSUPPORTED_FEATURE' ||
