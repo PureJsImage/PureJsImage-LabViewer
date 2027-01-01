@@ -120,6 +120,9 @@ The application is not yet versioned for release (`0.0.0`).
   jumped back to the old limit after the first digit.
 - The focus goes to the image or the page when a button is gone after its use: **Read a spectrum**,
   **Close spectrum**, **Show the stored picture** and **Back to page**.
+- Safari shows the colors of the other theme at once, also for people who asked for less motion. Before,
+  the text kept its old color for up to a second and could not be read.
+- A citation that is opened with its file stays when a file chosen before finishes opening.
 - Clearing a filter of the object table brings back the count of the whole result.
 - The code in Script Studio is visible again. Typed text is no longer lost when another script opens.
 - **Save** and **Close** of a paper stay inside a narrow window.
