@@ -176,7 +176,6 @@
   overflow: auto;
   padding: 4px;
 }
-.panel-kicker,
 .tree-group {
   color: var(--wb-text-muted);
   font: var(--wb-type-label);

@@ -101,7 +101,7 @@ test('a new project stays empty when the file of a saved project opens late', as
   const project = await (await downloading).path()
   await chooseFromMenu(page, 'Project', 'New')
   await page.getByLabel('Import PureJsImage Lab project').setInputFiles(project)
-  await expect(page.getByRole('heading', { name: /must be rebound/u })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^This project needs /u })).toBeVisible()
 
   await holdNext(page, 'source.open-local')
   await page.getByLabel('Rebind local source files').setInputFiles(HEIGHTS)
