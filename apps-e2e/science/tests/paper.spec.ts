@@ -161,7 +161,9 @@ test('opens a paper: pages, sizes, figures and the three names', async ({ page }
   await open(page, 'plos-0232992.pdf', await readFile(PLOS))
   await expect(page.getByText('of 8', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Page 4, 1 picture' })).toBeVisible()
-  await expect(page.getByText('Draw a region on the page, or choose a stored picture.')).toBeVisible()
+  await expect(
+    page.getByText('Draw a region on the page, or choose a stored picture.'),
+  ).toBeVisible()
 
   await page.getByRole('button', { name: 'Page 4, 1 picture' }).click()
   await settled(page)
@@ -236,41 +238,43 @@ for (const start of ['Fit page', 'Fit width'])
     // From the width there is an older sharp part. From the whole page there is only the page.
     await page.getByRole('button', { name: start }).click()
     await settled(page)
-  const offset = await page.evaluate(async () => {
-    const shown = document.querySelector<HTMLCanvasElement>('.paper-room > canvas')
-    const room = document.querySelector('.paper-room')
-    const [width, height] = [360, 360]
-    if (!shown || !room) throw new Error('no page')
-    const context = new OffscreenCanvas(shown.width, shown.height).getContext('2d', {
-      willReadFrequently: true,
-    })
-    if (!context) throw new Error('no canvas')
-    const read = () => {
-      context.drawImage(shown, 0, 0)
-      const { data } = context.getImageData(160, 160, width, height)
-      return Float32Array.from({ length: width * height }, (_, at) => data[at * 4] ?? 0)
-    }
-    shown.focus()
-    shown.dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true }))
-    shown.dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true }))
-    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
-    if (room.getAttribute('data-settled') !== 'false') throw new Error('sharp too early')
-    const coarse = read()
-    while (room.getAttribute('data-settled') !== 'true')
-      await new Promise((resolve) => setTimeout(resolve, 20))
-    const sharp = read()
-    let best = { x: 9, y: 9, sum: Number.POSITIVE_INFINITY }
-    for (let dy = -3; dy <= 3; dy += 1)
-      for (let dx = -3; dx <= 3; dx += 1) {
-        let sum = 0
-        for (let y = 3; y < height - 3; y += 1)
-          for (let x = 3; x < width - 3; x += 1)
-            sum += Math.abs((coarse[(y + dy) * width + x + dx] ?? 0) - (sharp[y * width + x] ?? 0))
-        if (sum < best.sum) best = { x: dx, y: dy, sum }
+    const offset = await page.evaluate(async () => {
+      const shown = document.querySelector<HTMLCanvasElement>('.paper-room > canvas')
+      const room = document.querySelector('.paper-room')
+      const [width, height] = [360, 360]
+      if (!shown || !room) throw new Error('no page')
+      const context = new OffscreenCanvas(shown.width, shown.height).getContext('2d', {
+        willReadFrequently: true,
+      })
+      if (!context) throw new Error('no canvas')
+      const read = () => {
+        context.drawImage(shown, 0, 0)
+        const { data } = context.getImageData(160, 160, width, height)
+        return Float32Array.from({ length: width * height }, (_, at) => data[at * 4] ?? 0)
       }
-    return { x: best.x, y: best.y, changed: best.sum > 0 }
-  })
-  expect(offset).toEqual({ x: 0, y: 0, changed: true })
+      shown.focus()
+      shown.dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true }))
+      shown.dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true }))
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)))
+      if (room.getAttribute('data-settled') !== 'false') throw new Error('sharp too early')
+      const coarse = read()
+      while (room.getAttribute('data-settled') !== 'true')
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      const sharp = read()
+      let best = { x: 9, y: 9, sum: Number.POSITIVE_INFINITY }
+      for (let dy = -3; dy <= 3; dy += 1)
+        for (let dx = -3; dx <= 3; dx += 1) {
+          let sum = 0
+          for (let y = 3; y < height - 3; y += 1)
+            for (let x = 3; x < width - 3; x += 1)
+              sum += Math.abs(
+                (coarse[(y + dy) * width + x + dx] ?? 0) - (sharp[y * width + x] ?? 0),
+              )
+          if (sum < best.sum) best = { x: dx, y: dy, sum }
+        }
+      return { x: best.x, y: best.y, changed: best.sum > 0 }
+    })
+    expect(offset).toEqual({ x: 0, y: 0, changed: true })
   })
 
 test('shows the last page of a quick walk over 20 pages', async ({ page }) => {
@@ -355,7 +359,7 @@ test('stops opening and drawing, and keeps what was there', async ({ page }) => 
 })
 
 test('draws again after the Worker stopped', async ({ page }) => {
-  await open(page, 'pages.pdf', pagesPdf([markedPage(1), slowPage(20_000)]))
+  await open(page, 'pages.pdf', pagesPdf([markedPage(1), slowPage(3_000)]))
   await page.getByRole('button', { name: 'Page 2' }).click()
   await expect(page.locator('.status-bar')).toContainText('Drawing page 2…')
   await page.evaluate(() => window.evidence.restart())
@@ -371,7 +375,11 @@ test('says why a file does not open and keeps the paper before', async ({ page }
   await open(page, 'paper.pdf', paperPdf())
   await goTo(page, 2)
   for (const [name, bytes, words] of [
-    ['locked.pdf', lockedPdf(), 'This PDF needs a password. Save a copy without a password and open that.'],
+    [
+      'locked.pdf',
+      lockedPdf(),
+      'This PDF needs a password. Save a copy without a password and open that.',
+    ],
     ['broken.pdf', Buffer.from('%PDF-1.4\nnothing'), 'This PDF is damaged and cannot be opened.'],
   ] as const) {
     await choose(page, name, bytes)
@@ -442,9 +450,9 @@ test('shows and cites a stored picture with its own pixels', async ({ page }) =>
     (element, at) => {
       const context = element instanceof HTMLCanvasElement ? element.getContext('2d') : undefined
       return [
-        ...(context?.getImageData(at.x, at.y, at.width, at.height).data.filter(
-          (_, index) => index % 4 === 0,
-        ) ?? []),
+        ...(context
+          ?.getImageData(at.x, at.y, at.width, at.height)
+          .data.filter((_, index) => index % 4 === 0) ?? []),
       ]
     },
     { x, y, ...PICTURE },
