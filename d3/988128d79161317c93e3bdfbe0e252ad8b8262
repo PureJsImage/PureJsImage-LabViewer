@@ -1,0 +1,23 @@
+apps-e2e/science/tests/open-files.spec.ts
+  s_8ccd3553d86d61::t_90838e3ad184fb 160-185
+apps/science/src/app/InventoryDialog.tsx
+  s_8ccd3553d86d61::t_932413a75157df 5,55-56,102-105
+apps/science/src/app/WorkbenchApp.tsx
+  s_8ccd3553d86d61::t_fb96c4a298c71d 679
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d3988128d79161317c93e3bdfbe0e252ad8b8262",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
