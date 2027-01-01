@@ -4,6 +4,7 @@ import type {
   PlaneSelection,
 } from '@pji-workbench/contracts'
 import type { PlaneSample } from '../../display-range.js'
+import { axisName } from '../source/axis-words.js'
 import { axisPairOptions } from '../source/source-model.js'
 import { contrastText, ValueHistogram } from './ValueHistogram.js'
 
@@ -31,7 +32,9 @@ export function DisplayTab({
   /** The unit of the values on the screen. */
   readonly unit: string | undefined
 }) {
-  const pairs = axisPairOptions(opened)
+  const nameOf = (axisId: string) =>
+    axisName(opened.dataset.axes.find(({ id }) => id === axisId) ?? { id: axisId })
+  const pairs = axisPairOptions(opened, selection.displayAxes)
   return (
     <div className="inspector-content form-stack">
       {mapping.omeZarrChannels === undefined ? (
@@ -121,7 +124,7 @@ export function DisplayTab({
           >
             {pairs.map((pair) => (
               <option key={pair.join('/')} value={pair.join('/')}>
-                {pair.join(' / ')}
+                {pair.map(nameOf).join(' / ')}
               </option>
             ))}
           </select>

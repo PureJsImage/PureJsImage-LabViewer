@@ -1,5 +1,6 @@
 import {
   type AxisDescriptor,
+  axisSide,
   DATASET_FACTS_METADATA_KEY,
   type DatasetDescriptor,
   type DatasetFacts,
@@ -487,22 +488,29 @@ export function geoZarrStructuralDiagnostics(
   }
 }
 
+/**
+ * The axes that the file names as across and down. A file can store the rows of a map first, so
+ * the first two axes are only the choice when it names none.
+ */
+function firstPair(
+  axes: readonly AxisDescriptor[],
+): readonly [across: string, down: string] | undefined {
+  const across = axes.find((axis) => axisSide(axis) === 'across')
+  const down = axes.find((axis) => axisSide(axis) === 'down')
+  const [first, second] = across === undefined || down === undefined ? axes : [across, down]
+  return first === undefined || second === undefined ? undefined : [first.id, second.id]
+}
+
 export function defaultPlaneSelection(descriptor: DatasetDescriptor): PlaneSelection {
   if (descriptor.capabilities.planeReads.kind === 'none') {
     throw new Error(
       'This dataset is one-dimensional. The workbench currently displays two-dimensional planes only.',
     )
   }
-  const firstAxis = descriptor.axes[0]
-  const secondAxis = descriptor.axes[1]
   const pair =
     descriptor.capabilities.planeReads.kind === 'ordered-axis-pairs'
       ? descriptor.capabilities.planeReads.pairs[0]
-      : descriptor.axes.some(({ id }) => id === 'x') && descriptor.axes.some(({ id }) => id === 'y')
-        ? (['x', 'y'] as const)
-        : firstAxis !== undefined && secondAxis !== undefined
-          ? ([firstAxis.id, secondAxis.id] as const)
-          : undefined
+      : firstPair(descriptor.axes)
   if (pair?.[0] === undefined || pair[1] === undefined) {
     throw new Error('The dataset does not expose a two-dimensional plane')
   }

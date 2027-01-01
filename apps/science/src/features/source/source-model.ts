@@ -1,4 +1,8 @@
-import type { OpenedDatasetDescriptor, OpenedSourceDescriptor } from '@pji-workbench/contracts'
+import {
+  axisSide,
+  type OpenedDatasetDescriptor,
+  type OpenedSourceDescriptor,
+} from '@pji-workbench/contracts'
 
 export const RECENT_SOURCE_KEY = 'pji-workbench.recent-source-names.v1'
 
@@ -19,21 +23,23 @@ export function readRecentSources(storage: Storage): readonly string[] {
   }
 }
 
+/** The pairs of axes that can be on the screen: across first, then down. */
 export function axisPairOptions(
-  opened: OpenedDatasetDescriptor,
+  { dataset: { axes, capabilities } }: Pick<OpenedDatasetDescriptor, 'dataset'>,
+  shown: readonly [string, string],
 ): readonly (readonly [string, string])[] {
-  const planeReads = opened.dataset.capabilities.planeReads
+  const { planeReads } = capabilities
   if (planeReads.kind === 'ordered-axis-pairs') return planeReads.pairs
-  const axes = opened.dataset.axes
-  const pairs: (readonly [string, string])[] = []
-  for (let horizontal = 0; horizontal < axes.length; horizontal += 1) {
-    for (let vertical = horizontal + 1; vertical < axes.length; vertical += 1) {
-      const left = axes[horizontal]
-      const right = axes[vertical]
-      if (left !== undefined && right !== undefined) pairs.push([left.id, right.id])
-    }
-  }
-  return pairs
+  return axes.flatMap((first, index) =>
+    axes.slice(index + 1).map((second): readonly [string, string] => {
+      // The list has each pair once, and the one on the screen as it is there.
+      if (shown.includes(first.id) && shown.includes(second.id)) return shown
+      const isTurned =
+        axisSide(first) !== 'across' &&
+        (axisSide(second) === 'across' || axisSide(first) === 'down')
+      return isTurned ? [second.id, first.id] : [first.id, second.id]
+    }),
+  )
 }
 
 export function sourceLocatorDetail(kind: string): string {
