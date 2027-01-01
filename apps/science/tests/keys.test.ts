@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { imageKey, KEY_HELP } from '../src/app/keys.js'
+import { KEY_HELP } from '../src/app/key-help.js'
+import { imageKey } from '../src/app/keys.js'
 import { moveRegion, regionInTheMiddle } from '../src/region-editing.js'
 
 const press = (key: string, held: Partial<Parameters<typeof imageKey>[0]> = {}) =>

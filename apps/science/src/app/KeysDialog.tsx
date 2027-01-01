@@ -1,10 +1,17 @@
 import { Button } from '@pji-workbench/ui'
 import { useEffect, useRef } from 'react'
-import { handleDialogKeyDown } from './dialog-keyboard.js'
-import { KEY_HELP } from './keys.js'
+import type { handleDialogKeyDown } from './dialog-keyboard.js'
+import { KEY_HELP } from './key-help.js'
 
 /** The help with all keys. */
-export function KeysDialog({ onClose }: { readonly onClose: () => void }) {
+export function KeysDialog({
+  onClose,
+  onKeyDown,
+}: {
+  readonly onClose: () => void
+  /** Comes from outside. An import here would make one more file for the first load. */
+  readonly onKeyDown: typeof handleDialogKeyDown
+}) {
   const close = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const before = document.activeElement
@@ -19,7 +26,7 @@ export function KeysDialog({ onClose }: { readonly onClose: () => void }) {
         aria-labelledby="keys-title"
         aria-modal="true"
         className="url-dialog keys-dialog"
-        onKeyDown={(event) => handleDialogKeyDown(event, onClose)}
+        onKeyDown={(event) => onKeyDown(event, onClose)}
         role="dialog"
       >
         <h2 id="keys-title">Keys</h2>

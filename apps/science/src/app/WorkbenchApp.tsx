@@ -30,6 +30,7 @@ import { initializeUxInstrumentation } from '../ux-instrumentation.js'
 import { focusImage } from './areas.js'
 import { BottomPanel } from './BottomPanel.js'
 import { CenterView } from './CenterView.js'
+import { handleDialogKeyDown } from './dialog-keyboard.js'
 import { HeaderBar } from './HeaderBar.js'
 import { IdentityMismatchDialog } from './IdentityMismatchDialog.js'
 import { InspectorPanel } from './InspectorPanel.js'
@@ -614,7 +615,7 @@ function WorkbenchRuntime({
 
       {keysOpen ? (
         <Suspense fallback={null}>
-          <KeysDialog onClose={() => setKeysOpen(false)} />
+          <KeysDialog onClose={() => setKeysOpen(false)} onKeyDown={handleDialogKeyDown} />
         </Suspense>
       ) : null}
       {inventoryFile ? (
