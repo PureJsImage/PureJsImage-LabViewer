@@ -248,3 +248,31 @@ test('a run that is cancelled at its last step shows the result that the Worker 
   await expect(area).toHaveAttribute('aria-sort', /ascending|descending/u)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
+
+test('the citation of an example can be cancelled while its file loads again', async ({ page }) => {
+  await openWorkbench(page)
+  await panelButton(page, 'Examples').click()
+  await page
+    .getByRole('dialog', { name: 'Example library' })
+    .locator('.example-card')
+    .filter({ hasText: 'Titan, seen by ALMA' })
+    .getByRole('button', { name: 'Open example', exact: true })
+    .click()
+  await waitForWorkbenchSettled(page)
+  await draw(page, 'Rectangle', [20, 20], [40, 40])
+  let asked = 0
+  // Nothing of the file arrives.
+  await page.route('**/titan-ch3cn.fits', () => {
+    asked += 1
+  })
+  const ended = page.waitForEvent('requestfailed', (request) =>
+    request.url().endsWith('titan-ch3cn.fits'),
+  )
+  const region = page.getByRole('region', { name: 'Rectangle 1', exact: true })
+  await region.getByRole('button', { name: 'Cite' }).click()
+  await expect.poll(() => asked).toBe(1)
+  await region.getByRole('button', { name: 'Cancel' }).click()
+  await expect(region.getByRole('button', { name: 'Cite' })).toBeVisible()
+  // The rest of the file is not loaded for nobody.
+  await ended
+})

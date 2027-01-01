@@ -159,7 +159,7 @@ export function useRegionCitations({
       }
       show({ state: 'checking' })
       try {
-        const file = await client.fileOf(source)
+        const file = await client.fileOf(source, signal)
         if (file === undefined) throw new EvidenceError('CANNOT_CITE', ONE_FILE_TEXT)
         const { axes, components, id } = opened.dataset
         const place: DataPlace = {

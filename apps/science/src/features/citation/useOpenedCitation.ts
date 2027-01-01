@@ -152,7 +152,7 @@ export function useOpenedCitation({
           client.isOneFile(image) &&
           (image.source.name === name || image.source.size === bytes)
         ) {
-          const file = await client.fileOf(image)
+          const file = await client.fileOf(image, signal)
           if (signal.aborted) return
           if (file !== undefined && (file.name === name || (await sha256Of(file)) === sha256)) {
             if (!signal.aborted) await compare(base, content, file, signal, image)
@@ -266,7 +266,7 @@ export function useOpenedCitation({
         checked !== undefined &&
         checked.file.name === source.source.name &&
         checked.file.size === source.source.size &&
-        (await client.fileOf(source).catch(() => undefined)) === checked.file
+        (await client.fileOf(source, signal).catch(() => undefined)) === checked.file
       ) {
         if (!signal.aborted)
           setCitation((before) =>

@@ -124,8 +124,8 @@ interface OpenDocument {
 }
 
 /** The Worker reads only parts of a file from the network. This reads all of it. */
-async function download(url: string, name: string): Promise<File> {
-  const response = await fetch(url)
+async function download(url: string, name: string, signal?: AbortSignal): Promise<File> {
+  const response = await fetch(url, signal ? { signal } : {})
   if (!response.ok) throw new Error(`The file could not be loaded (${response.status}).`)
   return new File([await response.blob()], name)
 }
@@ -146,7 +146,7 @@ export class ImagingWorkerClient {
     }
   >()
   /** Open sources that are one file. A source has no entry when it is made or has several files. */
-  readonly #files = new WeakMap<OpenedSourceDescriptor, () => Promise<File>>()
+  readonly #files = new WeakMap<OpenedSourceDescriptor, (signal?: AbortSignal) => Promise<File>>()
   #nextRequest = 1
   /** Set from an uncaught error to the next start. */
   #stopped: ImagingWorkerStoppedError | undefined
@@ -189,9 +189,12 @@ export class ImagingWorkerClient {
     return this.#files.has(source)
   }
 
-  /** The whole file of an open source, or nothing when the source is not exactly one file. */
-  async fileOf(source: OpenedSourceDescriptor): Promise<File | undefined> {
-    return this.#files.get(source)?.()
+  /**
+   * The whole file of an open source, or nothing when the source is not exactly one file. A file
+   * from the network is loaded again, and the signal ends that.
+   */
+  async fileOf(source: OpenedSourceDescriptor, signal?: AbortSignal): Promise<File | undefined> {
+    return this.#files.get(source)?.(signal)
   }
 
   async initialize(
@@ -343,7 +346,7 @@ export class ImagingWorkerClient {
       await this.#call('source.open-bundled', { generation, ...locator }, signal),
       'source-bundled.opened',
     )
-    this.#files.set(opened.source, () => download(locator.path, locator.name))
+    this.#files.set(opened.source, (signal) => download(locator.path, locator.name, signal))
     this.#replacePreviousSource(opened.source, true)
     return opened
   }
@@ -358,7 +361,7 @@ export class ImagingWorkerClient {
       await this.#call('source.open-remote', { generation, url }, signal),
       'source.opened',
     )
-    this.#files.set(source, () => download(url, source.source.name))
+    this.#files.set(source, (signal) => download(url, source.source.name, signal))
     return this.#opened(source, seriesMode)
   }
 
