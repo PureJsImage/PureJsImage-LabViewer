@@ -26,7 +26,7 @@ import {
 } from '../features/source/ome-zarr-open.js'
 import { hasOtherSize, wrongFile } from './missing-file.js'
 import { openProblem } from './open-problem.js'
-import { openedAgainNote, projectWithValues } from './saved-counts.js'
+import { projectReadNow } from './saved-counts.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import type { Messages } from './useMessages.js'
 import type { Opening } from './useOpening.js'
@@ -61,10 +61,10 @@ export function useRebind({
 }) {
   const { applyProjectMutation, currentSnapshot, historyState, replaceWorkspace } = history
   const workspace = historyState.snapshot
-  const { appendLog, setError, setProblem, setReaderNotice } = messages
+  const { appendLog, setError, setProblem } = messages
   const { lastOpen, omeZarrDirectoryInput, omeZarrZipInput, setStatus } = opening
   const { setShowInspector } = panels
-  const { rebindSourceId, setRebindSourceId } = project
+  const { openAgain, rebindSourceId, setRebindSourceId } = project
   const { activity } = session
   const { setComponent, setMapping, setOpened, setSelection, setSource, viewNumber } = view
   const [identityMismatch, setIdentityMismatch] = useState<{
@@ -92,8 +92,9 @@ export function useRebind({
         ? locatorForOpenedOmeZarr(nextSource, files)
         : localSourceLocator(files)
       // The next change replaces the saved description of the file, which shows what has to change.
-      const inValues = projectWithValues(currentSnapshot(), nextDataset.dataset)
-      if (inValues !== undefined) replaceWorkspace(inValues.snapshot)
+      const project = currentSnapshot()
+      const read = projectReadNow(project, nextDataset.dataset, identity)
+      if (read.snapshot !== project) replaceWorkspace(read.snapshot)
       applyProjectMutation(sourceRebindMutation(sourceId, files, nextSource, reboundLocator))
       runtime.bindLocalFiles(sourceId, files)
       runtime.adopt(sourceId, nextSource, nextDataset)
@@ -116,24 +117,24 @@ export function useRebind({
             range: 'auto',
           },
       )
-      setReaderNotice(openedAgainNote(identity, inValues))
       setRebindSourceId(undefined)
       setIdentityMismatch(undefined)
       setError(undefined)
       setStatus('ready')
       appendLog(`Opened ${primary.name} again for this project`)
+      void openAgain(snapshot, nextDataset, read.changes)
     },
     [
       appendLog,
       applyProjectMutation,
       currentSnapshot,
+      openAgain,
       replaceWorkspace,
       runtime,
       setComponent,
       setError,
       setMapping,
       setOpened,
-      setReaderNotice,
       setRebindSourceId,
       setSelection,
       setShowInspector,

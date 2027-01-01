@@ -403,6 +403,7 @@ test('cites a region, saves it, and opens it with the same and with another file
   await drawRegion(page, 612, [60, 70], [330, 120])
   const panel = page.getByRole('region', { name: 'Inspector' })
   await expect(panel).toContainText('Words in this region')
+  await expect(panel).toContainText('Raised and lowered characters are written on the line.')
   await expect(panel).toContainText('Depth 25 nm')
   await page.getByRole('button', { name: 'Cite', exact: true }).click()
   await expect(panel).toContainText('Citation checked against the file', CHECKED)
@@ -485,6 +486,35 @@ test('shows and cites a stored picture with its own pixels', async ({ page }) =>
   await choose(page, 'picture.citation.json', citation.bytes)
   await expect(panel).toContainText('This file matches the citation', CHECKED)
   await expect(page.locator('.paper-cited')).toBeVisible()
+})
+
+test('never calls a changed figure the same, and says what is different', async ({ page }) => {
+  await open(page, 'lines.pdf', paperPdf())
+  await goTo(page, 4)
+  const panel = page.getByRole('region', { name: 'Inspector' })
+  await drawRegion(page, 612, [80, 60], [520, 720])
+  await page.getByRole('button', { name: 'Cite', exact: true }).click()
+  await expect(panel).toContainText('Citation checked against the file', CHECKED)
+  const citation = await saved(page, 'Save citation')
+
+  // The same page in another paper, where one line of the drawing is at another place.
+  await open(page, 'moved.pdf', paperPdf({ line: 304 }))
+  await choose(page, 'lines.citation.json', citation.bytes)
+  await expect(panel).toContainText('Another file with different pixels', CHECKED)
+  await expect(panel).toContainText(
+    'The SHA-256 is different. The pixels at the cited place are different. This is not the cited file.',
+  )
+  await expect(panel.getByRole('row', { name: /^Pixels/u })).toContainText('different')
+  await expect(panel).not.toContainText('the same page region')
+
+  // The right paper, and a place that somebody moved in the citation.
+  const json = JSON.parse(citation.bytes.toString())
+  const withX = (x: number) =>
+    Buffer.from(JSON.stringify({ ...json, regions: [{ ...json.regions[0], x }] }))
+  await open(page, 'lines.pdf', paperPdf())
+  await choose(page, 'lines.citation.json', withX(json.regions[0].x - 60))
+  await expect(panel).toContainText('The pixels at the cited place are different', CHECKED)
+  await expect(panel).toContainText('It is the cited file, but')
 })
 
 test('a turned view does not change the cited place', async ({ page }) => {

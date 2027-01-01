@@ -9,11 +9,11 @@ import type { EvidenceWorkerClient } from '@pji-workbench/imaging/evidence'
 import { type ExampleScenarioV1, enabledExampleScenarios } from '@pji-workbench/test-corpus'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { View } from '../../app/useView.js'
+import { citationProblem, presentText } from '../evidence/citation-words.js'
 import { exampleOfFile } from '../examples/example-model.js'
 import { placeAtLevel } from '../measure/image-level.js'
 import { paperOf } from '../paper/example-paper.js'
 import { isPaper } from '../paper/usePaper.js'
-import { presentText } from './citation-words.js'
 import { isPlaneShown, planeTarget } from './cited-plane.js'
 import { sha256Of } from './file-hash.js'
 import { showCitation } from './useCitation.js'
@@ -36,8 +36,7 @@ interface CheckedFile {
 /** The seven answers of DESIGN.md, and the time while one is made. */
 type OpenedCitationState =
   | Readonly<{ state: 'reading' }>
-  | Readonly<{ state: 'not-a-citation'; reason?: string }>
-  | Readonly<{ state: 'newer-format' }>
+  | Readonly<{ state: 'not-a-citation' | 'newer-format'; reason: string }>
   | Readonly<{ state: 'file-needed'; content: CitationContent; example?: ExampleScenarioV1 }>
   | Readonly<{ state: 'checking'; content: CitationContent }>
   | Readonly<{ state: 'unreadable'; content: CitationContent; reason: string }>
@@ -194,18 +193,12 @@ export function useOpenedCitation({
         else await compare({ ...base, json }, content, cited, signal)
       } catch (error) {
         if (signal.aborted) return
-        const code = error instanceof EvidenceError ? error.code : undefined
-        setCitation(
-          code === 'CITATION_TOO_NEW'
-            ? { ...base, state: 'newer-format' }
-            : {
-                ...base,
-                state: 'not-a-citation',
-                ...(code === 'CITATION_DAMAGED' && error instanceof Error
-                  ? { reason: error.message }
-                  : {}),
-              },
-        )
+        const isNewer = error instanceof EvidenceError && error.code === 'CITATION_TOO_NEW'
+        setCitation({
+          ...base,
+          state: isNewer ? 'newer-format' : 'not-a-citation',
+          reason: citationProblem(error),
+        })
       }
     },
     [compare, evidence, look, start],

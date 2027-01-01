@@ -162,6 +162,20 @@ export function withoutPrintResolution<
   }
 }
 
+const ACROSS = /^(x|lon|longitude|degrees?_east)$/i
+const DOWN = /^(y|lat|latitude|degrees?_north)$/i
+
+/** Where the names or the unit of a file put an axis of a picture. */
+export function axisSide({
+  id,
+  name = '',
+  unit = '',
+}: Pick<AxisDescriptor, 'id' | 'name' | 'unit'>): 'across' | 'down' | undefined {
+  const words = [id, name.trim(), unit.trim()]
+  if (words.some((word) => ACROSS.test(word))) return 'across'
+  return words.some((word) => DOWN.test(word)) ? 'down' : undefined
+}
+
 /** What a spectral axis measures, for words such as "at 131 frequencies". */
 export type SpectralQuantity =
   | 'frequency'

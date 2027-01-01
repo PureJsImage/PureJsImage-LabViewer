@@ -519,8 +519,18 @@ function applyMutation(
           },
         },
       }
-    case 'analysis.set-graph':
-      return { ...snapshot, analysis: { ...snapshot.analysis, graph: mutation.graph } }
+    case 'analysis.set-graph': {
+      // A binding without its input belongs to steps that are gone.
+      const names = new Set(mutation.graph.inputs.map(({ name }) => name))
+      return {
+        ...snapshot,
+        analysis: {
+          ...snapshot.analysis,
+          graph: mutation.graph,
+          bindings: snapshot.analysis.bindings.filter(({ input }) => names.has(input)),
+        },
+      }
+    }
     case 'analysis.update-node':
       if (mutation.node.id !== mutation.nodeId) conflict('updated analysis node ID cannot change')
       return {
@@ -815,8 +825,18 @@ export function invertWorkspaceMutation(
     }
     case 'analysis.add-node':
       return [{ kind: 'analysis.remove-node', nodeId: mutation.node.id }]
-    case 'analysis.set-graph':
-      return [{ kind: 'analysis.set-graph', graph: snapshot.analysis.graph }]
+    case 'analysis.set-graph': {
+      const names = new Set(mutation.graph.inputs.map(({ name }) => name))
+      return [
+        { kind: 'analysis.set-graph', graph: snapshot.analysis.graph },
+        ...snapshot.analysis.bindings.flatMap((binding): WorkspaceMutation[] => {
+          const input = snapshot.analysis.graph.inputs.find(({ name }) => name === binding.input)
+          return names.has(binding.input) || input === undefined
+            ? []
+            : [{ kind: 'analysis.set-binding', input, binding }]
+        }),
+      ]
+    }
     case 'analysis.update-node': {
       const node = snapshot.analysis.graph.nodes.find(({ id }) => id === mutation.nodeId)
       if (node === undefined) conflict(`analysis node ${mutation.nodeId} does not exist`)

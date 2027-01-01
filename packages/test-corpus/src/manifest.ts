@@ -980,7 +980,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
   generated(
     'generated.touching-particles',
     'Touching-particle watershed',
-    'Three disks. Two of them touch and count as one particle. Turn on Watershed to split them.',
+    'Three disks. Two of them touch. “Separate touching particles” is on and counts three. Without it the two count as one.',
     'SEM (synthetic)',
     'generated.touching-particles',
     'GSF',
@@ -1001,7 +1001,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
   generated(
     'generated.periodic-lattice',
     'Periodic lattice and FFT',
-    'Three waves that repeat after 32, 48 and 96 pixels. The Fourier transform (FFT) shows each of them as a peak at a known place.',
+    'Three waves with spacings of 32, 48 and 67.9 pixels. The Fourier transform (FFT) shows a pair of peaks for each. The third wave runs along the diagonal and is weak: set peaks “Higher than” 2 000 000 to list it too.',
     'HRTEM-style (synthetic)',
     'generated.periodic-lattice',
     'GSF',
@@ -1017,7 +1017,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
         'The workflow uses calibrated axes and a bounded 128-bin radial profile.',
       ),
     ],
-    { facts: 'Waves of 32, 48 and 96 pixels', task: 'Find a known spacing with the FFT' },
+    { facts: 'Waves of 32, 48 and 67.9 pixels', task: 'Find a known spacing with the FFT' },
   ),
   generated(
     'generated.afm-tilted-surface',
@@ -1211,6 +1211,8 @@ const scenarios: readonly ExampleScenarioV1[] = [
       mode: 'greater-than',
       connectivity: 8,
       overlay: 'labels',
+      resultNote:
+        'Connected bright pixels above the threshold. Look at the image to see if each one is a cell.',
     },
     {
       ...BUNDLED_BUDGETS,
@@ -1323,7 +1325,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     HELA_HEIGHT_SPAN,
     {
       facts: 'Height map, 25 µm wide',
-      task: 'Measure the height range of a cell',
+      task: 'Measure the height range of the scan',
       credit: 'Marxer and others, CC BY 4.0',
     },
     undefined,

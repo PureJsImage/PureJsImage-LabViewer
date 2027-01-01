@@ -93,6 +93,45 @@ describe('regions in the words of the screen', () => {
     })
   })
 
+  it('counts the pixels of an outline that crosses itself', () => {
+    const size = pixelSize([axis('x', 2, 'nm'), axis('y', 3, 'nm')], shown)
+    const outline = (...corners: readonly (readonly [number, number])[]) =>
+      ({ kind: 'polygon', points: corners.map(([x, y]) => ({ x, y })) }) as const
+    const bowTie = outline([10, 10], [30, 30], [30, 10], [10, 30])
+    const counted = 'from the counted pixels, as the outline crosses itself'
+    expect(facts(bowTie, undefined, 200)).toEqual({
+      Area: `200 px² / ${counted}`,
+      Perimeter: '96.6 px',
+    })
+    expect(facts(bowTie, size, 200)['Area']).toBe(`1200 nm² / ${counted}`)
+    // The pixels are not counted yet, so nobody knows the area.
+    expect(facts(bowTie, size)).not.toHaveProperty('Area')
+    // A loop on a larger shape takes away what its own pixels add.
+    const loop = outline(
+      [100, 100],
+      [300, 100],
+      [300, 300],
+      [200, 300],
+      [200, 50],
+      [150, 50],
+      [150, 300],
+      [100, 300],
+    )
+    expect(facts(loop, undefined, 32_500)['Area']).toBe(`32\u2009500 px² / ${counted}`)
+
+    // A corner that was clicked twice, and a notch, cross nothing.
+    const twice = outline([0, 0], [30, 0], [30, 40], [30, 40], [0, 0])
+    expect(facts(twice, undefined, 1)['Area']).toBe('600 px²')
+    const notch = outline([0, 0], [30, 0], [30, 30], [15, 10], [0, 30])
+    expect(facts(notch, undefined, 1)['Area']).toBe('600 px²')
+  })
+
+  it('gives a length in pixels without zeros that nobody measured', () => {
+    const line = (x: number, y: number) =>
+      facts({ kind: 'line-segment', start: { x: 0, y: 0 }, end: { x, y } }, undefined)['Length']
+    expect([line(8.793, 0), line(20, 30), line(20.0003, 0)]).toEqual(['8.8 px', '36.1 px', '20 px'])
+  })
+
   it('uses positive lengths on a reflected grid, and finds the pixels of an imported region', () => {
     const grid = (id: string, origin: number, step: number): AxisDescriptor => ({
       ...axis(id, step, 'm'),
@@ -122,15 +161,21 @@ describe('regions in the words of the screen', () => {
 
   it('counts samples and says when none is valid', () => {
     expect(samplesText({ samples: 9_216, missing: 0 })).toBe('9216, none missing')
-    expect(samplesText({ samples: 12_000, missing: 400 })).toBe('12\u2009000, 400 missing')
+    expect(samplesText({ samples: 12_000, missing: 400 })).toBe(
+      '12\u2009000, 400 missing or not finite',
+    )
     expect(noNumberText({ samples: 0, missing: 400 })).toBe(
-      'No valid number here. All 400 samples are marked as missing.',
+      'No valid number here. All 400 samples are missing or not finite.',
     )
     expect(
       valueFacts({ samples: 2, missing: 0, value: 2, minimum: 1, maximum: 3, deviation: 1 }, 'nm'),
     ).toEqual([
       { label: 'Minimum to maximum', value: '1 to 3 nm' },
-      { label: 'Standard deviation', value: '1 nm' },
+      {
+        label: 'Standard deviation',
+        value: '1 nm',
+        detail: 'divided by the number of samples',
+      },
       { label: 'Samples', value: '2, none missing' },
     ])
   })

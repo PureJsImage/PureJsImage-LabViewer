@@ -455,6 +455,31 @@ function noDataLabel(noData: SpatialNoData): string {
   }
 }
 
+const LINEAR_UNIT_KEY = 3076
+const METRES = 9001
+
+/** The size of one pixel on the map. The unit is missing when the file does not name it. */
+export function mapPixelSize({
+  crs,
+  metadata,
+  pixelToModel,
+}: SpatialReference): Readonly<{ across: number; down: number; unit?: string }> | undefined {
+  if (pixelToModel === undefined) return undefined
+  const [a, b, , d, e] = pixelToModel
+  const keys = geotiffRecord(metadata)?.['keys']
+  const inMetres =
+    Array.isArray(keys) &&
+    keys.some(
+      (key) => isJsonObject(key) && key['id'] === LINEAR_UNIT_KEY && key['value'] === METRES,
+    )
+  const unit = crs.kind === 'geographic' ? 'deg' : inMetres ? 'm' : undefined
+  return {
+    across: Math.hypot(a, d),
+    down: Math.hypot(b, e),
+    ...(unit === undefined ? {} : { unit }),
+  }
+}
+
 /** Inspector-safe facts from a typed spatial reference. Does not scrape dataset metadata. */
 export function spatialReferenceFacts(
   reference: SpatialReference,

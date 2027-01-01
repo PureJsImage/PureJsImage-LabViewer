@@ -5,6 +5,7 @@ import {
   type FileDescription,
   formatBytes,
   formatCount,
+  formatExact,
   formatTicks,
   formatValue,
   type ImageContent,
@@ -12,6 +13,7 @@ import {
   NO_UNIT_TEXT,
   type OpenedSourceDescriptor,
 } from '@pji-workbench/contracts'
+import { mapText } from '../../app/open-file.js'
 import { axisName, QUANTITY_WORDS } from '../source/axis-words.js'
 
 /** A name at the left, a value at the right, and a second line in small letters. */
@@ -100,7 +102,7 @@ function axisNotes({ axes, firstRow }: FileDescription): readonly string[] {
     ...ranges,
     ...(axes.some(({ offsetFrom }) => offsetFrom === 'reference-pixel')
       ? [
-          'Offsets are distances from the reference pixel of the file. They are not sky coordinates.',
+          'Offsets are distances from the reference pixel of the file, positive to the right and down. They are not sky coordinates.',
         ]
       : []),
     ...axes.flatMap((axis) =>
@@ -124,7 +126,8 @@ function numberText(type: string): string {
 const sampleText = (value: number | string): string => {
   const number = Number(value)
   if (value === '' || (Number.isNaN(number) && value !== 'NaN')) return String(value)
-  return formatValue(number)
+  // A rounded marker would be another number.
+  return formatExact(number)
 }
 
 function missingText(missing: MissingSamples): string | undefined {
@@ -240,7 +243,7 @@ export function fileWords({
         ...(counts === undefined ? {} : { detail: counts }),
       },
       ...(missing === undefined ? [] : [{ label: 'Missing samples', value: missing }]),
-      ...scaleFacts(description, pixelSize),
+      ...scaleFacts(description, pixelSize, dataset),
     ],
   }
 }
@@ -248,6 +251,7 @@ export function fileWords({
 function scaleFacts(
   { axes, pixelSize: size }: FileDescription,
   text: string | undefined,
+  dataset: DatasetDescriptor,
 ): readonly InfoFact[] {
   // Energy against time has no pixel size, but its axes can have a scale.
   if (size === undefined)
@@ -261,18 +265,29 @@ function scaleFacts(
       return [
         {
           label: 'Pixel size',
-          value: 'not in this file',
+          value: 'not found',
           detail: `${text ?? 'It has a print resolution'}. That is the size on paper.`,
         },
       ]
-    case 'none':
-      return [{ label: 'Pixel size', value: 'not in this file' }]
+    case 'none': {
+      const onMap = mapText(dataset)
+      if (onMap === undefined) return [{ label: 'Pixel size', value: 'not found' }]
+      const { name } = dataset.spatialReference?.crs ?? {}
+      return [
+        {
+          label: 'Map coordinates',
+          value: onMap,
+          detail: `${name === undefined ? '' : `${name}. `}Lengths stay in pixels.`,
+        },
+      ]
+    }
     default:
       return [
         {
           label: 'Pixel size',
           value: text ?? 'changes along the image',
-          detail: 'from the file',
+          // Degrees of latitude and of longitude are not one unit.
+          detail: `from the file${size.unit === undefined ? '. Lengths stay in pixels.' : ''}`,
         },
       ]
   }

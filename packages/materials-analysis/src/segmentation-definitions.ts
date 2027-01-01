@@ -25,6 +25,7 @@ import {
 
 import { MATERIALS_OPERATION_IDS } from './catalog.js'
 import { withoutMissingMarkers } from './missing.js'
+import { regionsFitSource } from './plane-axes.js'
 
 const datasetPort = (name: string) => ({
   name,
@@ -121,14 +122,8 @@ function outputDescriptor(
 function assertParticleInputs(inputs: readonly unknown[]): NormalizedScientificDatasetDescriptor {
   const labels = descriptorFromCharacteristics(inputs[0])
   const source = descriptorFromCharacteristics(inputs[1])
-  if (
-    labels.axes.length !== source.axes.length ||
-    labels.axes.some((axis, index) => {
-      const candidate = source.axes[index]
-      return candidate?.id !== axis.id || candidate.length !== axis.length
-    })
-  )
-    throw new Error('Particle labels and intensity source must have identical axes and lengths.')
+  if (!regionsFitSource(labels, source))
+    throw new Error('Particle labels must have axes of the intensity source, with equal lengths.')
   return labels
 }
 

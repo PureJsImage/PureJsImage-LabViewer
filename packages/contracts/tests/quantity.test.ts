@@ -7,6 +7,7 @@ import {
   formatAxisValue,
   formatBytes,
   formatCount,
+  formatExact,
   formatLength,
   formatNumber,
   formatPosition,
@@ -15,6 +16,7 @@ import {
   formatTicks,
   formatValue,
   NO_UNIT_TEXT,
+  rangeDigits,
 } from '../src/index.js'
 
 // U+2009 between thousands.
@@ -105,6 +107,32 @@ describe('ranges and sizes', () => {
   })
 })
 
+describe('a number that must not be rounded away', () => {
+  it('has all its digits as a limit or a marker', () => {
+    const limits = [0.3, 0.1 * 3, -9999.9, 46_260, 1.35e-7, -3.4028234663852886e38, 0]
+    expect(limits.map(formatExact)).toEqual([
+      '0.3',
+      '0.30000000000000004',
+      '−9999.9',
+      `46${thin}260`,
+      '1.35 × 10⁻⁷',
+      '−3.4028234663852886 × 10³⁸',
+      '0',
+    ])
+  })
+
+  it('has the digits that tell both ends of a range apart, and at most 7', () => {
+    // Heights of the Moon.
+    expect(formatRange(1_737_280.5, 1_737_491, 'm')).toBe('1.7373 to 1.7375 Mm')
+    expect(formatValue(1_737_380, 'm', undefined, rangeDigits(1_737_280.5, 1_737_491))).toBe(
+      '1.7374 Mm',
+    )
+    expect(formatRange(0.95e-6, 1.36e-6, 'm')).toBe('0.9500 to 1.360 µm')
+    expect(formatRange(2.5, 2.5, 'nm')).toBe('2.500 to 2.500 nm')
+    expect(rangeDigits(1, 1 + 1e-9)).toBe(7)
+  })
+})
+
 describe('formatArea', () => {
   it.each<[number, string | undefined, string]>([
     [3.777e-18, 'm', '3.777 nm²'],
@@ -122,6 +150,10 @@ describe('formatArea', () => {
     [9216, 'px', '9216 px²'],
     [2, '1/nm', '2 (1/nm)²'],
     [2, undefined, '2'],
+    // Sides of 1.275 seconds of arc.
+    [(1.275 / 3600) ** 2, 'deg', '1.626 arcsec²'],
+    [0.25, 'deg', '900 arcmin²'],
+    [6, '°', '6 deg²'],
     [Number.NaN, 'm', 'not a number'],
   ])('%s %s', (value, unit, text) => {
     expect(formatArea(value, unit)).toBe(text)

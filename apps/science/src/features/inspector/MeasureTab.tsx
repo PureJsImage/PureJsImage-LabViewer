@@ -25,7 +25,7 @@ import { PixelSizePart } from '../measure/PixelSizeEditor.js'
 import { mainNumber, RegionDetails } from '../measure/RegionDetails.js'
 import { copyText, regionsCsv, saveText } from '../measure/region-output.js'
 import { pixelSize, regionLength, shapeFacts } from '../measure/region-shape.js'
-import { noNumberText } from '../measure/region-values.js'
+import { countedPixels, noNumberText } from '../measure/region-values.js'
 import type { WorkspaceHistoryControls } from '../project/useWorkspaceHistory.js'
 
 /** Shows the cited plane. Nothing when it is on the screen already, or not in the open file. */
@@ -135,21 +135,24 @@ export function MeasureTab({
     if (stored !== undefined) void updateRoi({ ...stored, ...next })
   }
 
+  // Which image of the file the numbers come from.
+  const planes = [
+    ...((source?.datasets.length ?? 0) > 1 ? [opened.dataset.name ?? opened.dataset.id] : []),
+    ...(selection === undefined ? [] : planeText(opened.dataset.axes, selection)),
+  ]
+
   const textOf = async (region: ViewportRoi): Promise<string> => {
     const state = readingOf(region)
+    const value = state?.state === 'ready' ? state.value : undefined
     const file = await citations.openFile()
     return regionText({
       geometry: region.geometry,
-      facts: shapeFacts(region.geometry, size),
-      value: state?.state === 'ready' ? state.value : undefined,
+      facts: shapeFacts(region.geometry, size, value && countedPixels(value)),
+      value,
       unit: image?.unit,
       pixelSize:
         sizeText && `${sizeText}, ${from === 'file' ? 'from the file' : 'set by a person'}`,
-      plane: [
-        ...((source?.datasets.length ?? 0) > 1 ? [opened.dataset.name ?? opened.dataset.id] : []),
-        ...(selection === undefined ? [] : planeText(opened.dataset.axes, selection)),
-        ...(channel === undefined ? [] : [channel]),
-      ],
+      plane: [...planes, ...(channel === undefined ? [] : [channel])],
       file:
         file === undefined || source === undefined
           ? undefined
@@ -186,11 +189,14 @@ export function MeasureTab({
       const state = readingOf(region)
       return { region, value: state?.state === 'ready' ? state.value : undefined }
     })
-    saveText(
-      exportName(source?.source.name, 'regions.csv'),
-      regionsCsv(rows, image?.unit),
-      'text/csv',
-    )
+    const text = regionsCsv(rows, {
+      file: source?.source.name ?? '',
+      plane: planes.join(', '),
+      channel,
+      unit: image?.unit,
+      size,
+    })
+    saveText(exportName(source?.source.name, 'regions.csv'), text, 'text/csv')
   }
 
   return (

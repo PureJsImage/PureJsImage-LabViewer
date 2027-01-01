@@ -70,7 +70,7 @@ describe('the size of a pixel', () => {
     expect(await measuredRegion(grayTiff(271, 2))).toEqual({
       label: {
         label: 'Pixel size',
-        value: 'not in this file',
+        value: 'not found',
         detail: 'Print resolution 271 dpi. That is the size on paper.',
       },
       units: [['pixelArea', 'pixel²']],

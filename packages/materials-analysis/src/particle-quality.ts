@@ -233,8 +233,10 @@ function distribution(values: readonly number[]): NumericDistribution {
   }
 }
 
+/** By linear interpolation between two neighbors. The agent tells these numbers to a person. */
 function percentile(sorted: readonly number[], fraction: number): number {
-  if (sorted.length === 0) return 0
-  const index = Math.min(sorted.length - 1, Math.max(0, Math.floor(fraction * (sorted.length - 1))))
-  return sorted[index] ?? 0
+  const place = fraction * (sorted.length - 1)
+  const below = sorted[Math.floor(place)] ?? 0
+  const above = sorted[Math.ceil(place)] ?? 0
+  return below + (above - below) * (place - Math.floor(place))
 }

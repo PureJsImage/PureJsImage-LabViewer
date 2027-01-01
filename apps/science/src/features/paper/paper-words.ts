@@ -1,5 +1,4 @@
 import {
-  type CitationCheck,
   type CitationContent,
   type EvidenceErrorCode,
   formatCount,
@@ -231,41 +230,6 @@ export function textBelow(text: PaperText, area: PageArea): string {
     if (block.length === MOST_LINES) break
   }
   return block.join(' ')
-}
-
-export type Mood = 'good' | 'doubt' | 'bad'
-
-/** The answer of the library in the words of the design. `no` is never made softer. */
-export function verdictText(
-  check: CitationCheck,
-  name: string,
-): { readonly mood: Mood; readonly title: string; readonly text: string } {
-  const what = name.toLowerCase()
-  if (check.verdict === 'yes')
-    return {
-      mood: 'good',
-      title: 'This file matches the citation',
-      text: `Same file, same pixels, same ${what}.`,
-    }
-  if (check.verdict === 'unclear')
-    return check.checks.file
-      ? {
-          mood: 'doubt',
-          title: 'The cited place could not be checked completely',
-          text: 'It is the cited file.',
-        }
-      : {
-          mood: 'doubt',
-          title: `Another file with the same ${what}`,
-          text: 'Another file with the same place. Check that it is the document you mean.',
-        }
-  return {
-    mood: 'bad',
-    title: 'This file does not match the citation',
-    text: check.placeFound
-      ? `${check.checks.file ? 'It is the cited file, but' : 'It is another file, and'} the ${what} at the cited place is different. The cited ${what} is not confirmed.`
-      : `This file has no such place. The cited ${what} is not confirmed.`,
-  }
 }
 
 const SHORT = 300

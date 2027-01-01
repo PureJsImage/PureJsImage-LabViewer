@@ -88,9 +88,13 @@ for (const translation of [true, false])
     // One place of the object has one position, and the regions lie on it at both levels. It counts
     // from the image corner, as the corner of a region does.
     await chooseImageTool(page, 'Move')
-    expect(await positionAt(page, 8, 6)).toMatch(/x 4\.00 µm.*y 3\.00 µm/u)
+    const full = await positionAt(page, 8, 6)
+    expect(full).toMatch(/x 4\.00 µm.*y 3\.00 µm/u)
+    expect(full).not.toContain('smaller version')
     await showLevel(page, 1)
-    expect(await positionAt(page, 4, 3)).toMatch(/x 4\.00 µm.*y 3\.00 µm/u)
+    expect(await positionAt(page, 4, 3)).toMatch(
+      /x 4\.00 µm.*y 3\.00 µm.*Value .*from a smaller version of the image$/u,
+    )
     await openMeasureTab(page)
     await list.getByRole('button', { name: /^Point 1/u }).click()
     const [corner] = await onScreen(page, [6, 4])

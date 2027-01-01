@@ -177,7 +177,13 @@ export function barsOf(values: readonly number[], bars: number): readonly PlotBa
   }))
 }
 
-/** The value below which a part of some sorted numbers lies. */
+/**
+ * The value below which a part of some sorted numbers lies, by linear interpolation between two
+ * neighbors. The median of an even count is the mean of the two in the middle.
+ */
 export function quantile(sorted: readonly number[], fraction: number): number {
-  return sorted[Math.round((sorted.length - 1) * fraction)] ?? Number.NaN
+  const place = (sorted.length - 1) * fraction
+  const below = sorted[Math.floor(place)] ?? Number.NaN
+  const above = sorted[Math.ceil(place)] ?? Number.NaN
+  return below + (above - below) * (place - Math.floor(place))
 }

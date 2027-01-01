@@ -1,6 +1,13 @@
 import type { ViewportRoi } from '../../ScientificViewport.js'
-import { regionBounds, regionLength, shapeName } from './region-shape.js'
-import type { RegionValue } from './region-values.js'
+import {
+  commonUnit,
+  type PixelSize,
+  regionArea,
+  regionBounds,
+  regionLength,
+  shapeName,
+} from './region-shape.js'
+import { countedPixels, type RegionValue } from './region-values.js'
 
 const COLUMNS = [
   'Region',
@@ -17,7 +24,35 @@ const COLUMNS = [
   'y (px)',
   'Width (px)',
   'Height (px)',
+  // Added later. The columns before keep their names and their places for old scripts.
+  'Area (px²)',
+  'Area from',
+  'Standard deviation divided by',
+  'File',
+  'Plane',
+  'Channel',
+  'Pixel size x',
+  'Unit x',
+  'Pixel size y',
+  'Unit y',
+  'Width',
+  'Height',
+  'Length',
+  'Length unit',
+  'Area',
+  'Area unit',
 ] as const
+
+/** What is the same for all regions of the file that is saved. */
+export interface MeasuredPlace {
+  readonly file: string
+  /** "Z 3 of 26" */
+  readonly plane: string
+  readonly channel: string | undefined
+  /** The unit of the values. */
+  readonly unit: string | undefined
+  readonly size: PixelSize | undefined
+}
 
 /** Quotes what needs it, and keeps a name from being read as a formula. */
 function cell(value: number | string | undefined): string {
@@ -29,11 +64,14 @@ function cell(value: number | string | undefined): string {
 /** All regions of the plane with all digits, one in each line. */
 export function regionsCsv(
   regions: readonly Readonly<{ region: ViewportRoi; value: RegionValue | undefined }>[],
-  unit: string | undefined,
+  { channel, file, plane, size, unit }: MeasuredPlace,
 ): string {
+  const common = commonUnit(size)
   const rows = regions.map(({ region, value }) => {
     const { geometry } = region
     const bounds = regionBounds(geometry)
+    const length = regionLength(geometry, common)
+    const area = regionArea(geometry, value && countedPixels(value))
     return [
       region.name ?? region.id,
       shapeName(geometry.kind),
@@ -49,6 +87,22 @@ export function regionsCsv(
       bounds?.y,
       bounds?.width,
       bounds?.height,
+      area?.pixels,
+      area && (area.isCounted ? 'counted pixels' : 'outline'),
+      value?.deviation === undefined ? undefined : 'number of samples',
+      file,
+      plane,
+      channel,
+      size?.across.step,
+      size?.across.unit,
+      size?.down.step,
+      size?.down.unit,
+      bounds && size && bounds.width * size.across.step,
+      bounds && size && bounds.height * size.down.step,
+      common && length,
+      length === undefined ? undefined : common?.unit,
+      area && common && area.pixels * common.x * common.y,
+      area && common && `${common.unit}²`,
     ]
   })
   return `${[COLUMNS, ...rows].map((row) => row.map(cell).join(',')).join('\n')}\n`

@@ -8,7 +8,9 @@ import type {
 import {
   connectedRegionRule,
   DEFAULT_SCIENCE_PROJECT_TITLE,
+  foundObjectsNote,
   runTime,
+  settingsOfGraph,
 } from '@pji-workbench/domain-science'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import { duplicateProjectSnapshot } from '@pji-workbench/workbench-core'
@@ -27,8 +29,17 @@ import {
   snapshotWithVisibleWorkflow,
 } from '../features/project/project-actions.js'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
+import type { ViewportRoi } from '../ScientificViewport.js'
 import type { ProjectDialogState } from './ProjectDialog.js'
-import { openedAgainNote, projectWithValues } from './saved-counts.js'
+import { PARTICLE_WHOLE_PLANE_ID } from './plane-regions.js'
+import { openedAgainNote, projectReadNow } from './saved-counts.js'
+import {
+  overlayOfSteps,
+  planProblem,
+  type SavedSteps,
+  savedRegion,
+  stepsNotRun,
+} from './saved-steps.js'
 import type { AdvancedAnalysis } from './useAdvancedAnalysis.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import { analysisOutputLabel } from './useMeasurements.js'
@@ -48,7 +59,15 @@ function sameView(a: WorkspaceSnapshot, b: WorkspaceSnapshot): boolean {
     layers,
     sources,
   }: WorkspaceSnapshot): string =>
-    JSON.stringify([active, analysis.graph, calibrations, datasets, layers, sources])
+    JSON.stringify([
+      active,
+      analysis.graph,
+      analysis.bindings,
+      calibrations,
+      datasets,
+      layers,
+      sources,
+    ])
   return view(a) === view(b)
 }
 
@@ -95,8 +114,11 @@ export function useProject({
     measuredRegion,
     previewResult,
     setAnalysisState,
+    setConnectivity,
     setTableFilter,
     setTableSort,
+    setThreshold,
+    setThresholdMode,
   } = session
   const {
     openedRef,
@@ -118,45 +140,62 @@ export function useProject({
     setRecentProjects(await projectStore.list())
   }, [projectStore])
 
-  /** The saved analysis of a project that was read again, as long as its view stays. */
-  const replayAnalysis = useCallback(
-    async (snapshot: WorkspaceSnapshot, dataset: OpenedDatasetDescriptor): Promise<void> => {
+  /** Runs the steps of a project that was read again, as long as its view stays. */
+  const replaySteps = useCallback(
+    async (snapshot: WorkspaceSnapshot, dataset: OpenedDatasetDescriptor): Promise<SavedSteps> => {
+      const { graph } = snapshot.analysis
       const calibration = snapshot.calibrations.find(
         ({ datasetReferenceId: id }) => id === snapshot.active?.datasetReferenceId,
       )
-      const request = {
-        datasetHandleId: dataset.handleId,
-        generation: dataset.generation,
-        graph: snapshot.analysis.graph as unknown as RpcJsonObject,
-        ...(calibration === undefined
-          ? {}
-          : {
-              calibration: {
-                axisIds: calibration.axisIds,
-                unitsPerPixel: calibration.unitsPerPixel,
-                unit: calibration.unit,
-              },
-            }),
-      }
+      const controller = new AbortController()
+      activity.current.analysis = controller
+      const from = settingsOfGraph(graph)
+      const start = viewNumber.only((): void => {
+        setAnalysisState({ busy: true, tableOffset: 0, message: 'Running the saved steps…' })
+        if (from?.task !== 'regions') return
+        // The controls show what ran, so a person can change it and run it again.
+        setThreshold(from.settings.threshold)
+        setThresholdMode(from.settings.mode)
+        setConnectivity(from.settings.connectivity)
+      })
+      const stop = viewNumber.only((): void => setAnalysisState({ busy: false, tableOffset: 0 }))
       const show = viewNumber.only(
-        (dryRun: AnalysisDryRunResponse, execution: AnalysisExecutionResponse) => {
-          activeResult.current = execution.resultHandleId
-          const derived = execution.outputs.find(({ kind }) => kind === 'dataset')
+        (
+          dryRun: AnalysisDryRunResponse,
+          execution: AnalysisExecutionResponse,
+          roi: ViewportRoi | undefined,
+        ) => {
+          const { resultHandleId } = execution
+          activeResult.current = resultHandleId
+          const overlay = overlayOfSteps(graph)
+          const derived =
+            overlay === undefined
+              ? execution.outputs.find(({ kind }) => kind === 'dataset')
+              : undefined
+          setAnalysisOverlay(overlay === undefined ? undefined : { resultHandleId, ...overlay })
           setAnalysisDataset(
             derived?.kind === 'dataset'
               ? {
-                  resultHandleId: execution.resultHandleId,
+                  resultHandleId,
                   output: derived.name,
-                  label: analysisOutputLabel(derived.name, snapshot.analysis.graph),
+                  label: analysisOutputLabel(derived.name, graph),
                   descriptor: derived.descriptor as unknown as OpenedDatasetDescriptor['dataset'],
                 }
               : undefined,
           )
-          const rule = connectedRegionRule(snapshot.analysis.graph)
+          const rule = connectedRegionRule(graph)
+          const objectsNote = foundObjectsNote(graph)
           setAnalysisState({
             busy: false,
             dryRun,
             ...(rule === undefined ? {} : { connectedRegions: { rule } }),
+            ...(objectsNote === undefined ? {} : { objectsNote }),
+            ...(roi === undefined
+              ? {}
+              : {
+                  region:
+                    roi.id === PARTICLE_WHOLE_PLANE_ID ? 'Whole image' : (roi.name ?? 'Region'),
+                }),
             execution,
             tableOffset: 0,
             message: `The saved steps ran again in ${runTime(execution.elapsedMilliseconds)}.`,
@@ -164,12 +203,69 @@ export function useProject({
           appendLog('Ran the saved analysis steps again')
         },
       )
-      const dryRun = await client.dryRunAnalysis(request)
-      if (!dryRun.valid)
-        throw new Error('The saved analysis graph no longer produces a valid replay plan.')
-      show(dryRun, await client.executeAnalysis(request))
+      start()
+      try {
+        const roi = savedRegion(snapshot, dataset)
+        const request = {
+          datasetHandleId: dataset.handleId,
+          generation: dataset.generation,
+          graph: graph as unknown as RpcJsonObject,
+          ...(calibration === undefined
+            ? {}
+            : {
+                calibration: {
+                  axisIds: calibration.axisIds,
+                  unitsPerPixel: calibration.unitsPerPixel,
+                  unit: calibration.unit,
+                },
+              }),
+          ...(roi === undefined ? {} : { roi: roi as unknown as RpcJsonObject }),
+        }
+        const dryRun = await client.dryRunAnalysis(request, controller.signal)
+        if (!dryRun.valid) throw new Error(planProblem(dryRun))
+        show(dryRun, await client.executeAnalysis(request, controller.signal), roi)
+        return { ran: true }
+      } catch (error) {
+        stop()
+        return stepsNotRun(
+          graph,
+          controller.signal.aborted
+            ? 'You stopped them.'
+            : error instanceof Error
+              ? error.message
+              : 'The analysis did not work.',
+        )
+      }
     },
-    [activeResult, appendLog, client, setAnalysisDataset, setAnalysisState, viewNumber],
+    [
+      activeResult,
+      activity,
+      appendLog,
+      client,
+      setAnalysisDataset,
+      setAnalysisOverlay,
+      setAnalysisState,
+      setConnectivity,
+      setThreshold,
+      setThresholdMode,
+      viewNumber,
+    ],
+  )
+
+  /** The saved steps run on the file, and a note says what is not as it was saved. */
+  const openAgain = useCallback(
+    async (
+      snapshot: WorkspaceSnapshot,
+      dataset: OpenedDatasetDescriptor,
+      changes: readonly string[],
+    ): Promise<void> => {
+      const tell = viewNumber.only((steps?: SavedSteps): void =>
+        setReaderNotice(openedAgainNote(changes, steps)),
+      )
+      tell()
+      if (snapshot.analysis.graph.nodes.length > 0) tell(await replaySteps(snapshot, dataset))
+    },
+    [replaySteps, setReaderNotice, viewNumber],
   )
 
   const replayWorkspace = useCallback(
@@ -239,9 +335,12 @@ export function useProject({
             throw new Error('The imaging runtime was not materialized.')
           setSource(materialized.source)
           setOpened(materialized.dataset)
-          const inValues = projectWithValues(snapshot, materialized.dataset.dataset)
-          const shown = inValues?.snapshot ?? snapshot
-          if (inValues !== undefined) replaceWorkspace(shown)
+          const { changes, snapshot: shown } = projectReadNow(
+            snapshot,
+            materialized.dataset.dataset,
+            result.identity,
+          )
+          if (shown !== snapshot) replaceWorkspace(shown)
           setSelection(shown.active?.plane)
           setComponent(shown.active?.component ?? 0)
           const layer = shown.layers.find(
@@ -250,9 +349,7 @@ export function useProject({
           setMapping(layer?.mapping ?? { mode: 'linear', range: 'auto' })
           activity.current.syncGeneration(materialized.source.generation)
           appendLog(`Opened ${materialized.source.source.name} again for this project`)
-          setReaderNotice(openedAgainNote(result.identity, inValues))
-          if (shown.analysis.graph.nodes.length > 0)
-            await replayAnalysis(shown, materialized.dataset)
+          await openAgain(shown, materialized.dataset, changes)
         } else showNothing()
       } catch (replayError) {
         if (signal.aborted) showNothing()
@@ -266,7 +363,7 @@ export function useProject({
       client,
       reconciler,
       replaceWorkspace,
-      replayAnalysis,
+      openAgain,
       runtime,
       activeResult,
       activity,
@@ -462,6 +559,7 @@ export function useProject({
     importProjectFile,
     loadProject,
     newProject,
+    openAgain,
     performHistory,
     projectImportInput,
     projectJson,

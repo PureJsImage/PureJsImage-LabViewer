@@ -318,6 +318,8 @@ describe('workspace model and commands', () => {
       [withEdge, { kind: 'analysis.remove-edge', nodeId: secondNode.id, port: 'mask' }],
       [withSource, { kind: 'analysis.set-binding', input, binding }],
       [withBinding, { kind: 'analysis.remove-binding', input: input.name }],
+      // Steps without the input take its binding with them, and Undo brings both back.
+      [withBinding, { kind: 'analysis.set-graph', graph: withNode.analysis.graph }],
       [withNode, { kind: 'analysis.set-output', output }],
       [withOutput, { kind: 'analysis.remove-output', name: output.name }],
       [withSource, { kind: 'result.pin', result }],
@@ -789,7 +791,7 @@ describe('source identity and runtime reconciliation', () => {
     expect(result.identity).toMatchObject({ kind: 'reader-updated', expected: saved })
     expect(result.identity).toHaveProperty(
       'message',
-      'This project was saved with version 1.0.0 of the reader purejsimage/jpeg. Version 1.2.0 reads the file now. Results are calculated again. Regions keep their pixel positions, so check them against the image.',
+      'This project was saved with version 1.0.0 of the reader purejsimage/jpeg. Version 1.2.0 reads the file now.',
     )
 
     // Another reader, dataset or file is still refused.

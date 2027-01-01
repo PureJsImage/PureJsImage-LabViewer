@@ -37,7 +37,14 @@ import {
   canRetryTile,
   displayedPlane,
 } from './displayed-plane.js'
-import { drawMark, drawScaleBar, type ImageMark, type TagBox } from './image-marks.js'
+import {
+  drawMark,
+  drawScaleBar,
+  type ImageMark,
+  pixelMark,
+  type TagBox,
+  zeroFrequency,
+} from './image-marks.js'
 import { PendingTiles } from './pending-tiles.js'
 import {
   corneredRegion,
@@ -526,9 +533,7 @@ export function ScientificViewport({
     const frequencyWorkspace =
       analysisDataset?.output === 'magnitude' || analysisDataset?.output === 'power'
     const annotations = [
-      ...(frequencyWorkspace
-        ? [{ x: bounds.width / 2, y: bounds.height / 2, label: 'Beam center' }]
-        : []),
+      ...(frequencyWorkspace ? [{ ...zeroFrequency(bounds), label: 'Beam center' }] : []),
       ...analysisPoints,
     ]
     canvas.dataset['analysisAnnotationCount'] = String(annotations.length)
@@ -578,19 +583,7 @@ export function ScientificViewport({
         ...(draft !== undefined && draft.roiId === undefined
           ? [regionMark('drawing', draft.geometry, true, sizeWords(draft.geometry))]
           : []),
-        ...annotations.map(({ x, y, label }, index) => ({
-          id: `analysis-annotation-${index}`,
-          kind: 'rectangle' as const,
-          points: [
-            { x: x - 2, y: y - 2 },
-            { x: x + 2, y: y - 2 },
-            { x: x + 2, y: y + 2 },
-            { x: x - 2, y: y + 2 },
-          ],
-          selected: false,
-          style: 'result' as const,
-          label,
-        })),
+        ...annotations.map(pixelMark),
         ...(cited.current === undefined || analysisDataset !== undefined
           ? []
           : [citedOverlay(cited.current)]),
@@ -617,6 +610,9 @@ export function ScientificViewport({
       }
       const value = renderer.valueAt(world)
       if (value !== undefined) items.push(['Value', formatValue(value, valueUnit)])
+      // The numbers of a region come from the full image, so they can differ from these.
+      if (plane.selection.resolutionLevel > 0)
+        items.push(['from', 'a smaller version of the image'])
       return items
     }
     // The pointer can rest while the view or the plane below it changes.

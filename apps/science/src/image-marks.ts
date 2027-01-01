@@ -237,3 +237,33 @@ function cornerText(context: Context, text: string, x: number, y: number): void 
   context.fillStyle = INK
   context.fillText(text, x, y + 0.5)
 }
+
+/** The pixel with the frequency zero in a transform that has it in the middle. */
+export function zeroFrequency({
+  height,
+  width,
+}: Readonly<{ width: number; height: number }>): Point {
+  return { x: Math.floor(width / 2), y: Math.floor(height / 2) }
+}
+
+/** A square with the middle of a pixel in its center, such as around a peak. */
+export function pixelMark(
+  { label, x, y }: Point & Readonly<{ label: string }>,
+  index: number,
+): ImageMark {
+  const [left, right] = [x - 1.5, x + 2.5]
+  const [top, bottom] = [y - 1.5, y + 2.5]
+  return {
+    id: `analysis-annotation-${index}`,
+    kind: 'rectangle',
+    points: [
+      { x: left, y: top },
+      { x: right, y: top },
+      { x: right, y: bottom },
+      { x: left, y: bottom },
+    ],
+    selected: false,
+    style: 'result',
+    label,
+  }
+}

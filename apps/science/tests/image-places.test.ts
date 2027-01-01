@@ -37,7 +37,7 @@ describe('the place of a pixel', () => {
       ],
       pixel: { x: 24, y: 38 },
       text: ['−0.025″', '0.275″'],
-      from: 'from the reference pixel',
+      from: 'from the reference pixel, positive to the right and down',
     },
     {
       file: 'the gold crop, whose first pixel starts at zero',
@@ -113,7 +113,7 @@ describe('the place of a pixel', () => {
     expect(facts).toContainEqual({
       label: 'Position',
       value: '−0.025″, 0.275″',
-      detail: 'from the reference pixel',
+      detail: 'from the reference pixel, positive to the right and down',
     })
   })
 })

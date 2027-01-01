@@ -108,6 +108,15 @@ test('calibrates from a known line, measures in physical units, and reloads the 
   await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5)
   await page.mouse.up()
   await page.getByRole('button', { name: 'Change', exact: true }).click()
+  const form = page.getByRole('form', { name: 'Pixel size' })
+  await expect(form).toContainText('The line gives the same size across and down.')
+  await form.getByLabel('Across').fill('1')
+  await form.getByLabel('Down').fill('3')
+  await form.getByRole('button', { name: 'Set pixel size' }).click()
+  await page.getByRole('button', { name: 'Change', exact: true }).click()
+  await expect(form).toContainText(
+    'Pixels are not square now. The line gives them one size, the same across and down.',
+  )
   await page.getByLabel('Known line distance').fill('10')
   await page.getByRole('button', { name: 'Calibrate from selected line' }).click()
   await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText('set by you')

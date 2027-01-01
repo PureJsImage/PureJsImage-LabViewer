@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   type AxisDescriptor,
   axisScaleOrigin,
+  axisSide,
   channelNames,
   DATASET_FACTS_METADATA_KEY,
   type DatasetDescriptor,
@@ -319,4 +320,27 @@ it('finds the reason in the error of a failed open', () => {
   const openFailure = { code: 'companion-missing', names: ['scan.dat'] }
   expect(openFailureOf({ details: { openFailure } })).toEqual(openFailure)
   expect(openFailureOf({})).toBeUndefined()
+})
+
+describe('the side of an axis', () => {
+  it('comes from the names and the unit that the file gives', () => {
+    const side = (id: string, name?: string, unit?: string) =>
+      axisSide({
+        id,
+        ...(name === undefined ? {} : { name }),
+        ...(unit === undefined ? {} : { unit }),
+      })
+    expect(['x', 'X', 'lon', 'Longitude'].map((name) => side('axis1', name))).toEqual(
+      Array(4).fill('across'),
+    )
+    expect(['y', 'lat', 'Latitude'].map((name) => side('axis0', name))).toEqual(
+      Array(3).fill('down'),
+    )
+    expect(side('axis1', 'rlon', 'degrees_east')).toBe('across')
+    expect(side('axis0', 'rlat', 'degrees_north')).toBe('down')
+    expect(side('y')).toBe('down')
+    expect(['axis0', 'z', 'time', 'qx', 'latent'].map((name) => side(name))).toEqual(
+      Array(5).fill(undefined),
+    )
+  })
 })

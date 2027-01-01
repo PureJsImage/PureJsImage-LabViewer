@@ -137,10 +137,13 @@ function distance(points: readonly Point[], stepX = 1, stepY = 1): number {
   }, 0)
 }
 
-/** The length of a line in pixels. An area has none. */
-export function regionLength(geometry: RegionGeometry): number | undefined {
-  if (geometry.kind === 'line-segment') return distance([geometry.start, geometry.end])
-  return geometry.kind === 'polyline' ? distance(geometry.points) : undefined
+/** The length of a line, in pixels or in the unit of `size`. An area has none. */
+export function regionLength(
+  geometry: RegionGeometry,
+  { x, y }: Readonly<{ x: number; y: number }> = { x: 1, y: 1 },
+): number | undefined {
+  if (geometry.kind === 'line-segment') return distance([geometry.start, geometry.end], x, y)
+  return geometry.kind === 'polyline' ? distance(geometry.points, x, y) : undefined
 }
 
 /** Twice the area, with the sign of the direction of the corners. */
@@ -165,13 +168,80 @@ function centerOfArea(points: readonly Point[]): Point | undefined {
   return { x: sum.x / (3 * area), y: sum.y / (3 * area) }
 }
 
+/** Which side of the line from `a` to `b` a point lies on. Zero is on the line. */
+function side(a: Point, b: Point, { x, y }: Point): number {
+  return Math.sign((b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x))
+}
+
+const isBetween = (a: Point, b: Point, { x, y }: Point): boolean =>
+  x >= Math.min(a.x, b.x) &&
+  x <= Math.max(a.x, b.x) &&
+  y >= Math.min(a.y, b.y) &&
+  y <= Math.max(a.y, b.y)
+
+function isMeeting(a: Point, b: Point, c: Point, d: Point): boolean {
+  const [onC, onD, onA, onB] = [side(a, b, c), side(a, b, d), side(c, d, a), side(c, d, b)]
+  return (
+    (onC * onD < 0 && onA * onB < 0) ||
+    (onC === 0 && isBetween(a, b, c)) ||
+    (onD === 0 && isBetween(a, b, d)) ||
+    (onA === 0 && isBetween(c, d, a)) ||
+    (onB === 0 && isBetween(c, d, b))
+  )
+}
+
+/** An outline that crosses or touches itself. The area from its corners is then wrong. */
+function crossesItself(given: readonly Point[]): boolean {
+  const points = given.filter((point, index) => {
+    const before = given.at(index - 1)
+    return before === undefined || point.x !== before.x || point.y !== before.y
+  })
+  const { length } = points
+  const at = (index: number): Point => points[index % length] as Point
+  for (let first = 0; first < length; first += 1)
+    for (let second = first + 2; second < length; second += 1) {
+      // The last side and the first one share a corner.
+      if (first === 0 && second === length - 1) continue
+      if (isMeeting(at(first), at(first + 1), at(second), at(second + 1))) return true
+    }
+  return false
+}
+
+export interface RegionArea {
+  readonly pixels: number
+  /** The pixels were counted, because the outline crosses itself. */
+  readonly isCounted?: true
+}
+
+/**
+ * The area in pixels. `counted` is the number of pixels that the numbers of the region are made
+ * from. Without it there is no area for an outline that crosses itself.
+ */
+export function regionArea(
+  geometry: RegionGeometry,
+  counted: number | undefined,
+): RegionArea | undefined {
+  switch (geometry.kind) {
+    case 'rectangle':
+      return { pixels: geometry.width * geometry.height }
+    case 'ellipse':
+      return { pixels: Math.PI * geometry.radiusX * geometry.radiusY }
+    case 'polygon':
+      if (!crossesItself(geometry.points))
+        return { pixels: Math.abs(doubleArea(geometry.points)) / 2 }
+      return counted === undefined ? undefined : { pixels: counted, isCounted: true }
+    default:
+      return undefined
+  }
+}
+
 /** The approximation of Ramanujan. */
 function ellipseOutline(a: number, b: number): number {
   return Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)))
 }
 
 /** Lengths and areas need the same unit on both axes. */
-function commonUnit(size: PixelSize | undefined) {
+export function commonUnit(size: PixelSize | undefined) {
   return size !== undefined && size.across.unit === size.down.unit
     ? { unit: size.across.unit, x: size.across.step, y: size.down.step }
     : undefined
@@ -183,19 +253,31 @@ function lengthFact(
   physical: number | undefined,
   unit: string | undefined,
 ): ShapeFact {
-  // A hand gives no more than a tenth of a pixel, and "20.00 px" would say more.
-  const plain = formatLength(Number(pixels.toFixed(1)), 'px')
+  // A hand gives no more than a tenth of a pixel, and zeros behind it would say more.
+  const plain = `${pixelText(pixels)} px`
   return physical === undefined || unit === undefined
     ? { label, value: plain }
     : { label, value: formatLength(physical, unit), detail: plain }
 }
 
-function areaFact(pixels: number, size: PixelSize | undefined): ShapeFact {
+function areaFacts(
+  area: RegionArea | undefined,
+  size: PixelSize | undefined,
+): readonly ShapeFact[] {
+  if (area === undefined) return []
+  const { isCounted, pixels } = area
   const common = commonUnit(size)
-  const plain = formatArea(pixels, 'px')
-  return common === undefined
-    ? { label: 'Area', value: plain }
-    : { label: 'Area', value: formatArea(pixels * common.x * common.y, common.unit) }
+  const value =
+    common === undefined
+      ? formatArea(pixels, 'px')
+      : formatArea(pixels * common.x * common.y, common.unit)
+  return [
+    {
+      label: 'Area',
+      value,
+      ...(isCounted ? { detail: 'from the counted pixels, as the outline crosses itself' } : {}),
+    },
+  ]
 }
 
 function sizeFact(width: number, height: number, size: PixelSize | undefined): ShapeFact {
@@ -239,12 +321,17 @@ export function pixelOf({ x, y }: Point): Point {
   return { x: Math.floor(x), y: Math.floor(y) }
 }
 
-/** The shape itself: its size, its length, its place. None of it reads a sample. */
+/**
+ * The shape itself: its size, its length, its place. `counted` are the pixels that were read. Only
+ * the area of an outline that crosses itself needs them.
+ */
 export function shapeFacts(
   geometry: RegionGeometry,
   size: PixelSize | undefined,
+  counted?: number,
 ): readonly ShapeFact[] {
   const common = commonUnit(size)
+  const area = areaFacts(regionArea(geometry, counted), size)
   const outline = (points: readonly Point[], label: string): ShapeFact =>
     lengthFact(
       label,
@@ -271,14 +358,14 @@ export function shapeFacts(
     case 'rectangle':
       return [
         sizeFact(geometry.width, geometry.height, size),
-        areaFact(geometry.width * geometry.height, size),
+        ...area,
         placeFact('Top left corner', geometry, size),
       ]
     case 'ellipse': {
       const { center, radiusX, radiusY } = geometry
       return [
         sizeFact(2 * radiusX, 2 * radiusY, size),
-        areaFact(Math.PI * radiusX * radiusY, size),
+        ...area,
         lengthFact(
           'Perimeter',
           ellipseOutline(radiusX, radiusY),
@@ -291,9 +378,10 @@ export function shapeFacts(
     case 'polygon': {
       const [first] = geometry.points
       const closed = first === undefined ? geometry.points : [...geometry.points, first]
-      const center = centerOfArea(geometry.points)
+      // The corners of an outline that crosses itself give no center of its pixels.
+      const center = crossesItself(geometry.points) ? undefined : centerOfArea(geometry.points)
       return [
-        areaFact(Math.abs(doubleArea(geometry.points)) / 2, size),
+        ...area,
         outline(closed, 'Perimeter'),
         ...(center === undefined ? [] : [placeFact('Center', center, size)]),
       ]

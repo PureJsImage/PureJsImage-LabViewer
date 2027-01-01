@@ -19,6 +19,19 @@ describe('stack and registration reference algorithms', () => {
     expect(statistics.map(({ mean }) => mean)).toEqual([2.5, 6.5])
   })
 
+  it('keeps a small spread of large values', () => {
+    const plane = [0, 1, 2, 5]
+    const [near, far] = stackStatistics(
+      Float64Array.from([...plane, ...plane.map((value) => value + 5e9)]),
+      2,
+      2,
+      2,
+    )
+    expect(near?.standardDeviation).toBeCloseTo(Math.sqrt(3.5), 12)
+    expect(far?.mean).toBe(5e9 + 2)
+    expect(far?.standardDeviation).toBeCloseTo(Math.sqrt(3.5), 12)
+  })
+
   it('creates deterministic contact sheets', () => {
     const montage = montageStack(Float64Array.from([1, 2, 3, 4, 5, 6]), 2, 1, 3, 2)
     expect(montage.width).toBe(4)

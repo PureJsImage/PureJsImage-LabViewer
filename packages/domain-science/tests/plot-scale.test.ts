@@ -7,6 +7,7 @@ import {
   extent,
   joinBars,
   niceTicks,
+  quantile,
   unbroken,
 } from '../src/plot-scale.js'
 
@@ -100,5 +101,22 @@ describe('the marks of a plot', () => {
     const bars = barsOf([1, 2, 3, 4, 5], 2)
     expect(bars.map(({ count }) => count)).toEqual([2, 3])
     expect([bars[0]?.from, bars[1]?.to]).toEqual([1, 5])
+  })
+})
+
+describe('the middle of some numbers', () => {
+  // The expected numbers are those of numpy.quantile.
+  it('lies between two neighbors when no number stands there', () => {
+    expect(quantile([105, 233.2], 0.5)).toBeCloseTo(169.1, 12)
+    const sizes = [1, 2, 4, 8, 16, 32]
+    expect([0, 0.25, 0.5, 0.75, 1].map((part) => quantile(sizes, part))).toEqual([
+      1, 2.5, 6, 14, 32,
+    ])
+  })
+
+  it('is a number of the list for an odd count', () => {
+    expect([0.25, 0.5, 0.75].map((part) => quantile([3, 5, 9, 20, 21], part))).toEqual([5, 9, 20])
+    expect(quantile([7], 0.5)).toBe(7)
+    expect(quantile([], 0.5)).toBeNaN()
   })
 })

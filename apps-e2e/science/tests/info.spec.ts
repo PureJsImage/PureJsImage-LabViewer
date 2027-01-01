@@ -1,7 +1,9 @@
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 import { grayTiff } from '../../../packages/imaging/tests/open-files.js'
-import { draw, openFiles } from './support/regions.js'
+import { draw, onScreen, openFiles } from './support/regions.js'
 import { openWorkbench, panelButton, waitForWorkbenchSettled } from './support/workbench.js'
 
 const info = (page: Page) => page.getByTestId('file-info')
@@ -76,12 +78,30 @@ test('says what a cube is, what its axes mean and who made it', async ({ page })
   await expect(page.locator('.scientific-viewport canvas')).toBeFocused()
 })
 
+test('shows a map with longitude across, and says what its coordinates are', async ({ page }) => {
+  await openWorkbench(page)
+  const name = 'lat-lon.nc'
+  const map = await readFile(resolve('packages/imaging/tests/fixtures', name))
+  await openFiles(page, new File([new Uint8Array(map)], name))
+  // The file stores 4 rows of 6 samples, from 200 K in steps of 10 K.
+  const [place] = await onScreen(page, [5.5, 1.5])
+  await page.mouse.move(place?.x ?? 0, place?.y ?? 0)
+  await expect(page.getByTestId('pointer-readout')).toContainText('310 K')
+  const size = 'One pixel: 15′ across, 30′ down'
+  await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText(size)
+  await expect(info(page)).toContainText(`${size}from the file. Lengths stay in pixels.`)
+  await tab(page, 'Measure').click()
+  await expect(page.getByRole('region', { name: 'Pixel size' })).toContainText(
+    `${size}, from the file. Lengths are in pixels.`,
+  )
+})
+
 test('takes the pixel size of a person, and keeps a print resolution apart', async ({ page }) => {
   await openWorkbench(page)
   await openFiles(page, grayTiff(271, 2))
   const values = info(page).getByRole('region', { name: 'Values' })
   await expect(values).toContainText(
-    'Pixel sizenot in this filePrint resolution 271 dpi. That is the size on paper.',
+    'Pixel sizenot foundPrint resolution 271 dpi. That is the size on paper.',
   )
   await expect(info(page).getByRole('region', { name: 'Source' })).toHaveCount(0)
   await next(page).getByRole('button', { name: 'Set pixel size…' }).click()

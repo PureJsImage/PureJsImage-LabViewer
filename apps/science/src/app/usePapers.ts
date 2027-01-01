@@ -1,8 +1,8 @@
 import type { CitationContent } from '@pji-workbench/contracts'
 import type { ExampleScenarioV1 } from '@pji-workbench/test-corpus'
 import { type RefObject, useCallback } from 'react'
-
 import { readLabBlock } from '../features/citation/lab-block.js'
+import { citationProblem } from '../features/evidence/citation-words.js'
 import { creditOf, loadExample, paperOf } from '../features/paper/example-paper.js'
 import type { PaperCitation } from '../features/paper/paper-view-types.js'
 import { PaperNotOpened, usePaper } from '../features/paper/usePaper.js'
@@ -87,12 +87,18 @@ export function usePapers({
     ],
   )
 
+  /** Nothing when the file is no good citation. A message says why. */
   const read = useCallback(
-    async (file: File): Promise<PaperCitation> => {
-      const text = await file.text()
-      return { name: file.name, text, content: await evidence.readCitation(text) }
+    async (file: File): Promise<PaperCitation | undefined> => {
+      try {
+        const text = await file.text()
+        return { name: file.name, text, content: await evidence.readCitation(text) }
+      } catch (error) {
+        setError(citationProblem(error))
+        return undefined
+      }
     },
-    [evidence],
+    [evidence, setError],
   )
 
   const before = view !== undefined ? 'paper' : hasImage ? 'image' : undefined
@@ -102,6 +108,7 @@ export function usePapers({
     async (file: File, saved?: File): Promise<boolean> => {
       try {
         const citation = saved && (await read(saved))
+        if (saved && !citation) return false
         return await show({ name: file.name, blob: file }, citation ? { citation } : {})
       } catch (error) {
         if (error instanceof PaperNotOpened)
@@ -117,14 +124,10 @@ export function usePapers({
   const checkCitation = useCallback(
     async (file: File): Promise<boolean> => {
       if (view === undefined) return false
-      try {
-        setError(undefined)
-        const citation = await read(file)
-        return isOfPaper(citation.content) && check(citation)
-      } catch (error) {
-        setError(error instanceof Error ? error.message : 'The citation could not be read.')
-        return true
-      }
+      setError(undefined)
+      const citation = await read(file)
+      // A citation that cannot be read leaves the paper open.
+      return citation === undefined || (isOfPaper(citation.content) && check(citation))
     },
     [check, read, setError, view],
   )
