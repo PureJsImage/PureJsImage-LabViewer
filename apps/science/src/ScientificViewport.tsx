@@ -26,7 +26,7 @@ import {
   worldToScreen,
   zoomCameraAtScreenPoint,
 } from '@pji-workbench/viewport'
-import { type RefObject, useEffect, useRef } from 'react'
+import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
 import { type CitationView, citedMark } from './app/center-slots.js'
 import { type ReadoutItem, writeReadout } from './app/pointer-readout.js'
 import { TILE_SIZE } from './display-range.js'
@@ -463,10 +463,15 @@ export function ScientificViewport({
   const placeOfRef = useRef(placeOf)
   placeOfRef.current = placeOf
 
+  // The effect below runs after the first frame. Until then the image must not count as drawn.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each of these asks for a new drawing.
+  useLayoutEffect(() => {
+    onRenderSettled?.(false)
+  }, [analysisDataset, analysisOverlay, component, onRenderSettled, opened, selection])
+
   useEffect(() => {
     const canvas = canvasRef.current
     if (canvas === null) return
-    onRenderSettled?.(false)
     const plane = displayedPlane(client, opened, selection, analysisDataset)
     const { bounds } = plane
     const viewKey = JSON.stringify([

@@ -235,6 +235,24 @@ test('keeps the zoom on the screen while the planes change', async ({ page }) =>
   ])
 })
 
+test('does not say that an image is drawn before it is', async ({ page }) => {
+  await page.addInitScript(() => {
+    const seen: (string | null | undefined)[] = []
+    Reflect.set(window, 'saidAtFirst', seen)
+    new MutationObserver((changes) => {
+      for (const { addedNodes } of changes)
+        for (const node of addedNodes) {
+          const canvas = node instanceof Element ? node.querySelector('canvas[role="img"]') : null
+          if (canvas)
+            seen.push(canvas.closest('[data-render-settled]')?.getAttribute('data-render-settled'))
+        }
+    }).observe(document, { childList: true, subtree: true })
+  })
+  await openWorkbench(page)
+  await openFiles(page, new File([fitsCube()], 'cube.fits'))
+  expect(await page.evaluate(() => Reflect.get(window, 'saidAtFirst'))).toEqual(['false'])
+})
+
 test('pages through long spectra while keeping the current plane', async ({ page }) => {
   await openWorkbench(page)
   await page.getByLabel('Choose local scientific files').setInputFiles({

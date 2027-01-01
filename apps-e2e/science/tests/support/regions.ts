@@ -53,6 +53,15 @@ export async function onScreen(
   page: Page,
   ...points: readonly (readonly [x: number, y: number])[]
 ): Promise<readonly { x: number; y: number }[]> {
+  // A panel that opens changes the size of the image first, and its place one frame later.
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('canvas[data-camera-zoom]')
+    if (!(canvas instanceof HTMLCanvasElement)) return false
+    const width = Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio))
+    const height = Math.round(canvas.clientHeight * Math.min(2, devicePixelRatio))
+    const isDrawn = canvas.closest('[data-render-settled]')?.getAttribute('data-render-settled')
+    return canvas.width === width && canvas.height === height && isDrawn === 'true'
+  })
   return page
     .getByRole('img', { name: /Scientific image viewport/u })
     .evaluate((element, places) => {
