@@ -42,14 +42,27 @@ export function difference(
 
 type Reader = Pick<ImagingWorkerClient, 'readSeries'>
 
+/** `onProgress` counts the samples of both spectra. A cube with one plane per sample is slow. */
 export async function readSpectrumPage(
   client: Reader,
   request: SeriesReadRequest,
   pinnedRequest: SeriesReadRequest | undefined,
   signal: AbortSignal,
+  onProgress?: (done: number, total: number) => void,
 ): Promise<SpectrumPage> {
   signal.throwIfAborted()
-  const current = await client.readSeries(request, signal)
+  // Reuse a read only when the calibrated samples are identical.
+  const same =
+    request.fixedIndices.length === pinnedRequest?.fixedIndices.length &&
+    request.fixedIndices.every(
+      ({ axisId, index }, i) =>
+        pinnedRequest.fixedIndices[i]?.axisId === axisId &&
+        pinnedRequest.fixedIndices[i]?.index === index,
+    )
+  const reads = pinnedRequest === undefined || same ? 1 : 2
+  const progressOf = (read: number) => (done: number, total: number) =>
+    onProgress?.(read * total + done, reads * total)
+  const current = await client.readSeries(request, signal, progressOf(0))
   signal.throwIfAborted()
   if (
     current.x.length !== Math.min(SERIES_PAGE_SIZE, current.length - request.start) ||
@@ -67,15 +80,7 @@ export async function readSpectrumPage(
     pinnedRequest.start !== request.start
   )
     throw new Error('Choose two positions in the same dataset, channel and spectral page.')
-  // Reuse a read only when the calibrated samples are identical.
-  const same =
-    request.fixedIndices.length === pinnedRequest.fixedIndices.length &&
-    request.fixedIndices.every(
-      ({ axisId, index }, i) =>
-        pinnedRequest.fixedIndices[i]?.axisId === axisId &&
-        pinnedRequest.fixedIndices[i]?.index === index,
-    )
-  const pinned = same ? current : await client.readSeries(pinnedRequest, signal)
+  const pinned = same ? current : await client.readSeries(pinnedRequest, signal, progressOf(1))
   signal.throwIfAborted()
   if (
     pinned.length !== current.length ||

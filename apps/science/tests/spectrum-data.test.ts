@@ -70,6 +70,26 @@ describe('spectrum inspection and export', () => {
       ).rejects.toThrow(/coordinates or units/)
     }
   })
+  it('tells how much of both spectra is read', async () => {
+    const signal = new AbortController().signal
+    const told: string[] = []
+    const onProgress = (done: number, total: number) => told.push(`${done}/${total}`)
+    const readSeries = async (
+      _request: unknown,
+      _signal?: AbortSignal,
+      tell?: (done: number, total: number) => void,
+    ) => {
+      tell?.(2, 3)
+      tell?.(3, 3)
+      return series(1, 2, 3)
+    }
+    await readSpectrumPage({ readSeries }, request(1), undefined, signal, onProgress)
+    expect(told.splice(0)).toEqual(['2/3', '3/3'])
+    await readSpectrumPage({ readSeries }, request(1), request(1), signal, onProgress)
+    expect(told.splice(0)).toEqual(['2/3', '3/3'])
+    await readSpectrumPage({ readSeries }, request(1), request(2), signal, onProgress)
+    expect(told).toEqual(['2/6', '3/6', '5/6', '6/6'])
+  })
   it('quotes metadata, keeps absolute indices and leaves invalid pairs blank', async () => {
     const blob = await spectrumCsv({
       current: { ...series(-2.5, Number.NaN, 1), xName: '=A1,"x"\r\nline' },
