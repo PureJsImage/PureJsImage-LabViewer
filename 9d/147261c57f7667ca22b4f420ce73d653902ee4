@@ -1,0 +1,57 @@
+apps/science/src/features/paper/CitationBlock.tsx
+  s_8ccd3553d86d61::t_626a72c4728836 1-157
+apps/science/src/features/paper/PageCanvas.tsx
+  s_8ccd3553d86d61::t_4a0a3172410517 1-302
+apps/science/src/features/paper/PageStrip.tsx
+  s_8ccd3553d86d61::t_0f041051cd476e 1-160
+apps/science/src/features/paper/PaperInfoTab.tsx
+  s_8ccd3553d86d61::t_9a502d9c412ca9 1-85
+apps/science/src/features/paper/PaperPanel.tsx
+  s_8ccd3553d86d61::t_8d056b1da904d8 1-49
+apps/science/src/features/paper/PaperStatus.tsx
+  s_8ccd3553d86d61::t_064fb184618b3d 1-57
+apps/science/src/features/paper/PaperThumbnail.tsx
+  s_8ccd3553d86d61::t_19cb06bbb0874f 1-44
+apps/science/src/features/paper/PaperTools.tsx
+  s_8ccd3553d86d61::t_401f0c4f86a1d9 1-153
+apps/science/src/features/paper/PicturesTab.tsx
+  s_8ccd3553d86d61::t_df96a14938bd29 1-125
+apps/science/src/features/paper/PlaceTab.tsx
+  s_8ccd3553d86d61::t_4a4bec670bb5b8 1-496
+apps/science/src/features/paper/paper-icons.tsx
+  s_8ccd3553d86d61::t_7da0e3078e15fc 1-46
+apps/science/src/features/paper/paper-input.ts
+  s_8ccd3553d86d61::t_11f3d4c2873e89 1-439
+apps/science/src/features/paper/paper-output.ts
+  s_8ccd3553d86d61::t_f97768b043054d 1-55
+apps/science/src/features/paper/paper-session.ts
+  s_8ccd3553d86d61::t_56b1e6f6ff938a 110,138-143,182,330,363,407,775-780,782-786,788-789,791
+apps/science/src/features/paper/paper-view-types.ts
+  s_8ccd3553d86d61::t_6cbfcd429445d9 1-29
+apps/science/src/features/paper/paper-view.tsx
+  s_8ccd3553d86d61::t_448503ec6edbd5 1-47
+apps/science/src/features/paper/usePaper.tsx
+  s_8ccd3553d86d61::t_189ce81e729ac5 1-183
+apps/science/src/features/paper/usePaperState.ts
+  s_8ccd3553d86d61::t_65d1c1c82320f4 1-11
+apps/science/src/styles/paper.css
+  s_8ccd3553d86d61::t_8a6283ebc5de69 1,3-537
+apps/science/tests/paper-session.test.ts
+  s_8ccd3553d86d61::t_b4d384c36a2e45 70,96-99,106,418-436
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9d147261c57f7667ca22b4f420ce73d653902ee4",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
