@@ -120,6 +120,12 @@
     padding-top: 72px;
   }
 }
+@media (min-width: 1600px) and (min-height: 940px) {
+  .start {
+    max-width: 1336px;
+    padding-top: 40px;
+  }
+}
 
 .empty-start {
   display: grid;

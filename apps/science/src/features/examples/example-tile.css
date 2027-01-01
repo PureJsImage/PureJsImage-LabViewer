@@ -160,3 +160,25 @@
     --tile-picture: 200px;
   }
 }
+
+/* A large window has room for the pictures in their own size, above the words. */
+@media (min-width: 1600px) and (min-height: 940px) {
+  .example-tile__open {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 8px;
+  }
+  .example-tile__picture {
+    height: clamp(190px, (100dvh - 556px) / 2, 300px);
+    aspect-ratio: auto;
+  }
+  .example-tile__picture img {
+    object-fit: cover;
+  }
+  .example-tile__state {
+    left: 7px;
+  }
+  .example-tile--all .ui-button {
+    margin-top: 8px;
+  }
+}
