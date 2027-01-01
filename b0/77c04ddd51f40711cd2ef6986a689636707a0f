@@ -1,0 +1,21 @@
+packages/workspace/src/validation.ts
+  s_8ccd3553d86d61::t_f0061fa9a344bc 1001-1015,1017-1023,1031
+packages/workspace/tests/index.test.ts
+  s_8ccd3553d86d61::t_61ff7de7b36e94 784,789-790,794,806,811-812
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b077c04ddd51f40711cd2ef6986a689636707a0f",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
