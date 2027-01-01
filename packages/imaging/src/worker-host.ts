@@ -704,8 +704,10 @@ export class ImagingWorkerHost {
       await this.#commitSource(record)
       const source = this.#describe(record)
       const summary = source.datasets.find((item) => item.capabilities.planeReads.kind !== 'none')
-      if (summary === undefined)
+      if (summary === undefined) {
+        await this.#releaseSource(record)
         throw new RpcValidationError('INVALID_PAYLOAD', 'Bundled document has no datasets')
+      }
       const datasetResult = await this.#openDataset(
         {
           schemaVersion: RPC_SCHEMA_VERSION,
