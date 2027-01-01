@@ -54,7 +54,7 @@ export function ExampleTile({
           <span>
             {opening
               ? `Opening, ${formatBytes(downloadSize(scenario))}`
-              : 'This example did not load. Check the connection.'}
+              : 'It did not load. Check the connection.'}
           </span>
           {opening ? (
             <Button onClick={onCancel}>Cancel</Button>

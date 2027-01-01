@@ -217,6 +217,21 @@ test('says at the card that an example did not load, and tries again', async ({ 
   await expect(image(page)).toBeVisible({ timeout: 15_000 })
 })
 
+test('covers no words of a card while its example opens or did not load', async ({ page }) => {
+  await page.route('**/examples/corpus/*', (route) => route.abort())
+  for (const width of [1920, 1366, 1280, 1100, 760, 480, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const name of first) {
+      await start(page).getByRole('button', { name }).click()
+      const state = card(page, name).getByRole('alert')
+      await expect(state).toBeVisible()
+      const words = await card(page, name).locator('.example-tile__task').boundingBox()
+      const top = (await state.boundingBox())?.y ?? 0
+      expect((words?.y ?? 0) + (words?.height ?? 0), `${name}, ${width}`).toBeLessThanOrEqual(top)
+    }
+  }
+})
+
 test('opens only the last example that a person chose', async ({ page }) => {
   const release = await hold(page, '**/examples/corpus/titan-ch3cn.fits')
   await start(page).getByRole('button', { name: 'Titan, seen by ALMA' }).click()

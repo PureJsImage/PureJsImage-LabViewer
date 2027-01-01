@@ -131,10 +131,24 @@
 
 @container stage (max-width: 720px) {
   .example-tile {
-    --tile-picture: 112px;
+    --tile-picture: 128px;
   }
   .example-tile--all .ui-button {
     margin-top: 8px;
+  }
+}
+@container stage (max-width: 420px) {
+  .example-tile {
+    --tile-picture: 112px;
+  }
+  /* Room for the line with the button, below the task. */
+  .example-tile small {
+    display: grid;
+    min-height: 34px;
+    align-items: end;
+  }
+  .example-tile__state {
+    left: 7px;
   }
 }
 @media (min-width: 1600px) and (min-height: 900px) {
