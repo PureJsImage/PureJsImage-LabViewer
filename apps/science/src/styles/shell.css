@@ -477,6 +477,12 @@
 .status-bar__state {
   flex: 1;
 }
+/* On a phone a long scale or credit ends with three dots, and not in the middle of a letter. */
+.status-bar__state .ui-status-item {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 /* The names of the tools give way first. Each button keeps its name for a screen reader. */
 @container center (max-width: 660px) {

@@ -588,3 +588,17 @@ test('keeps the rail free of the results with a page zoom of 200 percent', async
   await agent.click()
   await expect(page.getByRole('heading', { name: 'Agent' })).toBeVisible()
 })
+
+test('ends a long status with three dots on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: /^Petal cells in a paper/u }).click()
+  const bar = page.getByRole('contentinfo')
+  await expect(bar).toContainText('PLOS ONE', { timeout: 20_000 })
+  await page.getByRole('img', { name: /^Page/u }).hover()
+  await expect(bar).toContainText('From the top')
+  const credit = bar.locator('.ui-status-item').filter({ hasText: 'PLOS ONE' })
+  const [text, room] = await credit.evaluate((item) => [item.scrollWidth, item.clientWidth])
+  expect(text).toBeGreaterThan(room ?? 0)
+  await expect(credit).toHaveCSS('text-overflow', 'ellipsis')
+  expect((await credit.boundingBox())?.width).toBeGreaterThan(20)
+})
