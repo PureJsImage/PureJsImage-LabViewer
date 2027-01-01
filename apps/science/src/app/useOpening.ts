@@ -105,7 +105,6 @@ export function useOpening({
   const {
     activity,
     discardPlaneResults,
-    setConnectedPlanReady,
     setConnectivity,
     setThreshold,
     setThresholdControlsOpen,
@@ -454,7 +453,6 @@ export function useOpening({
             setThreshold(preset.threshold)
             setThresholdMode(preset.mode)
             setConnectivity(preset.connectivity)
-            setConnectedPlanReady(false)
             setThresholdControlsOpen(true)
           }
           const runPreset = (
@@ -523,7 +521,6 @@ export function useOpening({
       runtime,
       waitForOpenedDatasetEffects,
       activity,
-      setConnectedPlanReady,
       setConnectivity,
       setInspectorTab,
       setParticleSettings,

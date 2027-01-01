@@ -118,8 +118,8 @@ test('@a11y themes modal surfaces, contains keyboard focus, and restores the tri
 }) => {
   const projectsTrigger = page.getByRole('button', { name: 'Project', exact: true })
   await chooseFromMenu(page, 'Project', 'Open project')
-  const projects = page.getByRole('dialog', { name: 'Recent projects' })
-  const importProject = projects.getByRole('button', { name: 'Import project' })
+  const projects = page.getByRole('dialog', { name: 'Saved projects' })
+  const importProject = projects.getByRole('button', { name: 'Import a project file' })
   await expect(projects).toHaveAttribute('aria-modal', 'true')
   await expect(importProject).toBeFocused()
   await expect
@@ -147,8 +147,8 @@ test('@a11y themes modal surfaces, contains keyboard focus, and restores the tri
 
   const urlTrigger = page.getByRole('button', { name: 'Open', exact: true })
   await chooseFromMenu(page, 'Open', 'Web address')
-  const remote = page.getByRole('dialog', { name: 'Open remote scientific source' })
-  const sourceUrl = remote.getByLabel('Source URL')
+  const remote = page.getByRole('dialog', { name: 'Open a web address' })
+  const sourceUrl = remote.getByRole('textbox', { name: 'Address' })
   await expect(remote).toHaveAttribute('aria-modal', 'true')
   await expect(sourceUrl).toBeFocused()
   await page.keyboard.press('Escape')

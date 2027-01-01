@@ -1,3 +1,4 @@
+import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import { later } from '../../app/later.js'
 import type { AdvancedAnalysis } from '../../app/useAdvancedAnalysis.js'
 import type { AnalysisSession } from '../../app/useAnalysisSession.js'
@@ -7,6 +8,7 @@ import type { Panels } from '../../app/usePanels.js'
 import type { ParticleAnalysis } from '../../app/useParticleAnalysis.js'
 import type { RegisteredMeasurement } from '../../app/useRegisteredMeasurement.js'
 import type { ScienceAgent } from '../../app/useScienceAgent.js'
+import type { Threshold } from '../../app/useThreshold.js'
 import type { View } from '../../app/useView.js'
 import type { ViewChanges } from '../../app/useViewChanges.js'
 import type { WorkspaceHistoryControls } from '../project/useWorkspaceHistory.js'
@@ -26,6 +28,7 @@ export interface InspectorContentProps {
   readonly tab: InspectorTab
   readonly advanced: AdvancedAnalysis
   readonly agent: ScienceAgent
+  readonly client: ImagingWorkerClient
   readonly commands: Commands
   readonly eds: RegisteredMeasurement
   readonly history: WorkspaceHistoryControls
@@ -33,6 +36,7 @@ export interface InspectorContentProps {
   readonly panels: Panels
   readonly particles: ParticleAnalysis
   readonly session: AnalysisSession
+  readonly threshold: Threshold
   readonly view: View
   readonly viewChanges: ViewChanges
 }
@@ -42,6 +46,7 @@ export function InspectorContent({
   tab,
   advanced,
   agent,
+  client,
   commands,
   eds,
   history,
@@ -49,6 +54,7 @@ export function InspectorContent({
   panels,
   particles,
   session,
+  threshold,
   view,
   viewChanges,
 }: InspectorContentProps) {
@@ -66,9 +72,9 @@ export function InspectorContent({
     if (tab === 'info') return <InfoGuide />
     if (tab === 'roi') return <MeasureGuide controls={measurements.openedCitation} />
     const emptyCopy: Readonly<Record<Exclude<InspectorTab, 'info' | 'roi' | 'agent'>, string>> = {
-      display: 'Open a dataset to adjust display mapping without changing source pixels.',
-      analysis: 'Open a dataset to run a guided analysis recipe.',
-      history: 'Open a dataset to inspect project history.',
+      display: 'Open an image to change its contrast and colors. The values stay as they are.',
+      analysis: 'Open an image to count particles, measure a surface or find spatial frequencies.',
+      history: 'Open an image to see the changes of its project.',
     }
     return <p className="panel-placeholder">{emptyCopy[tab]}</p>
   }
@@ -100,12 +106,16 @@ export function InspectorContent({
     return (
       <AnalysisTab
         advanced={advanced}
+        client={client}
         commands={commands}
         eds={eds}
+        history={history}
         measurements={measurements}
+        opened={opened}
         panels={panels}
         particles={particles}
         session={session}
+        threshold={threshold}
         view={view}
       />
     )

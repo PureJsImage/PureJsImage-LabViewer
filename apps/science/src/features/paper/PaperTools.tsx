@@ -1,4 +1,4 @@
-import { Button, Icon, IconButton, Toolbar } from '@pji-workbench/ui'
+import { Button, Icon, IconButton, Menu, Toolbar } from '@pji-workbench/ui'
 import { useState } from 'react'
 
 import { PaperIcon } from './paper-icons.js'
@@ -74,6 +74,8 @@ export function PaperTools({
     const base = session.paper.name.replace(/\.pdf$/iu, '')
     if (canvas) void toBlob(canvas).then((blob) => saveFile(`${base}-view.png`, blob))
   }
+  const isPage = stage.kind === 'page'
+  const fitLabel = isPage ? 'Fit page' : 'Fit picture'
   return (
     <div className="paper-tools">
       <Toolbar label="Page tools">
@@ -97,10 +99,12 @@ export function PaperTools({
         {stage.kind === 'page' ? (
           <>
             <PageField session={session} />
-            <span aria-hidden="true" className="paper-divider" />
-            <IconButton label="Turn the view" onClick={() => session.turnView()}>
-              <PaperIcon name="turn" />
-            </IconButton>
+            <span className="paper-wide">
+              <span aria-hidden="true" className="paper-divider" />
+              <IconButton label="Turn the view" onClick={() => session.turnView()}>
+                <PaperIcon name="turn" />
+              </IconButton>
+            </span>
           </>
         ) : (
           <Button onClick={() => session.backToPage()} variant="ghost">
@@ -127,29 +131,56 @@ export function PaperTools({
         <span className="paper-zoom" data-testid="paper-zoom">
           {zoom} %
         </span>
-        <IconButton
-          label={stage.kind === 'page' ? 'Fit page' : 'Fit picture'}
-          onClick={() => session.fit('page')}
-          tooltip={stage.kind === 'page' ? 'Fit page, F' : 'Fit picture, F'}
-        >
-          <Icon name="fit" size={16} />
-        </IconButton>
-        {stage.kind === 'page' ? (
-          <IconButton label="Fit width" onClick={() => session.fit('width')} tooltip="Fit width, W">
-            <PaperIcon name="width" />
-          </IconButton>
-        ) : (
+        <span className="paper-wide">
           <IconButton
-            label="Actual pixels"
-            onClick={() => session.fullSize()}
-            tooltip="One stored pixel on one screen pixel, 1"
+            label={fitLabel}
+            onClick={() => session.fit('page')}
+            tooltip={`${fitLabel}, F`}
           >
-            <span className="paper-one-to-one">1:1</span>
+            <Icon name="fit" size={16} />
           </IconButton>
-        )}
-        <IconButton label="Save this view as PNG" onClick={saveView}>
-          <Icon name="download" size={16} />
-        </IconButton>
+          {isPage ? (
+            <IconButton
+              label="Fit width"
+              onClick={() => session.fit('width')}
+              tooltip="Fit width, W"
+            >
+              <PaperIcon name="width" />
+            </IconButton>
+          ) : (
+            <IconButton
+              label="Actual pixels"
+              onClick={() => session.fullSize()}
+              tooltip="One stored pixel on one screen pixel, 1"
+            >
+              <span className="paper-one-to-one">1:1</span>
+            </IconButton>
+          )}
+          <IconButton label="Save this view as PNG" onClick={saveView}>
+            <Icon name="download" size={16} />
+          </IconButton>
+        </span>
+        {/* The same tools, when there is no room for all. */}
+        <Menu
+          className="paper-narrow"
+          items={[
+            { id: 'fit', label: fitLabel, icon: 'fit', onSelect: () => session.fit('page') },
+            ...(isPage
+              ? [
+                  { id: 'width', label: 'Fit width', onSelect: () => session.fit('width') },
+                  { id: 'turn', label: 'Turn the view', onSelect: () => session.turnView() },
+                ]
+              : [{ id: 'pixels', label: 'Actual pixels', onSelect: () => session.fullSize() }]),
+            {
+              id: 'save',
+              label: 'Save this view as PNG',
+              icon: 'download',
+              onSelect: saveView,
+              separated: true,
+            },
+          ]}
+          label="More"
+        />
         <span className="viewport-toolbar__panel">
           <IconButton label="Open the panel" onClick={onShowPanel}>
             <Icon name="panel" size={16} />

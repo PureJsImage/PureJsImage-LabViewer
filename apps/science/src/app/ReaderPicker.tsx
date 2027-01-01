@@ -93,7 +93,7 @@ export function ReaderPicker({
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
-      <p>Choose a reader to open files. Include any companion files in the same selection.</p>
+      <p>Choose a format, then choose its files. Choose files that belong together in one go.</p>
       <input
         ref={files}
         aria-label="Choose files for selected reader"
@@ -113,7 +113,7 @@ export function ReaderPicker({
         {...{ webkitdirectory: '', directory: '' }}
         onChange={(e) => open(e.currentTarget)}
       />
-      {expanded && matches.length === 0 ? <p>No matching readers.</p> : null}
+      {expanded && matches.length === 0 ? <p>No format has these words.</p> : null}
       <ul>
         {matches.map(({ id, format, extensions }) => {
           const directory = requiresLocalFolder(id) || id === 'purejsimage/ome-zarr'

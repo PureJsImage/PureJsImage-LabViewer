@@ -258,17 +258,18 @@ export function particleAnalysisGraph(options: ParticleAnalysisGraphOptions): An
 }
 
 /** The comparison as the operation names it. */
-const THRESHOLD_MODES = {
+export const THRESHOLD_MODES = {
   'greater-than': 'greater-than',
   'greater-than-or-equal': 'greater-or-equal',
   'less-than': 'less-than',
   'less-than-or-equal': 'less-or-equal',
 } as const
+export type ThresholdComparison = keyof typeof THRESHOLD_MODES
 
 export function thresholdGraph(options: {
   readonly component: number
   readonly threshold: number
-  readonly mode: 'greater-than' | 'greater-than-or-equal' | 'less-than' | 'less-than-or-equal'
+  readonly mode: ThresholdComparison
 }): AnalysisGraph {
   return {
     schemaVersion: 1,
@@ -298,7 +299,7 @@ export function thresholdGraph(options: {
 export function connectedComponentsGraph(options: {
   readonly component: number
   readonly threshold: number
-  readonly mode: 'greater-than' | 'greater-than-or-equal' | 'less-than' | 'less-than-or-equal'
+  readonly mode: ThresholdComparison
   readonly selection: PlaneSelection
   readonly connectivity: 4 | 8
 }): AnalysisGraph {

@@ -292,7 +292,7 @@ export const fftOperationDefinition: OperationDefinition = {
     )
       return invalid(
         new Error(
-          'Non-power-of-two FFT axes are limited to 512 samples; select a smaller ROI or a power-of-two size.',
+          'Choose a region of at most 512 px on each side. A longer side has to be a power of two, such as 1024 or 2048 px.',
         ),
       )
     return normalized

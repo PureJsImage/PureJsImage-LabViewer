@@ -407,7 +407,7 @@ test('keeps a region while a person corrects text', async ({ page }) => {
   await expect(regionRows(page)).toHaveCount(1)
 
   await page.getByRole('button', { name: 'Search commands' }).click()
-  const search = page.getByRole('textbox', { name: 'Search commands' })
+  const search = page.getByRole('combobox', { name: 'Search commands' })
   await search.pressSequentially('fit')
   await search.press('Backspace')
   await expect(search).toHaveValue('fi')
@@ -574,7 +574,7 @@ test('forgets a number when its region changes', async ({ page }) => {
   await page.getByRole('tab', { name: 'Analysis', exact: true }).click()
   await page.getByRole('button', { name: 'Histogram', exact: true }).click()
   const results = page.getByTestId('analysis-results')
-  await expect(results).toContainText('histogram')
+  await expect(results).toContainText('Histogram')
   await page.getByRole('button', { name: 'Actual pixels', exact: true }).click()
   await waitForWorkbenchSettled(page)
   await drag(page, { x: 210, y: 190 }, { x: 240, y: 160 })

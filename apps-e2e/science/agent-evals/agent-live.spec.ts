@@ -732,7 +732,7 @@ test('particle refinement follow-up improves an undercount without an unreadable
     expect(refined.answer.trim().split(/\s+/u).length).toBeLessThanOrEqual(220)
     expect(proxy.requests.filter(({ hadImage }) => hadImage).length).toBeGreaterThanOrEqual(2)
     const usage = page.getByLabel(/Latest request context:/u)
-    await expect(usage).toHaveText(/ctx (?:<1|\d+)% · \$\d/u)
+    await expect(usage).toHaveText(/context (?:<1|\d+)% · \$\d/u)
     await expect(usage).toHaveAttribute('title', /Provider-reported session cost: \$\d/u)
     details['actions'] = [...baseline.actions, ...refined.actions]
     details['approvals'] = [...baseline.approvals, ...refined.approvals]

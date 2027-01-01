@@ -25,8 +25,8 @@
 
 1. Open [Lab](https://lab.purejsimage.com/) and choose **E. coli colony**. Select **Open analyzed example** on the **E. coli colony (real SEM)** card.
 2. Compare the colored regions with the cell edges and the instrument labels. The preset finds **152 connected regions** in this image. Several are parts of a single cell or bits of text. Use this result to review the segmentation. It does not measure the number of bacteria.
-3. Expand **Results** to inspect the area distribution, select an object or export a table. The original image contains a visible scale bar but no machine-readable pixel spacing. Measurements stay in pixels.
-4. To try a calibrated measurement, open **Examples** from the left rail and search for **Calibrated particle field**. In **ROI**, draw a line and check the length in nanometers. The synthetic image has a known pixel size of **0.42 nm/px**.
+3. Use **Results** under the image to see the sizes, select an object or export the table. The original image contains a visible scale bar but no machine-readable pixel spacing. Measurements stay in pixels.
+4. To try a calibrated measurement, open **Examples** from the left rail and search for **Calibrated particle field**. Draw a line with the **Line** tool and check its length in nanometers in **Measure**. The synthetic image has a known pixel size of **0.42 nm/px**.
 
 The [example library](docs/CORPUS_AUDIT.md) has 19 ready scenarios. The first five on the start page are a gold micrograph, a step height grid, a spectral cube of Titan, a paper with electron micrographs and a stack of microtubules. Search for **topography** to measure height on a 25 × 25 µm HeLa cell section. The [surface walkthrough](apps/science/public/examples/real/README.md#hela-cell-section-topography) shows how to check its 141.6 nm height range. You can also inspect a calibrated Leica slice, open six generated datasets or explore six examples from four public-domain micrographs. The HeLa and E. coli micrographs each have an original JPEG and a grayscale GSF intensity image.
 
@@ -53,14 +53,14 @@ Lab uses all [140 scientific browser readers](docs/IMAGING_WORKER.md#scientific-
 
 Each reader supports specific data types, layouts and compression methods. See the [browser checks and known limits](docs/IMAGING_WORKER.md#browser-checks).
 
-Scroll to zoom, hold **Space** and drag to pan, or open the command palette with **Ctrl+K**. **Display** changes how the image looks. **Analysis** runs operations on scientific data. [Script Studio](docs/SCRIPTING_PLUGIN_V2.md) lets you inspect and replay workflows.
+Scroll to zoom, hold **Space** and drag to pan, or search all commands with **Ctrl+K**. **Display** changes how the image looks. **Analysis** works with the values of the file. See [From an image to numbers](docs/MATERIALS_ANALYSIS_WORKFLOW.md). [Script Studio](docs/SCRIPTING_PLUGIN_V2.md) lets you inspect and replay workflows.
 
 ### Explore a stack or spectrum
 
 Open **Drifting calibrated stack** in the example library to try playback. Use the controls under the image to step through the planes, drag the slider or choose a playback speed. If the file has several axes, choose which one to move through. The other positions stay fixed. **Display** has the exact zero-based indices.
 
 - Switch images or channels with the menus under the viewport. The slider counts from 1 and shows physical coordinates when the file provides them.
-- Draw a rectangle in **ROI** and choose **Statistics**. Export the measurements as CSV or JSON before changing slices. To measure the same area on another slice, select the rectangle, move to that slice and choose **Copy ROI to this slice**. The original stays on its slice.
+- Draw a rectangle with the **Rectangle** tool and read its numbers in **Measure**. To measure the same area on another plane, select the rectangle, move to that plane and choose **Copy region to this plane**. The original stays on its plane.
 - The histogram shows all 64 bins of the first tile Lab renders for the view. Changing slices updates the histogram even when you set a manual display range.
 - In a mixed DM3 or DM4 document, select a companion spectrum in **Datasets**. Its graph stays open under the image. Click the curve or use the arrow keys to inspect the original values.
 - For a spectral map, choose **Move** and click a pixel, or use **Read a spectrum** for the pixel in the middle. If the spectrum runs along the planes, the line in the curve marks the plane on the screen. Click the curve or use the arrow keys to go to another plane. A separate companion spectrum describes its own dataset.

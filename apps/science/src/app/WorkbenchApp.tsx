@@ -179,7 +179,7 @@ function WorkbenchRuntime({
     session,
     view,
   })
-  const advanced = useAdvancedAnalysis({ client, history, measurements, session, view })
+  const advanced = useAdvancedAnalysis({ history, measurements, session, view })
   const results = useResults({ client, history, measurements, messages, session, view })
   const papers = usePapers({
     messages,
@@ -330,7 +330,6 @@ function WorkbenchRuntime({
     paletteOpen,
     setBottomTab,
     setGalleryQuery,
-    setInspectorTab,
     setKeysOpen,
     setPaletteOpen,
     setPaletteOperationId,
@@ -420,7 +419,10 @@ function WorkbenchRuntime({
         files,
       )
     },
-    inspect: () => openInspector('analysis'),
+    inspect: () => {
+      session.setAnalysisTask('eds')
+      openInspector('analysis')
+    },
     draw: () => openInspector('roi'),
     show: () => setBottomTab('results'),
   })
@@ -525,6 +527,7 @@ function WorkbenchRuntime({
                   measurements={measurements}
                   opening={opening}
                   panels={panels}
+                  paper={paper}
                   project={project}
                   projectDialog={projectDialog}
                   readers={readers}
@@ -614,6 +617,7 @@ function WorkbenchRuntime({
                 <InspectorPanel
                   advanced={advanced}
                   agent={agent}
+                  client={client}
                   commands={commands}
                   eds={eds}
                   history={history}
@@ -622,6 +626,7 @@ function WorkbenchRuntime({
                   paper={paper}
                   particles={particles}
                   session={session}
+                  threshold={threshold}
                   view={view}
                   viewChanges={viewChanges}
                 />
@@ -643,10 +648,12 @@ function WorkbenchRuntime({
                 value={Math.min(highest, preferences.bottomPanelHeight)}
               />
               <BottomPanel
+                advanced={advanced}
                 eds={eds}
                 history={history}
                 messages={messages}
                 panels={panels}
+                particles={particles}
                 results={results}
                 session={session}
                 settings={settings}
@@ -713,8 +720,8 @@ function WorkbenchRuntime({
       {scriptStudioOpen ? (
         <Suspense
           fallback={
-            <div className="script-studio-backdrop" role="status">
-              Loading sandbox tools…
+            <div className="url-dialog-backdrop" role="status">
+              <p className="url-dialog">Loading the scripts…</p>
             </div>
           }
         >
@@ -735,7 +742,8 @@ function WorkbenchRuntime({
         onRun={(id) => {
           if (id.startsWith('operation:')) {
             setPaletteOperationId(id.slice('operation:'.length))
-            setInspectorTab('analysis')
+            session.setAnalysisTask('operations')
+            openInspector('analysis')
             return
           }
           executeCommand(id as CommandId)

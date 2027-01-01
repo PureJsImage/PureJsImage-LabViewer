@@ -40,9 +40,9 @@ export function sourceLocatorDetail(kind: string): string {
   if (kind === 'sample') return 'generated'
   if (kind === 'bundled') return 'example'
   if (kind === 'local') return 'local file'
-  if (kind === 'remote') return 'remote'
-  if (kind === 'ome-zarr-remote') return 'OME-Zarr URL'
-  if (kind === 'ome-zarr-directory') return 'OME-Zarr directory'
+  if (kind === 'remote') return 'web address'
+  if (kind === 'ome-zarr-remote') return 'OME-Zarr, web'
+  if (kind === 'ome-zarr-directory') return 'OME-Zarr folder'
   if (kind === 'ome-zarr-zip') return 'OME-Zarr ZIP'
   return kind
 }
@@ -50,7 +50,7 @@ export function sourceLocatorDetail(kind: string): string {
 export function datasetNavigatorDetail(
   dataset: Readonly<{
     descriptor: Readonly<{
-      axes: readonly unknown[]
+      axes: readonly Readonly<{ length: number }>[]
       levels: readonly unknown[]
       metadata?: Readonly<Record<string, unknown>>
     }>
@@ -65,7 +65,9 @@ export function datasetNavigatorDetail(
       ? (well as { field?: unknown }).field
       : undefined
   const parts = [
-    typeof kind === 'string' ? kind : `${dataset.descriptor.axes.length}D`,
+    typeof kind === 'string'
+      ? kind
+      : dataset.descriptor.axes.map(({ length }) => length).join(' × '),
     typeof series === 'number' ? `series ${series}` : undefined,
     typeof field === 'string' ? field : undefined,
     dataset.descriptor.levels.length > 1 ? `${dataset.descriptor.levels.length} levels` : undefined,

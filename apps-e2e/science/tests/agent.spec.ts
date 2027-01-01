@@ -205,7 +205,7 @@ test('fake OpenRouter conversation survives inspector changes and keeps tool con
   ).toBeVisible()
   await expect(page.getByText(/2 completed turns/u)).toBeVisible()
   const usage = page.getByLabel(/Latest request context:/u)
-  await expect(usage).toHaveText('ctx 3% · $0.037')
+  await expect(usage).toHaveText('context 3% · $0.037')
   await expect(usage).toHaveAttribute('title', /30,000 prompt tokens/u)
   await expect(usage).toHaveAttribute('title', /Provider-reported session cost: \$0\.037000 USD/u)
   await page.getByRole('button', { name: 'Agent history' }).click()
@@ -653,7 +653,7 @@ test('agent can create a crop ROI and immediately rerun particles without overfl
       })
     } else {
       const executed = actionResult('caption-particle-execute')
-      expect(String(executed['message'])).toMatch(/Counted \d+ particles/u)
+      expect(String(executed['message'])).toMatch(/^Counted \d+ particles? in \d/u)
       await route.fulfill({
         json: {
           model: 'openai/gpt-5.6-luna',

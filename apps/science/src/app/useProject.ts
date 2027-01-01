@@ -91,7 +91,6 @@ export function useProject({
     measuredRegion,
     previewResult,
     setAnalysisState,
-    setConnectedPlanReady,
     setTableFilter,
     setTableSort,
   } = session
@@ -216,7 +215,6 @@ export function useProject({
       setAnalysisState({ busy: false, tableOffset: 0 })
       setTableFilter(undefined)
       setTableSort(undefined)
-      setConnectedPlanReady(false)
       try {
         const result = await reconciler.reconcile(previous, snapshot, signal)
         signal.throwIfAborted()
@@ -278,7 +276,6 @@ export function useProject({
       setAnalysisOverlay,
       setAnalysisState,
       setComponent,
-      setConnectedPlanReady,
       setError,
       setMapping,
       setOpened,

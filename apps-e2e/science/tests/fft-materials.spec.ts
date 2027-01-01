@@ -4,6 +4,7 @@ import { scenarioArtifact } from '@pji-workbench/test-corpus'
 import { expect, test } from '@playwright/test'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
 import {
+  openAnalysisTask,
   openSample,
   openWorkbench,
   panelButton,
@@ -39,16 +40,11 @@ test('runs a bounded FFT workspace with calibrated frequency cursor, peaks, expo
   await page.mouse.up()
   await expect(page.getByRole('list', { name: 'Regions of interest' }).locator('li')).toHaveCount(1)
 
-  await page.getByRole('tab', { name: 'Analysis' }).click()
-  const advanced = page.getByRole('region', { name: 'Advanced materials workspaces' })
-  await advanced.getByText('FFT and diffraction workspace', { exact: true }).click()
-  await advanced.getByLabel('Source region').selectOption({ index: 1 })
-  const run = advanced.getByRole('button', { name: 'Run FFT workspace' })
+  const advanced = await openAnalysisTask(page, 'Spatial frequencies (FFT)')
+  await advanced.getByLabel('Where').selectOption({ index: 1 })
+  const run = advanced.getByRole('button', { name: 'Transform', exact: true })
   await expect(run).toBeDisabled()
-  await advanced.getByRole('button', { name: 'Plan FFT workspace' }).click()
-  await expect(advanced.getByText('Plan admitted', { exact: true })).toBeVisible({
-    timeout: 30_000,
-  })
+  await expect(advanced).toContainText(/Needs about \S+ [kMG]?B of memory/u, { timeout: 30_000 })
   await expect(run).toBeEnabled()
   await run.click()
   await expect(advanced.getByText(/Analysis completed in/)).toBeVisible({ timeout: 60_000 })
@@ -56,12 +52,16 @@ test('runs a bounded FFT workspace with calibrated frequency cursor, peaks, expo
 
   const results = page.getByTestId('analysis-results')
   await expect(results).toContainText('Peaks')
-  await expect(results.getByRole('img', { name: 'Radial profile' })).toBeVisible()
-  await expect(results.getByRole('img', { name: 'Azimuthal profile' })).toBeVisible()
+  await expect(
+    results.getByRole('img', { name: /^Radial profile\. Mean magnitude.+Spatial frequency/u }),
+  ).toBeVisible()
+  await expect(
+    results.getByRole('img', { name: /^Azimuthal profile\. Mean magnitude.+Azimuth/u }),
+  ).toBeVisible()
   await expect(canvas).toHaveAttribute('data-analysis-annotation-count', /[1-9][0-9]*/u)
-  await expect(results.getByRole('region', { name: 'Paged peaks results' })).toBeVisible()
+  await expect(results.getByRole('region', { name: 'Peaks' })).toBeVisible()
   const exportPromise = page.waitForEvent('download')
-  await results.getByRole('button', { name: 'Export all CSV' }).click()
+  await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
   const download = await exportPromise
   const path = await download.path()
   expect(path).not.toBeNull()
@@ -74,7 +74,10 @@ test('runs a bounded FFT workspace with calibrated frequency cursor, peaks, expo
   await page.mouse.move(box.x + box.width * 0.62, box.y + box.height * 0.5)
   await expect(pointerReadout(page)).toContainText('1/nm')
   await expect(pointerReadout(page)).toContainText(/d \d/u)
-  const accessibility = await new AxeBuilder({ page }).include('.advanced-materials').analyze()
+  const accessibility = await new AxeBuilder({ page })
+    .include('.analysis-tab')
+    .include('.results')
+    .analyze()
   expect(
     accessibility.violations.filter(({ impact }) => impact === 'critical' || impact === 'serious'),
   ).toEqual([])
@@ -85,6 +88,6 @@ test('runs a bounded FFT workspace with calibrated frequency cursor, peaks, expo
   await panelButton(page, 'Results').click()
   await page.getByRole('tab', { name: 'Steps' }).click()
   await expect(page.getByRole('region', { name: 'Analysis output' })).toContainText(
-    '2D FFT workspace',
+    'Spatial frequencies (FFT)',
   )
 })

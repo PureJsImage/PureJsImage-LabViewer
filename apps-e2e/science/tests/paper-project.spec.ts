@@ -58,7 +58,7 @@ for (const { close, file } of views) {
     await page.keyboard.press('Control+z')
     await page.keyboard.press('Control+Shift+z')
     await page.keyboard.press('Control+k')
-    await page.getByRole('textbox', { name: 'Search commands' }).fill('undo')
+    await page.getByRole('combobox', { name: 'Search commands' }).fill('undo')
     await expect(page.getByRole('option', { name: /^Undo/u })).toBeDisabled()
     await page.keyboard.press('Escape')
 
@@ -82,7 +82,7 @@ for (const { close, file } of views) {
     // This is the project that is open already.
     await chooseFromMenu(page, 'Project', 'Open project')
     await page
-      .getByRole('dialog', { name: 'Recent projects' })
+      .getByRole('dialog', { name: 'Saved projects' })
       .locator('.recent-project')
       .first()
       .click()

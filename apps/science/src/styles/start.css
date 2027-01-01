@@ -120,6 +120,12 @@
     padding-top: 72px;
   }
 }
+@media (min-width: 1600px) and (min-height: 940px) {
+  .start {
+    max-width: 1336px;
+    padding-top: 40px;
+  }
+}
 
 .empty-start {
   display: grid;
@@ -159,19 +165,15 @@
 
 .project-start {
   display: grid;
-  gap: 3px;
-  padding-inline: 1px;
-}
-.project-start .tree-group {
-  margin-inline: 4px;
+  gap: var(--wb-space-1);
+  padding-top: var(--wb-space-2);
 }
 .project-start .ui-button {
   display: inline-flex;
-  min-height: 36px;
+  min-height: var(--wb-height-button);
   align-items: center;
-  gap: 9px;
-  font-weight: 500;
-  line-height: 1.4;
+  gap: var(--wb-space-2);
+  font: var(--wb-type-body);
   text-align: left;
 }
 .project-start .ui-icon {
