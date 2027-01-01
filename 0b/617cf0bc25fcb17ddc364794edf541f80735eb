@@ -1,0 +1,23 @@
+apps-e2e/science/tests/journeys.spec.ts
+  s_8ccd3553d86d61::t_9fae2dea6ac149 1-477
+apps-e2e/science/tests/support/file-numbers.ts
+  s_8ccd3553d86d61::t_1e8010ed9d05d9 1-90
+apps-e2e/science/tests/support/person.ts
+  s_8ccd3553d86d61::t_00af050ee81832 1-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0b617cf0bc25fcb17ddc364794edf541f80735eb",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
