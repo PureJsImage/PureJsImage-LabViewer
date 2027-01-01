@@ -213,7 +213,9 @@ test('replays a bundled real source and its committed analysis after reload', as
   )
   await page.getByRole('tab', { name: 'Analysis' }).click()
   await openLegacyAnalysisControls(page)
-  await expect(page.getByText(/Replayed saved numerical analysis/u)).toBeVisible({
-    timeout: 15_000,
-  })
+  // The card above shows the same message until the controls are open.
+  await expect(page.getByTestId('analysis-inspector')).toContainText(
+    'Replayed saved numerical analysis',
+    { timeout: 15_000 },
+  )
 })
