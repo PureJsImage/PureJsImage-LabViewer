@@ -1,0 +1,27 @@
+docs/QUALITY_GATES.md
+  s_8ccd3553d86d61::t_c25c4a9b7774c8 243-245
+tooling/baselines/science-workbench.json
+  s_8ccd3553d86d61::t_3025f89a99c3e3 9-10
+tooling/scripts/bundle-sizes.mjs
+  s_8ccd3553d86d61::t_6bc24cfc8d6e5e 57-97
+tooling/scripts/bundle-sizes.test.ts
+  s_8ccd3553d86d61::t_0c36237963040d 1-3,7-12,54-55,110-143
+tooling/scripts/check-bundle-budget.mjs
+  s_8ccd3553d86d61::t_3f4ce727efbda6 5-10,73-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bb1d6f6f9645a706720c756e1e263cdefed50336",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
