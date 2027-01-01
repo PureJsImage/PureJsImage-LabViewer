@@ -17,7 +17,7 @@ import {
   verifyRegisteredMeasurement,
   writeMeasurementZip,
 } from 'purejsimage/analysis/measurements/registered'
-import { BlobSource } from 'purejsimage/browser'
+import { BlobSource } from 'purejsimage/geo/browser'
 import { gsfReader } from 'purejsimage/scientific/readers/gsf'
 
 const mib = 1024 * 1024

@@ -3,7 +3,8 @@ import type {
   RpcErrorCode,
   StructuredRpcError,
 } from '@pji-workbench/contracts'
-import { BlobSource, type ImageSource } from 'purejsimage'
+import type { ImageSource } from 'purejsimage'
+import { BlobSource } from 'purejsimage/geo/browser'
 import type { GeoTiffStructuralReport } from 'purejsimage/geo/readers/geotiff'
 import { inspectCog, openTiffDocument } from 'purejsimage/tiff'
 
