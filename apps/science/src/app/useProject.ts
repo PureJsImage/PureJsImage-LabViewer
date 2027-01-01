@@ -82,10 +82,9 @@ export function useProject({
   const {
     activeResult,
     activity,
+    discardPlaneResults,
     measuredRegion,
     previewResult,
-    setAdvancedMessage,
-    setAdvancedPlan,
     setAnalysisState,
     setConnectedPlanReady,
     setTableFilter,
@@ -335,6 +334,9 @@ export function useProject({
   }, [appendLog, projectStore, refreshRecentProjects, replaceWorkspace, visibleWorkspace, setError])
 
   const newProject = useCallback((): void => {
+    // A file that still opens and an analysis that still runs belong to the project before.
+    activity.current.cancelOpen()
+    discardPlaneResults()
     const previous = currentSnapshot()
     const snapshot = createProject(DEFAULT_SCIENCE_PROJECT_TITLE)
     replaceWorkspace(snapshot)
@@ -348,26 +350,17 @@ export function useProject({
     setComponent(0)
     setError(undefined)
     setReaderNotice(undefined)
-    setAnalysisDataset(undefined)
-    setAnalysisOverlay(undefined)
-    setAnalysisState({ busy: false, tableOffset: 0 })
     setBatchRows([])
-    setAdvancedPlan(undefined)
-    setAdvancedMessage(undefined)
     void reconciler.reconcile(previous, snapshot).catch((releaseError: unknown) => {
       setError(
         `${releaseError instanceof Error ? releaseError.message : 'Runtime cleanup failed.'} The new project remains active.`,
       )
     })
   }, [
+    activity,
     currentSnapshot,
     reconciler,
     replaceWorkspace,
-    setAdvancedMessage,
-    setAdvancedPlan,
-    setAnalysisDataset,
-    setAnalysisOverlay,
-    setAnalysisState,
     setBatchRows,
     setComponent,
     setError,
@@ -377,6 +370,7 @@ export function useProject({
     setSource,
     viewNumber,
     setReaderNotice,
+    discardPlaneResults,
   ])
 
   const performHistory = useCallback(

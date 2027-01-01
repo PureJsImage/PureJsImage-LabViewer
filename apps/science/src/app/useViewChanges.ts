@@ -35,7 +35,7 @@ export function useViewChanges({
   const { applyProjectMutation, currentSnapshot, historyState } = history
   const workspace = historyState.snapshot
   const { setError } = messages
-  const { activity, discardPlaneResults, setAnalysisState, setConnectedPlanReady } = session
+  const { discardPlaneResults, setConnectedPlanReady } = session
   const {
     analysisDataset,
     component,
@@ -43,8 +43,6 @@ export function useViewChanges({
     openedAt,
     openedRef,
     selection,
-    setAnalysisDataset,
-    setAnalysisOverlay,
     setComponent,
     setMapping,
     setOpened,
@@ -132,11 +130,7 @@ export function useViewChanges({
         }
         runtime.adopt(sourceReference.id, source, next)
         viewNumber.raise()
-        activity.current.analysis?.abort()
-        setAnalysisDataset(undefined)
-        setAnalysisOverlay(undefined)
-        setAnalysisState({ busy: false, tableOffset: 0 })
-        setConnectedPlanReady(false)
+        discardPlaneResults()
         setError(undefined)
         openedAt.current = performance.now()
         window.__PJI_WORKBENCH_METRICS__.firstTileMilliseconds = null
@@ -155,6 +149,12 @@ export function useViewChanges({
         )
         if (previous !== undefined) await client.closeDataset(previous.handleId, source.generation)
       } catch (datasetError) {
+        // A person who went on to another image or project does not wait for this one.
+        if (
+          sequence !== datasetSequence.current ||
+          openedRef.current?.handleId !== opened?.handleId
+        )
+          return
         setError(datasetError instanceof Error ? datasetError.message : 'Unable to open dataset')
       }
     },
@@ -167,19 +167,15 @@ export function useViewChanges({
       source,
       workspace.datasets,
       workspace.sources,
-      activity,
       openedAt,
       openedRef,
-      setAnalysisDataset,
-      setAnalysisOverlay,
-      setAnalysisState,
       setComponent,
-      setConnectedPlanReady,
       setError,
       setMapping,
       setOpened,
       setSelection,
       viewNumber,
+      discardPlaneResults,
     ],
   )
 

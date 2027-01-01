@@ -56,7 +56,7 @@ export function useRebind({
   const { applyProjectMutation, currentSnapshot, historyState } = history
   const workspace = historyState.snapshot
   const { appendLog, setError, setReaderNotice } = messages
-  const { omeZarrDirectoryInput, omeZarrZipInput, setStatus } = opening
+  const { lastOpen, omeZarrDirectoryInput, omeZarrZipInput, setStatus } = opening
   const { setShowInspector } = panels
   const { rebindSourceId, setRebindSourceId } = project
   const { activity } = session
@@ -148,17 +148,24 @@ export function useRebind({
       )
       if (sourceReference === undefined || primary === undefined || activeDataset === undefined)
         return
+      // Opening another file, Esc and a new project cancel this.
+      const turn = ++lastOpen.current
+      const { generation: nextGeneration, signal } = activity.current.startOpen()
       setStatus('opening')
       setError(undefined)
       try {
-        const nextGeneration = activity.current.generation + 1
         const locator = sourceReference.locator
         const nextSource = await withOmeZarrOpenError(async () => {
           if (locator.kind === 'ome-zarr-directory') {
             const selected = selectOmeZarrDirectoryRoot(files)
             const fingerprint = await directoryFingerprintForFiles(files)
             if (fingerprint !== locator.directoryFingerprint) {
-              const opened = await client.openOmeZarrDirectory(files, selected.root, nextGeneration)
+              const opened = await client.openOmeZarrDirectory(
+                files,
+                selected.root,
+                nextGeneration,
+                signal,
+              )
               const descriptor = opened.datasets.find(({ id }) => id === activeDataset.datasetId)
               if (descriptor === undefined) {
                 throw new Error('The selected directory does not contain the saved dataset.')
@@ -167,6 +174,7 @@ export function useRebind({
                 opened.documentId,
                 descriptor.id,
                 nextGeneration,
+                signal,
               )
               setIdentityMismatch({
                 sourceId: sourceReference.id,
@@ -182,16 +190,16 @@ export function useRebind({
               setStatus('ready')
               return undefined
             }
-            return client.openOmeZarrDirectory(files, selected.root, nextGeneration)
+            return client.openOmeZarrDirectory(files, selected.root, nextGeneration, signal)
           }
           if (locator.kind === 'ome-zarr-zip') {
-            return client.openOmeZarrZip(primary, nextGeneration)
+            return client.openOmeZarrZip(primary, nextGeneration, signal)
           }
           return client.openLocal(
             files,
             primary,
             nextGeneration,
-            undefined,
+            signal,
             savedReaderSelection(sourceReference.reader.id, activeDataset.datasetId),
           )
         })
@@ -204,6 +212,7 @@ export function useRebind({
           nextSource.documentId,
           descriptor.id,
           nextGeneration,
+          signal,
         )
         const actual = validateSemanticIdentity(nextSource.identity)
         const identity = sourceIdentityDecision(sourceReference.identity, actual)
@@ -230,6 +239,7 @@ export function useRebind({
         )
           throw new Error('The saved dataset selection is unavailable.')
         await client.setPlane(nextDataset.handleId, nextGeneration, saved.plane)
+        signal.throwIfAborted()
         activity.current.completeOpen(nextGeneration)
         applyRebind(sourceReference.id, files, nextSource, {
           ...nextDataset,
@@ -237,7 +247,8 @@ export function useRebind({
         })
         setReaderNotice(identity.kind === 'reader-updated' ? identity.message : undefined)
       } catch (rebindError) {
-        setStatus('ready')
+        if (turn === lastOpen.current) setStatus('ready')
+        if (signal.aborted) return
         setError(
           sourceReference.locator.kind === 'ome-zarr-directory' ||
             sourceReference.locator.kind === 'ome-zarr-zip'
@@ -257,6 +268,7 @@ export function useRebind({
       workspace.sources,
       activity,
       setError,
+      lastOpen,
       setStatus,
       setReaderNotice,
     ],

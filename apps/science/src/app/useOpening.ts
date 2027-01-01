@@ -111,9 +111,7 @@ export function useOpening({
   const { setScriptArtifactId, setScriptRecipe, setScriptStudioOpen } = scripts
   const {
     activity,
-    setAdvancedMessage,
-    setAdvancedPlan,
-    setAnalysisState,
+    discardPlaneResults,
     setConnectedPlanReady,
     setConnectivity,
     setThreshold,
@@ -123,8 +121,6 @@ export function useOpening({
   const {
     openedAt,
     openedRef,
-    setAnalysisDataset,
-    setAnalysisOverlay,
     setComponent,
     setMapping,
     setOpened,
@@ -206,12 +202,8 @@ export function useOpening({
         nextDataset,
       )
       setParticleSettings(DEFAULT_PARTICLE_WORKFLOW)
-      setAnalysisDataset(undefined)
-      setAnalysisOverlay(undefined)
-      setAnalysisState({ busy: false, tableOffset: 0 })
+      discardPlaneResults()
       setBatchRows([])
-      setAdvancedPlan(undefined)
-      setAdvancedMessage(undefined)
       // The science client's replace-one policy has already released the prior handle.
       runtime.adopt(sourceMutation.source.id, nextSource, nextDataset)
       viewNumber.raise()
@@ -252,11 +244,6 @@ export function useOpening({
       rememberSource,
       runtime,
       openedAt,
-      setAdvancedMessage,
-      setAdvancedPlan,
-      setAnalysisDataset,
-      setAnalysisOverlay,
-      setAnalysisState,
       setBatchRows,
       setComponent,
       setInspectorTab,
@@ -269,6 +256,7 @@ export function useOpening({
       setSource,
       viewNumber,
       setReaderNotice,
+      discardPlaneResults,
     ],
   )
 
@@ -637,6 +625,8 @@ export function useOpening({
     inventoryFile,
     omeZarrDirectoryInput,
     omeZarrZipInput,
+    /** The number of the newest opening. An older one no longer changes the status. */
+    lastOpen,
     openExample,
     openFiles,
     openOmeZarrDirectoryFiles,
