@@ -1,0 +1,51 @@
+README.md
+  s_8ccd3553d86d61::t_1867c7c98c7d29 31
+apps-e2e/science/tests/example-workflows.spec.ts
+  s_8ccd3553d86d61::t_75528d5e16b2c9 70,74,76-79
+apps-e2e/science/tests/examples.spec.ts
+  s_8ccd3553d86d61::t_c6068cb1cac3ba 47-49
+apps-e2e/science/tests/paper-app.spec.ts
+  s_8ccd3553d86d61::t_3e2b7d94c349ad 1-250
+apps/science/src/features/examples/ExampleGallery.tsx
+  s_8ccd3553d86d61::t_63f1b7cf606bfb 365-384,394-398
+apps/science/tests/characterization.test.ts
+  s_8ccd3553d86d61::t_29fae844be2d35 236,261
+apps/science/tests/example-gallery.test.ts
+  s_8ccd3553d86d61::t_7850a43e75120f 27,32-36,97,101
+docs/CORPUS_AUDIT.md
+  s_8ccd3553d86d61::t_a1b1175c4655b5 13,25
+docs/EXAMPLE_LIBRARY_AND_CORPUS.md
+  s_8ccd3553d86d61::t_c9b6cbefd1cf2c 13-21
+packages/domain-science/src/profile.ts
+  s_8ccd3553d86d61::t_28809f496bc5f2 14
+packages/imaging/tests/fixtures/characterization/science-analysis-operations.json
+  s_8ccd3553d86d61::t_1c69fc14f51ea4 60,75
+packages/test-corpus/src/manifest.ts
+  s_8ccd3553d86d61::t_464708249c0acd 15,98,561-562,573,575-576,613,853,855-859,861-869
+packages/test-corpus/src/scenario-artifacts.ts
+  s_8ccd3553d86d61::t_69a0f36cf65014 38
+packages/test-corpus/src/types.ts
+  s_8ccd3553d86d61::t_da72bf0e51573d 34,53-54,145-146
+packages/test-corpus/src/validation.ts
+  s_8ccd3553d86d61::t_1ecd04142eaf46 48-49,72,186
+packages/test-corpus/tests/corpus-examples.test.ts
+  s_8ccd3553d86d61::t_c4838ac14ade59 48-55
+packages/test-corpus/tests/index.test.ts
+  s_8ccd3553d86d61::t_620635b0cbe13d 34,37,85,162-163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9673385ad4a3b3b12e5e9dee80b6dc5130675765",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
