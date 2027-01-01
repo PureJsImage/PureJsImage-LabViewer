@@ -227,7 +227,10 @@ export interface ComponentDescriptor {
   readonly id: string
   readonly name?: string
   readonly kind: string
+  /** The unit of the values that the Worker gives. */
   readonly unit?: string
+  /** The file stores counts. The Worker gives `count * scale + offset`. */
+  readonly storedCounts?: Readonly<{ scale: number; offset: number }>
   readonly color?: number
 }
 

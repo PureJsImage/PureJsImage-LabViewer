@@ -147,7 +147,7 @@ export function fitsCube(): FileBytes {
 }
 
 /** An ISIS cube of 6 x 5 counts from 0. Its label gives a scale: `count * 0.5 + 10`. */
-export function scaledCube(): FileBytes {
+export function scaledCube(...first: readonly number[]): FileBytes {
   const label = `Object = IsisCube
   Object = Core
     StartByte = 1025
@@ -170,7 +170,7 @@ End
   const file = new Uint8Array(1_024 + 60)
   file.set(latin(label))
   const counts = new DataView(file.buffer, 1_024)
-  for (let at = 0; at < 30; at += 1) counts.setInt16(at * 2, at, true)
+  for (let at = 0; at < 30; at += 1) counts.setInt16(at * 2, first[at] ?? at, true)
   return file
 }
 
