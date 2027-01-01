@@ -28,6 +28,7 @@ export function CenterView({
   client,
   commands,
   eds,
+  hint,
   history,
   measurements,
   navigatorReady,
@@ -40,6 +41,7 @@ export function CenterView({
   results,
   session,
   start,
+  startOpens,
   view,
   viewChanges,
 }: {
@@ -48,6 +50,8 @@ export function CenterView({
   readonly client: ImagingWorkerClient
   readonly commands: Commands
   readonly eds: RegisteredMeasurement
+  /** The first task of an example, over the image. */
+  readonly hint: ReactNode
   readonly history: WorkspaceHistoryControls
   readonly measurements: Measurements
   readonly navigatorReady: () => boolean
@@ -63,6 +67,8 @@ export function CenterView({
   readonly session: AnalysisSession
   /** Shown while no file is open. */
   readonly start: ReactNode
+  /** A card of the first screen shows by itself that its example opens. */
+  readonly startOpens: boolean
   readonly view: View
   readonly viewChanges: ViewChanges
 }) {
@@ -107,6 +113,7 @@ export function CenterView({
     spectrum,
   } = viewChanges
   const hasView = hasDataset || paper !== undefined
+  const cardOpens = startOpens && !hasView
   return (
     <section
       aria-label="Image viewport"
@@ -130,7 +137,7 @@ export function CenterView({
         className={`viewport-stage${hasView ? ' viewport-stage--has-data' : ''}`}
         key={hasView ? 'view' : 'start'}
       >
-        {status === 'opening' ? (
+        {status === 'opening' && !cardOpens ? (
           <div className="source-opening" role="status">
             <span className="source-opening__bar" />
             <strong>Opening source in the imaging Worker…</strong>
@@ -184,7 +191,8 @@ export function CenterView({
         ) : (
           start
         )}
-        {paperOpening ? <PaperOpeningBar opening={paperOpening} /> : null}
+        {paperOpening && !cardOpens ? <PaperOpeningBar opening={paperOpening} /> : null}
+        {hasView ? hint : null}
       </div>
       {status !== 'opening' && !paper && source && opened && selection && !analysisDataset ? (
         <div className="viewer-controls">

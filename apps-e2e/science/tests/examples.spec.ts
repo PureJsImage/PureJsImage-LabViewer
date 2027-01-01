@@ -31,8 +31,10 @@ test('the validated PR scenario artifact set exactly drives the enabled gallery'
 }) => {
   await panelButton(page, 'Examples').click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
-  await expect(gallery).toContainText(`${prScenarios.length} ready`)
-  await expect(gallery.locator('.example-card')).toHaveCount(prScenarios.length)
+  // The linked EDS files are no scenario. They have a card of their own.
+  await expect(gallery).toContainText(`${prScenarios.length + 1} examples`)
+  await expect(gallery.locator('.example-card')).toHaveCount(prScenarios.length + 1)
+  await expect(gallery.getByRole('article', { name: 'Linked EDS counts' })).toHaveCount(1)
 
   for (const artifact of prScenarios) {
     const card = gallery.locator('.example-card').filter({ hasText: artifact.scenarioTitle })
@@ -152,7 +154,7 @@ for (const id of [
     await gallery
       .locator('.example-card')
       .filter({ hasText: artifact.scenarioTitle })
-      .getByRole('button', { name: 'Run workflow' })
+      .getByRole('button', { name: 'Show the script' })
       .click()
     const studio = page.getByRole('dialog', { name: 'Script Studio' })
     await expect(studio).toContainText(`Tests · ${id}`)
@@ -168,7 +170,7 @@ test('@scenario checks the HeLa height grid in Script Studio', async ({ page }, 
     const gallery = page.getByRole('dialog', { name: 'Example library' })
     await gallery.getByRole('searchbox', { name: 'Search' }).fill('topography')
     const card = gallery.locator('.example-card').filter({ hasText: artifact.scenarioTitle })
-    await card.getByRole('button', { name: 'Run workflow' }).click()
+    await card.getByRole('button', { name: 'Show the script' }).click()
     const studio = page.getByRole('dialog', { name: 'Script Studio' })
     await expect(studio).toContainText('Tests · zenodo.hela-z')
     await studio.getByRole('button', { name: 'Test', exact: true }).click()

@@ -1,6 +1,6 @@
 import { createBuiltInScriptStudioExamples } from '@pji-workbench/scripts/examples'
 import { enabledExampleScenarios } from '@pji-workbench/test-corpus'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   exampleGroup,
@@ -9,7 +9,10 @@ import {
   RECENT_EXAMPLES_KEY,
   readRecentExampleIds,
   rememberRecentExample,
-} from '../src/features/examples/ExampleGallery.js'
+  splitCredit,
+  taskIsDone,
+} from '../src/features/examples/example-model.js'
+import { atPlane } from '../src/features/examples/example-view.js'
 
 class MemoryStorage {
   readonly #values = new Map<string, string>()
@@ -43,28 +46,15 @@ describe('example gallery model', () => {
     }
   })
 
-  it('searches scientific metadata and combines explicit filters', () => {
-    const scenarios = enabledExampleScenarios()
-    expect(
-      filterExampleScenarios(scenarios, {
-        query: 'radial peaks',
-        modality: '',
-        format: '',
-        vendor: '',
-        task: '',
-        size: '',
-      }).map(({ id }) => id),
-    ).toEqual(['generated.periodic-lattice'])
-    expect(
-      filterExampleScenarios(scenarios, {
-        query: '',
-        modality: 'AFM (synthetic)',
-        format: 'GSF',
-        vendor: 'PureJsImage Lab generator',
-        task: 'roughness',
-        size: 'tiny',
-      }).map(({ id }) => id),
-    ).toEqual(['generated.afm-tilted-surface'])
+  it('finds examples by their kind, format, maker, task and learning goals', () => {
+    const find = (query: string) =>
+      filterExampleScenarios(enabledExampleScenarios(), query).map(({ id }) => id)
+    expect(find('radial peaks')).toEqual(['generated.periodic-lattice'])
+    expect(find('AFM synthetic GSF generator roughness')).toEqual(['generated.afm-tilted-surface'])
+    expect(find('  FITS  ')).toEqual(['cordiner.titan-ch3cn'])
+    expect(find('pdf')).toEqual(['takehara.plos-0232992'])
+    expect(find('Aperio')).toEqual([])
+    expect(find(' ')).toHaveLength(enabledExampleScenarios().length)
   })
 
   it('persists bounded, deduplicated recent example identities without source bytes', () => {
@@ -106,5 +96,76 @@ describe('example gallery order', () => {
       'Microscopy',
       'Generated, with known answers',
     ])
+  })
+})
+
+describe('example credits', () => {
+  it('splits every credit at the name of its license, which becomes a link', () => {
+    for (const scenario of enabledExampleScenarios()) {
+      const [before, license, after] = splitCredit(scenario)
+      expect(scenario.card.credit, scenario.id).toBe(before + license + after)
+      expect(['CC0', 'CC BY 4.0', 'public domain'], scenario.id).toContain(license)
+    }
+  })
+})
+
+describe('the first task of an example', () => {
+  const nothing = { regions: 0, plane: 9, point: undefined, place: undefined }
+
+  it('stays until a region is drawn', () => {
+    const view = { tool: 'rectangle' } as const
+    expect(taskIsDone(view, nothing)).toBe(false)
+    expect(taskIsDone(view, { ...nothing, plane: 3 })).toBe(false)
+    expect(taskIsDone(view, { ...nothing, regions: 1 })).toBe(true)
+  })
+
+  it('stays until another pixel than the first one gives a spectrum', () => {
+    const view = { plane: 9, point: { x: 24, y: 38 }, tool: 'move' } as const
+    expect(taskIsDone(view, nothing)).toBe(false)
+    expect(taskIsDone(view, { ...nothing, point: { x: 24, y: 38 } })).toBe(false)
+    expect(taskIsDone(view, { ...nothing, point: { x: 24, y: 39 } })).toBe(true)
+  })
+
+  it('stays until another plane is shown', () => {
+    const view = { plane: 9, tool: 'move' } as const
+    expect(taskIsDone(view, nothing)).toBe(false)
+    expect(taskIsDone(view, { ...nothing, plane: 10 })).toBe(true)
+  })
+
+  it('stays until a place of the paper is chosen', () => {
+    const view = { plane: 3, tool: 'rectangle' } as const
+    expect(taskIsDone(view, { ...nothing, place: false })).toBe(false)
+    expect(taskIsDone(view, { ...nothing, place: true })).toBe(true)
+  })
+
+  it('stays for an example without a view', () => {
+    expect(taskIsDone(undefined, { ...nothing, regions: 1 })).toBe(false)
+  })
+})
+
+describe('the view of an example', () => {
+  const opened = (length: number) => ({
+    source: {} as Parameters<typeof atPlane>[1]['source'],
+    dataset: {
+      handleId: 'dataset-1',
+      generation: 4,
+      selection: { displayAxes: ['x', 'y'], fixedIndices: [{ axisId: 'freq', index: 0 }] },
+      dataset: { axes: [{ id: 'freq', length }] },
+    } as unknown as Parameters<typeof atPlane>[1]['dataset'],
+  })
+
+  it('sets the plane in the Worker before the image is shown', async () => {
+    const client = { setPlane: vi.fn(async () => undefined) }
+    const shown = await atPlane(client, opened(131), { plane: 9 })
+    expect(shown.dataset.selection.fixedIndices).toEqual([{ axisId: 'freq', index: 9 }])
+    expect(client.setPlane).toHaveBeenCalledExactlyOnceWith('dataset-1', 4, shown.dataset.selection)
+  })
+
+  it('leaves an image without that plane as it is', async () => {
+    const client = { setPlane: vi.fn(async () => undefined) }
+    const before = opened(9)
+    expect(await atPlane(client, before, { plane: 9 })).toBe(before)
+    expect(await atPlane(client, before, undefined)).toBe(before)
+    expect(client.setPlane).not.toHaveBeenCalled()
   })
 })

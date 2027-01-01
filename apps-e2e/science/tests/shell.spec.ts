@@ -81,7 +81,7 @@ test('exposes the workbench landmarks and local-first source controls', async ({
   await expect(page.getByRole('banner')).toBeVisible()
   await expect(page.getByRole('heading', { level: 1, name: 'PureJsImage Lab' })).toBeVisible()
   const start = page.getByRole('region', { name: 'Image viewport' })
-  await expect(start.getByRole('button', { name: 'Open local file' })).toBeVisible()
+  await expect(start.getByRole('button', { name: 'Open files' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Panels' })).toBeVisible()
   await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText(
     'Files stay on this device',
@@ -259,20 +259,20 @@ test('lays the files over the image in a narrow window', async ({ page }) => {
   expect(await image.boundingBox()).toEqual(before)
 })
 
-test('opens a featured original, then replaces it without closing the source twice', async ({
+test('opens an original from the library, then replaces it without closing the source twice', async ({
   page,
 }) => {
   test.setTimeout(60_000)
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
-  const featured = page.getByRole('button', { name: /Gold nanoparticles/ })
-  await featured.click()
+  const all = page.getByRole('button', { name: 'Show all examples' })
+  await all.click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
-  await expect(gallery.getByRole('searchbox')).toHaveValue('Gold nanoparticles')
+  await gallery.getByRole('searchbox').fill('Gold nanoparticles')
   const cards = gallery.locator('.example-card')
   await expect(cards).toHaveCount(1)
   await page.keyboard.press('Escape')
-  await expect(featured).toBeFocused()
+  await expect(all).toBeFocused()
   await panelButton(page, 'Examples').click()
   await gallery.getByRole('searchbox').fill('HeLa')
   await expect(cards).toHaveCount(4)
@@ -334,14 +334,14 @@ test('shows all source actions and a dismissible inspector at phone width', asyn
   for (const item of await page.getByRole('menuitem').all())
     await expect(item).toBeInViewport({ ratio: 1 })
   await page.keyboard.press('Escape')
-  const specimen = page.getByRole('button', { name: /Gold nanoparticles/ })
-  await specimen.click()
+  const examples = page.getByRole('button', { name: 'Show all examples' })
+  await examples.click()
   const search = page.getByRole('searchbox', { name: 'Search' })
   await expect(search).toBeFocused()
   await expect(search).toBeInViewport({ ratio: 1 })
   expect((await search.boundingBox())?.width).toBeGreaterThan(140)
   await page.keyboard.press('Escape')
-  await expect(specimen).toBeFocused()
+  await expect(examples).toBeFocused()
   const inspector = page.getByRole('region', { name: 'Inspector' })
   await expect(inspector).toBeHidden()
   await openSample(page)

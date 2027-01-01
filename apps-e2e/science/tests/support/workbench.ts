@@ -50,8 +50,10 @@ export async function openWorkbench(page: Page): Promise<void> {
   await waitForWorkbenchSettled(page)
 }
 
+/** The generated SEM image with a known scale. The command palette has it at any time. */
 export async function openSample(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Try generated calibrated sample' }).click()
+  await page.keyboard.press('Control+K')
+  await page.getByRole('option', { name: /Open sample SEM image/u }).click()
   await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible({
     timeout: 15_000,
   })

@@ -60,5 +60,13 @@ export function viewOf({
     ),
     status: <PaperStatus key={key} session={session} />,
     ...(credit ? { credit: credit.short } : {}),
+    showPage: (page) => {
+      session.showPage(page)
+      session.setTool('region')
+    },
+    choice: {
+      isMade: () => session.getState().choice !== undefined,
+      subscribe: session.subscribe,
+    },
   }
 }
