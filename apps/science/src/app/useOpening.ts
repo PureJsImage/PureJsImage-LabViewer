@@ -125,7 +125,6 @@ export function useOpening({
     setAnalysisDataset,
     setAnalysisOverlay,
     setComponent,
-    setHistogram,
     setMapping,
     setOpened,
     setSelection,
@@ -224,7 +223,6 @@ export function useOpening({
           range: 'auto',
         },
       )
-      setHistogram([])
       setInspectorTab('info')
       if (nextSource.datasets.filter((dataset) => !isCompanion(dataset)).length > 1)
         showSeveralFiles()
@@ -257,7 +255,6 @@ export function useOpening({
       setAnalysisState,
       setBatchRows,
       setComponent,
-      setHistogram,
       setInspectorTab,
       setMapping,
       setOpened,

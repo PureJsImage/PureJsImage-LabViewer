@@ -1,9 +1,12 @@
-import type { Region } from '@pji-workbench/contracts'
+import type { Region, RenderSamples } from '@pji-workbench/contracts'
 import { describe, expect, it } from 'vitest'
-import { displayRangeOf, displayRangeRegions, loadDisplayRange } from '../src/display-range.js'
+import { displayRangeRegions, loadPlaneSample, sampleOf } from '../src/display-range.js'
+import { barText, sampleText } from '../src/features/inspector/ValueHistogram.js'
 
 const overlap = (a: Region, b: Region): boolean =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
+const displayRangeOf = (tiles: readonly RenderSamples[]) => sampleOf(tiles).range
 
 describe('display range', () => {
   it('reads each pixel of a small plane once', () => {
@@ -51,7 +54,7 @@ describe('display range', () => {
   it('does not depend on the order in which tiles arrive', async () => {
     const read = (order: 'first' | 'last') => {
       let request = 0
-      return loadDisplayRange(5000, 5000, async ({ x, y, width, height }) => {
+      return loadPlaneSample(5000, 5000, async ({ x, y, width, height }) => {
         request += 1
         await new Promise((resolve) =>
           setTimeout(resolve, order === 'first' ? request : 20 - request),
@@ -69,14 +72,14 @@ describe('display range', () => {
     const values = Float32Array.of(3, 5)
     let request = 0
     await expect(
-      loadDisplayRange(1000, 200, async () => {
+      loadPlaneSample(1000, 200, async () => {
         request += 1
         if (request === 2) throw new Error('damaged')
         return values
       }),
-    ).resolves.toEqual({ minimum: 3, maximum: 5 })
+    ).resolves.toMatchObject({ range: { minimum: 3, maximum: 5 }, partial: true })
     await expect(
-      loadDisplayRange(1000, 200, async () => {
+      loadPlaneSample(1000, 200, async () => {
         throw new Error('damaged')
       }),
     ).rejects.toThrow('damaged')
@@ -126,5 +129,81 @@ describe('display range', () => {
     expect(minimum).toBe(-5)
     expect(maximum).toBeGreaterThan(360)
     expect(maximum).toBeLessThanOrEqual(370)
+  })
+})
+
+describe('histogram of a plane', () => {
+  const histogramOf = (values: RenderSamples) => {
+    const { histogram } = sampleOf([values])
+    if (histogram === undefined) throw new Error('No histogram')
+    expect(histogram.counts.length).toBeLessThanOrEqual(64)
+    const drawn = histogram.counts.reduce((sum, count) => sum + count, 0)
+    expect(drawn + histogram.above).toBe(histogram.total)
+    return histogram
+  }
+
+  it('gives each bar the same number of whole values', () => {
+    const bytes = histogramOf(Uint8Array.from({ length: 2560 }, (_, index) => index % 256))
+    expect(bytes).toMatchObject({ start: -0.5, width: 4, smallest: 0, largest: 255 })
+    expect(new Set(bytes.counts)).toEqual(new Set([40]))
+    const few = histogramOf(Uint8Array.of(10, 12, 12, 13))
+    expect(few).toMatchObject({ start: 9.5, width: 1, counts: [1, 0, 2, 1] })
+  })
+
+  it('counts both ends of a range with fractions', () => {
+    const plane = histogramOf(Float32Array.from({ length: 641 }, (_, index) => index / 640))
+    expect(plane.counts).toHaveLength(64)
+    expect(plane).toMatchObject({ start: 0, width: 1 / 64, above: 0, total: 641 })
+    expect(plane.counts.at(-1)).toBe(11)
+  })
+
+  it('does not let a hot pixel squeeze all other values into one bar', () => {
+    const plane = Float32Array.from({ length: 10_000 }, (_, index) => index % 100)
+    plane[4321] = 60_000
+    const histogram = histogramOf(plane)
+    expect(histogram).toMatchObject({ width: 2, largest: 60_000, above: 1 })
+    expect(histogram.counts).toHaveLength(50)
+  })
+
+  it('shows one bar for one value', () => {
+    for (const value of [7, 0.1, 1e25, -Number.MAX_VALUE])
+      expect(histogramOf(Float64Array.of(value, value)).counts).toEqual([2])
+  })
+
+  it('counts no missing value, and has nothing to show without a value', () => {
+    expect(histogramOf(Float32Array.of(Number.NaN, 2, Number.POSITIVE_INFINITY, 4)).total).toBe(2)
+    expect(sampleOf([Float32Array.of(Number.NaN)]).histogram).toBeUndefined()
+  })
+
+  it('knows when only a part of the plane was read', async () => {
+    const read = async ({ width, height }: Region) => new Float32Array(width * height)
+    expect(await loadPlaneSample(1024, 1024, read)).toMatchObject({ partial: false })
+    expect(await loadPlaneSample(2048, 1024, read)).toMatchObject({
+      partial: true,
+      histogram: { total: 16 * 65_536 },
+    })
+  })
+})
+
+describe('text of the histogram', () => {
+  const sample = (values: RenderSamples, partial = false) => sampleOf([values], partial)
+
+  it('names the values of a bar with their unit', () => {
+    const { histogram: bytes } = sample(Uint8Array.from({ length: 256 }, (_, index) => index))
+    const { histogram: heights } = sample(Float32Array.of(0.5e-6, 1e-6))
+    if (!bytes || !heights) throw new Error('No histogram')
+    expect(barText(bytes, 0)).toBe('0 to 3')
+    expect(barText(bytes, 63, 'nA')).toBe('252 to 255 nA')
+    expect(barText(heights, 0, 'm')).toBe('500.0 to 507.8 nm')
+  })
+
+  it('says how many values were read, and which are not drawn', () => {
+    const plane = Float32Array.from({ length: 10_000 }, (_, index) => index % 100)
+    plane[4321] = 60_000
+    expect(sampleText(sample(plane, true), 'nA')).toBe(
+      'From 10\u2009000 samples. 1 larger value up to 60 µA is not drawn',
+    )
+    expect(sampleText(sample(plane.subarray(0, 100), false), 'nA')).toBe('')
+    expect(sampleText(sample(plane.subarray(0, 100), false))).toBe('No unit in the file')
   })
 })

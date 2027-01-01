@@ -101,7 +101,7 @@ test('keeps an ROI on its own slice and clears stale measurements', async ({ pag
   await expect(result).toContainText('mean 11.00')
 })
 
-test('includes both intensity extremes and refreshes the tile histogram under manual range', async ({
+test('shows both extremes of each plane in the histogram under a manual range', async ({
   page,
 }) => {
   const n = 128 * 96
@@ -109,21 +109,27 @@ test('includes both intensity extremes and refreshes the tile histogram under ma
     Buffer.from(Array.from({ length: n }, (_, i) => (i % 2 ? 11 : 221))),
     Buffer.from(Array.from({ length: n }, (_, i) => i % 256)),
   ])
-  await panelButton(page, 'Results').click()
-  await page.getByRole('tab', { name: 'Histogram', exact: true }).click()
-  const bins = page.locator('.mock-histogram span')
-  const nonzero = () =>
-    bins.evaluateAll(
-      (nodes) =>
-        nodes.filter((el) => el instanceof HTMLElement && parseFloat(el.style.height) > 0).length,
-    )
-  await expect.poll(nonzero).toBe(2)
   await page.getByRole('tab', { name: 'Display', exact: true }).click()
+  const plot = page.getByRole('img', { name: /^Values of this plane/u })
+  const text = page.locator('.value-histogram__axis')
+  const bar = async (at: number) => {
+    const box = await plot.boundingBox()
+    if (box === null) throw new Error('The histogram is not visible.')
+    await page.mouse.move(box.x + box.width * at, box.y + box.height / 2)
+  }
+  await expect(plot).toHaveAccessibleName(/^Values of this plane, 11 to 221\./u)
+  await expect(text).toHaveText('11221')
+  await bar(0.001)
+  await expect(text).toHaveText('11 to 146144 values')
+  await bar(0.5)
+  await expect(text).toHaveText('115 to 1180 values')
   await page.getByLabel('Display range').selectOption('manual')
   await page.getByLabel('Minimum', { exact: true }).fill('0')
   await page.getByLabel('Maximum', { exact: true }).fill('255')
   await page.getByRole('button', { name: 'Next slice' }).click()
-  await expect.poll(nonzero).toBe(64)
+  await expect(plot).toHaveAccessibleName(/^Values of this plane, 0 to 255\./u)
+  await bar(0.999)
+  await expect(text).toHaveText('252 to 255192 values')
   await expect(page.getByLabel('Display range')).toHaveValue('manual')
   await expect(page.getByLabel('Maximum', { exact: true })).toHaveValue('255')
 })

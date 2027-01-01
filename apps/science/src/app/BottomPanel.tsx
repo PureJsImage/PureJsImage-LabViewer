@@ -34,7 +34,9 @@ export function BottomPanel({
   const { historyState } = history
   const workspace = historyState.snapshot
   const { log, setError } = messages
-  const { bottomTab, setBottomOpen, setBottomTab, setInspectorTab } = panels
+  // A saved project can still name the histogram, which is in the Display tab now.
+  const { setBottomOpen, setBottomTab, setInspectorTab } = panels
+  const bottomTab = panels.bottomTab === 'histogram' ? 'results' : panels.bottomTab
   const {
     changeTableFilter,
     changeTablePage,
@@ -46,7 +48,7 @@ export function BottomPanel({
   } = results
   const { analysisState } = session
   const { preferences, updatePreferences } = settings
-  const { calibratedOpened, histogram, opened } = view
+  const { calibratedOpened, opened } = view
   const highest = maximumBottomPanelHeight(window.innerHeight)
   const tall = preferences.bottomPanelHeight >= highest
   const analysisResults = (
@@ -93,7 +95,6 @@ export function BottomPanel({
         <BottomContent
           analysisResults={bottomTab === 'results' && eds.results ? eds.results : analysisResults}
           analysisState={analysisState}
-          histogram={histogram}
           history={historyState.undo}
           log={log}
           opened={calibratedOpened ?? opened}

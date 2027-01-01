@@ -6,7 +6,6 @@ import {
   openWorkbench,
   panelButton,
   pointerReadout,
-  readWorkbenchMetrics,
   waitForWorkbenchSettled,
 } from './support/workbench.js'
 
@@ -569,15 +568,23 @@ test('shows what the E. coli example counted and with which threshold', async ({
   await expect(page.getByRole('combobox', { name: /^Comparison/u })).toHaveValue('greater-than')
 })
 
-test('says when the histogram shows one part of the image', async ({ page }) => {
+test('shows the same histogram of the plane in each view', async ({ page }) => {
   await openWorkbench(page)
-  await openExample(page, HELA)
-  await panelButton(page, 'Results').click()
-  const output = page.getByRole('region', { name: 'Analysis output' })
-  await output.getByRole('tab', { name: 'Histogram', exact: true }).click()
-  await expect(output.getByText('From one part of the image', { exact: true })).toBeVisible()
-  await expect(
-    output.getByRole('img', { name: 'Histogram of one part of the image' }),
-  ).toBeVisible()
-  expect((await readWorkbenchMetrics(page)).datasetPixels).toBe(300 * 300)
+  const plot = page.getByRole('img', { name: /^Values of this plane/u })
+  const note = page.locator('.value-histogram__note')
+  for (const [title, samples] of [
+    [HELA, ''],
+    // The plane has 48 tiles. 16 of them are read.
+    [PARTICLES, 'From 1\u2009048\u2009576 samples'],
+  ] as const) {
+    await openExample(page, title)
+    await page.getByRole('button', { name: 'Contrast', exact: true }).click()
+    await expect(note).toHaveText(samples)
+    const values = await plot.getAttribute('aria-label')
+    await page.getByRole('button', { name: 'Actual pixels', exact: true }).click()
+    await waitForWorkbenchSettled(page)
+    await setDisplayRange(page, 0, 1)
+    await expect(plot).toHaveAccessibleName(values ?? '')
+    await expect(note).toHaveText(samples)
+  }
 })

@@ -145,7 +145,12 @@ function WorkbenchRuntime({
   const panels = usePanels(ui.defaultLayout, workbenchRoot)
   const messages = useMessages()
   const scripts = useScriptStudio()
-  const view = useView({ client, messages, workspace })
+  const view = useView({
+    client,
+    messages,
+    showHistogram: panels.inspectorTab === 'display',
+    workspace,
+  })
   const urlDialog = useUrlDialog()
   const projectDialog = useProjectDialog()
   const { analysisDataset, activeCalibration, component, hasDataset, opened, selection, source } =
