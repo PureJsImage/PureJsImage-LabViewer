@@ -99,7 +99,7 @@ export function useMeasurements({
   const { applyProjectMutation, currentSnapshot, historyState } = history
   const workspace = historyState.snapshot
   const { appendLog, setError } = messages
-  const { setBottomTab, setInspectorTab } = panels
+  const { openInspector, setBottomTab, setInspectorTab } = panels
   const {
     activeResult,
     activity,
@@ -165,13 +165,13 @@ export function useMeasurements({
   })
   const citations = useRegionCitations({ client, evidence, values, view })
   const openedCitation = useOpenedCitation({ client, evidence, view })
-  const citationState = openedCitation.citation?.state
+  const hasCitation = openedCitation.citation !== undefined
   const { source } = view
   // The answer about an opened citation stays in front, also when its file opens.
   // biome-ignore lint/correctness/useExhaustiveDependencies: each new image shows another tab.
   useEffect(() => {
-    if (citationState !== undefined) setInspectorTab('roi')
-  }, [citationState, setInspectorTab, source])
+    if (hasCitation) openInspector('roi')
+  }, [hasCitation, openInspector, source])
 
   const loadTablePage = useCallback(
     async (

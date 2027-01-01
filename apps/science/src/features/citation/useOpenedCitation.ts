@@ -18,7 +18,8 @@ import { showCitation } from './useCitation.js'
 /** How the page opens a file as an image. The citation itself opens nothing. */
 export interface FileOpener {
   readonly openFiles: (files: readonly File[]) => void
-  readonly openExample: (scenario: ExampleScenarioV1, signal: AbortSignal) => Promise<void>
+  /** Only its file, without an analysis. */
+  readonly openExample: (scenario: ExampleScenarioV1) => Promise<unknown>
 }
 
 interface CheckedFile {
@@ -209,9 +210,9 @@ export function useOpenedCitation({
   const openExample = useCallback((): void => {
     const current = present.current
     if (current?.state !== 'file-needed' || current.example === undefined) return
-    // The check starts when the image of the example is there.
-    void opener.current?.openExample(current.example, start())
-  }, [start])
+    // The check starts when the image of the example is there. The page says why one did not open.
+    opener.current?.openExample(current.example).catch(() => undefined)
+  }, [])
 
   const close = useCallback((): void => {
     running.current?.abort()
