@@ -1,0 +1,35 @@
+apps-e2e/science/tests/example-workflows.spec.ts
+  s_8ccd3553d86d61::t_16dc195b406383 66-67,92-93
+apps-e2e/science/tests/examples.spec.ts
+  s_8ccd3553d86d61::t_bc1edb6d0440f9 160-161,163,176-177,179
+apps-e2e/science/tests/scripts-plugins.spec.ts
+  s_8ccd3553d86d61::t_104b293204fdd9 36-49,66,68,73-76,81-84,88-89,91,93,103,106,113,124,126,133-135,139-170
+apps/science/src/app/WorkbenchApp.tsx
+  s_8ccd3553d86d61::t_4fa01460168d4e 706-707
+apps/science/src/features/scripts/CodeMirrorEditor.tsx
+  s_8ccd3553d86d61::t_319c529e6e3697 15-16,48-50,53-54,71-101
+apps/science/src/features/scripts/ScriptSide.tsx
+  s_8ccd3553d86d61::t_9e5eb26e1199be 1-239
+apps/science/src/features/scripts/ScriptStudioSurface.tsx
+  s_8ccd3553d86d61::t_cd3c64460c303a 2,23-25,29,40-41,47,60,76-79,81-89,100-101,135-142,145,148,179,186,199,214-216,220,231-233,245-246,256,268,275,284,289,292-293,314-315,317-321,333,340-341,347-350,361,381,397,412,416,421-461,463-471,474-481,483-489,493-517,519-539,544-545,547-604,607,617,625-635,638
+apps/science/src/features/scripts/studio-operations.ts
+  s_8ccd3553d86d61::t_eb6e7060522036 66
+apps/science/src/styles/scripts.css
+  s_8ccd3553d86d61::t_70d3567fba57c2 1-288
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "394f1d6d20599ba187613277171551d58b2017c0",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
