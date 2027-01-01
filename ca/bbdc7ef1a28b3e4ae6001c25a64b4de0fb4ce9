@@ -1,0 +1,39 @@
+README.md
+  s_8ccd3553d86d61::t_f4befd3b5dc163 52
+apps-e2e/science/tests/citation.spec.ts
+  s_8ccd3553d86d61::t_d3467b1b8089b0 244-245
+apps-e2e/science/tests/open-files.spec.ts
+  s_8ccd3553d86d61::t_91cbdb8502052c 1-151
+apps-e2e/science/tests/support/regions.ts
+  s_8ccd3553d86d61::t_42fe7c17485aff 32-50
+apps/science/src/app/WorkbenchApp.tsx
+  s_8ccd3553d86d61::t_69702d2e8203a1 530-532
+apps/science/src/app/chosen-files.ts
+  s_8ccd3553d86d61::t_0bed60e584f630 1-59
+apps/science/src/app/useOpening.ts
+  s_8ccd3553d86d61::t_10fdb71e5e74f3 41,90-91,96,133-134,287,402-404,435-436,550,562-563,568-610,612-622
+apps/science/src/app/usePapers.ts
+  s_8ccd3553d86d61::t_09d2429a86e345 1,5,7,19-23,88-96,98,100-101,104,107,110,112-113,116-117,120,123,128,131,133-137,142,154
+apps/science/src/features/citation/useOpenedCitation.ts
+  s_8ccd3553d86d61::t_56875aaebe26c6 13-14,20,22-25,173,175,182-184,201,204-208,214-218,221,223,229,231-237
+apps/science/tests/chosen-files.test.ts
+  s_8ccd3553d86d61::t_0d8a42fdfd1d21 1-39
+packages/imaging/tests/cited-by-library.ts
+  s_8ccd3553d86d61::t_eb6a6e0341d8c1 1-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cabbdc7ef1a28b3e4ae6001c25a64b4de0fb4ce9",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
