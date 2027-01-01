@@ -37,7 +37,7 @@ import {
   canRetryTile,
   displayedPlane,
 } from './displayed-plane.js'
-import { drawMark, drawScaleBar, type ImageMark } from './image-marks.js'
+import { drawMark, drawScaleBar, type ImageMark, type TagBox } from './image-marks.js'
 import { PendingTiles } from './pending-tiles.js'
 import {
   corneredRegion,
@@ -347,9 +347,10 @@ class CanvasScientificRenderer {
     context.lineWidth = 1
     context.strokeRect(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y)
 
+    const names: TagBox[] = []
     for (const mark of frame.overlays) {
       const points = mark.points.map((point) => worldToScreen(point, frame.camera, frame.viewport))
-      drawMark(context, mark, points, frame.viewport)
+      drawMark(context, mark, points, frame.viewport, names)
     }
 
     // Without a pixel size the bar counts pixels. The line at the bottom says why.

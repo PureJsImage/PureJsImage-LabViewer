@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { citedMark } from '../src/app/center-slots.js'
-import { drawMark, drawScaleBar, type ImageMark } from '../src/image-marks.js'
+import { drawMark, drawScaleBar, type ImageMark, type TagBox } from '../src/image-marks.js'
 
 const AREA = { width: 400, height: 300 }
 
@@ -73,6 +73,43 @@ describe('marks on the image', () => {
     expect(names).toHaveLength(2)
     expect(names[1]).toEqual(names[0])
     expect(names[0]?.align).toBe('left')
+  })
+
+  it('puts the names of a result beside each other, and leaves out those without room', () => {
+    const canvas = recorder()
+    const taken: TagBox[] = []
+    // Peaks near the middle of a transform, closer together than their names are wide.
+    for (let index = 0; index < 12; index += 1) {
+      const x = 140 + (index % 4) * 36
+      const y = 120 + Math.floor(index / 4) * 30
+      const corners = [
+        { x, y },
+        { x: x + 4, y },
+        { x: x + 4, y: y + 4 },
+        { x, y: y + 4 },
+      ]
+      const peak = mark({ label: `d 0.20${index} nm`, style: 'result' })
+      drawMark(canvas.context, peak, corners, AREA, taken)
+    }
+    expect(canvas.boxes.length).toBeGreaterThan(3)
+    expect(canvas.boxes.length).toBeLessThan(12)
+    // The strongest peak comes first and keeps its usual place.
+    expect(canvas.boxes[0]).toMatchObject({ x: 140, y: 94 })
+    for (const [index, a] of canvas.boxes.entries())
+      for (const b of canvas.boxes.slice(index + 1))
+        expect(
+          a.x + a.width <= b.x ||
+            b.x + b.width <= a.x ||
+            a.y + a.height <= b.y ||
+            b.y + b.height <= a.y,
+        ).toBe(true)
+
+    // The name of a region is never left out. A person gave it.
+    const before = canvas.texts.length
+    drawMark(canvas.context, mark({}), CORNERS, AREA, [
+      { x: 0, y: 0, width: AREA.width, height: AREA.height },
+    ])
+    expect(canvas.texts.length).toBe(before + 1)
   })
 
   it('keeps the name of a mark inside the image area', () => {

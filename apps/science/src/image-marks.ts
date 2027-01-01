@@ -87,8 +87,56 @@ function handle(context: Context, at: Point, round: boolean): void {
   context.stroke()
 }
 
-/** The name of a mark, and a number behind it. It stays inside the image area. */
-function tag(context: Context, mark: ImageMark, points: readonly Point[], area: Size): void {
+/** Where a text already stands. */
+export interface TagBox extends Point, Size {}
+
+const GAP = 2
+const overlap = (a: TagBox, b: TagBox): boolean =>
+  a.x < b.x + b.width + GAP &&
+  b.x < a.x + a.width + GAP &&
+  a.y < b.y + b.height + GAP &&
+  b.y < a.y + a.height + GAP
+
+/**
+ * The place of a name: above its mark and inside the image area. The names of a result can be
+ * many and close together. They go to a free side of their mark, and nowhere when there is none.
+ */
+function tagBox(
+  { style }: ImageMark,
+  points: readonly Point[],
+  { height, width }: Size,
+  area: Size,
+  taken: readonly TagBox[],
+): TagBox | undefined {
+  const xs = points.map(({ x }) => x)
+  const ys = points.map(({ y }) => y)
+  const [left, right] = [Math.min(...xs), Math.max(...xs)]
+  const [top, bottom] = [Math.min(...ys), Math.max(...ys)]
+  const inside = (x: number, y: number): TagBox => ({
+    x: Math.max(4, Math.min(area.width - width - 4, x)),
+    y: Math.max(4, Math.min(area.height - height - 4, y)),
+    width,
+    height,
+  })
+  const above = inside(left, top - height - 6)
+  if (style !== 'result') return above
+  const middle = (top + bottom - height) / 2
+  return [
+    above,
+    inside(left, bottom + 6),
+    inside(right + 6, middle),
+    inside(left - width - 6, middle),
+  ].find((box) => !taken.some((other) => overlap(box, other)))
+}
+
+/** The name of a mark, and a number behind it. */
+function tag(
+  context: Context,
+  mark: ImageMark,
+  points: readonly Point[],
+  area: Size,
+  taken: TagBox[],
+): void {
   const { below, label, note } = mark
   if (label === undefined && note === undefined) return
   context.font = FONT
@@ -100,10 +148,10 @@ function tag(context: Context, mark: ImageMark, points: readonly Point[], area: 
   const width =
     Math.max(note === undefined ? widthOf(label) : noteAt + widthOf(note), widthOf(below)) + 12
   const height = TAG_HEIGHT + (below === undefined ? 0 : LINE_HEIGHT)
-  const left = Math.min(...points.map(({ x }) => x))
-  const top = Math.min(...points.map(({ y }) => y)) - height - 6
-  const x = Math.max(4, Math.min(area.width - width - 4, left))
-  const y = Math.max(4, Math.min(area.height - height - 4, top))
+  const box = tagBox(mark, points, { width, height }, area, taken)
+  if (box === undefined) return
+  taken.push(box)
+  const { x, y } = box
   context.fillStyle = `${SHADE}e0`
   context.beginPath()
   context.roundRect(x, y, width, height, 6)
@@ -118,12 +166,16 @@ function tag(context: Context, mark: ImageMark, points: readonly Point[], area: 
   if (below !== undefined) context.fillText(below, x + 6, line + LINE_HEIGHT)
 }
 
-/** Draw one mark over the image. `points` are its points on the screen. */
+/**
+ * Draw one mark over the image. `points` are its points on the screen. Give the same list `taken`
+ * for all marks of one picture, so that the names of a result do not cover others.
+ */
 export function drawMark(
   context: Context,
   mark: ImageMark,
   points: readonly Point[],
   area: Size,
+  taken: TagBox[] = [],
 ): void {
   const [first] = points
   if (first === undefined) return
@@ -145,7 +197,7 @@ export function drawMark(
     const round = mark.kind === 'line' || mark.kind === 'polygon'
     for (const point of points) handle(context, point, round || points.length === 1)
   }
-  tag(context, mark, points, area)
+  tag(context, mark, points, area, taken)
   context.restore()
 }
 
