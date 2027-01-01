@@ -1,0 +1,313 @@
+README.md
+  s_8ccd3553d86d61::t_6c1393e5961620 31
+apps-e2e/science/tests/citation.spec.ts
+  s_8ccd3553d86d61::t_e0389be217e4b6 1-301
+apps-e2e/science/tests/core-analysis.spec.ts
+  s_8ccd3553d86d61::t_b43998782849e8 137-138
+apps-e2e/science/tests/example-workflows.spec.ts
+  s_8ccd3553d86d61::t_72fd2899f30865 70,74,76-79
+apps-e2e/science/tests/examples.spec.ts
+  s_8ccd3553d86d61::t_e057b716e385ed 47-49
+apps-e2e/science/tests/fft-materials.spec.ts
+  s_8ccd3553d86d61::t_3c2c3bf4ca963f 45,58-60
+apps-e2e/science/tests/image-levels.spec.ts
+  s_8ccd3553d86d61::t_c28bb191481648 1-160
+apps-e2e/science/tests/measure.spec.ts
+  s_8ccd3553d86d61::t_04b0c90eb79891 1-141
+apps-e2e/science/tests/paper-app.spec.ts
+  s_8ccd3553d86d61::t_5a6c14a7bfd82b 1-332
+apps-e2e/science/tests/paper.spec.ts
+  s_8ccd3553d86d61::t_1a4856cabce37b 1-659
+apps-e2e/science/tests/particle-analysis.spec.ts
+  s_8ccd3553d86d61::t_d1d289cc7f98cd 72-75
+apps-e2e/science/tests/registered.spec.ts
+  s_8ccd3553d86d61::t_45c1283fd6480b 4,6,35,39-46,200,241,247
+apps-e2e/science/tests/roi-measurement.spec.ts
+  s_8ccd3553d86d61::t_a67925e12ba715 22,37-42,82-85,102,106
+apps-e2e/science/tests/scientific-integrity.spec.ts
+  s_8ccd3553d86d61::t_7d80978502cf97 48,50,58,60-61,63,65-72,74-85,88,93-95,97,101,103
+apps-e2e/science/tests/support/regions.ts
+  s_8ccd3553d86d61::t_235cd917a0e4db 1-67
+apps-e2e/science/tests/surface-stack.spec.ts
+  s_8ccd3553d86d61::t_959fa57e084d2f 39-42,87
+apps-e2e/science/tests/trust.spec.ts
+  s_8ccd3553d86d61::t_c7b39c17563659 264,346,348-354,363-365,367,389,392,395,416,418-421,423,567-571,573,578-580,588
+apps/science/src/app/CenterView.tsx
+  s_8ccd3553d86d61::t_e273ad1d5b8f37 4,17,39,62-63,184
+apps/science/src/app/HeaderBar.tsx
+  s_8ccd3553d86d61::t_c59ea6d1aba284 269
+apps/science/src/app/InspectorPanel.tsx
+  s_8ccd3553d86d61::t_236889eea8e947 28
+apps/science/src/app/RegisteredResults.tsx
+  s_8ccd3553d86d61::t_1e3cdb4be34b36 32,78
+apps/science/src/app/SpectrumPanel.tsx
+  s_8ccd3553d86d61::t_a1cace203da29b 1,27,30-38,112-117
+apps/science/src/app/StatusBar.tsx
+  s_8ccd3553d86d61::t_bb58f58db6e1f7 22,30,34-35
+apps/science/src/app/WorkbenchApp.tsx
+  s_8ccd3553d86d61::t_e0978713f63d2f 53,187-196,205,247-248,266,285,539
+apps/science/src/app/plane-regions.ts
+  s_8ccd3553d86d61::t_28575d4d0de978 17,22-24
+apps/science/src/app/useEvidence.ts
+  s_8ccd3553d86d61::t_bd94d3f1402139 1-10
+apps/science/src/app/useMeasurements.ts
+  s_8ccd3553d86d61::t_4e43221dfec105 23-28,35,98,102,125,137-146,148-154,156-174,329,484-487,510,521,577-579,586,591-592,595-596,602,614,619-621,657,663,665,675
+apps/science/src/app/useOpening.ts
+  s_8ccd3553d86d61::t_d909358b176ef6 34,53,86,101,114-120,221,255,298,372,419,524,570,580,582-588,593-595,597
+apps/science/src/app/usePapers.ts
+  s_8ccd3553d86d61::t_90d58669861ae6 1-148
+apps/science/src/app/useRegisteredMeasurement.tsx
+  s_8ccd3553d86d61::t_b0ffe6d6e6f7b3 48,90,98,211,270-271,277-297,299-310,312-334,336-368
+apps/science/src/app/useView.ts
+  s_8ccd3553d86d61::t_aa795f825a70fe 1-7,12,22-23,27-29,33-34,110-112,115-126,185,202
+apps/science/src/features/citation/CitationPanel.tsx
+  s_8ccd3553d86d61::t_7169ebb3728dcc 1-339
+apps/science/src/features/citation/RegionCitationPart.tsx
+  s_8ccd3553d86d61::t_7ed9b59824817c 1-106
+apps/science/src/features/citation/citation-words.ts
+  s_8ccd3553d86d61::t_f0e56b60aa2031 1-58
+apps/science/src/features/citation/cited-plane.ts
+  s_8ccd3553d86d61::t_b7d87ab8ce69af 1-55
+apps/science/src/features/citation/file-hash.ts
+  s_8ccd3553d86d61::t_424c429e3b7718 1-25
+apps/science/src/features/citation/lab-block.ts
+  s_8ccd3553d86d61::t_3a915562324f61 1-89
+apps/science/src/features/citation/region-text.ts
+  s_8ccd3553d86d61::t_5bf0755e7c4e25 1-108
+apps/science/src/features/citation/useCitation.ts
+  s_8ccd3553d86d61::t_f1b33eb03fbfb7 1,4-19,21
+apps/science/src/features/citation/useOpenedCitation.ts
+  s_8ccd3553d86d61::t_88748b67083d83 1-315
+apps/science/src/features/citation/useRegionCitations.ts
+  s_8ccd3553d86d61::t_97dd0fe5a63c95 1-220
+apps/science/src/features/examples/ExampleGallery.tsx
+  s_8ccd3553d86d61::t_d73248d28953e7 365-384,394-398
+apps/science/src/features/inspector/AnalysisTab.tsx
+  s_8ccd3553d86d61::t_2e61869d5da9fb 6,49,87-89,93-114,175
+apps/science/src/features/inspector/InspectorContent.tsx
+  s_8ccd3553d86d61::t_e2c182d4df6cd8 18,62-63,91
+apps/science/src/features/inspector/MeasureTab.tsx
+  s_8ccd3553d86d61::t_dc40f03da72e37 1-6,9-26,28-64,70,76,81,84-85,91,93-187,189-190,196-199,203-291,295,297,300-303,305-316
+apps/science/src/features/measure/Facts.tsx
+  s_8ccd3553d86d61::t_a865d25e55dc8a 1-18
+apps/science/src/features/measure/NumberField.tsx
+  s_8ccd3553d86d61::t_35115a92cabd71 1-35
+apps/science/src/features/measure/PixelSizeEditor.tsx
+  s_8ccd3553d86d61::t_422318399f4bd3 1-198
+apps/science/src/features/measure/PositionEditor.tsx
+  s_8ccd3553d86d61::t_ec9ffa1691fa1b 1-72
+apps/science/src/features/measure/RegionDetails.tsx
+  s_8ccd3553d86d61::t_86f9def5df7938 1-200
+apps/science/src/features/measure/image-level.ts
+  s_8ccd3553d86d61::t_12f4054a0d574c 1-159
+apps/science/src/features/measure/marks.tsx
+  s_8ccd3553d86d61::t_b15111eb0df269 1-57
+apps/science/src/features/measure/region-output.ts
+  s_8ccd3553d86d61::t_9d0d69f649e411 1-82
+apps/science/src/features/measure/region-shape.ts
+  s_8ccd3553d86d61::t_3373ae63331ee0 1-341
+apps/science/src/features/measure/region-values.ts
+  s_8ccd3553d86d61::t_789e963fb239ee 1-98
+apps/science/src/features/measure/useRegionValues.ts
+  s_8ccd3553d86d61::t_ebe8966a392a38 1-268
+apps/science/src/features/paper/CitationBlock.tsx
+  s_8ccd3553d86d61::t_8f029961daa479 1-157
+apps/science/src/features/paper/CompareBlock.tsx
+  s_8ccd3553d86d61::t_679f297c2e3798 1-101
+apps/science/src/features/paper/ComparedStage.tsx
+  s_8ccd3553d86d61::t_27b922a9fe8222 1-106
+apps/science/src/features/paper/PageCanvas.tsx
+  s_8ccd3553d86d61::t_44633a83c46117 1-310
+apps/science/src/features/paper/PageStrip.tsx
+  s_8ccd3553d86d61::t_3302d6e9edb911 1-160
+apps/science/src/features/paper/PaperInfoTab.tsx
+  s_8ccd3553d86d61::t_33dd8c29c1eeaa 1-85
+apps/science/src/features/paper/PaperPanel.tsx
+  s_8ccd3553d86d61::t_f62816f03d6f9c 1-62
+apps/science/src/features/paper/PaperStatus.tsx
+  s_8ccd3553d86d61::t_1d1f034e82f188 1-57
+apps/science/src/features/paper/PaperThumbnail.tsx
+  s_8ccd3553d86d61::t_b488a52fea7e2f 1-44
+apps/science/src/features/paper/PaperTools.tsx
+  s_8ccd3553d86d61::t_2830b5e2258a16 1-164
+apps/science/src/features/paper/PicturesTab.tsx
+  s_8ccd3553d86d61::t_67f0ac5c1572cc 1-131
+apps/science/src/features/paper/PlaceTab.tsx
+  s_8ccd3553d86d61::t_508ffafb762eb7 1-503
+apps/science/src/features/paper/example-paper.ts
+  s_8ccd3553d86d61::t_23279d5eb5ad60 1-38
+apps/science/src/features/paper/known-panels.ts
+  s_8ccd3553d86d61::t_e7134dd44b00ae 1-76
+apps/science/src/features/paper/paper-comparison.ts
+  s_8ccd3553d86d61::t_dbb56708562651 1-102
+apps/science/src/features/paper/paper-icons.tsx
+  s_8ccd3553d86d61::t_595f89640c89a0 1-46
+apps/science/src/features/paper/paper-input.ts
+  s_8ccd3553d86d61::t_859d9ee56e526e 1-441
+apps/science/src/features/paper/paper-output.ts
+  s_8ccd3553d86d61::t_8f4f1cd261c570 1-55
+apps/science/src/features/paper/paper-session.ts
+  s_8ccd3553d86d61::t_e6a35cb8012d8c 1-950
+apps/science/src/features/paper/paper-view-types.ts
+  s_8ccd3553d86d61::t_26a50971d6ff64 1-18
+apps/science/src/features/paper/paper-view.tsx
+  s_8ccd3553d86d61::t_8d3d5247452a4d 1-2,4-30,32-63
+apps/science/src/features/paper/paper-words.ts
+  s_8ccd3553d86d61::t_390c48389d19e1 1-306
+apps/science/src/features/paper/second-image.ts
+  s_8ccd3553d86d61::t_33d5a382578754 1-100
+apps/science/src/features/paper/sheet.ts
+  s_8ccd3553d86d61::t_a2b1a1e402f52d 1-314
+apps/science/src/features/paper/usePaper.tsx
+  s_8ccd3553d86d61::t_ee4ccdd193a52e 1-207
+apps/science/src/features/paper/usePaperState.ts
+  s_8ccd3553d86d61::t_dc0dfd286eacf5 1-11
+apps/science/src/features/source/source-model.ts
+  s_8ccd3553d86d61::t_8fde0012d19c07 1-6,84-86,89-90
+apps/science/src/features/source/spectrum-data.ts
+  s_8ccd3553d86d61::t_3441b576edcfb4 45,51,54-65,83
+apps/science/src/styles/measure.css
+  s_8ccd3553d86d61::t_a50b5cf88d2c31 261,274,616-847
+apps/science/src/styles/paper.css
+  s_8ccd3553d86d61::t_8ab7b2073999a8 1,3-636
+apps/science/tests/characterization.test.ts
+  s_8ccd3553d86d61::t_7eda07acdd5a3d 236,261
+apps/science/tests/evidence-page.ts
+  s_8ccd3553d86d61::t_3f6a0b94b02119 4,10,27-39,44,50,55,61-69,72
+apps/science/tests/example-gallery.test.ts
+  s_8ccd3553d86d61::t_2aa276f4e36f01 27,32-36,97,101
+apps/science/tests/example-paper.test.ts
+  s_8ccd3553d86d61::t_5c716394569c36 1-50
+apps/science/tests/file-values.test.ts
+  s_8ccd3553d86d61::t_1cb166a0515a03 1-186
+apps/science/tests/image-level.test.ts
+  s_8ccd3553d86d61::t_b852fe47e73061 1-162
+apps/science/tests/known-panels.test.ts
+  s_8ccd3553d86d61::t_a29d403174876e 1-76
+apps/science/tests/materials-analysis.test.ts
+  s_8ccd3553d86d61::t_3795d0263d648e 143,170,194,201
+apps/science/tests/paper-files.ts
+  s_8ccd3553d86d61::t_735e70d67c3110 1-32
+apps/science/tests/paper-page-entry.tsx
+  s_8ccd3553d86d61::t_4c6c4534315f56 1-92
+apps/science/tests/paper-session.test.ts
+  s_8ccd3553d86d61::t_022b0bdd977ad6 1-530
+apps/science/tests/paper-sheet.test.ts
+  s_8ccd3553d86d61::t_5753ec4b1e6ee3 1-182
+apps/science/tests/paper-words.test.ts
+  s_8ccd3553d86d61::t_4f3f5c6fd25cd6 1-199
+apps/science/tests/pixel-size.test.ts
+  s_8ccd3553d86d61::t_35dd1d0929a2c1 1-74
+apps/science/tests/reader-corpus.ts
+  s_8ccd3553d86d61::t_5e73c6c403e25b 101-103,158-178,194-222,444-445,500-503
+apps/science/tests/region-citation.test.ts
+  s_8ccd3553d86d61::t_95bb2655bd9429 1-224
+apps/science/tests/region-shape.test.ts
+  s_8ccd3553d86d61::t_b000ae7076322e 1-146
+apps/science/tests/spectrum-data.test.ts
+  s_8ccd3553d86d61::t_615ce0570d2b09 73-92
+docs/CORPUS_AUDIT.md
+  s_8ccd3553d86d61::t_771422790fc197 13,25
+docs/EXAMPLE_LIBRARY_AND_CORPUS.md
+  s_8ccd3553d86d61::t_25c93c43630c9b 13-21
+docs/registered-scientific-measurements.md
+  s_8ccd3553d86d61::t_b3b5f2916201e7 53
+packages/contracts/src/evidence.ts
+  s_8ccd3553d86d61::t_f9b61776518fde 249-257,281-284
+packages/contracts/src/file-description.ts
+  s_8ccd3553d86d61::t_69ec86638de7f0 136-164,316,326
+packages/contracts/src/index.ts
+  s_8ccd3553d86d61::t_e0a20907e62dac 230,232-233,240-244
+packages/contracts/tests/file-description.test.ts
+  s_8ccd3553d86d61::t_6fa8ed9ac0bf2c 11,13,238,243-256
+packages/domain-science/src/AdvancedMaterialsWorkflows.tsx
+  s_8ccd3553d86d61::t_8a10ad635f3208 329
+packages/domain-science/src/MaterialsPanels.tsx
+  s_8ccd3553d86d61::t_211bd5fe495ab4 11,14,326,715,724-725,766,769,815,866,882-886,888,890,962-963,965,978-981,1006,1008,1017-1018,1076,1117,1124,1126,1128,1132,1140-1141,1179,1214
+packages/domain-science/src/analysis-workflows.ts
+  s_8ccd3553d86d61::t_c0dd0b61c40bbb 260-267,283,347,349,408-416
+packages/domain-science/src/index.ts
+  s_8ccd3553d86d61::t_42ca35606b43dc 45
+packages/domain-science/src/profile.ts
+  s_8ccd3553d86d61::t_6f03ace74c7991 14
+packages/domain-science/src/result-words.ts
+  s_8ccd3553d86d61::t_9410a25e8a1f3a 1-54
+packages/domain-science/tests/calibration.test.ts
+  s_8ccd3553d86d61::t_2a13efff8bda55 32-34
+packages/domain-science/tests/result-words.test.ts
+  s_8ccd3553d86d61::t_96b9796a7644a8 1-25
+packages/imaging/src/codec-plane-cache.ts
+  s_8ccd3553d86d61::t_e140952a584354 5,9,38,44,63-64,67-68,72,75,124-125,142-145,191-195,200-202,204,207-211,219
+packages/imaging/src/descriptor.ts
+  s_8ccd3553d86d61::t_980c020578488f 27,195-202,248-259
+packages/imaging/src/evidence-worker.ts
+  s_8ccd3553d86d61::t_135a3341b22794 17,142
+packages/imaging/src/evidence/citations.ts
+  s_8ccd3553d86d61::t_a712ee802e0220 6,110-157
+packages/imaging/src/ome-zarr-display.ts
+  s_8ccd3553d86d61::t_e16b94cb91bf38 162
+packages/imaging/src/worker-client.ts
+  s_8ccd3553d86d61::t_9d0025a4fbf33d 101-107,123-124,144-153,276,284-285,303,314-316,318-319,415,438-439
+packages/imaging/src/worker-host.ts
+  s_8ccd3553d86d61::t_1cf2f3960c08d4 90,1402-1409,1412-1414,1431,1571,1654
+packages/imaging/src/worker-host/analysis-rpc.ts
+  s_8ccd3553d86d61::t_56789c8c3487d2 1,27,29,33-35
+packages/imaging/src/worker-host/display-rpc.ts
+  s_8ccd3553d86d61::t_1b7c019e3b04fa 11,72,102,112,192,199-200,206,340-343
+packages/imaging/src/worker-host/file-values.ts
+  s_8ccd3553d86d61::t_690f02cd22e826 1-216
+packages/imaging/src/worker-host/runtime.ts
+  s_8ccd3553d86d61::t_0a4e1b0bc7a5c4 74-75
+packages/imaging/src/worker-host/series-preview.ts
+  s_8ccd3553d86d61::t_c6b89ac8b3bfa9 18,64
+packages/imaging/tests/codec-plane-cache.test.ts
+  s_8ccd3553d86d61::t_54f79d6987e121 4-11,13,21,54-84,86-130
+packages/imaging/tests/deep-pictures.ts
+  s_8ccd3553d86d61::t_29aff9482cfa29 1-57
+packages/imaging/tests/describe-file.test.ts
+  s_8ccd3553d86d61::t_69fc3c321712fb 7,35,38
+packages/imaging/tests/evidence-files.ts
+  s_8ccd3553d86d61::t_d6301c8131b301 150,173
+packages/imaging/tests/evidence-worker.test.ts
+  s_8ccd3553d86d61::t_2283d7ae92f581 444-484,508-512,514-517
+packages/imaging/tests/fixtures/characterization/science-analysis-operations.json
+  s_8ccd3553d86d61::t_0d7f1ed9c10a50 60,75
+packages/imaging/tests/ome-zarr-fixtures.ts
+  s_8ccd3553d86d61::t_b4dec9e64d7e78 211-255
+packages/imaging/tests/open-files.ts
+  s_8ccd3553d86d61::t_fbf779aa244335 71-106
+packages/materials-analysis/src/advanced-definitions.ts
+  s_8ccd3553d86d61::t_1552034b331687 123,136-142,476-479,486-487,489
+packages/materials-analysis/tests/advanced-provider.test.ts
+  s_8ccd3553d86d61::t_24825abb335f2f 387-388,410
+packages/test-corpus/src/manifest.ts
+  s_8ccd3553d86d61::t_c6c1a32cdccc27 15,98,561-562,573,575-576,613,853,855-859,861-869
+packages/test-corpus/src/scenario-artifacts.ts
+  s_8ccd3553d86d61::t_8952f657c51a08 38
+packages/test-corpus/src/types.ts
+  s_8ccd3553d86d61::t_1c858eb2d4be70 34,53-54,145-146
+packages/test-corpus/src/validation.ts
+  s_8ccd3553d86d61::t_88438050de9c50 48-49,72,186
+packages/test-corpus/tests/corpus-examples.test.ts
+  s_8ccd3553d86d61::t_9e3d54d420bdb6 48-55
+packages/test-corpus/tests/index.test.ts
+  s_8ccd3553d86d61::t_a4b0f03730d5b9 34,37,85,162-163
+tooling/scripts/check-bundle-budget.mjs
+  s_8ccd3553d86d61::t_c3b0cc4b232e13 21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d52e501642b59c4afd0ac0a48811336f0201ca5e",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
