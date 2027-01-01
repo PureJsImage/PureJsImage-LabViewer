@@ -1,0 +1,23 @@
+apps/science/src/features/inspector/MeasureTab.tsx
+  s_8ccd3553d86d61::t_a9615b015941e5 19,273-282
+apps/science/src/features/measure/RegionDetails.tsx
+  s_8ccd3553d86d61::t_293b97c1ef64dc 3,100,115-116,197
+apps/science/tests/file-values.test.ts
+  s_8ccd3553d86d61::t_2a5e0f4447440e 1-6,14,91-95,105-114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "beb556b2f8f9ae2abdf8379033e2132d6b3cc702",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
