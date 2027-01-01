@@ -774,7 +774,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     mediaType: 'application/octet-stream',
     license: corpusLicense(
       'CC-BY-4.0',
-      'Christian Rankl (2016). Atomic Force Microscopy Images of Various Specimens, image_7.mi and image_7.png. Zenodo. https://doi.org/10.5281/zenodo.60434. CC BY 4.0. Unchanged files.',
+      'Christian Rankl (2016). Atomic Force Microscopy Images of Various Specimens, image_7.mi. Zenodo. https://doi.org/10.5281/zenodo.60434. CC BY 4.0. Unchanged file.',
       'https://zenodo.org/records/60434',
     ),
     previewCredit: 'Thumbnail: part of the height map, not leveled, as gray levels.',
