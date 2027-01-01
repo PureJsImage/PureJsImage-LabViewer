@@ -44,9 +44,9 @@ If one value in that region changes, Lab says so and shows both numbers.
 
 1. On the first screen choose **Petal cells in a paper**. It opens [a paper by Takehara and others](https://doi.org/10.1371/journal.pone.0232992) at page 4, with the **Region** tool.
 2. Drag a region over panel C of the figure. Lab calls it a **Page region**: a cut of the page, with letters and lines. A figure in a paper is not the file of the instrument.
-3. Choose **Show the stored picture** to see the pixels inside the PDF, 2220 × 1521 of them.
+3. Choose **Show the stored picture** to see the pixels inside the PDF, 2220 × 1521 of them. **Back to page** leads back to the figure.
 4. The authors published the original file of panel C. **Open the original** shows it beside the page.
-5. Choose **Cite**, then **Save citation**. Open the citation later with the same PDF. It leads to the same place, also when the view is turned.
+5. Choose **Cite**, then **Save citation**. Later choose **Open**, then **Files**, and select the citation and the PDF together. Lab leads to the same place, also when the view is turned.
 
 ![Panel C of the figure on the left, and the original file of the microscope on the right with the part that the paper shows](docs/images/lab-paper-original.webp)
 
@@ -55,8 +55,8 @@ If one value in that region changes, Lab says so and shows both numbers.
 ### Read a file that you do not know
 
 1. Choose **Titan, seen by ALMA**, or drop a file of your own on the window.
-2. **Info** says what the file is: one image at 131 frequencies, 349.45587 to 349.42413 GHz, in Jy/beam. Below that are the axes, the source and what you can do next.
-3. Click a pixel to read its spectrum. At pixel 24, 38 choose **Peak**. It leads to plane 10 of 131 with 0.4571 Jy/beam.
+2. **Info** says what the file is: one image at 131 frequencies, 349.45587 to 349.42413 GHz, in Jy/beam. Below that are the axes, what you can do next and the source.
+3. Under the image is the spectrum of pixel 24, 38. Its highest value is 0.4571 Jy/beam on plane 10 of 131. Move the slider to another plane, and **Peak** leads back to this one. Click any other pixel to read its spectrum.
 4. Open another file. Nothing of the first one is left.
 
 If a file needs a second one, such as `scan.hdr` and `scan.img`, Lab names the missing file. If a file is damaged, Lab says so and keeps the image before.
@@ -123,7 +123,9 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open the URL Vite prints. Keep credentials out of `VITE_` variables, which are visible to the browser. Run `pnpm check` before handing off a change. It checks the code, builds the apps and runs a few browser tests in Google Chrome. `pnpm test:e2e:science` runs all browser tests of Lab in Chrome, Firefox and WebKit. See [quality gates](docs/QUALITY_GATES.md).
+Open the URL Vite prints. Keep credentials out of `VITE_` variables, which are visible to the browser. To serve the built Lab instead, run `pnpm build:science` and then `pnpm --filter @pji-workbench/science preview`.
+
+Run `pnpm check` before handing off a change. It checks the code, builds the apps and runs a few browser tests in Google Chrome. The tests need Chrome on your computer, and once `pnpm exec playwright install ffmpeg` for their recordings. `pnpm test:e2e:science` runs all browser tests of Lab in Chrome, Firefox and WebKit. It also needs `pnpm exec playwright install firefox webkit`. See [quality gates](docs/QUALITY_GATES.md).
 
 ### Link a microscope region to an EDS map
 
