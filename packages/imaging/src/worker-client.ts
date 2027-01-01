@@ -41,6 +41,7 @@ import {
   type RenderTile,
   type RenderTileRequest,
   RPC_SCHEMA_VERSION,
+  SERIES_PAGE_SIZE,
   type SeriesPreview,
   type SeriesReadRequest,
   type SourceId,
@@ -50,6 +51,12 @@ import {
   type WorkerResponse,
 } from '@pji-workbench/contracts'
 import { type LocalReaderSelection, matchingDataset } from './local-files.js'
+import {
+  isOpenProgressMessage,
+  type OpenProgress,
+  type OpenProgressMessage,
+} from './open-progress.js'
+import { RequestSlots } from './request-slots.js'
 
 export class ImagingRpcError extends Error {
   readonly detail: StructuredRpcError
@@ -70,6 +77,21 @@ export function isStaleIdError(error: unknown): boolean {
   return error instanceof Error && /^Unknown or stale /u.test(error.message)
 }
 
+/** What every call says after an error that nothing in the Worker caught. */
+export class ImagingWorkerStoppedError extends Error {
+  constructor(reason: string) {
+    super(`The imaging Worker stopped. ${reason}`.trim())
+    this.name = 'ImagingWorkerStoppedError'
+  }
+}
+
+/** Requests that need nothing from before. They start a stopped Worker again. */
+const startsAgain = (kind: WorkerRequest['kind']): boolean =>
+  kind.startsWith('source.open-') || kind === 'source.review-inventory'
+
+/** Enough to keep the Worker busy. With more of them the next file waits behind them. */
+const TILE_SLOTS = 6
+
 type CrashListener = (error: Error) => void
 type SuccessfulResponse = Extract<WorkerResponse, { ok: true }>
 type ResponseKind = SuccessfulResponse['kind']
@@ -84,21 +106,38 @@ export interface ImagingWorkerClientOptions {
 }
 
 export class NoImagePlaneError extends Error {
-  constructor(readonly preview: SeriesPreview) {
+  constructor(
+    readonly preview: SeriesPreview,
+    /** What the file holds. It is closed already. */
+    readonly source: OpenedSourceDescriptor,
+  ) {
     super('This source contains a one-dimensional series without an image plane.')
   }
+}
+
+interface OpenDocument {
+  readonly sourceId: SourceId
+  readonly documentId: DocumentId
+  readonly generation: number
+  /** One of its datasets was opened. */
+  shown?: true
+}
+
+/** The Worker reads only parts of a file from the network. This reads all of it. */
+async function download(url: string, name: string, signal?: AbortSignal): Promise<File> {
+  const response = await fetch(url, signal ? { signal } : {})
+  if (!response.ok) throw new Error(`The file could not be loaded (${response.status}).`)
+  return new File([await response.blob()], name)
 }
 
 export class ImagingWorkerClient {
   #worker: Worker
   readonly #workerFactory: () => Worker
   readonly #sourcePolicy: 'replace-one' | 'retain'
-  #retained:
-    | {
-        readonly sourceId: SourceId
-        readonly generation: number
-      }
-    | undefined
+  /** The document on the screen, for `replace-one`. */
+  #retained: OpenDocument | undefined
+  /** An open document without an open dataset. It replaces `#retained` when a dataset opens. */
+  #candidate: OpenDocument | undefined
   #pending = new Map<
     string,
     {
@@ -106,8 +145,14 @@ export class ImagingWorkerClient {
       readonly reject: (error: Error) => void
     }
   >()
+  /** Open sources that are one file. A source has no entry when it is made or has several files. */
+  readonly #files = new WeakMap<OpenedSourceDescriptor, (signal?: AbortSignal) => Promise<File>>()
   #nextRequest = 1
+  /** Set from an uncaught error to the next start. */
+  #stopped: ImagingWorkerStoppedError | undefined
   #crashListeners = new Set<CrashListener>()
+  readonly #progressListeners = new Set<(progress: OpenProgress) => void>()
+  readonly #tiles = new RequestSlots(TILE_SLOTS)
 
   constructor(workerFactoryOrOptions: (() => Worker) | ImagingWorkerClientOptions) {
     const options =
@@ -120,9 +165,36 @@ export class ImagingWorkerClient {
     this.#bindWorker()
   }
 
+  /** The Worker ended by itself. All handles are gone, and the next file gets a new Worker. */
+  get hasStopped(): boolean {
+    return this.#stopped !== undefined
+  }
+
   onCrash(listener: CrashListener): () => void {
     this.#crashListeners.add(listener)
     return () => this.#crashListeners.delete(listener)
+  }
+
+  /**
+   * Tells how much of an example or of local files the Worker has read while it opens them. It is
+   * called at most ten times per second, and not at all for an opening below a tenth of a second.
+   */
+  onOpenProgress(listener: (progress: OpenProgress) => void): () => void {
+    this.#progressListeners.add(listener)
+    return () => this.#progressListeners.delete(listener)
+  }
+
+  /** False for a source that is made, or that has several files. */
+  isOneFile(source: OpenedSourceDescriptor): boolean {
+    return this.#files.has(source)
+  }
+
+  /**
+   * The whole file of an open source, or nothing when the source is not exactly one file. A file
+   * from the network is loaded again, and the signal ends that.
+   */
+  async fileOf(source: OpenedSourceDescriptor, signal?: AbortSignal): Promise<File | undefined> {
+    return this.#files.get(source)?.(signal)
   }
 
   async initialize(
@@ -217,7 +289,7 @@ export class ImagingWorkerClient {
         source.sourceId,
       )
       signal.throwIfAborted()
-      await this.#replacePreviousSource(source)
+      this.#replacePreviousSource(source, true)
       return { source, dataset }
     } catch (error) {
       await this.closeSource(source.sourceId, generation)
@@ -247,7 +319,7 @@ export class ImagingWorkerClient {
     })
     const index = files.indexOf(primary)
     if (index < 0) throw new Error('The primary file must be present in the file list')
-    return this.#payload(
+    const source = this.#payload(
       await this.#call(
         'source.open-local',
         { generation, primaryId: `file-${index}`, files: attachments, ...selection },
@@ -255,6 +327,8 @@ export class ImagingWorkerClient {
       ),
       'source.opened',
     )
+    if (files.length === 1) this.#files.set(source, async () => primary)
+    return source
   }
 
   async openBundled(
@@ -272,7 +346,8 @@ export class ImagingWorkerClient {
       await this.#call('source.open-bundled', { generation, ...locator }, signal),
       'source-bundled.opened',
     )
-    await this.#replacePreviousSource(opened.source)
+    this.#files.set(opened.source, (signal) => download(locator.path, locator.name, signal))
+    this.#replacePreviousSource(opened.source, true)
     return opened
   }
 
@@ -282,13 +357,12 @@ export class ImagingWorkerClient {
     signal?: AbortSignal,
     seriesMode?: 'paged',
   ): Promise<OpenedSourceDescriptor> {
-    return this.#opened(
-      this.#payload(
-        await this.#call('source.open-remote', { generation, url }, signal),
-        'source.opened',
-      ),
-      seriesMode,
+    const source = this.#payload(
+      await this.#call('source.open-remote', { generation, url }, signal),
+      'source.opened',
     )
+    this.#files.set(source, (signal) => download(url, source.source.name, signal))
+    return this.#opened(source, seriesMode)
   }
 
   async openOmeZarrRemote(
@@ -384,7 +458,7 @@ export class ImagingWorkerClient {
     generation: number,
     signal?: AbortSignal,
   ): Promise<OpenedSourceDescriptor> {
-    return this.#opened(
+    const source = await this.#opened(
       this.#payload(
         await this.#call(
           'source.open-ome-zarr-zip',
@@ -407,12 +481,17 @@ export class ImagingWorkerClient {
         'source.opened',
       ),
     )
+    this.#files.set(source, async () => file)
+    return source
   }
 
   async closeSource(sourceId: SourceId, generation: number): Promise<void> {
     await this.#call('source.close', { sourceId, generation })
     if (this.#retained?.sourceId === sourceId && this.#retained.generation === generation) {
       this.#retained = undefined
+    }
+    if (this.#candidate?.sourceId === sourceId && this.#candidate.generation === generation) {
+      this.#candidate = undefined
     }
   }
 
@@ -423,23 +502,61 @@ export class ImagingWorkerClient {
     signal?: AbortSignal,
     sourceId?: SourceId,
   ): Promise<OpenedDatasetDescriptor> {
-    return this.#payload(
-      await this.#call(
-        'dataset.open',
-        {
-          documentId,
-          datasetId,
-          generation,
-          ...(sourceId === undefined ? {} : { sourceId }),
-        },
-        signal,
-      ),
-      'dataset.opened',
-    )
+    const candidate = this.#candidate?.documentId === documentId ? this.#candidate : undefined
+    try {
+      const dataset = this.#payload(
+        await this.#call(
+          'dataset.open',
+          {
+            documentId,
+            datasetId,
+            generation,
+            ...(sourceId === undefined ? {} : { sourceId }),
+          },
+          signal,
+        ),
+        'dataset.opened',
+      )
+      if (candidate) this.#replacePreviousSource(candidate)
+      if (this.#retained?.documentId === documentId) this.#retained.shown = true
+      return dataset
+    } catch (error) {
+      if (candidate && this.#candidate === candidate) {
+        this.#candidate = undefined
+        await this.#closeDocument(candidate)
+      }
+      throw error
+    }
   }
 
-  async readSeries(request: SeriesReadRequest, signal?: AbortSignal): Promise<SeriesPreview> {
-    return this.#payload(await this.#call('series.read', request, signal), 'series.ready')
+  /**
+   * Reads one page of a series, at most `SERIES_PAGE_SIZE` samples from `start`. The Worker
+   * answers in parts when it needs one read for each plane. `onProgress` is called after each part.
+   */
+  async readSeries(
+    request: SeriesReadRequest,
+    signal?: AbortSignal,
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<SeriesPreview> {
+    const read = async (start: number) =>
+      this.#payload(await this.#call('series.read', { ...request, start }, signal), 'series.ready')
+    let part = await read(request.start)
+    const total = Math.min(SERIES_PAGE_SIZE, part.length - request.start)
+    onProgress?.(part.x.length, total)
+    if (part.x.length === total) return part
+    const x = new Float64Array(total)
+    const y = new Float64Array(total)
+    let done = 0
+    for (;;) {
+      if (part.x.length === 0 || part.x.length > total - done)
+        throw new Error('Incomplete series preview.')
+      x.set(part.x, done)
+      y.set(part.y, done)
+      done += part.x.length
+      if (done === total) return { ...part, x, y }
+      part = await read(request.start + done)
+      onProgress?.(done + part.x.length, total)
+    }
   }
 
   async closeDataset(handleId: DatasetHandleId, generation: number): Promise<void> {
@@ -454,10 +571,12 @@ export class ImagingWorkerClient {
     await this.#call('plane.set', { handleId, generation, selection })
   }
 
-  requestTile(request: RenderTileRequest, signal?: AbortSignal): Promise<RenderTile> {
-    return this.#call('tile.request', request, signal).then((response) =>
-      this.#payload(response, 'tile.ready'),
-    )
+  async requestTile(request: RenderTileRequest, signal?: AbortSignal): Promise<RenderTile> {
+    const send = () => this.#call('tile.request', request, signal)
+    const { height, width } = request.region
+    // A person points at a single pixel. It does not wait for the rest of a large picture.
+    const response = await (width * height === 1 ? send() : this.#tiles.run(send, signal))
+    return this.#payload(response, 'tile.ready')
   }
 
   requestDisplayTile(request: DisplayTileRequest, signal?: AbortSignal): Promise<DisplayTile> {
@@ -583,18 +702,18 @@ export class ImagingWorkerClient {
     request: AnalysisOverlayTileRequest,
     signal?: AbortSignal,
   ): Promise<AnalysisOverlayTile> {
-    return this.#call('analysis.overlay-tile', request, signal).then((response) =>
-      this.#payload(response, 'analysis.overlay-tile'),
-    )
+    return this.#tiles
+      .run(() => this.#call('analysis.overlay-tile', request, signal), signal)
+      .then((response) => this.#payload(response, 'analysis.overlay-tile'))
   }
 
   requestAnalysisDatasetTile(
     request: AnalysisDatasetTileRequest,
     signal?: AbortSignal,
   ): Promise<RenderTile> {
-    return this.#call('analysis.dataset-tile', request, signal).then((response) =>
-      this.#payload(response, 'analysis.dataset-tile'),
-    )
+    return this.#tiles
+      .run(() => this.#call('analysis.dataset-tile', request, signal), signal)
+      .then((response) => this.#payload(response, 'analysis.dataset-tile'))
   }
 
   requestAnalysisTablePage(
@@ -635,6 +754,8 @@ export class ImagingWorkerClient {
       'Imaging Worker restarted; reopen the source to restore runtime handles.',
     )
     this.#retained = undefined
+    this.#candidate = undefined
+    this.#stopped = undefined
     this.#worker.terminate()
     this.#rejectPending(error)
     this.#worker = this.#workerFactory()
@@ -653,6 +774,11 @@ export class ImagingWorkerClient {
     signal?: AbortSignal,
   ): Promise<WorkerResponse> {
     signal?.throwIfAborted()
+    if (this.#stopped) {
+      if (!startsAgain(kind)) throw this.#stopped
+      await this.restart()
+      signal?.throwIfAborted()
+    }
     const requestId = `rpc-${this.#nextRequest}`
     this.#nextRequest += 1
     const response = new Promise<WorkerResponse>((resolve, reject) => {
@@ -674,7 +800,9 @@ export class ImagingWorkerClient {
     }
     signal?.addEventListener('abort', cancel, { once: true })
     try {
-      return await response
+      const answer = await response
+      if (signal?.aborted) await this.#closeCancelled(answer, signal)
+      return answer
     } finally {
       signal?.removeEventListener('abort', cancel)
     }
@@ -692,31 +820,58 @@ export class ImagingWorkerClient {
       !source.datasets.some(({ capabilities }) => capabilities.planeReads.kind !== 'none')
     ) {
       await this.closeSource(source.sourceId, source.generation)
-      if (source.seriesPreview) throw new NoImagePlaneError(source.seriesPreview)
+      if (source.seriesPreview) throw new NoImagePlaneError(source.seriesPreview, source)
       throw new Error(
         source.datasets.length === 0
           ? 'The document contains no scientific datasets.'
           : 'This source has no two-dimensional planes. The workbench cannot display a one-dimensional spectrum.',
       )
     }
-    await this.#replacePreviousSource(source)
+    if (this.#sourcePolicy === 'replace-one' && this.#retained?.shown) {
+      // The new document can still fail. Until then the image on the screen needs its own.
+      const { sourceId, documentId, generation } = source
+      const previous = this.#candidate
+      this.#candidate = { sourceId, documentId, generation }
+      if (previous) this.#leaveDocument(previous)
+    } else this.#replacePreviousSource(source)
     return source
   }
 
-  async #replacePreviousSource(source: OpenedSourceDescriptor): Promise<void> {
+  #replacePreviousSource({ sourceId, documentId, generation }: OpenDocument, shown = false): void {
     if (this.#sourcePolicy !== 'replace-one') return
-    const previous = this.#retained
-    this.#retained = { sourceId: source.sourceId, generation: source.generation }
-    if (previous === undefined) return
-    if (previous.sourceId === source.sourceId && previous.generation === source.generation) return
+    const previous = [this.#retained, this.#candidate]
+    this.#retained = { sourceId, documentId, generation, ...(shown ? { shown } : {}) }
+    this.#candidate = undefined
+    for (const document of previous)
+      if (document && document.sourceId !== sourceId) this.#leaveDocument(document)
+  }
+
+  /**
+   * Closes a document that another one replaced. Nobody waits for it: until the caller shows the
+   * new one, a person works with an image whose handles are gone.
+   */
+  #leaveDocument(document: OpenDocument): void {
+    void this.#closeDocument(document).catch(() => undefined)
+  }
+
+  async #closeDocument({ sourceId, generation }: OpenDocument): Promise<void> {
     try {
-      await this.#call('source.close', {
-        sourceId: previous.sourceId,
-        generation: previous.generation,
-      })
+      await this.#call('source.close', { sourceId, generation })
     } catch (error) {
       if (!isStaleIdError(error)) throw error
     }
+  }
+
+  /** A cancel can come too late for the Worker. Nobody waits for the result then. */
+  async #closeCancelled(response: WorkerResponse, signal: AbortSignal): Promise<void> {
+    if (!response.ok) return
+    if (response.kind === 'source.opened') await this.#closeDocument(response.payload)
+    else if (response.kind === 'source-bundled.opened')
+      await this.#closeDocument(response.payload.source)
+    else if (response.kind === 'dataset.opened')
+      await this.closeDataset(response.payload.handleId, response.payload.generation)
+    else return
+    signal.throwIfAborted()
   }
 
   #payload<Kind extends ResponseKind>(response: WorkerResponse, kind: Kind): ResponsePayload<Kind> {
@@ -726,22 +881,35 @@ export class ImagingWorkerClient {
   }
 
   #bindWorker(): void {
-    this.#worker.addEventListener('message', (event: MessageEvent<WorkerResponse>) => {
-      const pending = this.#pending.get(event.data.requestId)
-      if (pending === undefined) return
-      this.#pending.delete(event.data.requestId)
-      if (event.data.ok) pending.resolve(event.data)
-      else pending.reject(new ImagingRpcError(event.data.error))
-    })
-    this.#worker.addEventListener('error', (event) => {
+    this.#worker.addEventListener(
+      'message',
+      (event: MessageEvent<WorkerResponse | OpenProgressMessage>) => {
+        if (isOpenProgressMessage(event.data)) {
+          for (const listener of this.#progressListeners) listener(event.data.payload)
+          return
+        }
+        const pending = this.#pending.get(event.data.requestId)
+        if (pending === undefined) return
+        this.#pending.delete(event.data.requestId)
+        if (event.data.ok) pending.resolve(event.data)
+        else pending.reject(new ImagingRpcError(event.data.error))
+      },
+    )
+    const worker = this.#worker
+    worker.addEventListener('error', (event) => {
       event.preventDefault()
-      const error = new Error(event.message || 'The imaging Worker crashed.')
+      if (this.#worker !== worker) return
+      // It may still run, but nobody knows with what. It may also never have started.
+      const error = new ImagingWorkerStoppedError(event.message ?? '')
+      this.#stopped = error
+      worker.terminate()
       this.#rejectPending(error)
       for (const listener of this.#crashListeners) listener(error)
     })
   }
 
   #rejectPending(error: Error): void {
+    this.#tiles.rejectWaiting(error)
     for (const pending of this.#pending.values()) pending.reject(error)
     this.#pending.clear()
   }

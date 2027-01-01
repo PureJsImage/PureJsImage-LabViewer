@@ -3,9 +3,11 @@ import { expect, test } from '@playwright/test'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
 import {
   centerViewportReadout,
-  openLegacyAnalysisControls,
+  openAnalysisTask,
   openSample,
   openWorkbench,
+  renameProject,
+  saveProject,
   waitForWorkbenchSettled,
 } from './support/workbench.js'
 
@@ -23,12 +25,11 @@ test('saves and numerically replays a semantic project after a browser reload', 
   page,
 }) => {
   await openSample(page)
-  await page.getByRole('tab', { name: 'Analysis' }).click()
-  await openLegacyAnalysisControls(page)
+  const operations = await openAnalysisTask(page, 'All operations')
   await page.getByLabel('Search operations').fill('add constant')
-  await page
-    .getByRole('button', { name: /Add constant/ })
-    .first()
+  await operations
+    .getByRole('list', { name: 'Operations' })
+    .getByRole('button', { name: 'Add a number', exact: true })
     .click()
   const detail = page.getByRole('region', { name: 'Selected operation' })
   await detail.getByLabel('Constant').fill('10')
@@ -36,21 +37,20 @@ test('saves and numerically replays a semantic project after a browser reload', 
   await expect(page.getByText(/Analysis completed in/)).toBeVisible({ timeout: 15_000 })
   await waitForWorkbenchSettled(page)
   const beforeReload = await centerViewportReadout(page)
-  await page.getByLabel('Project title').fill('Reloaded SEM project')
-  await page.getByLabel('Project title').blur()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved locally', { exact: true })).toBeVisible()
+  await renameProject(page, 'Reloaded SEM project')
+  await saveProject(page)
 
   await page.reload()
 
-  await expect(page.getByLabel('Project title')).toHaveValue('Reloaded SEM project')
+  await expect(page.getByLabel('Project name')).toHaveValue('Reloaded SEM project')
   await expect(page.getByRole('img', { name: /Scientific image viewport/ })).toBeVisible({
     timeout: 30_000,
   })
   await waitForWorkbenchSettled(page)
   expect(await centerViewportReadout(page)).toBe(beforeReload)
-  await expect(page.getByText('Saved locally', { exact: true })).toBeVisible()
+  await expect(page.getByText('Saved on this device', { exact: true })).toBeVisible()
   await page.getByRole('tab', { name: 'Analysis' }).click()
-  await openLegacyAnalysisControls(page)
-  await expect(page.getByText(/Replayed saved numerical analysis/)).toBeVisible({ timeout: 15_000 })
+  await expect(
+    page.getByTestId('analysis-inspector').getByText(/^The saved steps ran again in \d/u),
+  ).toBeVisible({ timeout: 15_000 })
 })

@@ -1,0 +1,678 @@
+/* The paper view: the pages at the left, one page in the middle, three tabs at the right. */
+
+/* Pages */
+.paper-strip {
+  height: 100%;
+  overflow: hidden auto;
+  background: var(--wb-surface);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.paper-strip ul {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.paper-strip li {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+}
+.paper-strip button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--wb-text-muted);
+  font: var(--wb-type-small);
+  cursor: pointer;
+}
+.paper-strip__sheet {
+  display: block;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #fff;
+  outline: 1px solid var(--wb-border);
+}
+.paper-strip__drawing,
+.paper-strip__drawing canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.paper-strip button:hover .paper-strip__sheet {
+  outline-color: var(--wb-border-strong);
+}
+.paper-strip button:focus-visible {
+  outline: none;
+}
+.paper-strip button:focus-visible .paper-strip__sheet {
+  outline: 2px solid var(--wb-text);
+  outline-offset: 2px;
+}
+.paper-strip button[aria-current="page"] {
+  color: var(--wb-text);
+  font-weight: 600;
+}
+.paper-strip button[aria-current="page"] .paper-strip__sheet {
+  outline: 2px solid var(--wb-accent);
+  outline-offset: 2px;
+}
+.paper-strip__label {
+  white-space: nowrap;
+}
+
+/* The line above the page */
+.paper-tools {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+}
+.paper-tools .ui-toolbar {
+  flex: none;
+  gap: 2px;
+}
+.paper-wide {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.workbench .viewport-toolbar .ui-button.paper-narrow {
+  display: none;
+}
+.paper-tools .ui-toolbar:last-child {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.paper-tools .ui-toolbar:last-child > :not(.paper-notes-mark) {
+  flex: none;
+}
+.workbench .paper-tools .paper-notes-mark {
+  min-width: 32px;
+  flex: 0 1 auto;
+}
+.paper-notes-mark > svg {
+  flex: none;
+}
+.paper-notes-mark > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.paper-space {
+  min-width: 0;
+  flex: 1;
+}
+.paper-divider {
+  width: 1px;
+  height: 20px;
+  flex: none;
+  margin: 0 4px;
+  background: var(--wb-border);
+}
+.paper-page-field {
+  width: 40px;
+  height: var(--wb-height-row);
+  padding: 0 4px;
+  border: 1px solid var(--wb-border-strong);
+  border-radius: var(--wb-radius-sm);
+  background: var(--wb-background);
+  color: var(--wb-text);
+  font: var(--wb-type-body);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.paper-page-count {
+  margin: 0 2px 0 4px;
+  color: var(--wb-text-muted);
+  font: var(--wb-type-body);
+  white-space: nowrap;
+}
+.paper-zoom {
+  min-width: 44px;
+  margin-right: 2px;
+  font: var(--wb-type-readout);
+  text-align: right;
+  white-space: nowrap;
+}
+.paper-one-to-one {
+  color: var(--wb-text);
+  font: var(--wb-type-strong);
+}
+.workbench .paper-tools .paper-notes-mark {
+  color: var(--wb-warning);
+}
+
+/* The page. Its room is dark in both themes, so the marks have the same colors in both. */
+.paper-room {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--wb-canvas);
+}
+.paper-room > canvas {
+  display: block;
+  outline: none;
+  touch-action: none;
+}
+.paper-room > canvas:focus-visible {
+  outline: 2px solid var(--wb-accent);
+  outline-offset: -2px;
+}
+.paper-marks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.paper-marks > span {
+  position: absolute;
+}
+.paper-figure {
+  outline: 1.25px dashed #7d8ff0;
+}
+.paper-figure[data-chosen="true"] {
+  outline: 1.75px solid var(--wb-overlay-selection);
+  box-shadow: 0 0 0 3px rgb(0 0 0 / 45%);
+}
+.paper-region {
+  box-shadow:
+    0 0 0 1.75px var(--wb-overlay-selection),
+    0 0 0 3px rgb(0 0 0 / 55%),
+    inset 0 0 0 1.25px rgb(0 0 0 / 55%);
+}
+.paper-handle {
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border: 1.75px solid var(--wb-overlay-selection);
+  border-radius: 2px;
+  background: #030406;
+}
+.paper-cited {
+  outline: 1.75px solid var(--wb-overlay-selection);
+  box-shadow: 0 0 0 3px rgb(0 0 0 / 55%);
+}
+.paper-cited:not([data-verdict="yes"]) {
+  outline: 2px dashed var(--wb-overlay-warning);
+}
+.paper-tag {
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--wb-radius-sm);
+  background: rgb(3 4 6 / 88%);
+  color: #f4f6fc;
+  font: 600 11px / 20px var(--wb-font-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.paper-tag b {
+  margin-right: 6px;
+  color: var(--wb-overlay-selection);
+  font-weight: 600;
+}
+.paper-cited:not([data-verdict="yes"]) + .paper-tag b {
+  color: var(--wb-overlay-warning);
+}
+.paper-problem {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  max-width: min(360px, calc(100% - 32px));
+  justify-items: start;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--wb-border-strong);
+  border-radius: var(--wb-radius-md);
+  background: var(--wb-surface-raised);
+  color: var(--wb-text);
+  font: var(--wb-type-body);
+  transform: translate(-50%, -50%);
+}
+.paper-problem p {
+  margin: 0;
+}
+.paper-opening {
+  position: absolute;
+  z-index: 8;
+  top: 12px;
+  left: 50%;
+  display: flex;
+  max-width: calc(100% - 24px);
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 12px;
+  overflow: hidden;
+  border: 1px solid var(--wb-border-strong);
+  border-radius: var(--wb-radius-md);
+  animation: paper-opening-shows 1ms 300ms both;
+  background: var(--wb-surface-raised);
+  box-shadow: var(--wb-elevation-dialog);
+  color: var(--wb-text);
+  font: var(--wb-type-body);
+  font-variant-numeric: tabular-nums;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.paper-opening strong {
+  overflow: hidden;
+  font: var(--wb-type-strong);
+  text-overflow: ellipsis;
+}
+@keyframes paper-opening-shows {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+
+/* Beside another file */
+.paper-compared:not([data-shown]),
+.paper-compared:not([data-shown]) :is(.paper-compared__side, .paper-compared__room) {
+  display: contents;
+}
+.paper-compared[data-shown] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  background: var(--wb-border);
+  gap: 1px;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+.paper-compared__side {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+.paper-compared__name {
+  display: flex;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  margin: 0;
+  background: var(--wb-surface);
+  color: var(--wb-text-muted);
+  font: var(--wb-type-body);
+  white-space: nowrap;
+}
+.paper-compared__name strong {
+  color: var(--wb-text);
+  font: var(--wb-type-strong);
+}
+.paper-compared__name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.paper-compared__room {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+}
+.paper-compared__second {
+  display: grid;
+  background: var(--wb-canvas);
+  container-type: size;
+  place-items: center;
+}
+.paper-second {
+  position: relative;
+  width: min(100cqw - 24px, (100cqh - 24px) * var(--paper-second));
+  aspect-ratio: var(--paper-second);
+}
+.paper-second canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.paper-second__part {
+  position: absolute;
+  outline: 2px dashed var(--wb-accent);
+  outline-offset: 1px;
+}
+.workbench .paper-differences {
+  display: grid;
+  gap: 6px;
+  padding: 0 0 0 16px;
+  margin: 0;
+}
+/* Two pictures need room. In a narrow window one lies below the other. */
+@media (max-width: 760px) {
+  .paper-compared[data-shown] {
+    grid-auto-flow: row;
+    grid-auto-rows: minmax(0, 1fr);
+  }
+}
+
+/* The line at the bottom */
+.paper-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+}
+.paper-status b {
+  color: var(--wb-text);
+  font-weight: 600;
+}
+
+/* The three tabs */
+.paper-scroll {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 12px;
+  overflow: auto;
+  padding: 12px;
+  font: var(--wb-type-body);
+  font-variant-numeric: tabular-nums;
+}
+.paper-block {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+}
+.paper-block + .paper-block {
+  padding-top: 12px;
+  border-top: 1px solid var(--wb-border);
+}
+.paper-scroll :is(h2, h3, p, ul, dl, dd) {
+  margin: 0;
+  padding: 0;
+}
+.paper-scroll p {
+  overflow-wrap: anywhere;
+}
+.paper-heading {
+  display: flex;
+  min-height: 20px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.paper-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: var(--wb-type-title);
+}
+.paper-label {
+  color: var(--wb-text-muted);
+  font: var(--wb-type-label);
+}
+.paper-chip {
+  height: 20px;
+  flex: none;
+  padding: 0 8px;
+  border-radius: var(--wb-radius-sm);
+  background: var(--wb-surface-hover);
+  color: var(--wb-text-muted);
+  font: 600 11px / 20px var(--wb-font-ui);
+  white-space: nowrap;
+}
+.paper-note {
+  color: var(--wb-text-muted);
+}
+.paper-words {
+  white-space: pre-line;
+}
+.paper-rows {
+  display: grid;
+  gap: 4px;
+}
+.paper-rows > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+}
+.paper-rows dt {
+  color: var(--wb-text-muted);
+}
+.paper-rows dd {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.paper-rows small {
+  display: block;
+  color: var(--wb-text-muted);
+  font: var(--wb-type-small);
+}
+.paper-rows code {
+  font: var(--wb-type-readout);
+}
+.paper-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font: var(--wb-type-title);
+}
+.paper-state .ui-icon {
+  margin-top: 1px;
+}
+.paper-state[data-mood="good"] .ui-icon {
+  color: var(--wb-success);
+}
+.paper-state[data-mood="doubt"] .ui-icon {
+  color: var(--wb-warning);
+}
+.paper-state[data-mood="bad"] {
+  color: var(--wb-danger);
+}
+.paper-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.workbench .paper-buttons .ui-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--wb-type-strong);
+  white-space: nowrap;
+}
+.paper-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.paper-buttons:empty,
+.paper-links:empty {
+  display: none;
+}
+.paper-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--wb-accent-strong);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.paper-scroll a {
+  color: var(--wb-accent-strong);
+  text-underline-offset: 2px;
+}
+.paper-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+}
+.paper-fields label {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  color: var(--wb-text-muted);
+}
+.paper-fields input {
+  width: 100%;
+  height: var(--wb-height-row);
+  padding: 0 6px;
+  border: 1px solid var(--wb-border-strong);
+  border-radius: var(--wb-radius-sm);
+  background: var(--wb-background);
+  color: var(--wb-text);
+  font: var(--wb-type-body);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.paper-picture {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.paper-picture__drawing {
+  display: grid;
+  width: 64px;
+  height: 48px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--wb-background);
+}
+.paper-picture__drawing canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  object-fit: contain;
+}
+.paper-pictures {
+  position: relative;
+  list-style: none;
+}
+.paper-pictures li {
+  position: absolute;
+  right: -8px;
+  left: -8px;
+}
+.paper-pictures button {
+  display: grid;
+  width: 100%;
+  min-height: 60px;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--wb-radius-sm);
+  background: none;
+  color: var(--wb-text);
+  font: var(--wb-type-body);
+  text-align: left;
+  cursor: pointer;
+}
+.paper-pictures button > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+.paper-pictures strong {
+  font: var(--wb-type-strong);
+}
+.paper-pictures strong + span {
+  color: var(--wb-text-muted);
+}
+.paper-pictures button:hover {
+  background: var(--wb-surface-hover);
+}
+.paper-pictures button[aria-current="true"] {
+  background: var(--wb-accent-surface);
+}
+/* The app styles all tables as sheets of numbers. This one compares two files. */
+.paper-compare {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--wb-type-body);
+  table-layout: fixed;
+}
+.paper-compare :is(th, td) {
+  position: static;
+  padding: 4px 0 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--wb-text);
+  font: inherit;
+  overflow-wrap: anywhere;
+  text-align: right;
+  vertical-align: top;
+  white-space: normal;
+}
+.paper-compare :is(th, td):first-child {
+  width: 78px;
+  padding-left: 0;
+  background: none;
+  color: var(--wb-text-muted);
+  text-align: left;
+}
+.paper-compare thead th {
+  color: var(--wb-text-muted);
+  font: var(--wb-type-label);
+}
+.paper-compare tbody tr {
+  border-top: 1px solid var(--wb-border);
+}
+.paper-compare td[data-differs="true"] {
+  color: var(--wb-danger);
+  font-weight: 600;
+}
+.paper-drawing-notes {
+  padding-left: 16px;
+  color: var(--wb-text-muted);
+}
+
+@media (pointer: coarse) {
+  .workbench .paper-buttons .ui-button {
+    height: 40px;
+  }
+}
+/* In a narrow window the panel lies over the page, and the frame gives it a button to close. */
+.paper-panel-close {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+}
+@media (max-width: 560px) {
+  /* The page field and the keys still change the page. */
+  .page-strip:has(.paper-strip) {
+    display: none;
+  }
+}
+/* First the names give way, then the zoom, then some tools go into the menu "More". */
+@container center (max-width: 780px) {
+  .paper-tools .paper-notes-mark > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@container center (max-width: 520px) {
+  .paper-zoom {
+    display: none;
+  }
+}
+@container center (max-width: 460px) {
+  .workbench .viewport-toolbar .paper-wide,
+  .paper-divider {
+    display: none;
+  }
+  .workbench .viewport-toolbar .ui-button.paper-narrow {
+    display: inline-flex;
+  }
+}

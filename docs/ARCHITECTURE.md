@@ -116,7 +116,7 @@ packages/imaging
   preflight lives here so domain-geo never imports PureJsImage. Its selected-asset path reuses one
   bounded range source for container inspection, documented reader selection, scientific-document
   open, and a bounded native sample read; Atlas only opens catalog URLs that reach decoder-ready.
-  Geo analysis uses PureJsImage 0.28.0 public raster plans for band math, target-grid resampling,
+  Geo analysis uses PureJsImage 0.34.0 public raster plans for band math, target-grid resampling,
   terrain derivatives, region statistics, and line profiles. It evaluates virtual results per
   requested tile and refuses undeclared grid transforms.
 
@@ -193,6 +193,24 @@ the preference, persistence, imaging, runtime, and reconciliation services, whil
 `packages/workbench-react` owns the top-level shell and readiness contract. Feature folders own
 bounded view models and callbacks for source, project, inspector, pipeline, layout, and examples.
 High-frequency camera, pointer, and render-settled updates remain outside broad React state.
+
+`app/WorkbenchApp.tsx` calls one hook for each part of the state and places the parts of the page:
+
+- `HeaderBar`, `ModeRail`, `NavigatorPanel`, `CenterView` with `ViewBar` and `StartPage`,
+  `InspectorPanel`, `BottomPanel`, `StatusBar` and the dialogs draw. They get the objects of the
+  hooks as props.
+- `useView` holds what the image area shows, `useViewChanges` changes it, `useAnalysisSession` holds
+  the results in the Worker, and `useMeasurements` holds the regions and runs the analyses.
+- React runs effects in the order of the hook calls, and some effects rely on that order. Do not sort
+  the calls.
+- `useView` also holds one view number. Opening, closing, switching or reopening a file and changing
+  the plane raise it. Wrap the handler of an answer in `viewNumber.only(...)`, and an answer for an
+  older view is dropped.
+- `features/inspector` has one file for each tab. `InspectorContent.tsx` only picks the tab.
+
+Styles load in the order of `src/main.tsx`. `styles.css` and `styles/shell.css` hold the grid and the
+shared rules. `styles/header.css`, `start.css`, `measure.css`, `paper.css` and `info.css` hold the rules
+of one part each. A later file wins over an earlier one at the same specificity.
 
 Current semantic UI commands and the command palette execute through one `WorkbenchActionHost`.
 The same registry provides deterministic capability enumeration, exact version lookup, input
@@ -451,6 +469,9 @@ Initial budgets, enforced by tests where practical:
 
 - first shell interaction within 1 second on a warm local development build;
 - no application route chunk above 300 KB gzip without an explicit budget update;
+- the first screen of Science within 8 requests and 500 KB gzip of scripts, without pictures. All
+  modules of the start lie in one file for the page and one for the imaging Worker. Parts that need an
+  open image or a click use `later` in `apps/science/src/app/later.tsx` and come while the page is idle;
 - PureJsImage reader bundles loaded lazily by format or workflow;
 - pan/zoom input-to-frame target below 50 ms, with 60 fps as the normal steady-state goal;
 - no React commit required for every pointer move or tile upload;

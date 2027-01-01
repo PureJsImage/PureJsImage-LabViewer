@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test'
 import {
+  chooseFromMenu,
   openLegacyAnalysisControls,
   openSample,
   openWorkbench,
+  panelButton,
   waitForWorkbenchSettled,
 } from './support/workbench.js'
 
@@ -37,6 +39,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('@a11y keeps primary pointer targets at instrument-control size', async ({ page }) => {
+  await openSample(page)
   const targets = page.locator(
     '.app-bar button:visible, .mode-rail button:visible, .viewport-toolbar button:visible',
   )
@@ -56,8 +59,8 @@ test('@a11y keeps primary pointer targets at instrument-control size', async ({ 
     expect.soft(size.width, `${size.label ?? 'labeled control'} width`).toBeGreaterThanOrEqual(30)
   }
 
-  await page.getByRole('button', { name: 'Show agent readiness' }).focus()
-  const tooltip = page.getByRole('tooltip', { name: 'Show agent readiness' })
+  await page.getByRole('button', { name: 'Light theme' }).focus()
+  const tooltip = page.getByRole('tooltip', { name: 'Light theme' })
   await expect(tooltip).toBeVisible()
   const bounds = await tooltip.boundingBox()
   const viewportWidth = await page.evaluate(() => window.innerWidth)
@@ -68,22 +71,55 @@ test('@a11y keeps primary pointer targets at instrument-control size', async ({ 
   }
 })
 
-test('keeps Browse selected for metadata and display inspection', async ({ page }) => {
+test('opens the contrast from the line above the image', async ({ page }) => {
   await openSample(page)
-  const browse = page.getByRole('button', { name: 'Browse mode' })
-  await expect(browse).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('tab', { name: 'Display' }).click()
-  await expect(browse).toHaveAttribute('aria-pressed', 'true')
+  const contrast = page.getByRole('button', { name: 'Contrast', exact: true })
+  await expect(contrast).toHaveAttribute('aria-pressed', 'false')
+  await contrast.click()
+  await expect(contrast).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('tab', { name: 'Display' })).toHaveAttribute('aria-selected', 'true')
+
+  // People type one digit after the other, and the first ones alone can make no sense.
+  const errors: string[] = []
+  page.on('pageerror', ({ message }) => errors.push(message))
+  await page.getByLabel('Display range').selectOption('manual')
+  const minimum = page.getByLabel('Minimum', { exact: true })
+  const maximum = page.getByLabel('Maximum', { exact: true })
+  const image = page.getByRole('img', { name: /Scientific image viewport/u })
+  const pictures = [await image.screenshot()]
+  for (const [low, high] of [
+    ['-5', '20.50'],
+    ['5000', '60000'],
+  ] as const) {
+    await minimum.press('ControlOrMeta+a')
+    await minimum.pressSequentially(low)
+    await maximum.press('ControlOrMeta+a')
+    await maximum.pressSequentially(high)
+    await expect(minimum).toHaveValue(low)
+    await expect(maximum).toHaveValue(high)
+    await waitForWorkbenchSettled(page)
+    pictures.push(await image.screenshot())
+  }
+  expect(new Set(pictures.map((picture) => picture.toString('base64'))).size).toBe(3)
+  await maximum.press('Backspace')
+  await maximum.press('Backspace')
+  await maximum.press('Backspace')
+  await expect(page.getByText('The maximum must be larger than the minimum.')).toBeVisible()
+  // The picture keeps the last range that made sense.
+  await waitForWorkbenchSettled(page)
+  expect((await image.screenshot()).equals(pictures[2] ?? Buffer.alloc(0))).toBe(true)
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(maximum).not.toHaveValue('60')
+  expect(errors).toEqual([])
 })
 
 test('@a11y themes modal surfaces, contains keyboard focus, and restores the trigger', async ({
   page,
 }) => {
-  const projectsTrigger = page.getByRole('button', { name: 'Projects', exact: true })
-  await projectsTrigger.focus()
-  await projectsTrigger.click()
-  const projects = page.getByRole('dialog', { name: 'Recent projects' })
-  const importProject = projects.getByRole('button', { name: 'Import project' })
+  const projectsTrigger = page.getByRole('button', { name: 'Project', exact: true })
+  await chooseFromMenu(page, 'Project', 'Open project')
+  const projects = page.getByRole('dialog', { name: 'Saved projects' })
+  const importProject = projects.getByRole('button', { name: 'Import a project file' })
   await expect(projects).toHaveAttribute('aria-modal', 'true')
   await expect(importProject).toBeFocused()
   await expect
@@ -109,11 +145,10 @@ test('@a11y themes modal surfaces, contains keyboard focus, and restores the tri
   await expect(projects).toBeHidden()
   await expect(projectsTrigger).toBeFocused()
 
-  const urlTrigger = page.locator('.app-bar').getByRole('button', { name: 'Open URL' })
-  await urlTrigger.focus()
-  await urlTrigger.click()
-  const remote = page.getByRole('dialog', { name: 'Open remote scientific source' })
-  const sourceUrl = remote.getByLabel('Source URL')
+  const urlTrigger = page.getByRole('button', { name: 'Open', exact: true })
+  await chooseFromMenu(page, 'Open', 'Web address')
+  const remote = page.getByRole('dialog', { name: 'Open a web address' })
+  const sourceUrl = remote.getByRole('textbox', { name: 'Address' })
   await expect(remote).toHaveAttribute('aria-modal', 'true')
   await expect(sourceUrl).toBeFocused()
   await page.keyboard.press('Escape')
@@ -121,10 +156,8 @@ test('@a11y themes modal surfaces, contains keyboard focus, and restores the tri
   await expect(urlTrigger).toBeFocused()
 })
 
-test('@a11y keeps example actions visible and native filters on the active theme', async ({
-  page,
-}) => {
-  await page.getByRole('button', { name: 'Examples mode' }).click()
+test('@a11y keeps example actions visible and the search on the active theme', async ({ page }) => {
+  await panelButton(page, 'Examples').click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
   const firstCard = gallery.locator('.example-card').first()
   const primaryAction = firstCard.getByRole('button', { name: 'Open example' })
@@ -141,18 +174,8 @@ test('@a11y keeps example actions visible and native filters on the active theme
     )
   }
 
-  const readyTab = gallery.getByRole('tab', { name: 'Ready examples' })
-  const plannedTab = gallery.getByRole('tab', { name: 'Planned datasets' })
-  await readyTab.focus()
-  await readyTab.press('ArrowRight')
-  await expect(plannedTab).toBeFocused()
-  await expect(plannedTab).toHaveAttribute('aria-selected', 'true')
-  await plannedTab.press('ArrowLeft')
-  await expect(readyTab).toBeFocused()
-  await expect(readyTab).toHaveAttribute('aria-selected', 'true')
-
-  const modality = gallery.getByLabel('Modality')
-  const modalityTheme = await modality.evaluate((element) => {
+  const search = gallery.getByRole('searchbox', { name: 'Search' })
+  const searchTheme = await search.evaluate((element) => {
     const style = getComputedStyle(element)
     return {
       background: style.backgroundColor,
@@ -161,31 +184,23 @@ test('@a11y keeps example actions visible and native filters on the active theme
       expectedColor: style.getPropertyValue('--wb-text').trim(),
     }
   })
-  expect(modalityTheme.background).toBe(hexToRgb(modalityTheme.expectedBackground))
-  expect(modalityTheme.color).toBe(hexToRgb(modalityTheme.expectedColor))
+  expect(searchTheme.background).toBe(hexToRgb(searchTheme.expectedBackground))
+  expect(searchTheme.color).toBe(hexToRgb(searchTheme.expectedColor))
 })
 
-test('@a11y remains usable at a 200-percent-equivalent CSS viewport', async ({ page }) => {
+test('@a11y keeps the page and the library usable at a view of 200 percent', async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 450 })
   await page.reload()
   await waitForWorkbenchSettled(page)
-  await expect(page.getByRole('heading', { name: 'Open a scientific image' })).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'Open a scientific image, stack, spectrum or paper' }),
+  ).toBeVisible()
   const overflow = await page.evaluate(() => ({
     clientWidth: document.documentElement.clientWidth,
     scrollWidth: document.documentElement.scrollWidth,
   }))
   expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth)
-  await openSample(page)
-  await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
-})
-
-test('@a11y keeps the example catalog operable at a 200-percent-equivalent viewport', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 640, height: 450 })
-  await page.reload()
-  await waitForWorkbenchSettled(page)
-  await page.getByRole('button', { name: 'Examples mode' }).click()
+  await panelButton(page, 'Examples').click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
   const results = gallery.locator('.example-gallery__results')
   await expect(gallery).toBeVisible()
@@ -201,9 +216,9 @@ test('@a11y keeps the example catalog operable at a 200-percent-equivalent viewp
   expect(
     await gallery.evaluate((element) => element.scrollWidth - element.clientWidth),
   ).toBeLessThanOrEqual(0)
-
-  await gallery.getByRole('tab', { name: 'Planned datasets' }).click()
-  await expect(gallery.getByRole('button', { name: 'Browse ready examples' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await openSample(page)
+  await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
 })
 
 test('@a11y honors reduced motion for interactive shell controls', async ({ page }) => {
@@ -227,13 +242,29 @@ test('@a11y honors reduced motion for interactive shell controls', async ({ page
   expect(timing.transitionSeconds).toBeLessThanOrEqual(0.000_001)
 })
 
+test('@a11y gives every text its new color at once with reduced motion', async ({ page }) => {
+  await openSample(page)
+  const colors = await page.getByTestId('zoom').evaluate(async (deep) => {
+    const light = document.querySelector<HTMLElement>('button[aria-label="Light theme"]')
+    const root = deep.closest('.workbench-theme')
+    if (light === null || root === null) throw new Error('The page has a theme.')
+    light.click()
+    // React changes the theme, and the next frame is the first one with it.
+    for (let frame = 0; frame < 2; frame += 1)
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    return [getComputedStyle(root).color, getComputedStyle(deep).color]
+  })
+  expect(colors[1]).toBe(colors[0])
+  expect(colors[0]).toBe('rgb(21, 28, 52)')
+})
+
 test('@performance records local task, interaction, and layout-stability evidence', async ({
   browserName,
   page,
 }) => {
   test.setTimeout(60_000)
   await openSample(page)
-  await page.getByRole('tab', { name: 'ROI' }).click()
+  await page.getByRole('tab', { name: 'Measure' }).click()
   await page.getByRole('button', { name: 'Rectangle', exact: true }).click()
   const canvas = page.getByRole('img', { name: /Scientific image viewport/u })
   const box = await canvas.boundingBox()

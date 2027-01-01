@@ -1,0 +1,56 @@
+/* The Display tab: the values of the plane, and which of them the contrast covers. */
+.value-histogram {
+  display: grid;
+  gap: 4px;
+}
+.value-histogram p {
+  margin: 0;
+}
+.value-histogram__plot {
+  position: relative;
+  height: 72px;
+  border-bottom: 1px solid var(--wb-border-strong);
+}
+.value-histogram__plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.value-histogram__chosen {
+  fill: var(--wb-accent);
+}
+.value-histogram__rest {
+  fill: var(--wb-text-muted);
+  opacity: 0.55;
+}
+.value-histogram__edge {
+  position: absolute;
+  top: 0;
+  bottom: -4px;
+  width: 1.5px;
+  margin-left: -0.75px;
+  background: var(--wb-text);
+}
+.value-histogram__pointer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--wb-text);
+  opacity: 0.18;
+}
+.value-histogram__axis {
+  display: flex;
+  min-height: 16px;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--wb-text);
+  font: var(--wb-type-readout);
+}
+.value-histogram__note {
+  min-height: 16px;
+  color: var(--wb-text-muted);
+  font: var(--wb-type-small);
+}
+.form-stack > .panel-note {
+  margin: 0;
+}

@@ -1,17 +1,36 @@
 .workbench-theme,
 .ui-lab-theme {
-  --wb-type-label: 700 11px / 1.25 var(--wb-font-ui);
-  --wb-type-body: 12px / 1.45 var(--wb-font-ui);
-  --wb-type-readout: 11px / 1.25 var(--wb-font-mono);
+  --wb-type-label: 700 11px / 16px var(--wb-font-ui);
+  --wb-type-small: 400 11px / 16px var(--wb-font-ui);
+  --wb-type-readout: 400 11px / 16px var(--wb-font-mono);
+  --wb-type-body: 400 12px / 18px var(--wb-font-ui);
+  --wb-type-strong: 600 12px / 18px var(--wb-font-ui);
+  --wb-type-title: 700 13px / 18px var(--wb-font-ui);
+  --wb-type-value: 700 16px / 22px var(--wb-font-ui);
+  --wb-type-page: 700 20px / 28px var(--wb-font-ui);
+  /* Rows and fields, buttons, and main actions. There is no fourth height. */
+  --wb-height-row: 24px;
+  --wb-height-button: 30px;
+  --wb-height-main: 32px;
   --wb-space-1: 4px;
   --wb-space-2: 8px;
   --wb-space-3: 12px;
   --wb-space-4: 16px;
+  --wb-space-5: 24px;
   --wb-radius-sm: 6px;
   --wb-radius-md: 10px;
   --wb-overlay-selection: #55b7ef;
   --wb-overlay-warning: #f1bb58;
   --wb-scientific-label-spacing: 0.06em;
+}
+
+/* A finger needs more room than a mouse. */
+@media (pointer: coarse) {
+  .workbench-theme {
+    --wb-height-row: 40px;
+    --wb-height-button: 40px;
+    --wb-height-main: 40px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -24,8 +43,20 @@
     animation-duration: 0.001ms;
     animation-iteration-count: 1;
     scroll-behavior: auto;
-    transition-duration: 0.001ms;
+    /* A very short time would still pass a color on by one level of the page per frame. */
+    transition: none;
   }
+}
+
+/* A heading without a style of its own. The sizes of the browser belong to long texts. */
+.workbench-theme :where(h1, h2) {
+  font: var(--wb-type-value);
+}
+.workbench-theme :where(h3, h4) {
+  font: var(--wb-type-title);
+}
+.workbench-theme :where(small, kbd) {
+  font-size: 11px;
 }
 
 .workbench[data-environment="test"] *,

@@ -87,8 +87,7 @@
     opacity 100ms ease,
     transform 100ms ease;
 }
-.ui-tooltip:hover .ui-tooltip__bubble,
-.ui-tooltip:focus-within .ui-tooltip__bubble {
+.ui-tooltip[data-open] .ui-tooltip__bubble {
   opacity: 1;
   transform: translate(-50%, 0);
 }
@@ -211,6 +210,74 @@ textarea::placeholder {
   align-items: center;
   gap: 4px;
 }
+.ui-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ui-menu {
+  position: fixed;
+  inset: auto;
+  min-width: 200px;
+  max-width: calc(100vw - 16px);
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--wb-border-strong);
+  border-radius: 10px;
+  background: var(--wb-surface);
+  box-shadow: var(--wb-elevation-dialog);
+  color: var(--wb-text);
+  font: 400 12px / 18px var(--wb-font-ui);
+}
+.ui-menu [role="menu"] {
+  outline: 0;
+}
+.ui-menu__header {
+  margin-bottom: 4px;
+  padding: 8px;
+  border-bottom: 1px solid var(--wb-border);
+}
+.ui-menu__item {
+  display: flex;
+  width: 100%;
+  min-height: 28px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--wb-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ui-menu__item > span {
+  flex: 1;
+}
+.ui-menu__item .ui-icon {
+  color: var(--wb-text-muted);
+}
+.ui-menu__item:hover:not(:disabled),
+.ui-menu__item:focus-visible {
+  background: var(--wb-accent-surface);
+}
+.ui-menu__item:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.ui-menu__item[data-separated="true"] {
+  position: relative;
+  margin-top: 9px;
+}
+.ui-menu__item[data-separated="true"]::before {
+  position: absolute;
+  top: -5px;
+  right: 4px;
+  left: 4px;
+  border-top: 1px solid var(--wb-border);
+  content: "";
+}
 .ui-status-item {
   display: inline-flex;
   min-width: 0;
@@ -274,49 +341,68 @@ textarea::placeholder {
   width: min(560px, calc(100vw - 32px));
   overflow: hidden;
   border: 1px solid var(--wb-border-strong);
-  border-radius: 7px;
+  border-radius: 10px;
   background: var(--wb-surface);
-  box-shadow: 0 24px 80px rgb(0 0 0 / 48%);
+  box-shadow: var(--wb-elevation-dialog);
+  color: var(--wb-text);
+  font: 400 12px / 18px var(--wb-font-ui);
 }
 .ui-command-palette input {
-  width: 100%;
-  padding: 14px;
+  display: block;
+  width: calc(100% - 16px);
+  height: 32px;
+  margin: 8px;
+  padding: 0 8px;
   border: 0;
-  border-bottom: 1px solid var(--wb-border);
   outline: 0;
   background: transparent;
   color: var(--wb-text);
-  font: 14px / 1.2 var(--wb-font-ui);
+  font: 400 13px / 20px var(--wb-font-ui);
 }
 .ui-command-palette__list {
-  max-height: 320px;
+  border-top: 1px solid var(--wb-border);
+  max-height: min(384px, 56vh);
   overflow: auto;
-  padding: 6px;
+  padding: 4px;
+}
+.ui-command-palette__list:empty {
+  display: none;
+}
+.ui-command-palette p {
+  margin: 0;
+  padding: 16px;
+  border-top: 1px solid var(--wb-border);
+  color: var(--wb-text-muted);
 }
 .ui-command-palette__command {
   display: flex;
   width: 100%;
+  min-height: 32px;
   align-items: center;
-  justify-content: space-between;
-  padding: 10px;
+  gap: 12px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 3px;
+  border-radius: 6px;
   background: transparent;
   color: var(--wb-text);
-  font: 12px / 1 var(--wb-font-ui);
+  font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.ui-command-palette__command:hover,
-.ui-command-palette__command:focus-visible {
+.ui-command-palette__command > span {
+  flex: 1;
+}
+.ui-command-palette__command[aria-selected="true"] {
   background: var(--wb-accent-surface);
 }
 .ui-command-palette__command[aria-disabled="true"] {
   color: var(--wb-text-muted);
+  cursor: default;
 }
-.ui-command-palette kbd {
+.ui-command-palette :is(small, kbd) {
+  flex: none;
   color: var(--wb-text-muted);
-  font: 10px / 1 var(--wb-font-mono);
+  font: 400 11px / 16px var(--wb-font-ui);
 }
 .workbench-badge {
   display: inline-flex;
@@ -433,19 +519,17 @@ textarea::placeholder {
   box-sizing: border-box;
   min-width: 0;
   max-width: 90%;
-  padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--wb-border) 75%, transparent);
-  border-radius: 4px 14px 14px 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--wb-border);
+  border-radius: 6px;
   background: var(--wb-surface-raised);
-  font-size: 12px;
-  line-height: 1.55;
+  line-height: 18px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 .agent-message--user {
-  border-color: color-mix(in srgb, var(--wb-accent) 42%, var(--wb-border));
-  border-radius: 14px 4px 14px 14px;
-  background: color-mix(in srgb, var(--wb-accent-surface) 82%, var(--wb-surface-raised));
+  border-color: transparent;
+  background: var(--wb-accent-surface);
 }
 .science-agent {
   display: grid;
@@ -456,15 +540,13 @@ textarea::placeholder {
   height: 100%;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
-  padding: 0;
   overflow: hidden;
-  background:
-    radial-gradient(
-      circle at 50% -20%,
-      color-mix(in srgb, var(--wb-accent) 8%, transparent),
-      transparent 45%
-    ),
-    var(--wb-surface);
+  background: var(--wb-surface);
+  font-size: 13px;
+  line-height: 18px;
+}
+.inspector-content.science-agent {
+  padding: 0;
 }
 .science-agent--expanded {
   --science-agent-content-width: 820px;
@@ -474,15 +556,15 @@ textarea::placeholder {
   width: auto;
   height: auto;
   border: 1px solid var(--wb-border-strong);
-  border-radius: 14px;
+  padding: 0;
+  border-radius: 10px;
   box-shadow: var(--wb-elevation-dialog);
 }
 .science-agent--expanded::before {
   position: fixed;
   z-index: -1;
   inset: 0;
-  background: color-mix(in srgb, var(--wb-background) 78%, transparent);
-  backdrop-filter: blur(5px);
+  background: rgb(5 9 23 / 65%);
   content: "";
 }
 .science-agent h2,
@@ -496,14 +578,12 @@ textarea::placeholder {
 }
 .science-agent__header {
   display: flex;
-  min-height: 54px;
+  min-height: 48px;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 8px 10px 8px 12px;
-  border-bottom: 1px solid color-mix(in srgb, var(--wb-border) 82%, transparent);
-  background: color-mix(in srgb, var(--wb-surface) 92%, transparent);
-  backdrop-filter: blur(14px);
+  gap: 8px;
+  padding: 4px 8px 4px 12px;
+  border-bottom: 1px solid var(--wb-border);
 }
 .science-agent__identity,
 .science-agent__header-actions,
@@ -521,61 +601,33 @@ textarea::placeholder {
 .science-agent__metadata {
   display: flex;
   min-width: 0;
-  align-items: center;
-  gap: 5px;
+  flex-wrap: wrap;
+  gap: 0 8px;
 }
 .science-agent__identity h3 {
   overflow: hidden;
   font-size: 13px;
-  line-height: 1.2;
+  line-height: 18px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .science-agent__identity p {
-  flex: 1;
-  max-width: 230px;
   overflow: hidden;
   color: var(--wb-text-muted);
-  font-size: 11px;
-  line-height: 1.35;
+  font-size: 12px;
+  line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .science-agent__usage {
-  display: block;
-  flex: none;
-  width: max-content;
-  max-width: 100%;
-  overflow: hidden;
-  color: color-mix(in srgb, var(--wb-text-muted) 88%, var(--wb-accent));
-  font: 600 9px / 1.2 var(--wb-font-mono);
-  letter-spacing: 0.015em;
-  text-overflow: ellipsis;
+  color: var(--wb-text-muted);
+  font-size: 12px;
+  line-height: 16px;
   white-space: nowrap;
-}
-.science-agent__mark,
-.science-agent__welcome-mark {
-  display: grid;
-  flex: none;
-  place-items: center;
-  border: 1px solid color-mix(in srgb, var(--wb-accent) 52%, var(--wb-border));
-  background: linear-gradient(145deg, var(--wb-accent-surface), var(--wb-surface-raised));
-  color: var(--wb-accent-strong);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--wb-accent) 28%, transparent);
-}
-.science-agent__mark {
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
 }
 .science-agent__header-actions {
   flex: none;
   gap: 4px;
-}
-.science-agent__header-actions .ui-button {
-  min-height: 28px;
-  padding-inline: 8px;
-  font-size: 11px;
 }
 .science-agent__chat {
   box-sizing: border-box;
@@ -583,84 +635,48 @@ textarea::placeholder {
   max-width: 100%;
   min-width: 0;
   min-height: 0;
-  padding: 16px 12px 20px;
+  padding: 16px 12px;
   overflow: auto;
-  scrollbar-gutter: stable;
   container-type: size;
 }
 .science-agent__welcome {
   display: grid;
-  max-width: 500px;
-  min-height: 100%;
-  align-content: center;
-  justify-items: center;
-  gap: 11px;
+  max-width: 420px;
+  justify-items: start;
+  gap: 12px;
   margin: 0 auto;
-  padding: 16px 0 28px;
-  text-align: center;
-}
-.science-agent__welcome-mark {
-  width: 44px;
-  height: 44px;
-  margin-bottom: 2px;
-  border-radius: 15px;
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--wb-accent) 28%, transparent),
-    0 10px 28px color-mix(in srgb, var(--wb-background) 68%, transparent);
 }
 .science-agent__welcome h3 {
-  font-size: 16px;
-  letter-spacing: -0.015em;
+  font-size: 13px;
+  line-height: 18px;
 }
 .science-agent__welcome > p {
-  max-width: 410px;
   color: var(--wb-text-muted);
-  font-size: 12px;
-  line-height: 1.55;
 }
 .science-agent__starters {
   display: grid;
   width: 100%;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-  margin: 5px 0 2px;
+  margin: 0;
   padding: 0;
   border: 0;
+  gap: 8px;
 }
 .science-agent__starters button {
-  display: grid;
   min-width: 0;
-  min-height: 82px;
-  align-content: start;
-  gap: 5px;
-  padding: 11px 12px;
-  border: 1px solid color-mix(in srgb, var(--wb-border) 82%, transparent);
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--wb-surface-raised) 72%, transparent);
+  min-height: 32px;
+  padding: 6px 12px;
+  border: 1px solid var(--wb-border);
+  border-radius: 6px;
+  background: var(--wb-surface-raised);
   color: var(--wb-text);
+  font: inherit;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
-  transition:
-    border-color 120ms ease,
-    background 120ms ease,
-    transform 120ms ease;
 }
 .science-agent__starters button:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--wb-accent) 55%, var(--wb-border));
+  border-color: var(--wb-border-strong);
   background: var(--wb-surface-hover);
-  transform: translateY(-1px);
-}
-.science-agent__starters strong {
-  font-size: 12px;
-}
-.science-agent__starters span {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--wb-text-muted);
-  font-size: 11px;
-  line-height: 1.4;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 .science-agent__conversation {
   display: grid;
@@ -690,11 +706,8 @@ textarea::placeholder {
   justify-items: end;
 }
 .science-agent__message-label {
-  padding-inline: 3px;
   color: var(--wb-text-muted);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.035em;
+  font-size: 12px;
 }
 .science-agent__reply {
   position: relative;
@@ -721,9 +734,7 @@ textarea::placeholder {
   padding-top: 8px;
 }
 .science-agent__long-answer summary {
-  color: var(--wb-accent-strong);
-  font-size: 11px;
-  font-weight: 700;
+  color: var(--wb-text-muted);
   cursor: pointer;
 }
 .science-agent__long-answer-content {
@@ -776,7 +787,7 @@ textarea::placeholder {
 }
 .science-agent__trail-hint {
   margin-left: auto;
-  font-size: 11px;
+  font-size: 12px;
 }
 .science-agent__trail[data-trail-status="complete"][open] .science-agent__trail-hint {
   display: none;
@@ -821,7 +832,7 @@ textarea::placeholder {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--wb-accent) 22%, transparent);
 }
 .science-agent__trail-list li > span:last-child {
-  font-size: 11px;
+  font-size: 12px;
 }
 .science-agent__trail-previews {
   display: flex;
@@ -857,71 +868,47 @@ textarea::placeholder {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
+  gap: 8px;
   max-width: var(--science-agent-content-width, 560px);
-  margin: 8px auto 0;
-  padding: 4px 6px 4px 10px;
-  border: 1px solid color-mix(in srgb, var(--wb-warning) 55%, var(--wb-border));
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--wb-surface-raised) 88%, var(--wb-warning) 4%);
+  margin: 12px auto 0;
+  padding: 8px 12px;
+  border: 1px solid var(--wb-warning);
+  border-radius: 6px;
+  background: var(--wb-surface-raised);
 }
 .science-agent__approval h3 {
-  flex: 1 1 auto;
+  flex: 1 1 100%;
   min-width: 0;
-  margin: 0;
-  order: 0;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.3;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 13px;
+  line-height: 18px;
 }
 .science-agent__approval .science-agent__actions {
-  order: 2;
-  gap: 6px;
-}
-.science-agent__approval .ui-button {
-  min-height: 26px;
-  padding: 0 9px;
-  font-size: 11px;
+  gap: 8px;
 }
 .science-agent__approval details {
-  order: 3;
   flex: 1 0 100%;
   min-width: 0;
   color: var(--wb-text-muted);
-  font-size: 11px;
-}
-.science-agent__approval details:not([open]) {
-  flex: none;
-  order: 1;
-  width: auto;
 }
 .science-agent__approval summary {
-  list-style: none;
-  padding: 0 4px;
-  color: var(--wb-text-muted);
-  font-size: 14px;
-  line-height: 1;
+  line-height: 24px;
   cursor: pointer;
 }
-.science-agent__approval summary::-webkit-details-marker {
-  display: none;
-}
 .science-agent__approval pre {
-  max-height: 120px;
-  margin-top: 6px;
-  padding: 6px 8px;
+  max-height: 160px;
+  margin: 4px 0 0;
+  padding: 8px;
   overflow: auto;
   border: 1px solid var(--wb-border);
+  border-radius: 6px;
   background: var(--wb-background);
-  font: 10px / 1.45 var(--wb-font-mono);
+  font: 12px / 16px var(--wb-font-mono);
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 .science-agent__details {
   color: var(--wb-text-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .science-agent__details > summary {
   cursor: pointer;
@@ -937,10 +924,10 @@ textarea::placeholder {
   margin: 16px auto 0;
   padding: 10px 12px;
   border: 1px solid color-mix(in srgb, var(--wb-danger) 50%, var(--wb-border));
-  border-radius: 9px;
+  border-radius: 6px;
   background: color-mix(in srgb, var(--wb-danger) 8%, var(--wb-surface-raised));
   color: var(--wb-danger);
-  font-size: 11px;
+  font-size: 12px;
 }
 .science-agent__footer {
   display: flex;
@@ -954,7 +941,7 @@ textarea::placeholder {
   margin: 0;
   padding: 0;
   border: 0;
-  font-size: 11px;
+  font-size: 12px;
 }
 .science-agent__details-content {
   display: grid;
@@ -967,7 +954,7 @@ textarea::placeholder {
 }
 .science-agent__details-content h3 {
   color: var(--wb-text);
-  font-size: 11px;
+  font-size: 12px;
 }
 .science-agent__list {
   display: grid;
@@ -985,54 +972,54 @@ textarea::placeholder {
 .science-agent__composer {
   display: grid;
   min-width: 0;
-  margin: 0 10px 10px;
-  padding: 7px 7px 6px 11px;
+  margin: 0 12px 12px;
+  padding: 8px;
   border: 1px solid var(--wb-border-strong);
-  border-radius: 13px;
-  background: color-mix(in srgb, var(--wb-surface-raised) 94%, transparent);
-  box-shadow:
-    0 12px 30px color-mix(in srgb, var(--wb-background) 54%, transparent),
-    inset 0 1px 0 color-mix(in srgb, var(--wb-text) 5%, transparent);
+  border-radius: 6px;
+  background: var(--wb-surface-raised);
 }
 .science-agent__composer:focus-within {
-  border-color: color-mix(in srgb, var(--wb-accent) 72%, var(--wb-border));
-  box-shadow:
-    0 12px 30px color-mix(in srgb, var(--wb-background) 54%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--wb-accent) 25%, transparent);
+  border-color: var(--wb-accent);
+  box-shadow: 0 0 0 1px var(--wb-accent);
 }
 .science-agent__composer textarea {
   width: 100%;
-  min-height: 46px;
+  min-height: 44px;
   max-height: 150px;
-  padding: 4px 3px;
+  padding: 4px;
   resize: vertical;
+  border: 0;
+  background: transparent;
+  color: var(--wb-text);
+  font: 13px / 18px var(--wb-font-ui);
+}
+/* The whole field has the border and shows the focus. */
+.workbench-theme .science-agent .science-agent__composer textarea {
   border: 0;
   outline: 0;
   background: transparent;
-  color: var(--wb-text);
-  font: 12px / 1.45 var(--wb-font-ui);
 }
 .science-agent__composer textarea::placeholder {
-  color: color-mix(in srgb, var(--wb-text-muted) 85%, transparent);
+  color: var(--wb-text-muted);
 }
 .science-agent__composer-footer {
   display: flex;
-  min-height: 29px;
+  min-height: 30px;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding-left: 4px;
 }
 .science-agent__status {
   overflow: hidden;
   color: var(--wb-text-muted);
-  font-size: 10px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .science-agent__composer .ui-icon-button {
   flex: none;
   border-color: var(--wb-accent);
-  border-radius: 9px;
   background: var(--wb-accent);
   color: var(--wb-accent-text);
 }
@@ -1048,12 +1035,9 @@ textarea::placeholder {
   left: auto;
   transform: translateY(-3px);
 }
-.science-agent__header-actions .ui-tooltip:hover .ui-tooltip__bubble,
-.science-agent__header-actions .ui-tooltip:focus-within .ui-tooltip__bubble,
-.science-agent__composer .ui-tooltip:hover .ui-tooltip__bubble,
-.science-agent__composer .ui-tooltip:focus-within .ui-tooltip__bubble,
-.science-agent-settings header .ui-tooltip:hover .ui-tooltip__bubble,
-.science-agent-settings header .ui-tooltip:focus-within .ui-tooltip__bubble {
+.science-agent__header-actions .ui-tooltip[data-open] .ui-tooltip__bubble,
+.science-agent__composer .ui-tooltip[data-open] .ui-tooltip__bubble,
+.science-agent-settings header .ui-tooltip[data-open] .ui-tooltip__bubble {
   transform: translateY(0);
 }
 
@@ -1063,7 +1047,7 @@ textarea::placeholder {
   padding: 0;
   overflow: auto;
   border: 1px solid var(--wb-border-strong);
-  border-radius: 16px;
+  border-radius: 10px;
   background: var(--wb-surface);
   color: var(--wb-text);
   box-shadow: var(--wb-elevation-dialog);
@@ -1075,14 +1059,14 @@ textarea::placeholder {
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--wb-border-strong);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--wb-surface);
   color: var(--wb-text);
   box-shadow: var(--wb-elevation-dialog);
 }
-.science-agent-history::backdrop {
-  background: rgb(0 0 0 / 62%);
-  backdrop-filter: blur(3px);
+.science-agent-history::backdrop,
+.science-agent-settings::backdrop {
+  background: rgb(5 9 23 / 65%);
 }
 .science-agent-history[open] {
   display: grid;
@@ -1118,7 +1102,7 @@ textarea::placeholder {
 .science-agent-history__empty {
   padding: 9px 14px;
   color: var(--wb-text-muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.45;
 }
 .science-agent-history__error {
@@ -1162,7 +1146,7 @@ textarea::placeholder {
 }
 .science-agent-history__sessions strong {
   overflow: hidden;
-  font-size: 11px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1171,7 +1155,7 @@ textarea::placeholder {
 .science-agent-history__transcript > header p,
 .science-agent-history__turn-status {
   color: var(--wb-text-muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .science-agent-history__transcript {
   padding: 14px;
@@ -1190,16 +1174,16 @@ textarea::placeholder {
   gap: 8px;
 }
 .science-agent-history__transcript details {
-  font-size: 11px;
+  font-size: 12px;
 }
 .science-agent-history__turn-error {
   display: grid;
   gap: 3px;
   padding: 8px 10px;
   border: 1px solid color-mix(in srgb, var(--wb-danger) 45%, var(--wb-border));
-  border-radius: 7px;
+  border-radius: 6px;
   color: var(--wb-danger);
-  font-size: 11px;
+  font-size: 12px;
 }
 @media (max-width: 700px) {
   .science-agent-history__layout {
@@ -1211,14 +1195,12 @@ textarea::placeholder {
     border-bottom: 1px solid var(--wb-border);
   }
 }
-.science-agent-settings::backdrop {
-  background: color-mix(in srgb, var(--wb-background) 72%, transparent);
-  backdrop-filter: blur(5px);
-}
 .science-agent-settings > form {
   display: grid;
-  gap: 15px;
-  padding: 19px;
+  gap: 12px;
+  padding: 16px;
+  font-size: 13px;
+  line-height: 18px;
 }
 .science-agent-settings header,
 .science-agent-settings footer,
@@ -1232,117 +1214,70 @@ textarea::placeholder {
   gap: 12px;
 }
 .science-agent-settings h2 {
-  margin-top: 2px;
-  font-size: 18px;
-  letter-spacing: -0.02em;
+  font-size: 16px;
+  line-height: 22px;
 }
 .science-agent-settings__intro,
 .science-agent-settings__privacy {
   color: var(--wb-text-muted);
-  font-size: 11px;
-  line-height: 1.55;
 }
 .science-agent-settings__status {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 10px;
-  border: 1px solid var(--wb-border);
-  border-radius: 9px;
-  background: var(--wb-surface-raised);
-  font-size: 11px;
 }
-.science-agent-settings__status-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--wb-warning);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--wb-warning) 12%, transparent);
-}
-.science-agent-settings__status-dot.is-connected {
-  background: var(--wb-success);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--wb-success) 12%, transparent);
-}
-.science-agent-settings__status > strong {
-  min-width: 0;
-  flex: 1;
-}
-.science-agent-settings__persistence {
-  flex: none;
+.science-agent-settings__status span {
   color: var(--wb-text-muted);
-  font-weight: 700;
 }
 .science-agent-settings label {
   display: grid;
-  gap: 6px;
-  color: var(--wb-text-muted);
-  font-size: 11px;
-  font-weight: 700;
+  gap: 4px;
 }
 .science-agent-settings input:not([type="checkbox"]),
 .science-agent-settings select {
   width: 100%;
-  min-height: 36px;
-  padding: 6px 9px;
-  border: 1px solid var(--wb-border);
-  border-radius: 8px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--wb-border-strong);
+  border-radius: 6px;
   background: var(--wb-surface-raised);
   color: var(--wb-text);
+  font: inherit;
 }
-.science-agent-settings__remember {
+.science-agent-settings .science-agent-settings__remember {
   display: flex;
-  flex-direction: row;
   align-items: center;
   gap: 8px;
-  font-weight: 600;
 }
 .science-agent-settings__remember input[type="checkbox"] {
   flex: none;
   width: 16px;
   height: 16px;
-  min-width: 16px;
-  min-height: 16px;
   margin: 0;
-  padding: 0;
   accent-color: var(--wb-accent);
   cursor: pointer;
 }
 .science-agent-settings__session-warning {
-  margin-top: -6px;
-  padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--wb-warning) 50%, var(--wb-border));
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--wb-warning) 12%, transparent);
-  color: var(--wb-text);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.45;
+  padding: 8px 12px;
+  border: 1px solid var(--wb-warning);
+  border-radius: 6px;
 }
 .science-agent-settings__privacy {
   margin-top: -8px;
 }
 .science-agent-settings__error {
-  padding: 9px 10px;
-  border: 1px solid color-mix(in srgb, var(--wb-danger) 45%, var(--wb-border));
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--wb-danger) 8%, transparent);
   color: var(--wb-danger);
 }
 .science-agent-settings footer {
-  margin: 2px -19px -19px;
-  padding: 13px 19px;
+  margin: 4px -16px -16px;
+  padding: 12px 16px;
   border-top: 1px solid var(--wb-border);
-  background: color-mix(in srgb, var(--wb-surface-raised) 52%, transparent);
 }
 .science-agent-settings footer > div {
-  gap: 7px;
+  gap: 8px;
 }
 
 @media (max-width: 420px) {
-  .science-agent__starters {
-    grid-template-columns: 1fr;
-  }
   .science-agent-settings footer {
     align-items: stretch;
     flex-direction: column;
@@ -1353,30 +1288,12 @@ textarea::placeholder {
 }
 
 @container (max-height: 330px) {
-  .science-agent__welcome {
-    align-content: start;
-    gap: 7px;
-    padding: 3px 0 10px;
-  }
-  .science-agent__welcome-mark,
-  .science-agent__welcome > p,
-  .science-agent__starters span {
+  .science-agent__welcome > p {
     display: none;
-  }
-  .science-agent__starters {
-    margin: 0;
-  }
-  .science-agent__starters button {
-    min-height: 44px;
-    align-content: center;
-    padding: 8px 10px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .science-agent__starters button {
-    transition: none;
-  }
   .science-agent__spinner {
     animation-duration: 1.5s;
   }

@@ -1,0 +1,188 @@
+/* A card of the first screen: the picture at the left, the words at the right. */
+.example-tile {
+  --tile-picture: 156px;
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--wb-border);
+  border-radius: 6px;
+  background: var(--wb-surface);
+}
+.example-tile:not(.example-tile--all):hover {
+  border-color: var(--wb-border-strong);
+  background: var(--wb-surface-raised);
+}
+.example-tile:has(.example-tile__open:active) {
+  border-color: var(--wb-accent);
+}
+.example-tile__open {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  grid-template-columns: var(--tile-picture) minmax(0, 1fr);
+  gap: 12px;
+  padding: 7px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--wb-text);
+  cursor: pointer;
+  font: var(--wb-type-body);
+  text-align: left;
+}
+.example-tile__picture {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: 3px;
+  background: var(--wb-surface-hover);
+}
+.example-tile__picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.example-tile__words,
+.example-tile__facts {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.example-tile__facts {
+  flex: 1;
+  color: var(--wb-text-muted);
+}
+.example-tile strong {
+  font: var(--wb-type-title);
+}
+.example-tile__task {
+  color: var(--wb-accent-strong);
+  font: var(--wb-type-strong);
+}
+.example-tile small {
+  margin-top: auto;
+  padding-top: 4px;
+  font: var(--wb-type-small);
+}
+
+/* On its way, or not loaded. The line takes the place of the credit, so nothing moves. */
+.example-tile__state {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  left: calc(var(--tile-picture) + 19px);
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--wb-surface);
+}
+.example-tile:hover .example-tile__state {
+  background: var(--wb-surface-raised);
+}
+.example-tile__state .ui-button {
+  flex: none;
+}
+.example-tile:is([data-state="opening"], [data-state="failed"]) small {
+  visibility: hidden;
+}
+.example-tile[data-state="opening"] {
+  border-color: var(--wb-accent);
+}
+.example-tile[data-state="opening"] .example-tile__open {
+  cursor: progress;
+}
+.example-tile[data-state="opening"] .example-tile__picture::after {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 42%;
+  height: 4px;
+  background: var(--wb-accent);
+  content: "";
+}
+@media (prefers-reduced-motion: no-preference) {
+  .example-tile[data-state="opening"] .example-tile__picture::after {
+    animation: example-opening 1.2s ease-in-out infinite alternate;
+  }
+}
+.example-tile[data-read="true"] .example-tile__picture::after {
+  width: var(--read);
+  animation: none;
+}
+.example-tile[data-state="failed"] {
+  border-color: var(--wb-danger);
+}
+.example-tile[data-state="failed"] .example-tile__state > span {
+  color: var(--wb-danger);
+}
+@keyframes example-opening {
+  to {
+    width: 100%;
+  }
+}
+
+.example-tile--all {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 11px;
+}
+.example-tile--all p {
+  color: var(--wb-text-muted);
+}
+.example-tile--all .ui-button {
+  margin-top: auto;
+}
+
+@container stage (max-width: 720px) {
+  .example-tile {
+    --tile-picture: 128px;
+  }
+  .example-tile--all .ui-button {
+    margin-top: 8px;
+  }
+}
+@container stage (max-width: 420px) {
+  .example-tile {
+    --tile-picture: 112px;
+  }
+  /* Room for the line with the button, below the task. */
+  .example-tile small {
+    display: grid;
+    min-height: 34px;
+    align-items: end;
+  }
+  .example-tile__state {
+    left: 7px;
+  }
+}
+@media (min-width: 1600px) and (min-height: 900px) {
+  .example-tile {
+    --tile-picture: 200px;
+  }
+}
+
+/* A large window has room for the pictures in their own size, above the words. */
+@media (min-width: 1600px) and (min-height: 940px) {
+  .example-tile__open {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 8px;
+  }
+  .example-tile__picture {
+    height: clamp(190px, (100dvh - 556px) / 2, 300px);
+    aspect-ratio: auto;
+  }
+  .example-tile__picture img {
+    object-fit: cover;
+  }
+  .example-tile__state {
+    left: 7px;
+  }
+  .example-tile--all .ui-button {
+    margin-top: 8px;
+  }
+}

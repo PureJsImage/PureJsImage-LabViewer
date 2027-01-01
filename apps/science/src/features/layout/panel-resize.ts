@@ -1,6 +1,10 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
 
-import { PREFERENCE_BOUNDS, type WorkbenchPreferences } from '../../preferences.js'
+import {
+  maximumBottomPanelHeight,
+  PREFERENCE_BOUNDS,
+  type WorkbenchPreferences,
+} from '../../preferences.js'
 
 export interface ResizeConfig {
   readonly key: 'leftPanelWidth' | 'rightPanelWidth' | 'bottomPanelHeight'
@@ -11,19 +15,23 @@ export interface ResizeConfig {
 export function startPanelResize(
   config: ResizeConfig,
   event: ReactPointerEvent<HTMLHRElement>,
-  preferences: WorkbenchPreferences,
+  preferences: Required<WorkbenchPreferences>,
   update: (patch: Partial<WorkbenchPreferences>, persist?: boolean) => void,
 ): void {
   event.preventDefault()
   const startPosition = config.axis === 'x' ? event.clientX : event.clientY
   const startValue = preferences[config.key]
-  const bounds = PREFERENCE_BOUNDS[config.key]
+  const { minimum } = PREFERENCE_BOUNDS[config.key]
+  const maximum =
+    config.key === 'bottomPanelHeight'
+      ? maximumBottomPanelHeight(window.innerHeight)
+      : PREFERENCE_BOUNDS[config.key].maximum
   let lastValue = startValue
   const move = (moveEvent: PointerEvent): void => {
     const position = config.axis === 'x' ? moveEvent.clientX : moveEvent.clientY
     lastValue = Math.min(
-      bounds.maximum,
-      Math.max(bounds.minimum, startValue + (position - startPosition) * config.direction),
+      maximum,
+      Math.max(minimum, startValue + (position - startPosition) * config.direction),
     )
     update({ [config.key]: lastValue }, false)
   }

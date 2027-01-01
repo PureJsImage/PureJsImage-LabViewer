@@ -6,14 +6,18 @@ import {
   ChevronRight,
   ChevronsDown,
   ChevronsUp,
+  Circle,
   CircleQuestionMark,
   CodeXml,
   Command,
+  Contrast,
   Copy,
+  Crosshair,
   Download,
   FileInput,
   FileOutput,
   FilePlus2,
+  Files,
   FlaskConical,
   Folder,
   FolderOpen,
@@ -25,6 +29,7 @@ import {
   Moon,
   MousePointer2,
   PanelRight,
+  Pentagon,
   Redo2,
   Save,
   SaveAll,
@@ -33,12 +38,17 @@ import {
   Search,
   SendHorizontal,
   Settings,
+  Shapes,
   ShieldCheck,
+  Slash,
   SlidersHorizontal,
+  Square,
   SquareDashed,
+  Star,
   Sun,
   Table2,
   Undo2,
+  Waypoints,
   X,
 } from 'lucide-react'
 import {
@@ -49,7 +59,6 @@ import {
   type RefObject,
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -195,7 +204,8 @@ export function IconButton({
         variant="ghost"
         onClick={(event) => {
           onClick?.(event)
-          event.currentTarget.blur()
+          // After a click with the mouse the next key is for the image. A key press keeps its place.
+          if (event.detail > 0) event.currentTarget.blur()
         }}
       >
         {children}
@@ -209,10 +219,34 @@ export interface TooltipProps {
   readonly children: ReactNode
 }
 
+/** A short name beside a button. Any click or key closes it, so it never covers what opens then. */
 export function Tooltip({ label, children }: TooltipProps) {
   const tooltipId = useId()
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    const close = (): void => setOpen(false)
+    document.addEventListener('pointerdown', close, true)
+    document.addEventListener('keydown', close, true)
+    return () => {
+      document.removeEventListener('pointerdown', close, true)
+      document.removeEventListener('keydown', close, true)
+    }
+  }, [open])
   return (
-    <span className="ui-tooltip">
+    // biome-ignore lint/a11y/noStaticElementInteractions: it only watches the button inside.
+    <span
+      className="ui-tooltip"
+      data-open={open ? 'true' : undefined}
+      onBlur={() => setOpen(false)}
+      onFocus={(event) => {
+        if (event.target.matches(':focus-visible')) setOpen(true)
+      }}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== 'touch') setOpen(true)
+      }}
+      onPointerLeave={() => setOpen(false)}
+    >
       {children}
       <span className="ui-tooltip__bubble" id={tooltipId} role="tooltip">
         {label}
@@ -231,25 +265,33 @@ export type IconName =
   | 'code'
   | 'collapse'
   | 'command'
+  | 'contrast'
   | 'copy'
   | 'down'
   | 'right'
   | 'download'
+  | 'ellipse'
   | 'examples'
   | 'expand'
   | 'export'
   | 'fit'
   | 'file-new'
+  | 'files'
   | 'folder'
   | 'help'
   | 'history'
   | 'import'
   | 'layers'
+  | 'line'
   | 'link'
   | 'moon'
   | 'open'
   | 'panel'
+  | 'point'
   | 'pointer'
+  | 'polygon'
+  | 'polyline'
+  | 'rectangle'
   | 'redo'
   | 'results'
   | 'roi'
@@ -258,8 +300,10 @@ export type IconName =
   | 'save-as'
   | 'send'
   | 'settings'
+  | 'shapes'
   | 'shield'
   | 'sliders'
+  | 'star'
   | 'sun'
   | 'undo'
   | 'zoom'
@@ -274,25 +318,33 @@ const iconComponents: Readonly<Record<IconName, LucideIcon>> = {
   code: CodeXml,
   collapse: ChevronsDown,
   command: Command,
+  contrast: Contrast,
   copy: Copy,
   down: ChevronDown,
   right: ChevronRight,
   download: Download,
+  ellipse: Circle,
   examples: Images,
   expand: ChevronsUp,
   export: FileOutput,
   fit: Scan,
   'file-new': FilePlus2,
+  files: Files,
   folder: Folder,
   help: CircleQuestionMark,
   history: History,
   import: FileInput,
   layers: Layers,
+  line: Slash,
   link: Link2,
   moon: Moon,
   open: FolderOpen,
   panel: PanelRight,
+  point: Crosshair,
   pointer: MousePointer2,
+  polygon: Pentagon,
+  polyline: Waypoints,
+  rectangle: Square,
   redo: Redo2,
   results: Table2,
   roi: SquareDashed,
@@ -301,8 +353,10 @@ const iconComponents: Readonly<Record<IconName, LucideIcon>> = {
   'save-as': SaveAll,
   send: SendHorizontal,
   settings: Settings,
+  shapes: Shapes,
   shield: ShieldCheck,
   sliders: SlidersHorizontal,
+  star: Star,
   sun: Sun,
   undo: Undo2,
   zoom: ScanLine,
@@ -358,7 +412,10 @@ export function Tabs<Id extends string>({
           ? items.length - 1
           : (index + (event.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length
     const next = items[nextIndex]
-    if (next !== undefined) onSelect(next.id)
+    if (next === undefined) return
+    onSelect(next.id)
+    const tab = event.currentTarget.parentElement?.children[nextIndex]
+    if (tab instanceof HTMLElement) tab.focus()
   }
 
   return (
@@ -485,17 +542,191 @@ export function TreeRow({ label, detail, depth = 0, selected = false, onSelect }
   )
 }
 
+/** The buttons of a row of tools, without those in its menus. */
+function toolbarButtons(toolbar: HTMLElement): readonly HTMLButtonElement[] {
+  return [...toolbar.querySelectorAll('button')].filter(
+    (button) => button.closest('[popover]') === null,
+  )
+}
+
+/**
+ * A row of tools is one stop for the Tab key. The arrow keys move inside. All buttons can be
+ * reached until one of them has the focus, so a button that a narrow window hides does no harm.
+ */
 export function Toolbar({
   label,
+  orientation = 'horizontal',
   children,
 }: {
   readonly label: string
+  readonly orientation?: 'horizontal' | 'vertical'
   readonly children: ReactNode
 }) {
   return (
-    <div aria-label={label} className="ui-toolbar" role="toolbar">
+    <div
+      aria-label={label}
+      aria-orientation={orientation}
+      className="ui-toolbar"
+      onBlur={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget)) return
+        for (const button of toolbarButtons(event.currentTarget)) button.tabIndex = 0
+      }}
+      onFocus={(event) => {
+        const target: EventTarget = event.target
+        const buttons = toolbarButtons(event.currentTarget)
+        if (!buttons.some((button) => button === target)) return
+        for (const button of buttons) button.tabIndex = button === target ? 0 : -1
+      }}
+      onKeyDown={(event) => {
+        const buttons = toolbarButtons(event.currentTarget).filter(
+          (button) => !button.disabled && button.getClientRects().length > 0,
+        )
+        const index = event.target instanceof HTMLButtonElement ? buttons.indexOf(event.target) : -1
+        const forward = orientation === 'horizontal' ? 'ArrowRight' : 'ArrowDown'
+        const back = orientation === 'horizontal' ? 'ArrowLeft' : 'ArrowUp'
+        if (index < 0 || ![forward, back, 'Home', 'End'].includes(event.key)) return
+        event.preventDefault()
+        const next =
+          event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? -1
+              : (index + (event.key === forward ? 1 : -1)) % buttons.length
+        buttons.at(next)?.focus()
+      }}
+      role="toolbar"
+    >
       {children}
     </div>
+  )
+}
+
+export interface MenuItem {
+  readonly id: string
+  readonly label: string
+  readonly icon?: IconName
+  readonly disabled?: boolean
+  /** Set for a choice. The chosen item has a check mark. */
+  readonly checked?: boolean
+  /** Starts a new group with a line above it. */
+  readonly separated?: boolean
+  /** `trigger` is the button of the menu. A dialog can give the focus back to it. */
+  readonly onSelect: (trigger: HTMLButtonElement | null) => void
+}
+
+export interface MenuProps {
+  readonly label: string
+  readonly items: readonly MenuItem[]
+  readonly icon?: IconName
+  readonly className?: string
+  /** Shown above the items, for example a field. */
+  readonly header?: ReactNode
+  readonly pressed?: boolean
+  readonly triggerRef?: RefObject<HTMLButtonElement | null>
+}
+
+/** The item that a key moves to, or `undefined` when the key is not for the menu. */
+export function nextMenuIndex(index: number, key: string, count: number): number | undefined {
+  if (count === 0) return undefined
+  if (key === 'Home') return 0
+  if (key === 'End') return count - 1
+  if (key === 'ArrowDown') return (index + 1) % count
+  if (key === 'ArrowUp') return (index - 1 + count) % count
+  return undefined
+}
+
+/** A button that opens a list of actions. The browser closes it on Escape and on a click outside. */
+export function Menu({
+  label,
+  items,
+  icon,
+  className = '',
+  header,
+  pressed,
+  triggerRef,
+}: MenuProps) {
+  const id = useId()
+  const ownTrigger = useRef<HTMLButtonElement>(null)
+  const trigger = triggerRef ?? ownTrigger
+  const surface = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+
+  const enabledItems = (): readonly HTMLButtonElement[] => [
+    ...(list.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []),
+  ]
+
+  const place = (): void => {
+    const button = trigger.current?.getBoundingClientRect()
+    const style = surface.current?.style
+    if (button === undefined || style === undefined) return
+    const atLeft = button.left + button.width / 2 < window.innerWidth / 2
+    style.top = `${button.bottom + 4}px`
+    style.left = atLeft ? `${Math.max(8, button.left)}px` : 'auto'
+    style.right = atLeft ? 'auto' : `${Math.max(8, window.innerWidth - button.right)}px`
+  }
+
+  const moveFocus = (event: KeyboardEvent<HTMLDivElement>): void => {
+    const buttons = enabledItems()
+    const current = buttons.indexOf(document.activeElement as HTMLButtonElement)
+    const next = nextMenuIndex(current, event.key, buttons.length)
+    if (next === undefined) return
+    event.preventDefault()
+    buttons[next]?.focus()
+  }
+
+  return (
+    <>
+      <Button
+        aria-haspopup="menu"
+        className={`ui-menu-trigger ${className}`}
+        data-pressed={pressed === true ? 'true' : undefined}
+        popoverTarget={id}
+        ref={trigger}
+      >
+        {icon === undefined ? null : <Icon name={icon} size={16} />}
+        <span>{label}</span>
+        <Icon name="down" size={14} />
+      </Button>
+      <div
+        className="ui-menu"
+        id={id}
+        onBeforeToggle={(event) => {
+          if (event.newState === 'open') place()
+        }}
+        onToggle={(event) => {
+          // The browser tells this a moment later. A person can be in the menu already.
+          if (event.newState === 'open' && !event.currentTarget.contains(document.activeElement))
+            enabledItems()[0]?.focus()
+        }}
+        popover="auto"
+        ref={surface}
+      >
+        {header === undefined ? null : <div className="ui-menu__header">{header}</div>}
+        <div aria-label={label} onKeyDown={moveFocus} ref={list} role="menu" tabIndex={-1}>
+          {items.map((item) => (
+            <button
+              {...(item.checked === undefined
+                ? { role: 'menuitem' }
+                : { role: 'menuitemradio', 'aria-checked': item.checked })}
+              className="ui-menu__item"
+              data-separated={item.separated === true ? 'true' : undefined}
+              disabled={item.disabled}
+              key={item.id}
+              onClick={() => {
+                surface.current?.hidePopover()
+                item.onSelect(trigger.current)
+              }}
+              tabIndex={-1}
+              type="button"
+            >
+              {item.icon === undefined ? null : <Icon name={item.icon} size={16} />}
+              <span>{item.label}</span>
+              {item.checked === true ? <Icon name="check" size={14} /> : null}
+            </button>
+          ))}
+        </div>
+      </div>
+    </>
   )
 }
 
@@ -572,88 +803,6 @@ export function ProgressRow({
   )
 }
 
-export interface PaletteCommand {
-  readonly id: string
-  readonly label: string
-  readonly shortcut?: string
-  readonly disabled?: boolean
-}
-
-export interface CommandPaletteProps {
-  readonly open: boolean
-  readonly commands: readonly PaletteCommand[]
-  readonly onClose: () => void
-  readonly onRun: (id: string) => void
-}
-
-export function restoreFocus(target: Pick<HTMLElement, 'focus'> | null): void {
-  target?.focus()
-}
-
-export function CommandPalette({ open, commands, onClose, onRun }: CommandPaletteProps) {
-  const [query, setQuery] = useState('')
-  const inputRef = useRef<HTMLInputElement>(null)
-  const restoreRef = useRef<HTMLElement | null>(null)
-  const filtered = useMemo(
-    () => commands.filter(({ label }) => label.toLowerCase().includes(query.trim().toLowerCase())),
-    [commands, query],
-  )
-
-  useEffect(() => {
-    if (!open) return
-    restoreRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null
-    inputRef.current?.focus()
-    return () => restoreFocus(restoreRef.current)
-  }, [open])
-
-  if (!open) return null
-  return (
-    <div
-      aria-label="Command palette"
-      aria-modal="true"
-      className="ui-command-palette"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') onClose()
-      }}
-      role="dialog"
-    >
-      <div className="ui-command-palette__surface">
-        <label className="visually-hidden" htmlFor="command-search">
-          Search commands
-        </label>
-        <input
-          autoComplete="off"
-          id="command-search"
-          onChange={(event) => setQuery(event.currentTarget.value)}
-          placeholder="Type a command…"
-          ref={inputRef}
-          value={query}
-        />
-        <div className="ui-command-palette__list" role="listbox">
-          {filtered.map((command) => (
-            <button
-              aria-disabled={command.disabled}
-              className="ui-command-palette__command"
-              key={command.id}
-              onClick={() => {
-                if (command.disabled) return
-                onRun(command.id)
-                onClose()
-              }}
-              role="option"
-              type="button"
-            >
-              <span>{command.label}</span>
-              {command.shortcut === undefined ? null : <kbd>{command.shortcut}</kbd>}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export interface WorkbenchBadgeProps {
   readonly children: ReactNode
 }
@@ -675,6 +824,13 @@ export function useFocusReturn(): RefObject<HTMLElement | null> {
   return reference
 }
 
+export {
+  CommandPalette,
+  type CommandPaletteProps,
+  findCommands,
+  type PaletteCommand,
+  restoreFocus,
+} from './command-palette.js'
 export { CopyButton } from './copy-button.js'
 export {
   parseRestrictedMarkdown,

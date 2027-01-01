@@ -10,14 +10,19 @@ The example system serves three purposes simultaneously:
 
 Every example is a versioned scenario, not merely an image thumbnail.
 
-The manifest in `packages/test-corpus` enables 14 offline examples. Six are generated,
-six come from four public-domain electron micrographs, and two use calibrated data from
-Zenodo. The Leica slice records intensity. The HeLa GSF records height in metres and
-supports surface roughness measurements. The same descriptors drive the workbench
-gallery, fixture resolver, workflow buttons, optional
-initial-analysis presets, project replay, and tests. Other researched datasets remain in a
-separate planned/candidate/scheduled/excluded queue until every gate below is satisfied. See
-`docs/CORPUS_AUDIT.md` for the per-entry evidence and remaining blockers.
+The manifest in `packages/test-corpus` enables 19 offline examples. Five are files from
+PureJsImage-corpus, six are generated, six come from four public-domain electron micrographs, and
+two use calibrated data from Zenodo. One corpus file is a paper as PDF. It opens in the paper view,
+and its workflow is a list of steps for a person, not a script. The corpus examples carry their
+corpus case ID and commit. The Leica slice records
+intensity. The HeLa GSF records height in metres and supports surface roughness measurements. The
+same descriptors drive the workbench gallery, fixture resolver, workflow buttons, optional
+initial-analysis presets, project replay, and tests. Other datasets that were looked at stay in the
+manifest as candidate, scheduled or excluded until every gate below is passed. The Lab does not show
+them. See [the corpus audit](CORPUS_AUDIT.md) for the evidence of each entry and what is missing.
+
+The library has one more card for the linked EDS files. It groups all cards as first examples,
+microscopy, spectra and EDS, and generated images with known answers.
 
 ## Example descriptor
 
@@ -32,10 +37,11 @@ interface ExampleScenarioV1 {
   readonly source: ExampleSource
   readonly license: ExampleLicense
   readonly preview: ExamplePreview
+  readonly card: ExampleCardV1
+  readonly view?: ExampleViewV1
   readonly initialAnalysis?: ExampleInitialAnalysisV1
   readonly tags: readonly string[]
   readonly learningGoals: readonly string[]
-  readonly defaultView?: ExampleViewState
   readonly workflows: readonly ExampleWorkflowV1[]
   readonly expected: readonly ExampleExpectedAssertionV1[]
   readonly budgets: ExampleBudgetsV1
@@ -43,9 +49,13 @@ interface ExampleScenarioV1 {
 }
 ```
 
+`card` has the words that a person reads first: what the file is, the one task, how to do it, and
+who made the data. `view` says how the example opens: the plane (in a paper the page), the pixel
+of the first spectrum, and the tool.
+
 The same normalized descriptor should drive:
 
-- the home-page example gallery;
+- the five cards of the first screen and the example library;
 - the test-corpus downloader/cache;
 - E2E fixture setup;
 - workflow buttons;
@@ -72,9 +82,10 @@ Larger assets hosted under project control and fetched on demand. Must support C
 
 Large source datasets downloaded manually or in scheduled tests. Never required for normal app startup or normal PR CI.
 
-## Minimum diverse demo library
+## What the library should cover
 
-Aim for at least twelve useful scenarios over time:
+This is the goal, not the present list. The Lab has examples for points 1, 7 and 10. It has a
+confocal stack in place of point 8 and a cube from a radio telescope in place of point 11.
 
 1. Generated calibrated particles with known counts and touching objects.
 2. Noisy/low-contrast SEM segmentation challenge.
@@ -132,7 +143,8 @@ The workflow is a validated recipe or sandboxed script and can be opened in the 
 
 ## Current candidates worth expanding
 
-The existing manifest already includes useful generated, NIST, Zenodo, EMPIAR, OpenSlide, and future DM4 candidates. Add candidates only after verifying exact records. Strong areas to search include:
+The manifest already has candidates from NIST, Zenodo, EMPIAR and OpenSlide, and an open place for
+DM4. Add candidates only after checking the exact records. Strong areas to search include:
 
 - NIST SEM detection-limit/noise datasets;
 - Zenodo SEM indentation images and masks;

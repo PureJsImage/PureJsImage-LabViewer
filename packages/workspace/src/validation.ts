@@ -3,6 +3,7 @@ import {
   isOmeZarrRootMetadataName,
   normalizeSpatialReference,
   SpatialReferenceError,
+  spectrumAxes,
 } from '@pji-workbench/contracts'
 import type { AnalysisGraph, AnalysisSemanticIdentity } from 'purejsimage/analysis'
 import type { PersistedInputBinding, PersistedSourceReference } from 'purejsimage/analysis/project'
@@ -512,12 +513,7 @@ function spectrumSelection(
       (d) => d.sourceId === active.sourceId && d.datasetId === datasetId,
     )?.descriptor
     const axis = series?.axes[0]
-    if (
-      series?.axes.length === 1 &&
-      series.capabilities.seriesReads &&
-      axis &&
-      sample < axis.length
-    )
+    if (series?.axes.length === 1 && axis && hasSpectrum(series, axis.id) && sample < axis.length)
       return { kind: 'series', datasetId, sample }
   }
   if (image && data.kind === 'pixel') {
@@ -526,7 +522,6 @@ function spectrumSelection(
     const axisId = stringValue(data.axisId, `${path}.axisId`)
     const [horizontal, vertical] = active.plane.displayAxes
     const length = (id: string) => image.descriptor.axes.find((a) => a.id === id)?.length ?? 0
-    const reads = image.descriptor.capabilities.seriesReads
     let pinned: { x: number; y: number } | undefined
     if (data['pinned'] !== undefined) {
       const candidate = record(data['pinned'], `${path}.pinned`)
@@ -552,8 +547,7 @@ function spectrumSelection(
         : axisId === vertical
           ? sample === y
           : active.plane.fixedIndices.some((i) => i.axisId === axisId)) &&
-      (reads?.kind === 'any-axis' ||
-        (reads?.kind === 'axes' && Array.isArray(reads.axes) && reads.axes.includes(axisId))) &&
+      hasSpectrum(image.descriptor, axisId) &&
       sample < length(axisId) &&
       x < length(horizontal) &&
       y < length(vertical)
@@ -564,6 +558,15 @@ function spectrumSelection(
     'INVALID_PROJECT',
     'The selected spectrum is unavailable or out of range.',
   )
+}
+
+function hasSpectrum(descriptor: DatasetDescriptor, axisId: string): boolean {
+  try {
+    return spectrumAxes(descriptor).some((axis) => axis.axisId === axisId)
+  } catch {
+    // A project file can hold anything as capabilities.
+    return false
+  }
 }
 
 function datasetDescriptor(value: unknown, path: string): DatasetDescriptor {
@@ -996,9 +999,40 @@ interface LegacyWorkspaceV0 {
   readonly notes?: unknown
 }
 
+// Version 1.0.0 of the GRIB edition 1 reader showed only the first message, as
+// the dataset "image". Later versions list every message and call it "field/0".
+function renameFirstGribMessage(project: Readonly<Record<string, unknown>>): unknown {
+  // Layers and selections name a dataset as `source:dataset`.
+  const references = new Map<unknown, string>()
+  const datasets: readonly unknown[] = Array.isArray(project['datasets']) ? project['datasets'] : []
+  for (const dataset of datasets as readonly (Partial<WorkspaceDatasetReference> | null)[])
+    if (dataset?.datasetId === 'image' && isOldGrib(dataset.identity))
+      references.set(dataset.id, `${dataset.sourceId}:field/0`)
+  const rename = (part: unknown): unknown => {
+    if (Array.isArray(part)) return part.map(rename)
+    if (typeof part !== 'object' || part === null) return references.get(part) ?? part
+    const item = Object.fromEntries(
+      Object.entries(part).map(([key, child]) => [key, rename(child)]),
+    )
+    if (isOldGrib(item['kind'] === 'scientific-dataset' ? item : item['identity']))
+      for (const key of ['datasetId', 'id']) if (item[key] === 'image') item[key] = 'field/0'
+    return item
+  }
+  return rename(project)
+}
+
+function isOldGrib(identity: unknown): boolean {
+  const reader = (identity as { reader?: { id?: unknown; version?: unknown } } | undefined)?.reader
+  return reader?.id === 'purejsimage/grib1' && reader.version === '1.0.0'
+}
+
 export function migrateWorkspaceProject(value: unknown): unknown {
   const candidate = record(value, 'project')
-  if (candidate.schemaVersion === WORKSPACE_SCHEMA_VERSION) return value
+  if (candidate.schemaVersion === WORKSPACE_SCHEMA_VERSION)
+    return Array.isArray(candidate['sources']) &&
+      candidate['sources'].some((source) => source?.identity?.reader?.id === 'purejsimage/grib1')
+      ? renameFirstGribMessage(candidate)
+      : value
   if (candidate.schemaVersion !== 0) {
     throw new WorkspaceValidationError('INVALID_PROJECT', 'no migration path for project schema')
   }

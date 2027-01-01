@@ -1,12 +1,45 @@
 import { defineConfig, devices } from '@playwright/test'
 
+// A recording costs about a fifth of the time of a test. CI runs a failed test again, and records
+// that run. A computer at home does not repeat, so it records each run and keeps the failed ones.
+const record = process.env.CI ? 'on-first-retry' : 'retain-on-failure'
+
+/**
+ * The numbers, words and saved files that these tests check do not depend on the browser. So a pull
+ * request runs them in Chrome only. After a merge, and on a computer at home, all tests run in all
+ * three browsers. A new file runs in all of them until it is added here.
+ */
+const ONE_BROWSER_IS_ENOUGH = [
+  '**/analysis-results.spec.ts',
+  '**/citation.spec.ts',
+  '**/failed-open.spec.ts',
+  '**/files-panel.spec.ts',
+  '**/image-levels.spec.ts',
+  '**/info.spec.ts',
+  '**/mark-words.spec.ts',
+  '**/open-progress.spec.ts',
+  '**/paper.spec.ts',
+  '**/paper-app.spec.ts',
+  '**/paper-project.spec.ts',
+  '**/place.spec.ts',
+  '**/project-identity.spec.ts',
+  '**/saved-steps.spec.ts',
+  '**/spectrum.spec.ts',
+  '**/start-page.spec.ts',
+  '**/trust.spec.ts',
+  '**/view-number.spec.ts',
+]
+// biome-ignore lint/suspicious/noUndeclaredEnvVars: CI job env; e2e is not a Turbo task
+const testIgnore = process.env['E2E_SCOPE'] === 'pull-request' ? ONE_BROWSER_IS_ENOUGH : []
+
 export default defineConfig({
   testDir: './apps-e2e/science/tests',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   updateSnapshots: 'none',
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 2 : '50%',
+  // The computers of CI have four cores. A third worker makes the suite a fifth faster.
+  workers: process.env.CI ? 3 : '50%',
   outputDir: 'test-results/science',
   reporter: process.env.CI
     ? [
@@ -34,10 +67,10 @@ export default defineConfig({
     locale: 'en-US',
     reducedMotion: 'reduce',
     timezoneId: 'UTC',
-    trace: 'retain-on-failure',
+    trace: record,
     viewport: { width: 1440, height: 900 },
     screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
+    video: record,
   },
   webServer: {
     command:
@@ -61,7 +94,15 @@ export default defineConfig({
         deviceScaleFactor: 1,
       },
     },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'], deviceScaleFactor: 1 } },
-    { name: 'webkit', use: { ...devices['Desktop Safari'], deviceScaleFactor: 1 } },
+    {
+      name: 'firefox',
+      testIgnore,
+      use: { ...devices['Desktop Firefox'], deviceScaleFactor: 1 },
+    },
+    {
+      name: 'webkit',
+      testIgnore,
+      use: { ...devices['Desktop Safari'], deviceScaleFactor: 1 },
+    },
   ],
 })

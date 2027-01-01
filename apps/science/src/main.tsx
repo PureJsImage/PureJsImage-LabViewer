@@ -8,6 +8,12 @@ import { readPublicEnvironment } from './environment.js'
 import './styles.css'
 import './styles/tokens.css'
 import './styles/shell.css'
+import './styles/header.css'
+import './styles/start.css'
+import './styles/display.css'
+import './styles/measure.css'
+import './styles/paper.css'
+import './styles/info.css'
 import './styles/ui-lab.css'
 
 const rootElement = document.getElementById('root')

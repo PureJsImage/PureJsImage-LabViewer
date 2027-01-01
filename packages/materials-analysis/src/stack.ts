@@ -94,8 +94,9 @@ export function stackStatistics(
   for (let frame = 0; frame < frames; frame += 1) {
     signal?.throwIfAborted()
     let count = 0
-    let sum = 0
-    let sumSquare = 0
+    let mean = 0
+    // Squares of the distance to the mean. Squares of the values would lose a small spread.
+    let squares = 0
     let minimum = Number.POSITIVE_INFINITY
     let maximum = Number.NEGATIVE_INFINITY
     for (let index = 0; index < pixels; index += 1) {
@@ -103,20 +104,19 @@ export function stackStatistics(
       const value = Number(values[frame * pixels + index])
       if (!Number.isFinite(value)) continue
       count += 1
-      sum += value
-      sumSquare += value * value
+      const distance = value - mean
+      mean += distance / count
+      squares += distance * (value - mean)
       minimum = Math.min(minimum, value)
       maximum = Math.max(maximum, value)
     }
-    const mean = count === 0 ? Number.NaN : sum / count
     output.push({
       index: frame,
       count,
       minimum: count === 0 ? Number.NaN : minimum,
       maximum: count === 0 ? Number.NaN : maximum,
-      mean,
-      standardDeviation:
-        count === 0 ? Number.NaN : Math.sqrt(Math.max(0, sumSquare / count - mean * mean)),
+      mean: count === 0 ? Number.NaN : mean,
+      standardDeviation: count === 0 ? Number.NaN : Math.sqrt(squares / count),
     })
   }
   return output

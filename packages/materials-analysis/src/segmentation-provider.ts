@@ -28,7 +28,9 @@ import {
 
 import { MATERIALS_OPERATION_IDS, type MaterialsOperationId } from './catalog.js'
 import type { DensePlane } from './kernels.js'
+import { missingSample } from './missing.js'
 import { analyzeParticles, type ParticleCalibration } from './particles.js'
+import { indicesOf, regionsFitSource } from './plane-axes.js'
 import { numericTileRasterBytes } from './provider.js'
 import {
   applyThreshold,
@@ -166,6 +168,7 @@ async function readComponentPlane(
     throw new Error('Selected source component is unavailable.')
   const values = new Float64Array(shape.pixels)
   values.fill(Number.NaN)
+  const missing = missingSample(dataset.descriptor, shape.component)
   const source = resolveNumericTileSource(dataset, { targetSampleType: 'float64' })
   for await (const tile of source.readNumericTiles({
     displayAxes: shape.displayAxes,
@@ -182,9 +185,10 @@ async function readComponentPlane(
       for (let y = 0; y < tile.height; y += 1) {
         signal.throwIfAborted()
         for (let x = 0; x < tile.width; x += 1) {
-          const raw = tile.data[numericTileSampleOffset(tile, x, y, shape.component)]
-          values[(tile.y + y) * shape.width + tile.x + x] =
-            typeof raw === 'bigint' ? Number(raw) : (raw ?? Number.NaN)
+          const raw = Number(
+            tile.data[numericTileSampleOffset(tile, x, y, shape.component)] ?? Number.NaN,
+          )
+          values[(tile.y + y) * shape.width + tile.x + x] = missing?.(raw) ? Number.NaN : raw
         }
       }
     } finally {
@@ -222,7 +226,9 @@ async function readLabelPlane(
   value: OperationJsonObject,
   signal: AbortSignal,
 ): Promise<{ readonly data: Uint32Array; readonly width: number; readonly height: number }> {
-  const plane = await readComponentPlane(dataset, { ...value, component: 0 }, signal)
+  // The regions of one plane of a stack have no axis for the other planes.
+  const fixedIndices = indicesOf(dataset.descriptor, selection(value).fixedIndices)
+  const plane = await readComponentPlane(dataset, { ...value, fixedIndices, component: 0 }, signal)
   return {
     width: plane.width,
     height: plane.height,
@@ -400,11 +406,7 @@ function particleInputsSupported(
     Number.isSafeInteger(sourceComponent) &&
     Number(sourceComponent) >= 0 &&
     Number(sourceComponent) < source.components.length &&
-    labels.axes.length === source.axes.length &&
-    labels.axes.every((axis, index) => {
-      const candidate = source.axes[index]
-      return candidate?.id === axis.id && candidate.length === axis.length
-    })
+    regionsFitSource(labels, source)
   )
 }
 

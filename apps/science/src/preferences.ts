@@ -3,8 +3,10 @@ import { isThemeName, type ThemeName } from '@pji-workbench/ui'
 export interface WorkbenchPreferences {
   readonly theme: ThemeName
   readonly leftPanelWidth: number
-  readonly rightPanelWidth: number
-  readonly bottomPanelHeight: number
+  /** Missing until a person changes it. Then the window decides: `defaultRightPanelWidth`. */
+  readonly rightPanelWidth?: number
+  /** Missing until a person changes it. Then the window decides: `defaultBottomPanelHeight`. */
+  readonly bottomPanelHeight?: number
 }
 
 export interface WorkbenchPreferenceStore {
@@ -14,26 +16,44 @@ export interface WorkbenchPreferenceStore {
 
 export const DEFAULT_PREFERENCES: WorkbenchPreferences = {
   theme: 'dark',
-  leftPanelWidth: 248,
-  rightPanelWidth: 344,
-  bottomPanelHeight: 188,
+  leftPanelWidth: 240,
 }
 
-export const COLLAPSED_BOTTOM_PANEL_HEIGHT = 36
-
 export const PREFERENCE_BOUNDS = {
-  leftPanelWidth: { minimum: 184, maximum: 380 },
-  rightPanelWidth: { minimum: 300, maximum: 480 },
-  bottomPanelHeight: { minimum: COLLAPSED_BOTTOM_PANEL_HEIGHT, maximum: 720 },
+  leftPanelWidth: { minimum: 200, maximum: 360 },
+  rightPanelWidth: { minimum: 240, maximum: 480 },
+  bottomPanelHeight: { minimum: 120, maximum: 720 },
 } as const
 
-const PREFERENCE_KEY = 'purejsimage.workbench.preferences.v1'
+export const WIDE_WINDOW = '(min-width: 1600px)'
 
-function boundedNumber(
+export function defaultRightPanelWidth(wideWindow: boolean): number {
+  return wideWindow ? 320 : 288
+}
+
+/** A narrow window that is higher than wide, such as that of a phone. */
+export const TALL_WINDOW = '(max-width: 1100px) and (orientation: portrait)'
+
+/** In a tall window the parts of a result stand below each other, and the image has room left. */
+export function defaultBottomPanelHeight(tallWindow: boolean, windowHeight: number): number {
+  return tallWindow ? Math.max(200, Math.round(windowHeight * 0.4)) : 200
+}
+
+/** The bottom panel takes at most half of the window. */
+export function maximumBottomPanelHeight(windowHeight: number): number {
+  const { minimum, maximum } = PREFERENCE_BOUNDS.bottomPanelHeight
+  return Math.min(maximum, Math.max(minimum, Math.floor(windowHeight / 2)))
+}
+
+const PREFERENCE_KEY = 'purejsimage.workbench.preferences.v2'
+/** Its panel sizes belong to the layout before. Only the theme is still used. */
+const PREVIOUS_PREFERENCE_KEY = 'purejsimage.workbench.preferences.v1'
+
+function boundedNumber<Fallback extends number | undefined>(
   value: unknown,
-  fallback: number,
+  fallback: Fallback,
   bounds: { readonly minimum: number; readonly maximum: number },
-): number {
+): number | Fallback {
   return typeof value === 'number' && Number.isFinite(value)
     ? Math.min(bounds.maximum, Math.max(bounds.minimum, value))
     : fallback
@@ -47,6 +67,16 @@ export function validatePreferences(value: unknown): WorkbenchPreferences {
     readonly rightPanelWidth?: unknown
     readonly bottomPanelHeight?: unknown
   }
+  const rightPanelWidth = boundedNumber(
+    candidate.rightPanelWidth,
+    undefined,
+    PREFERENCE_BOUNDS.rightPanelWidth,
+  )
+  const bottomPanelHeight = boundedNumber(
+    candidate.bottomPanelHeight,
+    undefined,
+    PREFERENCE_BOUNDS.bottomPanelHeight,
+  )
   return {
     theme: isThemeName(candidate.theme) ? candidate.theme : DEFAULT_PREFERENCES.theme,
     leftPanelWidth: boundedNumber(
@@ -54,24 +84,9 @@ export function validatePreferences(value: unknown): WorkbenchPreferences {
       DEFAULT_PREFERENCES.leftPanelWidth,
       PREFERENCE_BOUNDS.leftPanelWidth,
     ),
-    rightPanelWidth: boundedNumber(
-      candidate.rightPanelWidth,
-      DEFAULT_PREFERENCES.rightPanelWidth,
-      PREFERENCE_BOUNDS.rightPanelWidth,
-    ),
-    bottomPanelHeight: boundedNumber(
-      candidate.bottomPanelHeight,
-      DEFAULT_PREFERENCES.bottomPanelHeight,
-      PREFERENCE_BOUNDS.bottomPanelHeight,
-    ),
+    ...(rightPanelWidth === undefined ? {} : { rightPanelWidth }),
+    ...(bottomPanelHeight === undefined ? {} : { bottomPanelHeight }),
   }
-}
-
-export function expandedBottomPanelHeight(viewportHeight: number): number {
-  return Math.min(
-    PREFERENCE_BOUNDS.bottomPanelHeight.maximum,
-    Math.max(DEFAULT_PREFERENCES.bottomPanelHeight, Math.round(viewportHeight * 0.58)),
-  )
 }
 
 export class LocalWorkbenchPreferenceStore implements WorkbenchPreferenceStore {
@@ -84,7 +99,10 @@ export class LocalWorkbenchPreferenceStore implements WorkbenchPreferenceStore {
   load(): WorkbenchPreferences {
     try {
       const serialized = this.#storage.getItem(PREFERENCE_KEY)
-      return serialized === null ? DEFAULT_PREFERENCES : validatePreferences(JSON.parse(serialized))
+      if (serialized !== null) return validatePreferences(JSON.parse(serialized))
+      const previous = this.#storage.getItem(PREVIOUS_PREFERENCE_KEY)
+      if (previous === null) return DEFAULT_PREFERENCES
+      return { ...DEFAULT_PREFERENCES, theme: validatePreferences(JSON.parse(previous)).theme }
     } catch {
       return DEFAULT_PREFERENCES
     }

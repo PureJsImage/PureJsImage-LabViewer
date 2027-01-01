@@ -3,7 +3,14 @@ import AxeBuilder from '@axe-core/playwright'
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
 import { expect, test } from '@playwright/test'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
-import { openSample, openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
+import {
+  openSample,
+  openWorkbench,
+  panelButton,
+  pointerReadout,
+  saveProject,
+  waitForWorkbenchSettled,
+} from './support/workbench.js'
 
 test.beforeEach(async ({ page }) => {
   await openWorkbench(page)
@@ -22,50 +29,60 @@ test('completes the keyboard-guided particle workflow with linked results and re
   await openSample(page)
   await page.getByRole('tab', { name: 'Analysis' }).focus()
   await page.keyboard.press('Enter')
-  const workflow = page.getByRole('region', { name: 'Particle analysis', exact: true })
-  await expect(workflow).toBeVisible()
-  await expect(workflow.getByLabel('Visible particle operation graph')).toContainText(
-    'Connected components',
-  )
-  const run = workflow.getByRole('button', { name: 'Run particle analysis' })
+  const workflow = page.getByRole('region', { name: 'Count particles', exact: true })
+  await workflow.getByRole('heading', { level: 3 }).getByRole('button').focus()
+  await page.keyboard.press('Enter')
+  const run = workflow.getByRole('button', { name: 'Count particles', exact: true })
+  // Nothing runs before the Worker checked the settings and said what they cost.
   await expect(run).toBeDisabled()
+  await expect(workflow).toContainText('Checking these settings…')
+  await expect(workflow).toContainText(/Needs about \S+ [kMG]?B of memory/u, { timeout: 30_000 })
+  await expect(run).toBeEnabled()
 
-  await workflow.getByRole('button', { name: 'Preview histogram and mask' }).focus()
+  await workflow.getByText('More settings', { exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(workflow.getByRole('list', { name: 'Steps of this count' })).toContainText(
+    'Find connected regions',
+  )
+
+  await workflow.getByRole('button', { name: 'Preview', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(workflow.getByText(/Preview ready in/)).toBeVisible({ timeout: 30_000 })
-  await expect(run).toBeDisabled()
-
-  await workflow.getByRole('button', { name: 'Dry-run full workflow' }).focus()
-  await page.keyboard.press('Enter')
-  await expect(workflow.getByText(/Particle workflow plan is ready/)).toBeVisible({
-    timeout: 30_000,
-  })
+  await expect(page.getByTestId('analysis-results')).toContainText('Preview, not saved.')
   await expect(run).toBeEnabled()
   await run.focus()
   await page.keyboard.press('Enter')
-  await expect(workflow.getByText(/Counted \d+ particles in|Analysis completed in/u)).toBeVisible({
+  await expect(workflow.getByText(/Found \d+ objects in/u)).toBeVisible({
     timeout: 60_000,
   })
 
   const results = page.getByTestId('analysis-results')
+  // What a threshold finds is not called a particle before a person looked at it.
+  await expect(results.locator('.result-count')).toHaveText(/^\d+ objects found$/u)
+  await expect(results).toContainText(
+    /Connected bright pixels above the threshold(?:, split where two seem to touch)?\. Look at the image to see if each one is a particle\./u,
+  )
   const particleTable = results
-    .getByRole('region', { name: 'Paged object measurements' })
+    .getByRole('region', { name: 'Object measurements' })
     .getByRole('table')
   await expect(particleTable).toBeVisible()
-  await expect(
-    results.getByRole('region', { name: 'Complete particle size distribution' }),
-  ).toBeVisible()
-  const firstLabel = results.getByRole('button', { name: /Select label/ }).first()
+  await expect(results.getByRole('img', { name: /^Sizes of all objects\./u })).toBeVisible()
+  await expect(results.getByRole('region', { name: 'Equivalent diameters' })).toContainText(
+    /Median diameter\d+\.\d+ nm/u,
+  )
+  const firstLabel = results
+    .getByRole('button', { name: /^Show object \d+ in the image$/u })
+    .first()
   await firstLabel.focus()
   await page.keyboard.press('Enter')
   await expect(firstLabel).toHaveAttribute('aria-pressed', 'true')
-  await workflow.getByLabel('Overlay view').selectOption('numbered')
+  await workflow.getByLabel('Draw them as').selectOption('numbered')
 
   const headers = await particleTable.locator('thead th').allTextContents()
-  const boundingXColumn = headers.findIndex((header) => header.startsWith('boundingX'))
-  const boundingYColumn = headers.findIndex((header) => header.startsWith('boundingY'))
-  const boundingWidthColumn = headers.findIndex((header) => header.startsWith('boundingWidth'))
-  const boundingHeightColumn = headers.findIndex((header) => header.startsWith('boundingHeight'))
+  const boundingXColumn = headers.findIndex((header) => header.startsWith('Box x'))
+  const boundingYColumn = headers.findIndex((header) => header.startsWith('Box y'))
+  const boundingWidthColumn = headers.findIndex((header) => header.startsWith('Box width'))
+  const boundingHeightColumn = headers.findIndex((header) => header.startsWith('Box height'))
   expect(boundingXColumn).toBeGreaterThanOrEqual(0)
   expect(boundingYColumn).toBeGreaterThanOrEqual(0)
   expect(boundingWidthColumn).toBeGreaterThanOrEqual(0)
@@ -77,9 +94,9 @@ test('completes the keyboard-guided particle workflow with linked results and re
   const boundingHeight = Number(
     await firstRow.locator('td').nth(boundingHeightColumn).textContent(),
   )
-  const targetLabel = (await firstLabel.getAttribute('aria-label'))?.replace('Select label ', '')
+  const targetLabel = /\d+/u.exec((await firstLabel.getAttribute('aria-label')) ?? '')?.[0]
   expect(targetLabel).toMatch(/^\d+$/u)
-  await page.getByRole('button', { name: 'Fit image' }).click()
+  await page.getByRole('button', { name: 'Fit', exact: true }).click()
   await waitForWorkbenchSettled(page)
   const canvas = page.getByRole('img', { name: /Scientific image viewport/ })
   const canvasBox = await canvas.boundingBox()
@@ -100,7 +117,7 @@ test('completes the keyboard-guided particle workflow with linked results and re
     await waitForWorkbenchSettled(page)
     await expect
       .poll(async () => Number(await canvas.getAttribute('data-overlay-tile-count')), {
-        message: `overlay=${await canvas.getAttribute('data-analysis-overlay')} view=${await canvas.getAttribute('data-analysis-overlay-view')} status=${await page.locator('.mock-viewport__readout').textContent()}`,
+        message: `overlay=${await canvas.getAttribute('data-analysis-overlay')} view=${await canvas.getAttribute('data-analysis-overlay-view')} status=${await pointerReadout(page).textContent()}`,
       })
       .toBeGreaterThan(0)
     const cameraCenterX = Number(await canvas.getAttribute('data-camera-center-x'))
@@ -110,34 +127,24 @@ test('completes the keyboard-guided particle workflow with linked results and re
     await canvas.click({ position: { x: 4, y: 4 } })
     await expect(firstLabel).toHaveAttribute('aria-pressed', 'false')
     await waitForWorkbenchSettled(page)
-    let linkedFromViewport = false
-    for (let y = boundingY; y < boundingY + boundingHeight && !linkedFromViewport; y += 1) {
-      for (let x = boundingX; x < boundingX + boundingWidth; x += 1) {
-        await canvas.click({
-          position: {
-            x: canvasBox.width / 2 + (x + 0.5 - cameraCenterX) * cameraZoom,
-            y: canvasBox.height / 2 + (y + 0.5 - cameraCenterY) * cameraZoom,
-          },
-        })
-        linkedFromViewport = (await canvas.getAttribute('data-last-hit-label')) === targetLabel
-        if (linkedFromViewport) break
-      }
-    }
-    expect({
-      linkedFromViewport,
-      lastHitLabel: await canvas.getAttribute('data-last-hit-label'),
-      targetLabel,
-    }).toEqual({ linkedFromViewport: true, lastHitLabel: targetLabel, targetLabel })
+    // All particles of this image are round, so the middle of the box is inside.
+    await canvas.click({
+      position: {
+        x: canvasBox.width / 2 + (boundingX + boundingWidth / 2 - cameraCenterX) * cameraZoom,
+        y: canvasBox.height / 2 + (boundingY + boundingHeight / 2 - cameraCenterY) * cameraZoom,
+      },
+    })
+    await expect(canvas).toHaveAttribute('data-last-hit-label', targetLabel ?? '')
     await expect(firstLabel).toHaveAttribute('aria-pressed', 'true')
   }
 
   const firstDownloadPromise = page.waitForEvent('download')
-  await results.getByRole('button', { name: 'Export all CSV' }).click()
+  await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
   const firstDownload = await firstDownloadPromise
   const firstPath = await firstDownload.path()
   expect(firstPath).not.toBeNull()
   const secondDownloadPromise = page.waitForEvent('download')
-  await results.getByRole('button', { name: 'Export all CSV' }).click()
+  await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
   const secondDownload = await secondDownloadPromise
   const secondPath = await secondDownload.path()
   expect(secondPath).not.toBeNull()
@@ -150,7 +157,7 @@ test('completes the keyboard-guided particle workflow with linked results and re
   }
 
   const recipeDownloadPromise = page.waitForEvent('download')
-  await workflow.getByRole('button', { name: 'Save recipe JSON' }).click()
+  await workflow.getByRole('button', { name: 'Save as a recipe' }).click()
   const recipeDownload = await recipeDownloadPromise
   expect(recipeDownload.suggestedFilename()).toBe('particle-analysis.recipe.json')
   const recipePath = await recipeDownload.path()
@@ -161,22 +168,25 @@ test('completes the keyboard-guided particle workflow with linked results and re
     }
     expect(recipe.operations?.[0]?.actionId).toBe('analysis.graph.request-execute')
   }
-  await workflow.getByRole('button', { name: 'Open recipe in Scripts' }).click()
+  await workflow.getByRole('button', { name: 'Open in Scripts' }).click()
   const scriptDialog = page.getByRole('dialog', { name: 'Script Studio' })
   await expect(scriptDialog).toContainText('Recipe')
   await expect(scriptDialog).toContainText('analysis.graph.request-execute')
   await expect(scriptDialog).toContainText('"actionVersion": 1')
 
-  const accessibility = await new AxeBuilder({ page }).include('.particle-workflow').analyze()
+  const accessibility = await new AxeBuilder({ page })
+    .include('.analysis-tab')
+    .include('.results')
+    .analyze()
   expect(
     accessibility.violations.filter(({ impact }) => impact === 'critical' || impact === 'serious'),
   ).toEqual([])
   await scriptDialog.getByRole('button', { name: 'Close Script Studio' }).click()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved locally')).toBeVisible()
+  await saveProject(page)
   await page.reload()
   await waitForWorkbenchSettled(page)
-  await page.getByRole('tab', { name: 'Pipeline' }).click()
+  await panelButton(page, 'Results').click()
+  await page.getByRole('tab', { name: 'Steps' }).click()
   await expect(page.getByRole('region', { name: 'Analysis output' })).toContainText(
     'Filter and measure particles',
   )

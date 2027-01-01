@@ -1,25 +1,31 @@
 # Corpus audit
 
-The upstream verification snapshot dates to 2026-08-14. We reconciled the enabled examples with the manifest on 2026-12-20. The normalized source of truth is
+The upstream verification snapshot dates to 2026-08-14. We reconciled the enabled examples with the manifest on 2027-01-01. The normalized source of truth is
 `packages/test-corpus/src/manifest.ts`; this report explains why every catalog entry is enabled,
-candidate, scheduled, or excluded. Candidate and scheduled records are visible only in the
-gallery's clearly separated planned-datasets view. They cannot be opened, downloaded, or presented as
-enabled examples.
+candidate, scheduled, or excluded. The Lab shows only enabled examples. Candidate, scheduled and
+excluded records are in the manifest for the maintainers. They cannot be opened or downloaded.
+
+The library of the Lab shows 20 cards: these 19 scenarios and the linked EDS files. Those have
+[their own guide](registered-scientific-measurements.md), because they are measured as a pair.
 
 ## Summary
 
 | Status | Count | Meaning |
 | --- | ---: | --- |
-| Enabled | 14 | Six generated fixtures, a CC BY 4.0 Leica slice and HeLa height field, and six scenarios from four public-domain micrographs. E. coli and HeLa each have a JPEG and a grayscale GSF intensity entry. |
+| Enabled | 19 | Five files from PureJsImage-corpus, six generated fixtures, a CC BY 4.0 Leica slice and HeLa height field, and six scenarios from four public-domain micrographs. E. coli and HeLa each have a JPEG and a grayscale GSF intensity entry. |
 | Candidate | 5 | Scientifically useful record, but at least one identity, license, subset, or oracle gate remains. |
 | Scheduled | 3 | Exact upstream entry is known; large-data qualification belongs in controlled scheduled tests. |
 | Excluded | 1 | Capability or licensed exact-scenario boundary is not yet ready. |
-| Disabled | 0 | No previously enabled entry is currently suspended. |
 
 ## Entry audit
 
 | Scenario | Status | Gate | Reason |
 | --- | --- | --- | --- |
+| `sytwu.gold-hrtem` | enabled | ready | [Sytwu and others](https://zenodo.org/records/8201849), CC0 1.0. Crop of a gold micrograph as GSF. |
+| `rankl.keysight-grid` | enabled | ready | [Christian Rankl](https://zenodo.org/records/60434), CC BY 4.0. Unchanged MI height map. Needs purejsimage 0.34.0. |
+| `cordiner.titan-ch3cn` | enabled | ready | [Cordiner and Garcia-Berrios](https://zenodo.org/records/3965930), CC BY 4.0, with ALMA data 2015.1.01023.S. Unchanged FITS cube. |
+| `takehara.plos-0232992` | enabled | ready | [Takehara and others](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0232992), CC BY 4.0. Unchanged PDF. It has no script. The browser test `paper-app.spec.ts` cites panel C of Figure 2 and shows it beside its original file `j_petal_3.tif`. That TIFF is a sixth corpus file, served unchanged and no example of its own: [Takehara and others](https://doi.org/10.6084/m9.figshare.7477886.v2), CC BY 4.0, 1,338,252 bytes, SHA-256 `a4b3d8cc7edff0e629cd9f24075296cefb424584ab98cc5da63a0f67df4ed83b`. |
+| `morone.tubulin` | enabled | ready | [Diego Morone](https://zenodo.org/records/17736039), CC BY 4.0. Unchanged ImageJ TIFF stack. |
 | `generated.calibrated-particles` | enabled | ready | Deterministic GSF generator, CC0, offline open, bounded particle recipe, structural oracle. |
 | `generated.touching-particles` | enabled | ready | Deterministic overlapping disks, CC0, offline open, bounded watershed script. |
 | `generated.periodic-lattice` | enabled | ready | Deterministic calibrated frequencies, CC0, offline open, bounded FFT/radial-profile script. |
@@ -43,6 +49,34 @@ enabled examples.
 | `empiar.pollen-multimodal-10903` | scheduled | not ready | Entry metadata identifies HRTEM fields and FIB-SEM stacks; exact files, hashes, bounded subset, license record, and oracles remain pending. |
 | `openslide.cmu1-aperio` | scheduled | not ready | CC0, exact 177,552,579-byte file, SHA-256, and Range support are verified; CORS/range qualification and project-controlled immutable hosting are still required. |
 | `future.dm4-4dstem` | excluded | not ready | No exact redistributable scenario passed the corpus gate, and the upstream reader boundary is not yet published for this workbench. |
+
+## Files from PureJsImage-corpus
+
+The [PureJsImage-corpus](https://github.com/PureJsImage/PureJsImage-corpus) is the source of truth
+for these six files: rights review, privacy review and measured expected values. The Lab keeps
+only what it serves, in `apps/science/public/examples/corpus/`, and records the case ID and the
+corpus commit in the manifest. It asks the corpus for nothing at run time.
+
+| File | Corpus case | Bytes |
+| --- | --- | ---: |
+| `gold-hrtem-crop.gsf` | `scientific/gsf/gold-hrtem-crop` | 2,359,492 |
+| `image_7.mi` | `scientific/mi/keysight-grid` | 2,097,902 |
+| `titan-ch3cn.fits` | `scientific/fits/alma-titan-ch3cn-2016` | 1,370,880 |
+| `plos-0232992.pdf` | `document/pdf/plos-0232992` | 2,427,455 |
+| `tubulin.tif` | `scientific/tiff/tubulin-zstack` | 2,151,716 |
+| `j_petal_3.tif` | `scientific/tiff/lavender-petal-3` | 1,338,252 |
+
+Corpus commit: `24571da2e6af87d6aed682d583079c03ffc77591`. The full credit of each example is in
+the manifest, and the credit of `j_petal_3.tif` is in `known-panels.ts`. They are word for word from
+the corpus, except `image_7.mi`: the corpus credit also names `image_7.png`, which the Lab does not
+serve.
+
+The thumbnails in `examples/thumbnails/` are made from these files, from the other served files and
+from the code of the generated images. Run
+`node --experimental-transform-types packages/imaging/scripts/make-example-thumbnails.ts`, which
+needs purejsimage 0.34.0. Each thumbnail has 400 x 300 pixels and a note on what was cut and
+changed. The paper thumbnail is cut from Figure 2. The gold thumbnail shows one whole particle. A
+slight blur takes out the grain that hides the lattice rows at the size of a card.
 
 ## Authoritative research records
 

@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
@@ -104,14 +104,22 @@ describe('Playwright e2e scripts and CI wiring', () => {
 
     expect(browser).not.toContain('mcr.microsoft.com/playwright:')
     expect(browser).toContain('PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD')
-    expect(browser).toContain('playwright install --with-deps chrome firefox webkit')
+    expect(browser).toContain(
+      `playwright install --with-deps \${{ matrix.browser == 'chromium' && 'chrome' || matrix.browser }}`,
+    )
     expect(browser).toContain(`--project=\${{ matrix.browser }}`)
-    expect(browser).toContain(`pnpm test:e2e:science --project=\${{ matrix.browser }}`)
+    expect(browser).toContain(
+      `pnpm test:e2e:science --project=\${{ matrix.browser }} --shard=\${{ matrix.half }}`,
+    )
+    // Every half must run, or a part of the suite would be missing without a word.
+    expect(browser).toMatch(/half:\n\s+- 1\/2\n\s+- 2\/2\n\s+steps:/u)
     expect(browser).toContain(`pnpm test:e2e:geo --project=\${{ matrix.browser }}`)
     expect(browser).not.toContain('pnpm test:e2e --')
     expect(browser).toContain(`E2E_EXPECTED_PROJECTS: \${{ matrix.browser }}`)
-    expect(browser).toContain(`\${{ matrix.browser }}-science-test-results`)
-    expect(browser).toContain(`\${{ matrix.browser }}-geo-test-results`)
+    expect(browser).toContain(
+      `\${{ matrix.browser }}-science-test-results-\${{ strategy.job-index }}`,
+    )
+    expect(browser).toContain(`\${{ matrix.browser }}-geo-test-results-\${{ strategy.job-index }}`)
     expect(browser).toContain('test-results/science/')
     expect(browser).toContain('test-results/geo/')
     expect(browser).toContain('- chromium')
@@ -121,10 +129,23 @@ describe('Playwright e2e scripts and CI wiring', () => {
     const scienceConfig = await readFile(`${root}/playwright.config.ts`, 'utf8')
     const geoConfig = await readFile(`${root}/playwright.geo.config.ts`, 'utf8')
     expect(scienceConfig).toContain("outputDir: 'test-results/science'")
-    expect(scienceConfig).toContain("workers: process.env.CI ? 2 : '50%'")
+    expect(scienceConfig).toContain("workers: process.env.CI ? 3 : '50%'")
     expect(geoConfig).toContain("outputDir: 'test-results/geo'")
     expect(geoConfig).toContain("workers: process.env.CI ? 4 : '50%'")
     expect(geoConfig).toContain("name: 'firefox'")
     expect(geoConfig).toContain("name: 'webkit'")
+    expect(browser).toContain(
+      `E2E_SCOPE: \${{ github.event_name == 'pull_request' && 'pull-request' || 'all' }}`,
+    )
+  })
+
+  it('names only files that exist among the tests that need one browser', async () => {
+    const config = await readFile(`${root}/playwright.config.ts`, 'utf8')
+    const names = [...config.matchAll(/'\*\*\/([\w-]+\.spec\.ts)'/gu)].map(([, name]) => name)
+    expect(names.length).toBeGreaterThan(0)
+    expect(await readdir(`${root}/apps-e2e/science/tests`)).toEqual(expect.arrayContaining(names))
+    // The whole journeys, the mouse, the keys and the files are about the browser.
+    for (const name of ['journeys', 'keyboard', 'measure', 'open-files', 'switching'])
+      expect(names).not.toContain(`${name}.spec.ts`)
   })
 })

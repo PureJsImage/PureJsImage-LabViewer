@@ -84,9 +84,12 @@ import type {
 import type { SpatialReference } from './spatial-reference.js'
 
 export * from './analysis.js'
+export * from './evidence.js'
+export * from './file-description.js'
 export * from './geo-analysis.js'
 export * from './geo-raster.js'
 export * from './ome-zarr.js'
+export * from './quantity.js'
 export * from './spatial-reference.js'
 
 export type SourceKind =
@@ -159,7 +162,7 @@ export interface CogCompressionInspection {
 export interface CogDirectoryInspection {
   readonly index: number
   readonly path: string
-  readonly role: 'image' | 'overview'
+  readonly role: 'image' | 'overview' | 'mask'
   readonly offset: number
   readonly width: number
   readonly height: number
@@ -224,13 +227,21 @@ export interface ComponentDescriptor {
   readonly id: string
   readonly name?: string
   readonly kind: string
+  /** The unit of the values that the Worker gives. */
   readonly unit?: string
+  /** The file stores counts. The Worker gives `count * scale + offset`. */
+  readonly storedCounts?: Readonly<{ scale: number; offset: number }>
   readonly color?: number
 }
 
 export interface ResolutionLevelDescriptor {
   readonly level: number
   readonly axisLengths: readonly Readonly<{ axisId: string; length: number }>[]
+  /** Origin and step of the axes at this level. The axes of the dataset belong to level 0. */
+  readonly axisCoordinates?: readonly Readonly<{
+    axisId: string
+    coordinates: AxisDescriptor['coordinates']
+  }>[]
   readonly spatialReference?: SpatialReference
 }
 

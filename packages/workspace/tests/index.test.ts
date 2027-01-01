@@ -318,6 +318,8 @@ describe('workspace model and commands', () => {
       [withEdge, { kind: 'analysis.remove-edge', nodeId: secondNode.id, port: 'mask' }],
       [withSource, { kind: 'analysis.set-binding', input, binding }],
       [withBinding, { kind: 'analysis.remove-binding', input: input.name }],
+      // Steps without the input take its binding with them, and Undo brings both back.
+      [withBinding, { kind: 'analysis.set-graph', graph: withNode.analysis.graph }],
       [withNode, { kind: 'analysis.set-output', output }],
       [withOutput, { kind: 'analysis.remove-output', name: output.name }],
       [withSource, { kind: 'result.pin', result }],
@@ -366,11 +368,22 @@ describe('workspace model and commands', () => {
     expect(snapshot.project.title).toBe('Microscopy project')
   })
 
-  it('describes history in readable scientific terms', () => {
-    expect(describeWorkspaceCommand({ kind: 'roi.add', roi })).toBe('Added ROI Precipitates')
+  it('describes changes in plain words and without identifiers', () => {
+    expect(describeWorkspaceCommand({ kind: 'roi.add', roi })).toBe('Added Precipitates')
     expect(describeWorkspaceCommand({ kind: 'analysis.add-node', node })).toBe(
-      'Added analysis step Threshold',
+      'Added the analysis step Threshold',
     )
+    const graph = { ...empty().analysis.graph, nodes: [node] }
+    expect(describeWorkspaceCommand({ kind: 'analysis.set-graph', graph })).toBe(
+      'Changed the analysis, now 1 step',
+    )
+    for (const mutation of [
+      { kind: 'roi.remove', roiId: 'roi-7f3a' },
+      { kind: 'roi.select', roiId: 'roi-7f3a' },
+      { kind: 'analysis.remove-node', nodeId: 'roi-7f3a' },
+      { kind: 'result.unpin', resultId: 'roi-7f3a' },
+    ] as const)
+      expect(describeWorkspaceCommand(mutation)).not.toContain('7f3a')
   })
 })
 
@@ -578,6 +591,23 @@ describe('history, serialization, migration, and storage', () => {
     expect(history.redo().snapshot.active).toEqual(saved.active)
   })
 
+  it('undoes a new region and its selection as one named step', () => {
+    const initial = populated()
+    const history = new WorkspaceHistory(initial)
+    const drawing = Symbol()
+    for (const mutation of [
+      { kind: 'roi.add', roi },
+      { kind: 'roi.select', roiId: roi.id },
+    ] as const)
+      history.dispatch(
+        workspaceCommand(history.state.snapshot, mutation.kind, NOW, mutation),
+        drawing,
+      )
+    expect(history.state.snapshot.workflow.selectedRoiId).toBe(roi.id)
+    expect(history.state.undo.map(({ description }) => description)).toEqual(['Added Precipitates'])
+    expect(history.undo().snapshot).toEqual(initial)
+  })
+
   it('undoes, redoes, and clears redo after a new command', () => {
     const history = new WorkspaceHistory(empty())
     history.dispatch(
@@ -726,5 +756,91 @@ describe('source identity and runtime reconciliation', () => {
       bound: true,
     })
     expect((await reconciler.reconcile(snapshot, rebound)).status).toBe('identity-mismatch')
+  })
+
+  it('replays the same file read by a newer reader and says so', async () => {
+    const saved = {
+      kind: 'scientific-dataset' as const,
+      reader: { id: 'purejsimage/jpeg', version: '1.0.0' },
+      datasetId: 'image',
+      resources: [
+        {
+          id: 'cells.jpg',
+          identity: {
+            kind: 'local-file',
+            strength: 'weak',
+            stability: 'metadata',
+            nameOrPath: 'cells.jpg',
+            size: 10,
+            lastModified: 5,
+          },
+        },
+      ],
+    } as unknown as WorkspaceSourceReference['identity']
+    const snapshot = apply(empty(), { ...sourceAdd, source: { ...source, identity: saved } })
+    const reconcile = (actual: object) =>
+      new WorkspaceRuntimeReconciler({
+        materialize: vi.fn(async () => actual as WorkspaceSourceReference['identity']),
+        releaseSource: vi.fn(async () => undefined),
+        cancelObsoleteAnalysis: vi.fn(async () => undefined),
+      }).reconcile(undefined, snapshot)
+
+    const updated = { ...saved, reader: { id: 'purejsimage/jpeg', version: '1.2.0' } }
+    const result = await reconcile(updated)
+    expect(result.status).toBe('ready')
+    expect(result.identity).toMatchObject({ kind: 'reader-updated', expected: saved })
+    expect(result.identity).toHaveProperty(
+      'message',
+      'This project was saved with version 1.0.0 of the reader purejsimage/jpeg. Version 1.2.0 reads the file now.',
+    )
+
+    // Another reader, dataset or file is still refused.
+    for (const other of [
+      { ...updated, reader: { id: 'purejsimage/tiff', version: '1.2.0' } },
+      { ...updated, datasetId: 'preview' },
+      { ...updated, resources: [] },
+    ])
+      expect((await reconcile(other)).status).toBe('identity-mismatch')
+  })
+
+  it('finds the first message of a GRIB edition 1 file saved as one image', () => {
+    const grib = (version: string, datasetId: string) =>
+      ({
+        kind: 'scientific-dataset',
+        reader: { id: 'purejsimage/grib1', version },
+        datasetId,
+        resources: [],
+      }) as unknown as WorkspaceSourceReference['identity']
+    const reference = (datasetId: string) => datasetReferenceId(SOURCE_ID, datasetId)
+    const project = (version: string, datasetId: string) =>
+      serializeWorkspaceProject(
+        apply(empty(), {
+          ...sourceAdd,
+          layers: [{ ...layer, datasetReferenceId: reference(datasetId) }],
+          activate: { ...selection, datasetReferenceId: reference(datasetId) },
+          source: { ...source, identity: grib(version, datasetId) },
+          datasets: [
+            {
+              id: reference(datasetId),
+              sourceId: SOURCE_ID,
+              datasetId,
+              identity: grib(version, datasetId),
+              descriptor: { ...descriptor, id: datasetId, identity: grib(version, datasetId) },
+            },
+          ],
+        } as WorkspaceMutation),
+      )
+    const opened = importWorkspaceProject(project('1.0.0', 'image'))
+    expect(opened.sources[0]?.identity).toEqual(grib('1.0.0', 'field/0'))
+    expect(opened.datasets[0]).toMatchObject({
+      id: reference('field/0'),
+      datasetId: 'field/0',
+      identity: grib('1.0.0', 'field/0'),
+      descriptor: { id: 'field/0', identity: grib('1.0.0', 'field/0') },
+    })
+    expect(opened.active?.datasetReferenceId).toBe(reference('field/0'))
+    expect(opened.layers[0]?.datasetReferenceId).toBe(reference('field/0'))
+    const current = project('1.2.0', 'field/3')
+    expect(serializeWorkspaceProject(importWorkspaceProject(current))).toBe(current)
   })
 })

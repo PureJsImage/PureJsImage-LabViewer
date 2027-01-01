@@ -1,11 +1,13 @@
-import type {
-  RegisteredCounts,
-  RegisteredOverview,
-  RegisteredPixel,
+import {
+  formatCount,
+  type RegisteredCounts,
+  type RegisteredOverview,
+  type RegisteredPixel,
 } from '@pji-workbench/contracts'
 import { Button } from '@pji-workbench/ui'
-import { useState } from 'react'
-import { SeriesChart } from './SeriesPreviewDialog.js'
+import { useMemo, useState } from 'react'
+import { SpectrumChart } from '../features/source/SpectrumChart.js'
+import { spectrumScale } from '../features/source/spectrum-scale.js'
 
 function number(value: number) {
   return Number(value.toPrecision(6))
@@ -26,10 +28,10 @@ export function DetectorGrid({
       className="eds-map"
       viewBox={`0 0 ${width} ${height}`}
       role="img"
-      aria-label="Detector grid and mapped selection"
+      aria-label="The region on the map"
     >
       <title>
-        Mapped ROI outline. Filled cells contributed native counts. A ring marks the active center.
+        The line is the region. Filled map pixels are counted. The ring is the chosen map pixel.
       </title>
       {width <= 32 && height <= 32 ? (
         <path
@@ -71,38 +73,58 @@ export function RegisteredResults({
   readonly hide: () => void
 }) {
   const [bin, setBin] = useState(0)
-  const { stitch, pixels } = counts
+  const { spectrum, stitch, pixels } = counts
+  const scale = useMemo(() => spectrumScale(spectrum, undefined, 0), [spectrum])
+  const energy = (index: number): string =>
+    `${spectrum.xName} ${scale.placeText(index) ?? index + 1}`
   return (
     <section className="eds-results" aria-label="Linked EDS results">
       <div className="eds-totals">
-        <h3>{counts.checkedOriginals ? 'Verified with originals' : 'Native EDS counts'}</h3>
-        <strong>
-          {counts.total.toLocaleString('en-US')} counts · {plan.selected} pixels
+        <strong className="eds-total">
+          {formatCount(counts.total)} counts · {plan.selected}{' '}
+          {plan.selected === 1 ? 'pixel' : 'pixels'}
         </strong>
+        <h3>
+          {counts.checkedOriginals
+            ? 'The saved counts are the same as in the files.'
+            : 'Counts of the map in the region'}
+        </h3>
         <dl>
           {plan.windows.map((w, i) => (
             <div key={w.name}>
               <dt>
-                {w.name} · {w.from}
+                {w.name}, {w.from}
                 {w.from === w.to ? '' : ` to ${w.to}`} {w.unit}
               </dt>
-              <dd>{counts.sums[i]?.toLocaleString('en-US')}</dd>
+              <dd>{formatCount(counts.sums[i] ?? 0)}</dd>
             </div>
           ))}
         </dl>
-        <div className="button-row">
-          <Button variant="primary" onClick={download}>
-            Save job ZIP
-          </Button>
-          <Button onClick={hide}>Hide EDS</Button>
+        <div className="task-buttons">
+          <Button onClick={download}>Save as ZIP</Button>
+          <Button onClick={hide}>Hide counts</Button>
         </div>
       </div>
       <div className="eds-spectrum">
-        <SeriesChart preview={counts.spectrum} start={0} sample={bin} onSample={setBin} />
+        <SpectrumChart
+          cursor={{
+            count: spectrum.length,
+            index: bin,
+            name: spectrum.xName,
+            onIndex: setBin,
+            text: energy,
+          }}
+          preview={spectrum}
+          scale={scale}
+          start={0}
+        />
+        <output>
+          {energy(bin)} · {spectrum.yName} {scale.valueText(spectrum.y[bin])}
+        </output>
       </div>
       <div className="eds-centers">
         <label>
-          Detector pixel
+          Map pixel
           <select value={active.index} onChange={(event) => select(Number(event.target.value))}>
             {pixels.map((p) => (
               <option key={p.index} value={p.index}>
@@ -112,12 +134,12 @@ export function RegisteredResults({
           </select>
         </label>
         <span>
-          Image ({number(active.x)}, {number(active.y)}) px
+          On the image: {number(active.x)}, {number(active.y)} px
         </span>
         <div className="eds-views">
           <figure>
             <DetectorGrid plan={plan} counts={counts} active={active} />
-            <figcaption>Detector</figcaption>
+            <figcaption>On the map</figcaption>
           </figure>
           {stitch ? (
             <figure>
@@ -125,11 +147,11 @@ export function RegisteredResults({
                 className="eds-map"
                 viewBox={`0 0 ${plan.image.width} ${plan.image.height}`}
                 role="img"
-                aria-label="Stitched threshold mask"
+                aria-label="Threshold mask on the image"
               >
                 <title>
-                  {stitch.positive.length} positive labels from {plan.patchCount} patches in image
-                  coordinates
+                  {stitch.positive.length} pixels of the mask, from {plan.patchCount} patches of the
+                  image
                 </title>
                 <g
                   transform={`matrix(${[stitch.transform[0], stitch.transform[3], stitch.transform[1], stitch.transform[4], stitch.transform[2], stitch.transform[5]].join(' ')})`}
@@ -146,9 +168,7 @@ export function RegisteredResults({
                 </g>
                 <circle cx={active.x} cy={active.y} r=".42" vectorEffect="non-scaling-stroke" />
               </svg>
-              <figcaption>
-                {stitch.positive.length} labels · {plan.patchCount} patches
-              </figcaption>
+              <figcaption>Mask, {stitch.positive.length} px</figcaption>
             </figure>
           ) : null}
         </div>

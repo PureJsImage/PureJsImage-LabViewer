@@ -35,6 +35,7 @@ import {
   ImagingRpcError,
   ImagingWorkerClient,
   ImagingWorkerHost,
+  ImagingWorkerStoppedError,
   isStaleIdError,
   PUREJSIMAGE_PACKAGE_VERSION,
   SUPPORTED_READERS,
@@ -863,6 +864,7 @@ describe('PureJsImage Worker host', () => {
       [0, 1, 2, 3],
       [1, 2, 3, 4],
     ])
+    expect(exported.columns[0]).toMatchObject({ name: 'distance', unit: 'px' })
     await host.dispose()
   })
 
@@ -966,10 +968,17 @@ describe('PureJsImage Worker host', () => {
   })
 
   it('pins the complete scientific browser catalog at the supported package version', async () => {
-    expect(PUREJSIMAGE_PACKAGE_VERSION).toBe('0.28.0')
+    expect(PUREJSIMAGE_PACKAGE_VERSION).toBe('0.34.0')
     const { scientificBrowserReaderCatalog } = await import('purejsimage/scientific/browser')
-    expect(SUPPORTED_READERS.map(({ id }) => id)).toEqual(
-      scientificBrowserReaderCatalog.map(({ id }) => id),
+    // When this fails after an update of the library: scripts/write-reader-list.ts
+    expect(SUPPORTED_READERS).toEqual(
+      scientificBrowserReaderCatalog.map(({ id, version, format, extensions, mediaTypes }) => ({
+        id,
+        version,
+        format,
+        extensions,
+        mediaTypes,
+      })),
     )
     const initialized = await new ImagingWorkerHost().handle(
       rpcRequest('initialize', 'worker.initialize', null),
@@ -1761,5 +1770,37 @@ describe('PureJsImage Worker host', () => {
     expect(workers[0]).toMatchObject({ terminated: true, initialized: 1 })
     expect(workers[1]).toMatchObject({ terminated: false, initialized: 1 })
     client.dispose()
+  })
+
+  it('says that the Worker stopped, and starts a new one for the next file', async () => {
+    const workers: FakeWorker[] = []
+    const client = new ImagingWorkerClient(() => {
+      const worker = new FakeWorker()
+      workers.push(worker)
+      return worker as unknown as Worker
+    })
+    const crashes: string[] = []
+    client.onCrash((error) => crashes.push(error.message))
+    await client.initialize()
+    const waiting = client.diagnostics()
+    workers[0]?.dispatchEvent(new Event('error', { cancelable: true }))
+    await expect(waiting).rejects.toBeInstanceOf(ImagingWorkerStoppedError)
+    expect(crashes).toEqual(['The imaging Worker stopped.'])
+    expect(client.hasStopped).toBe(true)
+    expect(workers[0]?.terminated).toBe(true)
+    // Nobody would answer this one. It fails at once.
+    await expect(client.diagnostics()).rejects.toBeInstanceOf(ImagingWorkerStoppedError)
+    expect(workers).toHaveLength(1)
+    // A file needs nothing from before.
+    const file = new File(['x'], 'next.gsf')
+    const opening = client.openLocal([file], file, 1).catch((error: unknown) => error)
+    await expect.poll(() => workers[1]?.initialized).toBe(1)
+    await expect.poll(() => client.hasStopped).toBe(false)
+    // The Worker before says nothing more.
+    workers[0]?.dispatchEvent(new Event('error', { cancelable: true }))
+    expect(crashes).toHaveLength(1)
+    expect(client.hasStopped).toBe(false)
+    client.dispose()
+    await opening
   })
 })

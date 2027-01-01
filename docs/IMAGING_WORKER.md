@@ -14,9 +14,11 @@ provider. The Worker loads it on the first measurement request.
 Local inputs use structured-clone `Blob` handles. Display tiles and series previews use
 bounded typed arrays. Live reader, source and dataset handles stay in the Worker.
 
+PDF papers and citations have a second Worker with [its own guide](EVIDENCE_WORKER.md).
+
 ## Public PureJsImage imports
 
-The integration uses these documented `purejsimage@0.28.0` paths and symbols:
+The integration uses these documented `purejsimage@0.34.0` paths and symbols:
 
 | Package path | Symbols |
 | --- | --- |
@@ -26,18 +28,17 @@ The integration uses these documented `purejsimage@0.28.0` paths and symbols:
 | `purejsimage/scientific/readers/astro-zarr` | `createAstroZarrReader` with the selected array path |
 | `purejsimage/scientific/readers/gsf` | `encodeGsf` for generated samples and `gsfReader` for linked images |
 | `purejsimage/analysis/measurements/registered` | [Linked EDS](registered-scientific-measurements.md) alignment, measurements, ZIP export and verification |
-| `purejsimage/browser` | `BlobSource` for the GSF and EDAX inputs |
 | `purejsimage/analysis/runtime` | `createTileRuntime`, `numericTileSourceToTileSource`, `createTileDatasetIdentityForScientificDataset` |
 | `purejsimage/analysis` | `createBuiltInAnalysisBundle`, `createAnalysisController` |
 | `purejsimage/sources/http-range` | `HttpRangeSource` |
 | `purejsimage/geo` | Geo raster document, dataset, descriptor, grid, CRS, band, level, and diagnostic types |
-| `purejsimage/geo/browser` | Browser-safe Geo source-adapter compile-time probe |
+| `purejsimage/geo/browser` | `BlobSource` for the GSF and EDAX inputs and for COG inspection. The package root also exports it, but pulls the photo converter into the Worker. |
 | `purejsimage/geo/readers/geotiff` | `createGeoTiffReader`, `GeoTiffDocument.inspectStructure` |
 | `purejsimage/geo/readers/geozarr` | `openGeoZarrHttp`, `openGeoZarrObjectStore`, `GeoZarrDocument.inspectStructure` |
 
 ## Review a scan inventory in Science
 
-Choose **Open files** and select `inventory.json` from PureJsImage scan or
+Choose **Open**, then **Files**, and select `inventory.json` from PureJsImage scan or
 the website inspector. For a renamed JSON file, use **Supported formats**
 then **Review a scan inventory**. Ordinary files still open directly.
 
@@ -46,18 +47,22 @@ then **Review a scan inventory**. Ordinary files still open directly.
    alone to see the missing filename. Try again with both `square.hdr` and
    `square.bin` from `experiment/apple`. The image has 64 × 64 pixels and
    120 bands. Its header supplies no X/Y scale.
-3. Move the slice control to 79 (zero-based channel 78). At (8,12) the
-   readout rounds 3.9739084243774414 to 3.9739. Slice 36 shows 0.90463.
+3. Move the plane slider to 79 (zero-based channel 78). At (8,12) the
+   readout shows 3.974 for 3.9739084243774414. Plane 36 shows 0.9046.
 4. Open the inventory again and select `hela-z.gsf`. Choose that file from
    `experiment`. Check for 300 × 300 samples at about 83.33 nm per pixel.
 
-![Review the two apple files in Science with the previous HeLa surface still open](images/scan-inventory.jpg)
+![The list of a scan with hela-z.gsf chosen, and the image before still open behind it](images/scan-inventory.webp)
 
 This five-group example comes from the website. The CLI folder includes
-additional controls. The screenshot shows a rendering of the
-[HeLa surface by Marxer et al.](https://doi.org/10.5281/zenodo.15789575)
-behind the file list. The [apple data by Jurewicz et al.](https://doi.org/10.5281/zenodo.20719557)
-supplies the band values. Both datasets use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+additional controls. The picture shows a scan of five example files of Lab.
+Two of them are marked **Not from this list**, and the panel beside it says how
+to open such a file. The image behind it is cropped from a
+[gold micrograph by Sytwu and others](https://doi.org/10.7941/D1SP93), CC0.
+
+The [HeLa surface by Marxer et al.](https://doi.org/10.5281/zenodo.15789575)
+and the [apple data by Jurewicz et al.](https://doi.org/10.5281/zenodo.20719557)
+use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ### Try the local build
 
@@ -102,11 +107,10 @@ corepack pnpm dev:science --host 127.0.0.1 --port 4413 --strictPort
 ```
 
 Open [Science](http://127.0.0.1:4413/) and follow the steps above.
-The compact Keysight MI profile provides a separate check for the
-local build. The published 0.28.0 reader declines the compact file.
-The packed reader opens `image_7.mi` from
+The compact Keysight MI profile provides a separate check. The reader opens
+`image_7.mi` from
 [Zenodo 60434](https://doi.org/10.5281/zenodo.60434) at 256 × 256 with
-index coordinates and a height of 0.80848 µm at (144,81).
+index coordinates and a height of 808.5 nm at (144,81).
 
 ### What Lab verifies
 
@@ -143,7 +147,7 @@ Lab and Atlas [install one handler per Worker](../packages/imaging/src/worker-sc
 In WebKit a lazy reader can load shared exports from the entry module and run its
 initialization again. A second host would answer the same requests without the
 original dataset handles. The browser tests check the value under the cursor
-after loading a reader and after closing a series preview.
+after loading a reader and after closing a spectrum.
 
 Use **Supported formats** to select a specific local reader when a shared container such as
 HDF5 reaches the probe limit. The Worker checks the ID against the catalog. It passes the
@@ -173,28 +177,38 @@ one-dimensional dataset. A pixel probe uses the current image component,
 the clicked pixel on the two display axes and the other fixed indices.
 It requires a reader that advertises series reads along a spectral axis at
 full resolution. If the image already shows wavelength along one axis, the
-curve follows that row or column. Otherwise **Show slice** moves the image
-to the selected band. The plot uses a linear calibration
-or lookup coordinates when available, and sample indices otherwise. Gaps
-mark no-data and non-finite values. The scale covers the current page.
+curve follows that row or column. Otherwise each sample is a plane, and the
+mark in the curve is the plane on the screen. A click in the curve, the arrow
+keys and **Peak** change that plane. The plot uses a linear calibration
+or lookup coordinates when available, and sample numbers from 1 otherwise.
+Samples stay in the order of the planes, also when their coordinates fall. Gaps
+mark no-data and non-finite values. The scale covers the current page. Zero is
+on it when the values fill at least half of the way from zero.
 
 Each `series.read` request reads at most 4,096 points. The Worker checks the
 document generation, selection and block extents, releases the blocks, then
 transfers up to 64 KiB in two Float64 arrays. Selecting a new pixel or closing
 the chart cancels outstanding reads. Moving within a page uses the same arrays.
-The project stores the dataset or probe coordinates and the sample index.
+The project stores the dataset or probe coordinates and a sample index. Along
+the planes that index only names the page. The saved plane gives the mark.
 Lab reads the values again after the original source passes its identity check.
 
-If a document has no image plane, Lab previews the first component of the first
-readable one-axis series. Linear and lookup coordinates retain the axis units.
-Other axes show the sample index. The Worker closes the source after reading a
-single-page spectrum. For longer spectra it keeps a separate handle until the
-dialog closes. The current image stays open throughout. Projects omit the preview.
+If a document has no image plane, Lab shows the first component of its first
+readable one-axis series in the image area, and the other series in a list.
+Linear and lookup coordinates retain the axis units. Other axes show the sample
+number. The Worker keeps a separate handle for the file until its spectrum
+closes, or until another file takes its place. The image before stays open and
+comes back. Projects omit such a file.
 
-**Page peak** searches the visible page. **Export CSV** reads all pages in order
+**Page peak** searches the visible page. **CSV** reads all pages in order
 for spectra of up to 100,000 samples. Above that limit, **Page CSV** exports
 the current page with its original sample indices. The 16 MiB CSV size limit
 applies to both modes.
+
+The library reads a narrow region of a raw file row by row, and every read of a local file
+is a round trip in a browser. `worker-host/file-source.ts` therefore reads rows that lie at
+most 64 KiB apart in windows of 256 KiB. One document keeps at most 16 windows, 4 MiB.
+Reads that lie further apart stay as small as the reader asks for.
 
 JPEG, PNG, WebP, BMP and JP2 adapters cache one decoded plane to support interior
 tile requests. No `purejsimage/src` path is permitted. The boundary check in
@@ -202,35 +216,18 @@ tile requests. No `purejsimage/src` path is permitted. The boundary check in
 
 ### Browser checks
 
-With the published `purejsimage@0.26.0` pin, the Chrome Science Worker rendered a tile for 105 reader IDs and
-returned a calibrated series for EMSA/MAS. The check requested a 1 × 1 tile at
-the origin of the first displayable dataset, at the default plane selection.
-It checks dispatch and basic rendering. It does not certify every variant, analysis
-operation or numerical result.
+The [per-reader results](reader-smoke.tsv) list one successful input for each of 135 reader
+IDs and the observed axes or series. The three count columns are cases of the scientific
+corpus that gave a tile, a series, or a known gap in the
+[numerical check](#offline-numerical-check) with `purejsimage@0.34.0`. A row with three zeroes
+used a supplementary input. The DNG, EDAX map, MINC 1, MLA xPoints and Tofwerk readers are
+in the catalog, but have no line because no case of the corpus check covers them yet.
 
-The [per-reader results](reader-smoke.tsv) list one successful input per reader and the
-observed axes or series. The three count columns cover only the scientific corpus.
-A row with three zeroes used a supplementary input. Supply the listed primary file
-with its companions, including the two EIGER data files or the MIRAX `scan/` folder.
-For the `equatorial.zarr` example, enter `flux` as the array path before opening the folder.
-
-The check used the scientific corpus revision below, two ordinary corpus cases
-(BMP and JP2), the generated Aperio pyramid in the catalog test, and
+Supply the listed primary file with its companions, including the two EIGER data files or the
+MIRAX `scan/` folder. For the `equatorial.zarr` example, enter `flux` as the array path before
+opening the folder. The supplementary inputs are two ordinary corpus cases (BMP and JP2), the
+generated Aperio pyramid in the catalog test, and
 [small library fixtures](https://github.com/PureJsImage/PureJsImage/tree/148a62a643dd96e33b30760cf51495ddbd7343a5/tests/fixtures).
-We checked byte lengths and SHA-256 for corpus inputs and used their catalog entrypoints.
-The run screened 462 scientific cases with privacy status `not-required` and a limit
-of 150 MB and 256 files per case. Of 388 cases whose family matched a reader ID
-(including DM3, DM4 and NetCDF-4 aliases), 314 rendered a tile and 20 returned series
-previews. We selected the readers explicitly for HyperSpy, Astronomy Zarr and one
-Delmic file. The remaining 54 cases include unsupported GRIB2 packing, compressed
-EDF, WDF layouts and TIFF files with duplicate tags. The other 74 inputs had no
-matching family ID and are outside these counts.
-
-WebKit returned the same axes or series for all 106 representative inputs. Firefox
-returned 105 within the ten-second smoke test limit. Firefox opened the 2,463 × 2,527
-CBF detector frame `run2_1_00148.cbf`, but its first tile also timed out in a separate
-60-second check. Firefox rendered the smaller `scientific/cbf/uint8-3x2` input.
-The time limits apply to these checks. Lab does not enforce a ten-second tile limit.
 
 Run `corepack pnpm exec playwright test readers.spec.ts stack.spec.ts` from the
 repository root. The tests generate the inputs locally and need no corpus download.
@@ -241,20 +238,20 @@ spectrum and restoring saved selections after a reload.
 
 ### Comparing and exporting spectra
 
-**Pin pixel** keeps a second position on the same dataset. Both traces use
+**Keep to compare** keeps a second position on the same dataset. Both traces use
 the current component, time and other fixed indices. Moving through a stack
 updates both together. For a spectral row or column, both markers follow the
 sample cursor. The project saves the two positions and sample index. Reopening
 the file reads the data again.
 
-The solid trace shows the current pixel. The dashed trace shows the pinned
+The solid trace shows the current pixel. The dashed trace shows the kept
 pixel on the same scale. The viewer requires identical coordinates, units and
-lengths. It subtracts the pinned value from the current value at the selected
+lengths. It subtracts the kept value from the current value at the selected
 sample. Missing or non-finite values leave gaps. The peak button selects the
 first highest finite value with a finite coordinate on the visible page.
 It does not fit a model or subtract a baseline.
 
-**Export CSV** writes zero-based sample indices, coordinates, values and, for
+**CSV** writes zero-based sample indices, coordinates, values and, for
 a comparison, the reference values and differences. Headers include units,
 dataset ID, fixed axis indices and component where available. Missing values
 and undefined differences are empty cells. The export reads one page at a
@@ -266,25 +263,26 @@ Cancelling or moving to another pixel during export discards the partial file.
 ### Offline numerical check
 
 Run the Science Worker against the pinned corpus with Node 24. Keep the Lab,
-PureJsImage and PureJsImage-corpus checkouts side by side. Use
-[corpus revision 395ce216](https://github.com/PureJsImage/PureJsImage-corpus/tree/395ce216fbbacb90b7cf8843ce5843229f0ac41d).
-Run `node apps/science/tests/reader-corpus.ts --list` in Lab to list the case IDs.
+and PureJsImage-corpus checkouts side by side. The `pinned` values at the top of
+`apps/science/tests/reader-corpus.ts` name the corpus commit, the SHA-256 of its index
+and the expected coverage. Run `node apps/science/tests/reader-corpus.ts --list` in Lab to list the case IDs.
 In the corpus checkout, `npm run corpus -- sync --case <id>` fills the local cache
 for an individual case. The browser check never downloads missing inputs.
 
-Build the candidate with `npm run build` in PureJsImage. From the Lab root, run
+From the Lab root, run
 
 ```sh
-PJI_LIBRARY=../PureJsImage corepack pnpm test:reader-corpus
-PJI_LIBRARY=../PureJsImage PJI_BROWSER=firefox corepack pnpm test:reader-corpus
-PJI_LIBRARY=../PureJsImage PJI_BROWSER=webkit corepack pnpm test:reader-corpus
+corepack pnpm test:reader-corpus
+PJI_BROWSER=firefox corepack pnpm test:reader-corpus
+PJI_BROWSER=webkit corepack pnpm test:reader-corpus
 ```
 
 The default engine uses the installed Google Chrome. Set `PJI_CASE=cbf/run2`
 to select by substring, or `PJI_CORPUS` to change the cache checkout.
-Omit `PJI_LIBRARY` to test the installed package, which still has the reader
-gaps above. The candidate build uses public package exports in an isolated Vite
-build. It does not change dependencies or the app build.
+To test a local library build, run `npm run build` in PureJsImage and set
+`PJI_LIBRARY=../PureJsImage`. The candidate build uses public package exports in an
+isolated Vite build. It does not change dependencies or the app build. The normal
+build and the other tests do not need the corpus.
 
 The suite verifies the catalog digest, privacy status, byte sizes and SHA-256
 before giving each case to a fresh Worker. A loopback server serves only the
@@ -292,21 +290,34 @@ test page and built JavaScript. Each RPC has a ten-second timeout.
 The output includes one JSON record per case and a summary. A missing file,
 wrong reader, failed sample or drop in numerical coverage fails the full run.
 
-The 2026-12-17 local build opened all 388 matching cases across 87 reader IDs in
-Chrome, Firefox and WebKit. Each run returned tiles for 361 cases and series
-previews for 27. The corpus harness measured the build's `dist` SHA-256 as
-`0804c079659f13a7099d02cf8ccb850f39477be02c49097dbf9aac9abf3d0741`. We compared 1,188,415 samples across 385 regions in 378 cases.
-The checks use the reference axis lengths, calibration and sample types where
-specified, with exact digests or the corpus tolerance for native values.
+The check takes scientific cases that need no privacy review, or passed it and hold no
+human data, with at most 150 MB and 256 files. On 2027-01-01 it ran 525 cases with
+`purejsimage@0.34.0` in Chrome, Firefox and WebKit, with the same result in each.
+469 cases gave a tile and 47 a series preview. It compared 10,167,179 samples across
+605 regions in 493 cases. The checks use the reference axis lengths, calibration and
+sample types where specified, with exact digests or the corpus tolerance for native values.
 
-The numerical checks include the companion series in five DM3 and DM4
-documents and a Delmic trace beyond the first page. We also used the spectrum
-API to check the central pixel of 14 spectral regions against the same independent
-reference values. Those probes are counted separately. Ten cases are open
-checks only. Eight require a processing or spectral reduction option.
-Two use 64-bit integer digests that the floating-point display cannot
-represent exactly. These results describe the local library build. The deployed
-Lab still uses the published version until its dependency is updated.
+Nine cases are known gaps of the library, listed with their reason in the test. They must
+fail for that reason and never count as a pass. Examples are a stylus profile without
+coordinates, deep OpenEXR data and an X3P profile.
+
+Seventeen cases have references in the order and form of other programs, and the library
+reads them in a different, documented way. Scans of probe microscopes start with the top
+line, DM3 and DM4 color pictures have three components, large values of MAR345 scanner files
+lie one pixel later, and a missing GRIB sample is NaN. The test turns these references with a
+named rule for each case and then compares exactly.
+
+Four cases have a known difference in pixel size. The test expects the exact size that the
+library reports and prints the reason. Two are wrong: the TIFF micrographs `lavender-petal-3`
+and `-13` hold 271 dots per inch for printing, and the library reports that as 93.7 µm for
+each pixel. The scale bar in the picture gives about 0.093 µm. In the other two, a FITS and
+an IMS file, the library reads a size that the reference leaves out.
+
+The spectrum API also checks the central pixel of 30 spectral regions against the same
+references. Those probes are counted separately. Twenty-three cases are open checks only,
+because they have no reference samples, need a processing option, or use 64-bit integer
+digests that the floating-point display cannot represent exactly. Sums, ratios and time
+windows that the corpus calculated from samples are not part of this check.
 
 ### HDF5 browser check
 
@@ -366,6 +377,12 @@ range/CORS failures return structured errors. A tile request ID maps to an `Abor
 `request.cancel` message aborts that exact operation. Stale work is rejected by source and dataset
 handle identity plus that source's revision; a Worker epoch increments only on reset/dispose.
 
+While the Worker reads an example or local files for an open call, it also sends `source.progress`
+messages with the generation, the bytes read and the size of the files. They are no answers and have
+no request ID. There are at most ten per second, none in the first tenth of a second and none after
+the open call. `ImagingWorkerClient.onOpenProgress` passes them on. The page shows numbers only for an
+opening that takes longer than half a second.
+
 ## Source and dataset lifecycle
 
 One imaging Worker owns a map of source records keyed by a stable source handle. Each source owns
@@ -409,12 +426,19 @@ owns small canvas uploads and quantitative arrays only. It never stores a comple
 state. Camera and pointer updates remain outside broad React subscriptions. Cursor readout uses the
 numeric values, while the canvas uses the mapped RGBA values.
 
-The histogram panel uses the first tile rendered for the view. Manual display
-limits stay fixed when the histogram changes. A constant tile gets a nonzero
-display range so it can switch to manual mode without changing the source values.
+Science finds the automatic display range before it requests the first tile of the view. It reads
+the whole plane when the plane has at most 16 tiles of 256 by 256 pixels. For a larger plane it
+reads 16 tiles at fixed places, which is 1,048,576 pixels, so it never reads a large plane only for
+the contrast. The range goes from the smallest value to the value that one in a thousand exceeds.
+It does not depend on the view, the order of tiles, regions or measurements. OME-Zarr channels use
+their own ranges.
+
+The histogram panel uses the first tile rendered for the view and says that it shows one part of
+the image. Manual display limits stay fixed when the histogram changes. A constant plane gets a
+nonzero display range so it can switch to manual mode without changing the source values.
 
 The displayed ROIs must match both display axes and every fixed axis index.
-**Copy ROI to this slice** creates a separate pixel ROI when the display axes
+**Copy region to this plane** creates a separate pixel region when the display axes
 match. Changing slices or channels clears transient results and cancels pending
 analysis. A statistics export contains one row, including the named scalars and
 percentiles.

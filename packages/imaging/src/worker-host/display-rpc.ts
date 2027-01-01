@@ -8,6 +8,7 @@ import {
   RpcValidationError,
 } from '@pji-workbench/contracts'
 
+import { valueUnit } from './file-values.js'
 import type { DatasetRecord } from './runtime.js'
 import { numericValue } from './view-rpc.js'
 
@@ -68,7 +69,7 @@ export async function computeDisplayStatistics(
   const width = axisLength(record, request.displayAxes[0], overview)
   const height = axisLength(record, request.displayAxes[1], overview)
   const componentCount = request.componentIndices.length
-  const sampleBytes = displaySampleType(descriptor) === 'float64' ? 8 : 4
+  const sampleBytes = record.displayType === 'float64' ? 8 : 4
   const decodedComponentCount = Math.max(1, descriptor.components.length)
   const maxSamples = Math.min(
     Math.floor(request.sampleBudget.maxSamples / componentCount),
@@ -98,7 +99,7 @@ export async function computeDisplayStatistics(
       },
       priority: 'background',
       signal,
-      target: { sampleType: displaySampleType(descriptor) },
+      target: { sampleType: record.displayType },
     })
     try {
       sampledPixels += tile.width * tile.height
@@ -108,7 +109,7 @@ export async function computeDisplayStatistics(
             const component = request.componentIndices[index]
             if (component === undefined) continue
             const raw = numericValue(tile, x, y, component)
-            const descriptorNodata = componentNodata(descriptor, component)
+            const descriptorNodata = componentNodata(record, component)
             const isExcluded =
               !Number.isFinite(raw) ||
               (request.nodataPolicy.kind === 'exclude' &&
@@ -188,20 +189,21 @@ export async function sampleRasterPoint(
     },
     priority: 'visible',
     signal,
-    target: { sampleType: displaySampleType(descriptor) },
+    target: { sampleType: record.displayType },
   })
   try {
     const spatial = descriptor.spatialReference
     const sourceMapCoordinate = applyAffine(spatial?.pixelToModel, request.pixel)
     const components = descriptor.components.map((component, index) => {
       const raw = numericValue(tile, 0, 0, index)
-      const nodataValue = componentNodata(descriptor, index)
+      const nodataValue = componentNodata(record, index)
+      const unit = record.geo === undefined ? valueUnit(descriptor, index) : component.unit
       const nodata =
         !Number.isFinite(raw) || (nodataValue !== undefined && Object.is(raw, nodataValue))
       return {
         index,
         name: component.name ?? component.id ?? `Band ${index + 1}`,
-        ...(component.unit === undefined ? {} : { unit: component.unit }),
+        ...(unit === undefined ? {} : { unit }),
         value: nodata ? null : raw,
         nodata,
       }
@@ -335,10 +337,10 @@ function percentile(sorted: readonly number[], percent: number): number {
   return sorted[index] ?? 0
 }
 
-function componentNodata(
-  descriptor: DatasetRecord['dataset']['descriptor'],
-  component: number,
-): number | undefined {
+/** The marker of a map. Other tiles have NaN for a missing sample. */
+function componentNodata(record: DatasetRecord, component: number): number | undefined {
+  if (record.geo === undefined) return undefined
+  const { descriptor } = record.dataset
   const noData = descriptor.spatialReference?.noData
   const value =
     noData?.kind === 'components'

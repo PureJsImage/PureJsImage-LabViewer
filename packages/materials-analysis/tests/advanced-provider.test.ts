@@ -384,6 +384,8 @@ describe('advanced materials provider integration', () => {
     )
     expect(values).toEqual(original)
     const output = corrected[0]?.value as ScientificDataset
+    // A corrected height is a height in the unit of the file.
+    expect(output.descriptor.components).toEqual([{ id: 'value', kind: 'scalar', unit: 'nm' }])
     const analyzed = await execute(
       MATERIALS_OPERATION_IDS.surfaceAnalyze,
       output,
@@ -405,7 +407,7 @@ describe('advanced materials provider integration', () => {
       [output, normalizeRoi({ ...roi, fixedIndices: [] }, output.descriptor)],
     )
     expect(analyzed[0]?.value).toMatchObject({ kind: 'histogram' })
-    expect(analyzed[1]?.value).toMatchObject({ kind: 'collection' })
+    expect(analyzed[1]?.value).toMatchObject({ kind: 'collection', metadata: { zUnit: 'nm' } })
     expect(analyzed[2]?.value).toMatchObject({ kind: 'profile' })
     expect(analyzed[3]?.value).toMatchObject({ descriptor: expect.any(Object) })
     for (const owned of [...analyzed, ...corrected]) await owned.release()

@@ -149,6 +149,7 @@ describe('source lifecycle', () => {
 
   it('replaces leftover sources and analysis when committing an opened document', () => {
     const mutations: WorkspaceMutation[] = []
+    const steps = new Set<symbol>()
     let snapshot = createProject('Existing project')
     snapshot = {
       ...snapshot,
@@ -196,8 +197,9 @@ describe('source lifecycle', () => {
     const added = commitOpenedSource(
       {
         currentSnapshot: () => snapshot,
-        applyMutation: (mutation) => {
+        applyMutation: (mutation, step) => {
           mutations.push(mutation)
+          steps.add(step)
           if (mutation.kind === 'source.remove') {
             snapshot = {
               ...snapshot,
@@ -229,10 +231,12 @@ describe('source lifecycle', () => {
     expect(mutations.map(({ kind }) => kind)).toEqual([
       'analysis.set-graph',
       'source.remove',
-      'source.add',
       'roi.remove',
       'roi.select',
+      'source.add',
     ])
+    // One step to undo, and the opened file names it.
+    expect(steps.size).toBe(1)
     const firstDataset = added.datasets[0]
     if (firstDataset === undefined) throw new Error('expected added dataset')
     expect(added.source.label).toBe('particles.gsf')

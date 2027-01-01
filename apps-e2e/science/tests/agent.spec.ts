@@ -1,50 +1,38 @@
 import { expect, test } from '@playwright/test'
 
-import { openSample, openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
+import {
+  openSample,
+  openWorkbench,
+  panelButton,
+  waitForWorkbenchSettled,
+} from './support/workbench.js'
 
 const KEY_STORAGE = 'purejsimage-lab-openrouter-key-v1'
 
-test('agent can expand to a modal surface and the results pane can fully collapse', async ({
-  page,
-}) => {
+test('agent can expand to a modal surface and the results open and close', async ({ page }) => {
   await openWorkbench(page)
   await page.evaluate(({ key }) => localStorage.setItem(key, 'sk-or-fake-layout-key'), {
     key: KEY_STORAGE,
   })
   await page.reload()
   await waitForWorkbenchSettled(page)
-  const collapseButton = page.getByRole('button', { name: 'Collapse results panel' })
-  await expect(collapseButton).toBeDisabled()
+  const results = panelButton(page, 'Results')
   const output = page.getByRole('region', { name: 'Analysis output' })
-  await expect(output).toHaveCSS('height', '36px')
-  await page.getByRole('button', { name: 'Expand results panel' }).click()
-  await expect(output).toHaveCSS('height', '188px')
-  await collapseButton.click()
-  await expect
-    .poll(() =>
-      page
-        .locator('.workbench')
-        .evaluate((element) =>
-          getComputedStyle(element).getPropertyValue('--bottom-panel-height').trim(),
-        ),
-    )
-    .toBe('36px')
+  await expect(results).toBeDisabled()
+  await openSample(page)
+  await expect(output).toBeHidden()
+  await results.click()
+  await expect(results).toHaveAttribute('aria-pressed', 'true')
+  await expect(output).toHaveCSS('height', '200px')
+  await output.getByRole('button', { name: 'Make results larger' }).click()
+  const half = await page.evaluate(() => Math.round(window.innerHeight / 2))
+  await expect.poll(async () => Math.round((await output.boundingBox())?.height ?? 0)).toBe(half)
+  await output.getByRole('button', { name: 'Make results smaller' }).click()
+  await expect(output).toHaveCSS('height', '200px')
+  await output.getByRole('button', { name: 'Close results' }).click()
+  await expect(output).toBeHidden()
 
-  const collapsedPanelBounds = await page
-    .getByRole('region', { name: 'Analysis output' })
-    .boundingBox()
-  const expandButton = page.getByRole('button', { name: 'Expand results panel' })
-  const expandButtonBounds = await expandButton.boundingBox()
-  expect(collapsedPanelBounds).not.toBeNull()
-  expect(expandButtonBounds).not.toBeNull()
-  if (collapsedPanelBounds === null || expandButtonBounds === null)
-    throw new Error('The collapsed results panel layout is unavailable.')
-  expect(expandButtonBounds.y).toBeGreaterThanOrEqual(collapsedPanelBounds.y)
-  expect(expandButtonBounds.y + expandButtonBounds.height).toBeLessThanOrEqual(
-    collapsedPanelBounds.y + collapsedPanelBounds.height,
-  )
-
-  await page.getByRole('tab', { name: 'Agent' }).click()
+  await panelButton(page, 'Agent').click()
   await page.getByRole('button', { name: 'Expand agent view' }).click()
   await expect(page.getByRole('region', { name: 'Lab Assistant agent workspace' })).toHaveClass(
     /science-agent--expanded/u,
@@ -54,17 +42,7 @@ test('agent can expand to a modal surface and the results pane can fully collaps
   await expect(page.getByRole('region', { name: 'Lab Assistant agent workspace' })).not.toHaveClass(
     /science-agent--expanded/u,
   )
-
-  await expandButton.click()
-  await expect
-    .poll(() =>
-      page
-        .locator('.workbench')
-        .evaluate((element) =>
-          getComputedStyle(element).getPropertyValue('--bottom-panel-height').trim(),
-        ),
-    )
-    .toBe('188px')
+  await expect(output).toBeHidden()
 })
 
 test('fake OpenRouter conversation survives inspector changes and keeps tool context', async ({
@@ -185,7 +163,7 @@ test('fake OpenRouter conversation survives inspector changes and keeps tool con
   })
 
   await openWorkbench(page)
-  await page.getByRole('button', { name: 'Show agent readiness' }).click()
+  await panelButton(page, 'Agent').click()
   const settings = page.getByRole('dialog', { name: 'Agent settings' })
   await expect(settings).toBeVisible()
   await settings.getByLabel('OpenRouter key').fill('sk-or-fake-e2e-key')
@@ -199,7 +177,7 @@ test('fake OpenRouter conversation survives inspector changes and keeps tool con
   await page.reload()
   await waitForWorkbenchSettled(page)
   await openSample(page)
-  await page.getByRole('button', { name: 'Show agent readiness' }).click()
+  await panelButton(page, 'Agent').click()
   await expect(settings).toBeHidden()
   await page.getByRole('button', { name: 'Agent settings' }).click()
   await expect(settings.getByText('OpenRouter connected')).toBeVisible()
@@ -215,8 +193,9 @@ test('fake OpenRouter conversation survives inspector changes and keeps tool con
   releaseFirstModel()
   await expect(page.getByText('The bounded scientific workspace was inspected.')).toBeVisible()
 
+  await page.getByRole('button', { name: 'Close agent' }).click()
   await page.getByRole('tab', { name: 'Analysis' }).click()
-  await page.getByRole('tab', { name: 'Agent' }).click()
+  await panelButton(page, 'Agent').click()
   await expect(page.getByText('The bounded scientific workspace was inspected.')).toBeVisible()
 
   await page.getByLabel('Request or follow-up').fill('What did you inspect?')
@@ -226,7 +205,7 @@ test('fake OpenRouter conversation survives inspector changes and keeps tool con
   ).toBeVisible()
   await expect(page.getByText(/2 completed turns/u)).toBeVisible()
   const usage = page.getByLabel(/Latest request context:/u)
-  await expect(usage).toHaveText('ctx 3% · $0.037')
+  await expect(usage).toHaveText('context 3% · $0.037')
   await expect(usage).toHaveAttribute('title', /30,000 prompt tokens/u)
   await expect(usage).toHaveAttribute('title', /Provider-reported session cost: \$0\.037000 USD/u)
   await page.getByRole('button', { name: 'Agent history' }).click()
@@ -246,7 +225,7 @@ test('fake OpenRouter conversation survives inspector changes and keeps tool con
 
   await page.reload()
   await waitForWorkbenchSettled(page)
-  await page.getByRole('button', { name: 'Show agent readiness' }).click()
+  await panelButton(page, 'Agent').click()
   await page.getByRole('button', { name: 'Agent history' }).click()
   await expect(history.getByText('The bounded scientific workspace was inspected.')).toBeVisible()
   const storedHistory = await page.evaluate(
@@ -474,7 +453,7 @@ globalThis.__scriptMain = main
   await page.reload()
   await waitForWorkbenchSettled(page)
   await openSample(page)
-  await page.getByRole('button', { name: 'Show agent readiness' }).click()
+  await panelButton(page, 'Agent').click()
   await page
     .getByLabel('Request or follow-up')
     .fill('Write and run a custom analysis that inventories the open datasets, then report it.')
@@ -674,7 +653,7 @@ test('agent can create a crop ROI and immediately rerun particles without overfl
       })
     } else {
       const executed = actionResult('caption-particle-execute')
-      expect(String(executed['message'])).toMatch(/Counted \d+ particles/u)
+      expect(String(executed['message'])).toMatch(/^Found \d+ objects? in \d/u)
       await route.fulfill({
         json: {
           model: 'openai/gpt-5.6-luna',
@@ -698,7 +677,7 @@ test('agent can create a crop ROI and immediately rerun particles without overfl
   await page.reload()
   await waitForWorkbenchSettled(page)
   await openSample(page)
-  await page.getByRole('button', { name: 'Show agent readiness' }).click()
+  await panelButton(page, 'Agent').click()
   const prompt =
     'Rerun the particle analysis inside a crop that excludes the long bottom caption and do not fall back to the whole plane under any circumstances.'
   await page.getByLabel('Request or follow-up').fill(prompt)

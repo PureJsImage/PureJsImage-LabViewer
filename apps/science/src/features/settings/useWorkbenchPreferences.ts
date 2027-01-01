@@ -1,24 +1,49 @@
 import type { CSSProperties } from 'react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
 
-import type { WorkbenchPreferences } from '../../preferences.js'
+import {
+  defaultBottomPanelHeight,
+  defaultRightPanelWidth,
+  TALL_WINDOW,
+  WIDE_WINDOW,
+  type WorkbenchPreferenceStore,
+  type WorkbenchPreferences,
+} from '../../preferences.js'
 
-interface PreferenceStore {
-  load(): WorkbenchPreferences
-  save(preferences: WorkbenchPreferences): void
+function useMedia(query: string): boolean {
+  const watch = useCallback(
+    (onChange: () => void): (() => void) => {
+      const media = window.matchMedia(query)
+      media.addEventListener('change', onChange)
+      return () => media.removeEventListener('change', onChange)
+    },
+    [query],
+  )
+  return useSyncExternalStore(watch, () => window.matchMedia(query).matches)
 }
 
-export function useWorkbenchPreferences(store: PreferenceStore) {
-  const [preferences, setPreferences] = useState(() => store.load())
+export function useWorkbenchPreferences(store: WorkbenchPreferenceStore) {
+  const [stored, setStored] = useState(() => store.load())
+  const wideWindow = useMedia(WIDE_WINDOW)
+  const tallWindow = useMedia(TALL_WINDOW)
+  const usualHeight = defaultBottomPanelHeight(tallWindow, window.innerHeight)
   const updatePreferences = useCallback(
     (update: Partial<WorkbenchPreferences>, persist = true): void => {
-      setPreferences((current) => {
+      setStored((current) => {
         const next = { ...current, ...update }
         if (persist) store.save(next)
         return next
       })
     },
     [store],
+  )
+  const preferences = useMemo(
+    () => ({
+      ...stored,
+      bottomPanelHeight: stored.bottomPanelHeight ?? usualHeight,
+      rightPanelWidth: stored.rightPanelWidth ?? defaultRightPanelWidth(wideWindow),
+    }),
+    [stored, usualHeight, wideWindow],
   )
   const preferenceStyle = useMemo(
     () =>
@@ -27,7 +52,9 @@ export function useWorkbenchPreferences(store: PreferenceStore) {
         '--right-panel-width': `${preferences.rightPanelWidth}px`,
         '--bottom-panel-height': `${preferences.bottomPanelHeight}px`,
       }) as CSSProperties,
-    [preferences.bottomPanelHeight, preferences.leftPanelWidth, preferences.rightPanelWidth],
+    [preferences],
   )
-  return { preferences, preferenceStyle, updatePreferences } as const
+  return { preferences, preferenceStyle, updatePreferences, usualHeight } as const
 }
+
+export type WorkbenchSettings = ReturnType<typeof useWorkbenchPreferences>

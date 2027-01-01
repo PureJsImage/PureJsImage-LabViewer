@@ -200,18 +200,21 @@ describe('science workbench characterization', () => {
       new URL('../src/app/WorkbenchProviders.tsx', import.meta.url),
       'utf8',
     )
-    const workbenchSource = await readFile(
-      new URL('../src/app/WorkbenchApp.tsx', import.meta.url),
-      'utf8',
+    const [workbenchSource, headerSource, actionHostSource] = await Promise.all(
+      ['WorkbenchApp.tsx', 'HeaderBar.tsx', 'useActionHost.ts'].map((name) =>
+        readFile(new URL(`../src/app/${name}`, import.meta.url), 'utf8'),
+      ),
     )
     expect(readPublicEnvironment({})).toEqual({ appEnvironment: 'production' })
     expect(mainSource).toContain('createRoot(rootElement).render')
     expect(mainSource).toContain('<App environment={readPublicEnvironment(import.meta.env)} />')
     expect(providersSource).toContain('createScienceImagingWorkerClient()')
-    expect(workbenchSource).toContain('Choose local scientific files')
-    expect(workbenchSource).toContain('createWorkbenchActionHost')
-    expect(workbenchSource).not.toContain("'workspace.openSample@1'")
-    expect(workbenchSource).not.toContain('enabledExampleScenarios')
+    expect(headerSource).toContain('Choose local scientific files')
+    expect(actionHostSource).toContain('createWorkbenchActionHost')
+    for (const source of [workbenchSource, headerSource, actionHostSource]) {
+      expect(source).not.toContain("'workspace.openSample@1'")
+      expect(source).not.toContain('enabledExampleScenarios')
+    }
     const handlersSource = await readFile(
       new URL('../../../packages/domain-science/src/action-handlers.ts', import.meta.url),
       'utf8',
@@ -227,6 +230,11 @@ describe('science workbench characterization', () => {
 
   it('still exposes the current enabled science examples', () => {
     expect(enabledExampleScenarios().map(({ id }) => id)).toEqual([
+      'sytwu.gold-hrtem',
+      'rankl.keysight-grid',
+      'cordiner.titan-ch3cn',
+      'takehara.plos-0232992',
+      'morone.tubulin',
       'generated.calibrated-particles',
       'generated.touching-particles',
       'generated.periodic-lattice',
@@ -247,6 +255,11 @@ describe('science workbench characterization', () => {
         .filter(({ source }) => source.kind === 'bundled')
         .map(({ id }) => id),
     ).toEqual([
+      'sytwu.gold-hrtem',
+      'rankl.keysight-grid',
+      'cordiner.titan-ch3cn',
+      'takehara.plos-0232992',
+      'morone.tubulin',
       'cdc.ecoli-sem',
       'cdc.staph-aureus-sem',
       'zenodo.leica-branching',

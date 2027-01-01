@@ -22,9 +22,10 @@ test('surfaces a Worker crash and provides an explicit restart path', async ({ p
       // The pending test request is expected to reject when its Worker terminates.
     }
   })
-  await expect(page.getByRole('alert')).toContainText('project state is unchanged')
-  await page.getByRole('button', { name: 'Restart imaging Worker' }).click()
-  await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText('Ready', {
+  await expect(page.getByRole('alert')).toContainText('Your project is unchanged.')
+  await page.getByRole('button', { name: 'Start it again' }).click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible({
     timeout: 30_000,
   })
 })

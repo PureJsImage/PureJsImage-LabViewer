@@ -208,6 +208,51 @@ function writeUint64LE(view: DataView, offset: number, value: number): void {
   view.setUint32(offset + 4, 0, true)
 }
 
+/**
+ * 16 x 16 pixels of 0.5 µm, and the same image with 8 x 8 pixels of 1 µm. A bright object of
+ * 4 x 2 µm starts 2 µm from the left and the top edge. Files write the half pixel between the two
+ * sizes as a translation, or leave it out.
+ */
+export function twoLevelOmeZarrStore(options: {
+  readonly translation: boolean
+}): OmeZarrStoreFiles {
+  const plane = (size: number): Uint8Array =>
+    Uint8Array.from({ length: size * size }, (_, index) => {
+      const x = (index % size) / size
+      const y = Math.floor(index / size) / size
+      return x >= 1 / 4 && x < 3 / 4 && y >= 1 / 4 && y < 1 / 2 ? 200 : 10
+    })
+  const dataset = (path: string, step: number) => ({
+    path,
+    coordinateTransformations: [
+      { type: 'scale', scale: [step, step] },
+      ...(options.translation && step === 1
+        ? [{ type: 'translation', translation: [0.25, 0.25] }]
+        : []),
+    ],
+  })
+  return new Map([
+    ['.zgroup', v2Group()],
+    [
+      '.zattrs',
+      jsonBytes({
+        multiscales: [
+          {
+            version: '0.4',
+            name: 'two-levels',
+            axes: SPACE_AXES_2D,
+            datasets: [dataset('0', 0.5), dataset('1', 1)],
+          },
+        ],
+      }),
+    ],
+    ['0/.zarray', v2Array([16, 16])],
+    ['0/0.0', plane(16)],
+    ['1/.zarray', v2Array([8, 8])],
+    ['1/0.0', plane(8)],
+  ])
+}
+
 export function tinyOmeZarrShardedV3Store(): OmeZarrStoreFiles {
   const inner = 16
   const shard = new Uint8Array(inner * 4 + 16 * 4)

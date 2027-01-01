@@ -1,0 +1,31 @@
+/* Over the image, in the corner without a scale, tools or messages. */
+.example-task {
+  position: absolute;
+  z-index: 4;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  max-width: calc(100% - 24px);
+  align-items: center;
+  gap: var(--wb-space-2);
+  padding: 0 0 0 var(--wb-space-3);
+  border: 1px solid var(--wb-border-strong);
+  border-radius: var(--wb-radius-sm);
+  background: var(--wb-surface-raised);
+  box-shadow: var(--wb-elevation-dialog);
+  color: var(--wb-text);
+  font: var(--wb-type-body);
+}
+.example-task p {
+  margin: 0;
+  padding-block: var(--wb-space-1);
+}
+.example-task strong {
+  color: var(--wb-accent-strong);
+  font: var(--wb-type-strong);
+}
+.example-task .ui-icon-button {
+  border: 0;
+  background: transparent;
+  color: var(--wb-text-muted);
+}

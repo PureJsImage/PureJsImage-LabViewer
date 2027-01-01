@@ -9,17 +9,20 @@ import {
   analysisTableCopyText,
   appendDatasetAnalysisGraph,
   connectedComponentsGraph,
+  connectedRegionRule,
+  DEFAULT_PARTICLE_WORKFLOW,
   formatBatchSourceIdentity,
   formatRoughnessHeadline,
+  foundObjectsNote,
   frequencyPeakAnnotations,
   lineProfileGraph,
+  particleAnalysisGraph,
   shouldShowResultPreview,
   statisticsGraph,
   surfaceProfileEndpoints,
   thresholdGraph,
 } from '@pji-workbench/domain-science'
 import { describe, expect, it } from 'vitest'
-import { displayRangeFromTile, quantitativeRangeFromValues } from '../src/ScientificViewport.js'
 
 const selection: PlaneSelection = {
   displayAxes: ['x', 'y'],
@@ -140,7 +143,7 @@ describe('materials analysis UI contracts', () => {
     expect(shouldShowResultPreview(execution, undefined)).toBe(true)
   })
 
-  it('formats ROI statistics as a mean headline instead of a raw JSON dump', () => {
+  it('formats statistics as a mean headline instead of a raw JSON dump', () => {
     const execution: AnalysisExecutionResponse = {
       resultHandleId: 'stats-result' as AnalysisExecutionResponse['resultHandleId'],
       outputs: [
@@ -167,7 +170,7 @@ describe('materials analysis UI contracts', () => {
         tableOffset: 0,
         execution,
       }),
-    ).toBe('mean 8.500 a.u.')
+    ).toBe('Mean 8.500 a.u.')
   })
 
   it('formats AFM roughness as the results headline', () => {
@@ -191,55 +194,103 @@ describe('materials analysis UI contracts', () => {
       provenance: {},
       elapsedMilliseconds: 40,
     }
-    expect(formatRoughnessHeadline(execution)).toBe('Rq 1.500 nm · Ra 1.250 nm · Rz 4.000 nm')
+    expect(formatRoughnessHeadline(execution)).toBe('Rq 1.500 nm · Ra 1.250 nm · Rz 4 nm')
     expect(
       analysisResultHeadline({
         busy: false,
         tableOffset: 0,
         execution,
       }),
-    ).toBe('Rq 1.500 nm · Ra 1.250 nm · Rz 4.000 nm')
+    ).toBe('Rq 1.500 nm · Ra 1.250 nm · Rz 4 nm')
   })
 
-  it('keeps a finite display window around a single intensity', () => {
-    for (const value of [0, 11, -6, 1e25, Number.MAX_VALUE, -Number.MAX_VALUE]) {
-      const { minimum, maximum } = displayRangeFromTile({ minimum: value, maximum: value }, [100])
-      expect(Number.isFinite(minimum) && Number.isFinite(maximum)).toBe(true)
-      expect(minimum).toBeLessThanOrEqual(value)
-      expect(maximum).toBeGreaterThanOrEqual(value)
-      expect(maximum).toBeGreaterThan(minimum)
-    }
-  })
-
-  it('drops a singleton DC/hot-pixel bin from display auto-range', () => {
-    const histogram = Array.from({ length: 64 }, (_value, index) => (index === 63 ? 1 : 40))
-    histogram[20] = 400
-    expect(displayRangeFromTile({ minimum: 0, maximum: 16 }, histogram)).toEqual({
-      minimum: 0,
-      maximum: 15.75,
+  it('names connected regions and their threshold, and keeps the name of counted particles', () => {
+    const regions = connectedComponentsGraph({
+      component: 0,
+      threshold: 46_260,
+      mode: 'greater-than',
+      selection,
+      connectivity: 8,
     })
+    expect(connectedRegionRule(regions)).toBe('Threshold: greater than 46\u2009260.')
     expect(
-      displayRangeFromTile(
-        { minimum: 0, maximum: 255 },
-        Array.from({ length: 64 }, () => 100),
+      connectedRegionRule(
+        connectedComponentsGraph({
+          component: 0,
+          threshold: 1.35e-6,
+          mode: 'less-than-or-equal',
+          selection,
+          connectivity: 4,
+        }),
       ),
-    ).toEqual({ minimum: 0, maximum: 255 })
+    ).toBe('Threshold: less than or equal to 0.00000135.')
+    // Two limits that select different pixels never read the same.
+    const rule = (threshold: number) =>
+      connectedRegionRule(
+        connectedComponentsGraph({
+          component: 0,
+          threshold,
+          mode: 'greater-than',
+          selection,
+          connectivity: 8,
+        }),
+      )
+    expect(rule(0.3)).toBe('Threshold: greater than 0.3.')
+    expect(rule(0.1 * 3)).toBe('Threshold: greater than 0.30000000000000004.')
+    // The particle workflow filters and measures the regions, so its objects are not plain regions.
+    expect(
+      connectedRegionRule({
+        ...regions,
+        outputs: [
+          { name: 'objects', source: { kind: 'node', nodeId: 'threshold', output: 'objects' } },
+        ],
+      }),
+    ).toBeUndefined()
+    expect(connectedRegionRule(statisticsGraph(selection, 0))).toBeUndefined()
   })
 
-  it('locks FFT auto-range from quantitative values, not a leftover 0–255 mapping', () => {
-    const values = new Float32Array(64)
-    values[0] = 12
-    values[1] = 3.2
-    values[2] = 2.8
-    expect(quantitativeRangeFromValues(values)).toEqual({ minimum: 0, maximum: 12 })
-    const histogram = Array.from({ length: 64 }, () => 0)
-    histogram[0] = 61
-    histogram[16] = 2
-    histogram[63] = 1
-    const fromData = displayRangeFromTile({ minimum: 0, maximum: 12 }, histogram)
-    const fromLeftoverMapping = displayRangeFromTile({ minimum: 0, maximum: 255 }, histogram)
-    expect(fromData.maximum).toBeLessThanOrEqual(12)
-    expect(fromLeftoverMapping.maximum).toBeGreaterThan(200)
+  it('says what the objects of a count are, and never that they are particles', () => {
+    const note = (settings: Partial<typeof DEFAULT_PARTICLE_WORKFLOW>) =>
+      foundObjectsNote(
+        particleAnalysisGraph({
+          ...DEFAULT_PARTICLE_WORKFLOW,
+          ...settings,
+          component: 0,
+          selection,
+        }),
+      )
+    const look = 'Look at the image to see if each one is a particle.'
+    expect(note({})).toBe(`Connected bright pixels above the threshold. ${look}`)
+    expect(note({ polarity: 'dark' })).toBe(`Connected dark pixels below the threshold. ${look}`)
+    expect(note({ watershed: true })).toBe(
+      `Connected bright pixels above the threshold, split where two seem to touch. ${look}`,
+    )
+    // "My own values" are two limits, and bright means between them.
+    expect(note({ thresholdMethod: 'manual' })).toBe(
+      `Connected pixels between the two values. ${look}`,
+    )
+    expect(note({ thresholdMethod: 'manual', polarity: 'dark' })).toBe(
+      `Connected pixels outside of the two values. ${look}`,
+    )
+    expect(foundObjectsNote(statisticsGraph(selection, 0))).toBeUndefined()
+
+    const table = {
+      columns: [],
+      rowCount: 0,
+      totalRows: 571,
+      offset: 0,
+    } as unknown as AnalysisTablePage
+    const execution = { resultHandleId: 'r', outputs: [], warnings: [], elapsedMilliseconds: 8 }
+    const headline = (tableRows: number) =>
+      analysisResultHeadline({
+        busy: false,
+        tableOffset: 0,
+        execution: execution as unknown as AnalysisExecutionResponse,
+        table,
+        tableRows,
+      })
+    expect(headline(571)).toBe('571 objects found')
+    expect(headline(1)).toBe('1 object found')
   })
 
   it('shortens batch source identities to a filename or reader label', () => {

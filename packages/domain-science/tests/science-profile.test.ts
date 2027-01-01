@@ -77,7 +77,9 @@ describe('science domain profile', () => {
     expect(scienceDomainProfile).not.toHaveProperty('emptyState')
     expect(scienceUiContributions.applicationTitle).toBe(scienceDomainProfile.title)
     expect(scienceUiContributions.routes.map(({ path }) => path)).toEqual(['/', '/__ui-lab'])
-    expect(scienceUiContributions.emptyState.heading).toBe('Open a scientific image')
+    expect(scienceUiContributions.emptyState.heading).toBe(
+      'Open a scientific image, stack, spectrum or paper',
+    )
     expect(scienceUiContributions.defaultLayout).toEqual({
       inspectorTab: 'info',
       bottomTab: 'histogram',

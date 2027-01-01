@@ -1,27 +1,12 @@
 import type { DomainUiContributions } from '@pji-workbench/workbench-core'
 
-export const scienceFeaturedExamples = Object.freeze([
-  {
-    id: 'nih.hela-cells-3709-jpeg',
-    name: 'Dividing HeLa cells',
-    credit: 'NIH · Electron microscopy',
-    query: 'HeLa',
-  },
-  {
-    id: 'cdc.ecoli-sem-jpeg',
-    name: 'E. coli colony',
-    credit: 'CDC · Scanning electron microscopy',
-    query: 'E. coli',
-  },
-])
-
 export const scienceUiContributions: DomainUiContributions = Object.freeze({
   applicationTitle: 'PureJsImage Lab · Scientific image analysis',
   shellHeading: 'PureJsImage Lab',
   emptyState: Object.freeze({
     kicker: 'PureJsImage Lab',
-    heading: 'Open a scientific image',
-    body: 'Drop files here to inspect pixels, check calibration and measure regions.',
+    heading: 'Open a scientific image, stack, spectrum or paper',
+    body: 'or drop files here. Files stay on this device.',
     primaryActionId: 'source.open-local',
     secondaryAction: 'browse-examples',
   }),
@@ -38,7 +23,6 @@ export const scienceUiContributions: DomainUiContributions = Object.freeze({
     Object.freeze({ id: 'agent', title: 'Agent', surface: 'inspector' }),
     Object.freeze({ id: 'pipeline', title: 'Pipeline', surface: 'bottom' }),
     Object.freeze({ id: 'history', title: 'History', surface: 'bottom' }),
-    Object.freeze({ id: 'histogram', title: 'Histogram', surface: 'bottom' }),
     Object.freeze({ id: 'profile', title: 'Line Profile', surface: 'bottom' }),
     Object.freeze({ id: 'results', title: 'Results', surface: 'bottom' }),
     Object.freeze({ id: 'log', title: 'Log', surface: 'bottom' }),

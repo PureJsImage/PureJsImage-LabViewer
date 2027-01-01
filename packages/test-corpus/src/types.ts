@@ -31,6 +31,7 @@ export type ScenarioCapability =
   | 'accessibility.keyboard'
   | 'results.linked-selection'
   | 'export.bounded'
+  | 'paper.cite-and-check'
 
 export type ExampleWorkflowStepAction =
   | 'gallery.open'
@@ -49,6 +50,8 @@ export type ExampleWorkflowStepAction =
   | 'lifecycle.hostile'
   | 'accessibility.scan'
   | 'visual.capture'
+  | 'paper.region'
+  | 'paper.cite'
 
 export interface CorpusLicenseV1 {
   readonly id: string
@@ -88,6 +91,34 @@ export interface ExamplePreviewV1 {
   readonly kind: 'generated-pattern' | 'bundled-image'
   readonly value: string
   readonly alt: string
+  /** What the picture was cut from and what was changed. Shown with the credit. */
+  readonly credit?: string | undefined
+}
+
+/** The few words on a card. Each has to fit one line of a small card. */
+export interface ExampleCardV1 {
+  readonly facts: string
+  /** The one thing to do first. */
+  readonly task: string
+  /** How to do it, for the moment when the file is open. */
+  readonly how?: string | undefined
+  /** Who made the data, and the license in short. The full credit is in the license. */
+  readonly credit: string
+}
+
+/** How the example should open. Plane and pixel count from 0. In a paper the plane is a page. */
+export interface ExampleViewV1 {
+  readonly plane?: number | undefined
+  readonly point?: Readonly<{ x: number; y: number }> | undefined
+  readonly tool?: 'move' | 'point' | 'rectangle' | undefined
+  /** How many regions the first task needs. One when it is missing. */
+  readonly regions?: number | undefined
+}
+
+/** Where the file comes from in PureJsImage-corpus. The corpus stays the source of truth. */
+export interface ExampleCorpusReferenceV1 {
+  readonly caseId: string
+  readonly commit: string
 }
 
 export type ExampleInitialAnalysisV1 =
@@ -106,6 +137,8 @@ export type ExampleInitialAnalysisV1 =
       mode: 'greater-than' | 'greater-than-or-equal' | 'less-than' | 'less-than-or-equal'
       connectivity: 4 | 8
       overlay: 'mask' | 'labels'
+      /** Shown next to the number of regions. It says what the number does not mean. */
+      resultNote?: string | undefined
     }>
 
 export interface ExampleExpectedAssertionV1 {
@@ -122,7 +155,8 @@ export interface ExampleWorkflowV1 {
   readonly title: string
   readonly summary: string
   readonly artifactId: string
-  readonly artifactKind: 'recipe' | 'script'
+  /** `steps`: a person does them in the Lab. There is no script to show or to run. */
+  readonly artifactKind: 'recipe' | 'script' | 'steps'
   readonly steps: readonly ExampleWorkflowStepV1[]
   readonly oracle: ExampleOracleReferenceV1
   readonly expected: readonly ExampleExpectedAssertionV1[]
@@ -178,6 +212,9 @@ export interface ExampleScenarioV1 {
   readonly source: ExampleSourceV1
   readonly license: CorpusLicenseV1
   readonly preview: ExamplePreviewV1
+  readonly card: ExampleCardV1
+  readonly view?: ExampleViewV1 | undefined
+  readonly corpus?: ExampleCorpusReferenceV1 | undefined
   readonly initialAnalysis?: ExampleInitialAnalysisV1 | undefined
   readonly tags: readonly string[]
   readonly learningGoals: readonly string[]

@@ -1,0 +1,145 @@
+/* The bar at the top: the open file at the left, actions at the right. */
+
+.app-bar {
+  display: flex;
+  z-index: 20;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 0 10px;
+  border-bottom: 1px solid var(--wb-border);
+  background: var(--wb-surface);
+}
+.app-mark {
+  flex: none;
+}
+.app-bar h1 {
+  flex: none;
+  margin: 0 4px 0 6px;
+  font: var(--wb-type-title);
+  white-space: nowrap;
+}
+.open-file {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+.dataset-breadcrumb {
+  display: flex;
+  min-width: 0;
+  gap: 6px;
+  margin: 0;
+  color: var(--wb-text-muted);
+  font: var(--wb-type-body);
+}
+.dataset-breadcrumb > :not([aria-hidden]) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dataset-breadcrumb strong {
+  min-width: 48px;
+  color: var(--wb-text);
+  font-weight: 600;
+}
+.context-chip {
+  flex: none;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--wb-radius-sm);
+  background: var(--wb-surface-hover);
+  color: var(--wb-text-muted);
+  font: 600 11px / 20px var(--wb-font-ui);
+  white-space: nowrap;
+}
+.bar-space {
+  flex: 1;
+  min-width: 0;
+}
+.toolbar-divider {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin-inline: 4px;
+  background: var(--wb-border);
+}
+.app-bar .ui-toolbar {
+  flex: none;
+}
+.app-bar__history {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.app-bar__open {
+  border-color: var(--wb-border);
+  background: var(--wb-surface-raised);
+}
+.project-state {
+  padding-inline: 4px;
+  color: var(--wb-text-muted);
+  font: var(--wb-type-small);
+  white-space: nowrap;
+}
+.project-name {
+  display: grid;
+  gap: 4px;
+  font: var(--wb-type-strong);
+}
+.project-name span {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.project-name small {
+  color: var(--wb-text-muted);
+  font: var(--wb-type-small);
+}
+
+/* The last buttons stand at the edge of the window. Their hints open to the left. */
+.app-bar > .ui-toolbar:last-child .ui-tooltip__bubble {
+  right: 0;
+  left: auto;
+  transform: translateY(-3px);
+}
+.app-bar > .ui-toolbar:last-child .ui-tooltip[data-open] .ui-tooltip__bubble {
+  transform: translateY(0);
+}
+
+@media (max-width: 1100px) {
+  .project-state {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  /* Undo and the examples stay in the command search and at the left edge. */
+  .workbench .app-bar .app-bar__wide,
+  .app-bar .context-chip {
+    display: none;
+  }
+  .open-file ~ .ui-toolbar .ui-menu-trigger {
+    padding-inline: 6px;
+  }
+  .app-bar:has(.open-file) h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 420px) {
+  .dataset-breadcrumb strong {
+    min-width: 0;
+  }
+  .app-bar h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

@@ -1,51 +1,78 @@
-# Materials analysis workflow
+# From an image to numbers
 
-The first complete workbench workflow measures a region of interest (ROI), previews and commits a
-threshold, and turns the mask into a calibrated object table. Source pixels remain local and
-quantitative analysis always uses the source dataset, never its display range.
+This page follows one image through the Lab: measure a region, find the areas past a threshold, count
+particles, read the results and go back to the settings that made them. Files stay on the device.
+Every number comes from the values in the file. The contrast of the picture never changes it.
 
-## Draw and measure an ROI
+## Draw and measure a region
 
-1. Open a scientific image and choose **ROI** in the Inspector.
-2. Choose Point, Line, Polyline, Rectangle, Ellipse, or Polygon. Drag in the viewport to create the
-   ROI. The stored coordinates are identified explicitly as pixel coordinates; calibrated values
-   are derived by PureJsImage from the dataset axes.
-3. Use Select to choose a handle. Handles remain a constant screen size while zooming. Press
-   **Escape** to cancel an in-progress draw or **Delete** to remove the selected ROI.
-4. Rename or hide an ROI in the ROI list. Hidden ROIs remain in the project but are not rendered.
-5. Choose Statistics, Histogram, or Line profile. Line profile requires a line or polyline ROI.
-   Results are bounded summaries and may be pinned into the project. Export is performed only from
-   the explicit CSV or JSON buttons.
+1. Open an image and choose a tool above it: **Point**, **Line** or **Rectangle**. The other shapes
+   are in **More**. Drag in the image. For a polygon or a polyline, click each corner and press
+   **Enter**. A double click, or a click on the first corner of a polygon, also finishes it.
+   Rectangles have their edges on whole pixels.
+2. Use **Move** to drag a handle. The opposite corner or side stays in place. Each finished change is
+   one step to undo. Press **Escape** to end a shape that is not finished. Press **Delete** to remove
+   the selected region when the image or the row of the region has the focus.
+3. The **Measure** tab shows the numbers of the region. Results disappear when their region changes,
+   because they describe the old one. The standard deviation is divided by the number of samples,
+   and not by one less. An outline that crosses itself is measured from its counted pixels.
+4. The **Files** panel lists the regions of this plane. Hidden regions stay in the project.
 
-If calibration is unavailable, the workflow continues in pixels and reports pixel units. It never
-invents physical units.
+Without a pixel size in the file, lengths stay in pixels. The Lab never invents a unit.
 
-## Threshold and connected components
+## Choose an analysis
 
-1. Choose **Analysis** in the Inspector.
-2. Set the comparison and threshold for the currently selected component. **Preview** creates a
-   temporary, debounced label layer. Moving the value cancels and releases a stale preview. Preview
-   changes do not enter project history.
-3. Review the dry-run peak-memory, compute-time, and output-size estimates. An unresolved estimate
-   is shown as unresolved rather than guessed.
-4. Choose **Apply threshold** to create one immutable graph revision, or **Cancel preview** to
-   discard the temporary result.
-5. Choose 4- or 8-connectivity and run connected components. Validation and planning complete
-   before project state changes. A failure leaves the previously committed project intact.
-6. The Results panel shows the label overlay and a 50-row page of the object table. Column sort and
-   numeric filtering run in the imaging Worker. Selecting a row highlights the matching viewport
-   label. The table includes pixel measurements and physical measurements when calibration supports
-   them.
-7. Export the current page or all filtered rows as CSV/JSON through the deliberate export buttons.
-   All-row export requests 200 rows per Worker message; no complete table crosses the RPC boundary.
+The **Analysis** tab lists the tasks. One is open at a time. Each has one main button. Settings that
+most people leave alone are under **More settings**, which says how many of them were changed.
 
-## Pipeline and lifecycle
+| Task | What it gives |
+| --- | --- |
+| Values of a region | A histogram or a line profile |
+| Count particles | Number, size and shape of separate things |
+| Find areas past a threshold | Connected pixels above or below a value |
+| Surface roughness | Ra, Rq and Rz of a height map |
+| Spatial frequencies (FFT) | Distances that repeat, such as lattice planes |
+| Combine planes | Mean, maximum, side by side, or aligned, for a stack |
 
-The Pipeline tab shows operation title, version, and normalized parameters in execution order.
-Editing or replacing the graph creates a semantic project revision and the runtime reconciler
-cancels obsolete work. Results and lazy datasets are opaque handles: closing a dataset or replacing
-an execution releases the result, then its prepared plan, then the tile runtime.
+Before a run, the panel says how much memory it needs, and how long it takes if that is more than a
+second. If the image is too large for the chosen settings, it says so and does not start.
+**Cancel** or **Escape** ends a run. The result before it stays.
 
-Morphology, watershed segmentation, and FFT analysis are not in the installed PureJsImage 0.10.0
-built-in catalog. They remain future operations and are not approximated in the application.
+## Find areas past a threshold
 
+1. Choose a comparison and a value. **Preview threshold** shows the areas in the image while you
+   change the value. A preview is no step of the project.
+2. Under **More settings**, choose if pixels belong together at their corners too, or only at their
+   sides.
+3. **Find connected regions** measures each area. **Apply threshold** only makes the image of the
+   areas, as a step for other operations.
+
+The result counts connected regions. That is no count of cells or particles: two that touch are one
+region, and a bit of dirt is one too. Compare the colored areas with the image first.
+
+## Read the results
+
+The **Results** panel opens under the image. It gives the number that was asked for, a few facts, the
+charts and a table.
+
+- The head of each column names the unit. A click on it sorts all rows, and another click turns the
+  order around. **Area at least** leaves out small ones. The count above the table is still the count
+  of the whole result, and the number of rows that fit stands beside the filter.
+- A click on a row marks the object in the image. A click on an object in the image shows its row,
+  also on another page of the table.
+- In a chart, move the pointer or use the arrow keys to read a value.
+- **Export CSV** saves all rows, with the unit in each head, such as `perimeter (nm)`. **More** has the
+  page on the screen, JSON and the clipboard.
+- **Settings** leads back to the task with the settings of this result.
+- **Keep in project** keeps the numbers with the project. The **Files** panel lists them with their
+  region, their settings and their date.
+
+The **Steps** tab lists what was done to the image, in order, with the settings of each step.
+
+## How it works
+
+Sorting and filtering run in the imaging Worker. The page gets 50 rows at a time, and an export asks
+for 200 rows per message, so a complete table never crosses to the page at once. Settings are checked
+and planned before the project changes, and a run that fails leaves the project as it was. Results
+and the images of steps are handles. Closing a dataset or replacing a result releases the result,
+then its plan, then its tiles.

@@ -1,6 +1,9 @@
 import {
   type AxisDescriptor,
+  axisSide,
+  DATASET_FACTS_METADATA_KEY,
   type DatasetDescriptor,
+  type DatasetFacts,
   type GeoGridGeometryV1,
   type GeoRasterDescriptorV1,
   type GeoZarrStructuralDiagnosticsV1,
@@ -21,6 +24,9 @@ import type {
   ScientificNoData,
   ScientificSpatialReference,
 } from 'purejsimage/scientific'
+
+import { valueUnit } from './worker-host/file-values.js'
+import { missingSamples } from './worker-host/missing-samples.js'
 
 type ImagingDocument =
   | Readonly<{ kind: 'scientific'; value: ScientificDocument }>
@@ -187,6 +193,14 @@ function resolutionLevelDescriptor(
   const descriptor: DatasetDescriptor['levels'][number] = {
     level: level.level,
     axisLengths: level.axisLengths.map(({ axisId, length }) => ({ axisId, length })),
+    ...(level.axisCoordinates === undefined
+      ? {}
+      : {
+          axisCoordinates: level.axisCoordinates.map(({ axisId, coordinates }) => ({
+            axisId,
+            coordinates: boundedValue(coordinates, 0) as AxisDescriptor['coordinates'],
+          })),
+        }),
   }
   if (level.spatialReference === undefined) return descriptor
   return {
@@ -195,8 +209,36 @@ function resolutionLevelDescriptor(
   }
 }
 
+/** What the page needs to describe a file, and what a descriptor does not carry. */
+function datasetFacts(descriptor: NormalizedScientificDatasetDescriptor): DatasetFacts {
+  const missing = missingSamples(descriptor)
+  const headings = descriptor.axes.flatMap(({ id, direction }) =>
+    direction === undefined ? [] : [[id, direction] as const],
+  )
+  const lastCoordinates = descriptor.axes.flatMap(({ id, coordinates }) => {
+    const last = coordinates.type === 'lookup' ? coordinates.values.at(-1) : undefined
+    return last !== undefined &&
+      coordinates.type === 'lookup' &&
+      coordinates.values.length > RPC_LIMITS.maxItems
+      ? [[id, last] as const]
+      : []
+  })
+  return {
+    ...(missing === undefined ? {} : { missing }),
+    ...(headings.length === 0 ? {} : { headings: Object.fromEntries(headings) }),
+    ...(lastCoordinates.length === 0
+      ? {}
+      : { lastCoordinates: Object.fromEntries(lastCoordinates) }),
+  }
+}
+
 export function datasetDescriptor(summary: ScientificDatasetSummary): DatasetDescriptor {
   const descriptor = summary.descriptor
+  const facts = datasetFacts(descriptor)
+  const metadata = {
+    ...(descriptor.metadata === undefined ? {} : boundedMetadata(descriptor.metadata)),
+    ...(Object.keys(facts).length === 0 ? {} : { [DATASET_FACTS_METADATA_KEY]: facts }),
+  }
   const componentCount = descriptor.components.length
   return {
     id: summary.id,
@@ -204,13 +246,18 @@ export function datasetDescriptor(summary: ScientificDatasetSummary): DatasetDes
     ...(summary.name === undefined ? {} : { name: summary.name }),
     sampleType: descriptor.sampleType,
     axes: descriptor.axes.map(axisDescriptor),
-    components: descriptor.components.map((component) => ({
-      id: component.id,
-      ...(component.name === undefined ? {} : { name: component.name }),
-      kind: component.kind,
-      ...(component.unit === undefined ? {} : { unit: component.unit }),
-      ...(component.color === undefined ? {} : { color: component.color }),
-    })),
+    components: descriptor.components.map((component, index) => {
+      const { scale, offset } = component.conversion ?? {}
+      const unit = valueUnit(descriptor, index)
+      return {
+        id: component.id,
+        ...(component.name === undefined ? {} : { name: component.name }),
+        kind: component.kind,
+        ...(unit === undefined ? {} : { unit }),
+        ...(scale === undefined || offset === undefined ? {} : { storedCounts: { scale, offset } }),
+        ...(component.color === undefined ? {} : { color: component.color }),
+      }
+    }),
     levels: descriptor.levels.map((level) => resolutionLevelDescriptor(level, componentCount)),
     capabilities: datasetCapabilities(descriptor.capabilities),
     ...(descriptor.spatialReference === undefined
@@ -221,9 +268,7 @@ export function datasetDescriptor(summary: ScientificDatasetSummary): DatasetDes
             componentCount,
           ),
         }),
-    ...(descriptor.metadata === undefined
-      ? {}
-      : { metadata: boundedMetadata(descriptor.metadata) }),
+    ...(descriptor.metadata === undefined && Object.keys(facts).length === 0 ? {} : { metadata }),
   }
 }
 
@@ -443,22 +488,29 @@ export function geoZarrStructuralDiagnostics(
   }
 }
 
+/**
+ * The axes that the file names as across and down. A file can store the rows of a map first, so
+ * the first two axes are only the choice when it names none.
+ */
+function firstPair(
+  axes: readonly AxisDescriptor[],
+): readonly [across: string, down: string] | undefined {
+  const across = axes.find((axis) => axisSide(axis) === 'across')
+  const down = axes.find((axis) => axisSide(axis) === 'down')
+  const [first, second] = across === undefined || down === undefined ? axes : [across, down]
+  return first === undefined || second === undefined ? undefined : [first.id, second.id]
+}
+
 export function defaultPlaneSelection(descriptor: DatasetDescriptor): PlaneSelection {
   if (descriptor.capabilities.planeReads.kind === 'none') {
     throw new Error(
       'This dataset is one-dimensional. The workbench currently displays two-dimensional planes only.',
     )
   }
-  const firstAxis = descriptor.axes[0]
-  const secondAxis = descriptor.axes[1]
   const pair =
     descriptor.capabilities.planeReads.kind === 'ordered-axis-pairs'
       ? descriptor.capabilities.planeReads.pairs[0]
-      : descriptor.axes.some(({ id }) => id === 'x') && descriptor.axes.some(({ id }) => id === 'y')
-        ? (['x', 'y'] as const)
-        : firstAxis !== undefined && secondAxis !== undefined
-          ? ([firstAxis.id, secondAxis.id] as const)
-          : undefined
+      : firstPair(descriptor.axes)
   if (pair?.[0] === undefined || pair[1] === undefined) {
     throw new Error('The dataset does not expose a two-dimensional plane')
   }

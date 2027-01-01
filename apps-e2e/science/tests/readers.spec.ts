@@ -5,12 +5,15 @@ import {
   centerViewportReadout,
   openSample,
   openWorkbench,
+  panelButton,
+  pointerReadout,
   waitForWorkbenchSettled,
 } from './support/workbench.js'
 
 test('reviews a local scan before opening the selected image', async ({ page }) => {
   await openWorkbench(page)
-  await page.getByText('Supported formats (138)').click()
+  await panelButton(page, 'Files').click()
+  await page.getByText('Supported formats (140)').click()
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: /Review a scan inventory/ }).press('Enter')
   await (await chooser).setFiles(resolve('packages/imaging/tests/fixtures/scan-control.json'))
@@ -24,7 +27,7 @@ test('reviews a local scan before opening the selected image', async ({ page }) 
   await (await files).setFiles(resolve('apps/science/public/registered-control/image.gsf'))
   await expect(dialog).toHaveCount(0)
   await waitForWorkbenchSettled(page)
-  await expect(page.locator('.inspector-facts')).toContainText('x 10 × y 8')
+  await expect(page.getByTestId('file-info')).toContainText('X10 px1 µm eachY8 px1 µm each')
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -52,7 +55,8 @@ test('searches the reader catalog and opens a Zarr folder with nested chunks', a
     Uint8Array.of(1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0, 8, 0, 9, 0),
   )
   await openWorkbench(page)
-  await page.getByText('Supported formats (138)').click()
+  await panelButton(page, 'Files').click()
+  await page.getByText('Supported formats (140)').click()
   const search = page.getByRole('searchbox', { name: 'Search readers' })
   await search.fill('.zarr')
   await expect(page.getByLabel('Array path')).toHaveValue('SKY')
@@ -62,10 +66,10 @@ test('searches the reader catalog and opens a Zarr folder with nested chunks', a
   await (await chooser).setFiles(directory)
   await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
   await waitForWorkbenchSettled(page)
-  await expect(page.locator('.inspector-facts')).toContainText('Zarr')
+  await expect(page.getByTestId('file-info')).toContainText('Zarr')
   // This array has no spatial calibration. Match its exact pixel and source value.
   await page.getByRole('img', { name: /Scientific image viewport/u }).hover()
-  await expect(page.locator('.mock-viewport__readout span').first()).toHaveText('1, 1 px · 5.0000')
+  await expect(pointerReadout(page)).toHaveText('Pixel 1, 1Value 5')
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -75,7 +79,8 @@ test('opens a named reader with an extensionless file and shows calibrated EMSA 
   await openWorkbench(page)
   await openSample(page)
   const before = await centerViewportReadout(page)
-  await page.getByText('Supported formats (138)').click()
+  await panelButton(page, 'Files').click()
+  await page.getByText('Supported formats (140)').click()
   await page.getByRole('searchbox', { name: 'Search readers' }).fill('emsa')
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Open files as EMSA/MAS spectrum' }).press('Enter')
@@ -97,14 +102,14 @@ test('opens a named reader with an extensionless file and shows calibrated EMSA 
 #ENDOFDATA   : End of Data
 `),
   })
-  const dialog = page.getByRole('dialog', { name: 'Electron spectrum' })
-  await expect(dialog).toBeVisible()
-  await expect(dialog.locator('output')).toContainText('12 eV')
-  await dialog.getByRole('slider').press('ArrowRight')
-  await expect(dialog.locator('output')).toContainText('12.5 eV')
-  await expect(dialog.locator('output')).toContainText('2 counts')
-  await page.keyboard.press('Escape')
-  await expect(dialog).toHaveCount(0)
+  const spectrum = page.getByRole('region', { name: 'Spectrum', exact: true })
+  await expect(spectrum.getByRole('heading')).toHaveText('Electron spectrum')
+  await expect(spectrum).toContainText('1 of 4, 12.00 eV')
+  await spectrum.getByRole('slider').press('ArrowRight')
+  await expect(spectrum).toContainText('2 of 4, 12.50 eV')
+  await expect(spectrum.locator('.spectrum-head__value')).toHaveText('2 counts')
+  await spectrum.getByRole('button', { name: 'Close spectrum' }).click()
+  await expect(spectrum).toHaveCount(0)
   expect(await centerViewportReadout(page)).toBe(before)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })

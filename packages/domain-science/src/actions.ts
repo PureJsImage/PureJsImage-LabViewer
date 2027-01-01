@@ -7,6 +7,7 @@ import {
 export type CommandId =
   | 'palette.open'
   | 'panel.agent'
+  | 'source.open-local'
   | 'theme.toggle'
   | 'viewport.fit'
   | 'viewport.oneToOne'
@@ -56,7 +57,6 @@ export type WorkbenchActionId =
   | 'roi.update'
   | 'roi.remove'
   | 'roi.select'
-  | 'source.open-local'
   | 'source.open-remote'
   | 'source.open-ome-zarr-remote'
   | 'source.open-ome-zarr-local-resource'
@@ -90,6 +90,8 @@ export interface CommandContext {
   readonly hasResult?: boolean
   readonly canUndo?: boolean
   readonly canRedo?: boolean
+  /** A paper or a spectrum lies over the image. A step back would change what nobody sees. */
+  readonly isCovered?: boolean
 }
 
 interface CommandPresentation {
@@ -238,10 +240,19 @@ function descriptor(
 
 const requiresDataset = ({ hasDataset }: CommandContext) =>
   hasDataset ? { available: true } : { available: false, reason: 'Open a dataset first.' }
-const requiresUndo = ({ canUndo }: CommandContext) =>
-  canUndo === true ? { available: true } : { available: false, reason: 'Nothing to undo.' }
-const requiresRedo = ({ canRedo }: CommandContext) =>
-  canRedo === true ? { available: true } : { available: false, reason: 'Nothing to redo.' }
+const COVERED = { available: false, reason: 'Close the view over the image first.' } as const
+const requiresUndo = ({ canUndo, isCovered }: CommandContext) =>
+  isCovered === true
+    ? COVERED
+    : canUndo === true
+      ? { available: true }
+      : { available: false, reason: 'Nothing to undo.' }
+const requiresRedo = ({ canRedo, isCovered }: CommandContext) =>
+  isCovered === true
+    ? COVERED
+    : canRedo === true
+      ? { available: true }
+      : { available: false, reason: 'Nothing to redo.' }
 const requiresResult = ({ hasResult }: CommandContext) =>
   hasResult === true
     ? { available: true }
@@ -1411,17 +1422,18 @@ export const scienceActionDefinitions: readonly ActionDefinition<CommandContext>
 export const workbenchActionRegistry = new WorkbenchActionRegistry(scienceActionDefinitions)
 
 const commandPresentation: readonly CommandPresentation[] = [
-  { id: 'workspace.new', shortcut: 'Ctrl+Shift+N' },
+  { id: 'source.open-local', shortcut: 'Ctrl+O' },
+  { id: 'workspace.new' },
   { id: 'workspace.openProject', shortcut: 'Ctrl+Shift+O' },
   { id: 'workspace.save', shortcut: 'Ctrl+S' },
   { id: 'workspace.export' },
   { id: 'workspace.undo', shortcut: 'Ctrl+Z' },
   { id: 'workspace.redo', shortcut: 'Ctrl+Shift+Z' },
-  { id: 'workspace.openSample', shortcut: 'Ctrl+O' },
+  { id: 'workspace.openSample' },
   { id: 'viewport.fit', shortcut: 'F' },
   { id: 'viewport.oneToOne', shortcut: '1' },
-  { id: 'panel.agent', shortcut: 'Ctrl+Shift+A' },
-  { id: 'theme.toggle', shortcut: 'Ctrl+Shift+T' },
+  { id: 'panel.agent' },
+  { id: 'theme.toggle' },
   { id: 'palette.open', shortcut: 'Ctrl+K' },
 ]
 
@@ -1452,25 +1464,32 @@ function commandForShortcut(event: ShortcutEvent): CommandId | undefined {
   const key = event.key.toLowerCase()
   const control = event.ctrlKey || event.metaKey
   if (control && !event.shiftKey && key === 'k') return 'palette.open'
-  if (control && !event.shiftKey && key === 'o') return 'workspace.openSample'
-  if (control && event.shiftKey && key === 'n') return 'workspace.new'
+  if (control && !event.shiftKey && key === 'o') return 'source.open-local'
   if (control && event.shiftKey && key === 'o') return 'workspace.openProject'
   if (control && !event.shiftKey && key === 's') return 'workspace.save'
   if (control && !event.shiftKey && key === 'z') return 'workspace.undo'
   if (control && event.shiftKey && key === 'z') return 'workspace.redo'
-  if (control && event.shiftKey && key === 'a') return 'panel.agent'
-  if (control && event.shiftKey && key === 't') return 'theme.toggle'
   if (!control && !event.shiftKey && !event.altKey && key === 'f') return 'viewport.fit'
   if (!control && !event.shiftKey && !event.altKey && key === '1') return 'viewport.oneToOne'
   return undefined
+}
+
+/**
+ * These keys have no meaning in a slider, a number or a name. Without an answer the browser opens
+ * the file in place of the Lab, or saves the page. A text editor can have its own use for them.
+ */
+function worksInField(target: EventTarget | null, id: CommandId | undefined): boolean {
+  if (target !== null && 'isContentEditable' in target && target.isContentEditable === true)
+    return false
+  return id === 'source.open-local' || id === 'workspace.openProject' || id === 'workspace.save'
 }
 
 export function resolveShortcut(
   event: ShortcutEvent,
   context: CommandContext,
 ): CommandId | undefined {
-  if (isEditableTarget(event.target)) return undefined
   const id = commandForShortcut(event)
+  if (isEditableTarget(event.target) && !worksInField(event.target, id)) return undefined
   return id !== undefined && workbenchActionRegistry.availability(id, 1, context).available
     ? id
     : undefined

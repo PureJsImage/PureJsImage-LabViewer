@@ -333,7 +333,7 @@ function assertAllowedActions(actions: readonly string[]): void {
 async function resultCountText(page: Page): Promise<string> {
   await page.getByRole('tab', { name: 'Results', exact: true }).click()
   const result = page.getByTestId('analysis-results').locator('.result-count')
-  await expect(result).toContainText(/\d+ particles counted/u)
+  await expect(result).toContainText(/\d+ objects found/u)
   return ((await result.textContent()) ?? '').trim()
 }
 
@@ -404,7 +404,7 @@ test('particle reliability completes from the exact natural-language prompt in o
     expect(proxy.requests.some(({ hadImage }) => hadImage)).toBe(true)
     const countText = await resultCountText(page)
     details['uiResult'] = countText
-    expect(countText).toBe('10 particles counted')
+    expect(countText).toBe('10 objects found')
     expect(turn.answer).toContain('10')
     expect(turn.answer).toMatch(/reliab/iu)
     expect(turn.answer).toMatch(/nm|pixel/iu)
@@ -509,7 +509,7 @@ test('custom script audits the current particle result and a bounded page', asyn
       ]),
     )
     expect(counted.approvals).toEqual([])
-    expect(await resultCountText(page)).toBe('10 particles counted')
+    expect(await resultCountText(page)).toBe('10 objects found')
 
     const audited = await runAgentTurn(
       page,
@@ -614,7 +614,7 @@ test('sem-particle-count uses analysis, visual evidence, and retained follow-up 
     const countText = await resultCountText(page)
     const counted = /^(\d+)/u.exec(countText)?.[1]
     expect(counted).toBeDefined()
-    expect(countText).toBe('10 particles counted')
+    expect(countText).toBe('10 objects found')
     expect(`${first.answer} ${followUp.answer}`).toContain(counted)
     expect(followUp.answer.toLowerCase()).toContain('particle')
     expect(followUp.answer).toMatch(/nm|pixel/iu)
@@ -662,7 +662,7 @@ test('split-touching-particles iterates from baseline to watershed with two prev
     const countText = await resultCountText(page)
     const counted = /^(\d+)/u.exec(countText)?.[1]
     expect(counted).toBeDefined()
-    expect(countText).toBe('3 particles counted')
+    expect(countText).toBe('3 objects found')
     expect(turn.answer).toContain(counted)
     expect(turn.answer).toMatch(/\b2\b/u)
     expect(turn.answer).toMatch(/\b3\b/u)
@@ -706,7 +706,7 @@ test('particle refinement follow-up improves an undercount without an unreadable
       ]),
     )
     expect(baseline.approvals).toEqual([])
-    expect(await resultCountText(page)).toBe('2 particles counted')
+    expect(await resultCountText(page)).toBe('2 objects found')
 
     const refined = await runAgentTurn(
       page,
@@ -725,14 +725,14 @@ test('particle refinement follow-up improves an undercount without an unreadable
     )
     expect(count(refined.actions, 'analysis.particle.execute')).toBe(1)
     expect(refined.approvals).toEqual([])
-    expect(await resultCountText(page)).toBe('3 particles counted')
+    expect(await resultCountText(page)).toBe('3 objects found')
     expect(refined.answer).toMatch(/\b2\b/u)
     expect(refined.answer).toMatch(/\b3\b/u)
     expect(refined.answer).toMatch(/improv|better|separat/iu)
     expect(refined.answer.trim().split(/\s+/u).length).toBeLessThanOrEqual(220)
     expect(proxy.requests.filter(({ hadImage }) => hadImage).length).toBeGreaterThanOrEqual(2)
     const usage = page.getByLabel(/Latest request context:/u)
-    await expect(usage).toHaveText(/ctx (?:<1|\d+)% · \$\d/u)
+    await expect(usage).toHaveText(/context (?:<1|\d+)% · \$\d/u)
     await expect(usage).toHaveAttribute('title', /Provider-reported session cost: \$\d/u)
     details['actions'] = [...baseline.actions, ...refined.actions]
     details['approvals'] = [...baseline.approvals, ...refined.approvals]

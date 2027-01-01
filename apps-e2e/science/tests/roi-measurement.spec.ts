@@ -1,7 +1,14 @@
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
 import { expect, test } from '@playwright/test'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
-import { openSample, openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
+import {
+  chooseImageTool,
+  openSample,
+  openWorkbench,
+  panelButton,
+  saveProject,
+  waitForWorkbenchSettled,
+} from './support/workbench.js'
 
 test.beforeEach(async ({ page }) => {
   await openWorkbench(page)
@@ -13,9 +20,9 @@ test.afterEach(async ({ page }, testInfo) => {
   })
 })
 
-test('draws and measures an ROI with bounded Worker results', async ({ page }) => {
+test('draws a region and pins its histogram', async ({ page }) => {
   await openSample(page)
-  await page.getByRole('tab', { name: 'ROI' }).click()
+  await page.getByRole('tab', { name: 'Measure' }).click()
   await page.getByRole('button', { name: 'Rectangle', exact: true }).click()
   const canvas = page.getByRole('img', { name: /Scientific image viewport/ })
   const box = await canvas.boundingBox()
@@ -28,25 +35,32 @@ test('draws and measures an ROI with bounded Worker results', async ({ page }) =
   await expect(
     page.getByRole('list', { name: 'Regions of interest' }).getByRole('listitem'),
   ).toHaveCount(1)
-  await page.getByRole('button', { name: 'Statistics' }).click()
-  await expect(page.getByTestId('analysis-results')).toContainText(/mean |1 result/u)
-  await expect(page.getByTestId('analysis-results')).toContainText('statistics')
-  await page.getByRole('button', { name: 'Pin result' }).click()
+  await expect(page.getByRole('region', { name: 'Rectangle 1', exact: true })).toContainText(
+    /Mean \d/u,
+  )
+  await page.getByRole('tab', { name: 'Analysis', exact: true }).click()
+  await page.getByRole('button', { name: 'Histogram', exact: true }).click()
+  await expect(page.getByTestId('analysis-results')).toContainText('Histogram')
+  await expect(page.getByTestId('analysis-results')).toContainText('Rectangle 1')
+  const output = page.getByRole('region', { name: 'Analysis output' })
+  await output.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Keep in project', exact: true }).click()
   await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible()
+  await panelButton(page, 'Files').click()
+  await expect(page.getByRole('region', { name: 'Files', exact: true })).toContainText(
+    /Kept results.*Histogram/u,
+  )
 })
 
 test('creates every ROI geometry with calibrated measurements', async ({ page }) => {
   test.setTimeout(60_000)
   await openSample(page)
-  await page.getByRole('tab', { name: 'ROI' }).click()
+  await page.getByRole('tab', { name: 'Measure' }).click()
   const canvas = page.getByRole('img', { name: /Scientific image viewport/u })
   const tools = ['Line', 'Polyline', 'Rectangle', 'Ellipse', 'Polygon', 'Point'] as const
 
   for (const [index, tool] of tools.entries()) {
-    const toolButton = page.getByRole('button', { name: tool, exact: true })
-    await toolButton.focus()
-    await page.keyboard.press('Enter')
-    await expect(toolButton).toHaveAttribute('aria-pressed', 'true')
+    await chooseImageTool(page, tool)
     const box = await canvas.boundingBox()
     if (box === null) throw new Error('Scientific viewport disappeared while drawing ROIs.')
     const start = {
@@ -57,10 +71,15 @@ test('creates every ROI geometry with calibrated measurements', async ({ page })
     await page.mouse.down()
     await page.mouse.move(start.x + 36, start.y + 28)
     await page.mouse.up()
+    if (tool === 'Polyline' || tool === 'Polygon') {
+      await page.mouse.click(start.x, start.y + 40)
+      await page.mouse.click(start.x - 30, start.y + 10)
+      await page.keyboard.press('Enter')
+    }
     await expect(
       page.getByRole('list', { name: 'Regions of interest' }).getByRole('listitem'),
     ).toHaveCount(index + 1)
-    await expect(page.getByRole('button', { name: 'Select', exact: true })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: 'Move', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
@@ -68,16 +87,17 @@ test('creates every ROI geometry with calibrated measurements', async ({ page })
 
   const regions = page.getByRole('list', { name: 'Regions of interest' })
   await expect(regions.getByRole('listitem')).toHaveCount(tools.length)
-  for (const kind of ['point', 'line-segment', 'polyline', 'rectangle', 'ellipse', 'polygon'])
-    await expect(regions).toContainText(`${kind} ROI`)
-  await expect(regions).toContainText('nm')
+  for (const tool of tools) await expect(regions).toContainText(`${tool} 1`)
+  await expect(regions.getByRole('listitem').filter({ hasText: /^Line 1/u })).toContainText(
+    /[nµ]m$/u,
+  )
 })
 
 test('calibrates from a known line, measures in physical units, and reloads the override', async ({
   page,
 }) => {
   await openSample(page)
-  await page.getByRole('tab', { name: 'ROI' }).click()
+  await page.getByRole('tab', { name: 'Measure' }).click()
   await page.getByRole('button', { name: 'Line', exact: true }).click()
   const canvas = page.getByRole('img', { name: /Scientific image viewport/ })
   const box = await canvas.boundingBox()
@@ -87,17 +107,22 @@ test('calibrates from a known line, measures in physical units, and reloads the 
   await page.mouse.down()
   await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5)
   await page.mouse.up()
+  await page.getByRole('button', { name: 'Change', exact: true }).click()
+  const form = page.getByRole('form', { name: 'Pixel size' })
+  await expect(form).toContainText('The line gives the same size across and down.')
+  await form.getByLabel('Across').fill('1')
+  await form.getByLabel('Down').fill('3')
+  await form.getByRole('button', { name: 'Set pixel size' }).click()
+  await page.getByRole('button', { name: 'Change', exact: true }).click()
+  await expect(form).toContainText(
+    'Pixels are not square now. The line gives them one size, the same across and down.',
+  )
   await page.getByLabel('Known line distance').fill('10')
   await page.getByRole('button', { name: 'Calibrate from selected line' }).click()
-  await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText(
-    'project known-line override',
-  )
-  await expect(page.getByRole('list', { name: 'Regions of interest' })).toContainText('10.00 nm')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved locally', { exact: true })).toBeVisible()
+  await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText('set by you')
+  await expect(page.getByRole('list', { name: 'Regions of interest' })).toContainText('10 nm')
+  await saveProject(page)
   await page.reload()
   await waitForWorkbenchSettled(page)
-  await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText(
-    'project known-line override',
-  )
+  await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText('set by you')
 })

@@ -1,3 +1,4 @@
+import { formatLength } from '@pji-workbench/contracts'
 import { assertPositive } from './assert.js'
 import type {
   Bounds,
@@ -186,13 +187,33 @@ export function cameraLimitsForWorldLayer(
   }
 }
 
-function formatMeasurement(value: number): string {
-  if (value < 0.01) return value.toExponential(0)
-  if (value >= 100) return value.toFixed(0)
-  if (value >= 10) return value.toFixed(1).replace(/\.0$/, '')
-  return value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')
+/** Names of one degree, one arc minute and one arc second, as seconds of arc. */
+const ARC_SECONDS: Readonly<Record<string, number>> = {
+  deg: 3600,
+  degree: 3600,
+  degrees: 3600,
+  '°': 3600,
+  arcmin: 60,
+  '′': 60,
+  arcsec: 1,
+  '″': 1,
 }
 
+/**
+ * The length in the unit that its label shows. Angles change their unit at 60, so a round number
+ * of degrees is not round in seconds. Prefixes such as n and µ change at 1000 and need no help.
+ */
+function shownLength(length: number, unit: string): { readonly amount: number; unit: string } {
+  const factor = ARC_SECONDS[unit]
+  if (factor === undefined) return { amount: length, unit }
+  const seconds = length * factor
+  if (seconds < 60) return { amount: seconds, unit: '″' }
+  return seconds < 3600
+    ? { amount: seconds / 60, unit: '′' }
+    : { amount: seconds / 3600, unit: '°' }
+}
+
+/** A bar with a round length: 1, 2 or 5 times a power of ten in the unit of its label. */
 export function calculateScaleBar(
   camera: Camera,
   calibration: Calibration,
@@ -201,16 +222,16 @@ export function calculateScaleBar(
   assertPositive(camera.zoom, 'Camera zoom')
   assertPositive(calibration.unitsPerPixel, 'Calibration units per pixel')
   assertPositive(targetScreenLength, 'Target scale bar length')
-  const rawPhysicalLength = (targetScreenLength / camera.zoom) * calibration.unitsPerPixel
-  const magnitude = 10 ** Math.floor(Math.log10(rawPhysicalLength))
-  const normalized = rawPhysicalLength / magnitude
-  const niceNormalized = normalized >= 5 ? 5 : normalized >= 2 ? 2 : 1
-  const physicalLength = niceNormalized * magnitude
-  const worldLength = physicalLength / calibration.unitsPerPixel
+  const target = targetScreenLength / camera.zoom
+  const { amount, unit } = shownLength(target * calibration.unitsPerPixel, calibration.unit)
+  const magnitude = 10 ** Math.floor(Math.log10(amount))
+  const normalized = amount / magnitude
+  const round = (normalized >= 5 ? 5 : normalized >= 2 ? 2 : 1) * magnitude
+  const worldLength = target * (round / amount)
   return {
     worldLength,
     screenLength: worldLength * camera.zoom,
-    label: `${formatMeasurement(physicalLength)} ${calibration.unit}`,
+    label: formatLength(round, unit),
   }
 }
 

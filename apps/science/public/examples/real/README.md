@@ -39,14 +39,13 @@ at (39.08, 26.87) µm and the first sample centre lies half a pixel inside each 
 Read 90,000 little-endian float32 values from byte 324 with X varying fastest. With zero-based
 coordinates, (144, 81) is 1,366.1323 nm high and (81, 144) is 1,358.3224 nm high.
 
-Choose **Open example**. In **Analysis** (the flask icon on a phone), expand
-**AFM/SPM surface workspace**. Keep **Whole active plane** and change **Correction** from
-**First-order plane leveling** to **None**. Select **Plan AFM surface**, then **Run AFM surface**.
-On a phone, close the inspector to see the results.
+Choose **Open example**. In **Analysis**, open **Surface roughness**. Keep the whole image as the
+area and change **Subtract first** from **Plane (tilt)** to **Nothing**. Select
+**Measure roughness**.
 NumPy 2.5.5 gives a mean absolute deviation of 4.332 nm, an RMS deviation of 6.230 nm and
-a maximum minus minimum of 141.597 nm. Lab reports these values in metres.
+a maximum minus minimum of 141.597 nm.
 
-The image toolbar says **raw surface** when correction is off.
+The line above the image says **raw surface** when nothing was subtracted.
 Saving and reopening the project restores the scan. The saved analysis lacks its
 region selection. If Lab reports an invalid replay plan, dismiss the notice and repeat
 the whole-plane steps above. The three measurements should match the original run.

@@ -1,15 +1,4 @@
 export {
-  AdvancedMaterialsWorkflows,
-  type AdvancedPlanState,
-  DEFAULT_FFT_WORKSPACE,
-  DEFAULT_SURFACE_WORKSPACE,
-  type FftWorkspaceSettings,
-  formatBatchSourceIdentity,
-  type StackWorkspaceSettings,
-  type SurfaceWorkspaceSettings,
-  surfaceProfileEndpoints,
-} from './AdvancedMaterialsWorkflows.js'
-export {
   createScienceActionHandlers,
   type ScienceActionPorts,
 } from './action-handlers.js'
@@ -31,16 +20,38 @@ export {
   type ScienceAgentGatewayPorts,
   ScienceParticlePlanGate,
 } from './agent.js'
+export { type Estimate, estimateOf, TaskButtons } from './analysis-fields.js'
+export {
+  type AnalysisTaskId,
+  DEFAULT_FFT_WORKSPACE,
+  DEFAULT_PARTICLE_WORKFLOW,
+  DEFAULT_SURFACE_WORKSPACE,
+  defaultStack,
+  type FftWorkspaceSettings,
+  type ParticleOverlayView,
+  type ParticleWorkflowSettings,
+  type ResultSettings,
+  type StackWorkspaceSettings,
+  type SurfaceWorkspaceSettings,
+  settingsOfGraph,
+  settingsText,
+  surfaceProfileEndpoints,
+  type ThresholdSettings,
+  WHOLE_IMAGE,
+} from './analysis-settings.js'
 export {
   ANALYSIS_OPERATIONS,
   appendDatasetAnalysisGraph,
   connectedComponentsGraph,
+  connectedRegionRule,
   fftWorkflowGraph,
+  foundObjectsNote,
   histogramGraph,
   lineProfileGraph,
   type ParticleAnalysisGraphOptions,
   particleAnalysisGraph,
   particleThresholdGraph,
+  regionGraph,
   stackAxesForSelection,
   stackAxisForSelection,
   stackWorkflowGraph,
@@ -49,20 +60,10 @@ export {
   thresholdGraph,
   toolboxOperationGraph,
 } from './analysis-workflows.js'
+export { BatchTask, formatBatchSourceIdentity } from './BatchTask.js'
 export { displayCalibration, formatPhysical } from './calibration.js'
-export {
-  AnalysisInspector,
-  AnalysisResults,
-  analysisPageRows,
-  analysisResultHeadline,
-  analysisTableCopyText,
-  formatRoughnessHeadline,
-  frequencyPeakAnnotations,
-  type MaterialsPanelState,
-  RoiInspector,
-  readablePipeline,
-  shouldShowResultPreview,
-} from './MaterialsPanels.js'
+export { FrequencyTask } from './FrequencyTask.js'
+export { OperationsTask } from './OperationsTask.js'
 export {
   displayChannelsDescription,
   omeZarrDatasetDescription,
@@ -71,12 +72,8 @@ export {
   omeZarrStorageDescription,
   omeZarrStoreDescription,
 } from './ome-zarr-actions.js'
-export {
-  DEFAULT_PARTICLE_WORKFLOW,
-  ParticleAnalysisWorkflow,
-  type ParticleOverlayView,
-  type ParticleWorkflowSettings,
-} from './ParticleAnalysisWorkflow.js'
+export { operationTitle, parameterRows } from './operation-words.js'
+export { ParticleTask, type PixelSize } from './ParticleTask.js'
 export {
   createScienceDomainProfile,
   SCIENCE_DOMAIN_ID,
@@ -84,7 +81,25 @@ export {
   SCIENCE_READER_IDS,
   scienceDomainProfile,
 } from './profile.js'
+export { AnalysisResults } from './ResultsPanel.js'
+export { TABLE_PAGE_ROWS } from './ResultTable.js'
+export { resultWord } from './result-words.js'
+export {
+  analysisPageRows,
+  analysisResultHeadline,
+  analysisTableCopyText,
+  formatRoughnessHeadline,
+  frequencyPeakAnnotations,
+  isCenterPeak,
+  type MaterialsPanelState,
+  readablePipeline,
+  runTime,
+  shouldShowResultPreview,
+} from './results-data.js'
+export { StackTask } from './StackTask.js'
+export { SurfaceTask } from './SurfaceTask.js'
+export { ThresholdTask } from './ThresholdTask.js'
 export { DEFAULT_SCIENCE_PROJECT_TITLE, SCIENCE_TERMINOLOGY } from './terminology.js'
-export { scienceFeaturedExamples, scienceUiContributions } from './ui-contributions.js'
+export { scienceUiContributions } from './ui-contributions.js'
 export type { RoiTool, ViewportRoi } from './viewport-roi.js'
 export { SCIENCE_WORKFLOW_RECIPES, scienceAgentPolicy } from './workflows.js'

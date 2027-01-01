@@ -1,4 +1,9 @@
-import type { PlaneSelection, RpcJsonObject } from '@pji-workbench/contracts'
+import {
+  formatExact,
+  isRecord,
+  type PlaneSelection,
+  type RpcJsonObject,
+} from '@pji-workbench/contracts'
 import { MATERIALS_OPERATION_IDS } from '@pji-workbench/materials-analysis'
 import type { WorkspaceSnapshot } from '@pji-workbench/workspace'
 
@@ -257,10 +262,19 @@ export function particleAnalysisGraph(options: ParticleAnalysisGraphOptions): An
   }
 }
 
+/** The comparison as the operation names it. */
+export const THRESHOLD_MODES = {
+  'greater-than': 'greater-than',
+  'greater-than-or-equal': 'greater-or-equal',
+  'less-than': 'less-than',
+  'less-than-or-equal': 'less-or-equal',
+} as const
+export type ThresholdComparison = keyof typeof THRESHOLD_MODES
+
 export function thresholdGraph(options: {
   readonly component: number
   readonly threshold: number
-  readonly mode: 'greater-than' | 'greater-than-or-equal' | 'less-than' | 'less-than-or-equal'
+  readonly mode: ThresholdComparison
 }): AnalysisGraph {
   return {
     schemaVersion: 1,
@@ -272,7 +286,7 @@ export function thresholdGraph(options: {
         operation: { id: ANALYSIS_OPERATIONS.threshold, version: 1 },
         inputs: [sourcePort()],
         parameters: {
-          mode: options.mode,
+          mode: THRESHOLD_MODES[options.mode],
           component: options.component,
           threshold: options.threshold,
         },
@@ -290,7 +304,7 @@ export function thresholdGraph(options: {
 export function connectedComponentsGraph(options: {
   readonly component: number
   readonly threshold: number
-  readonly mode: 'greater-than' | 'greater-than-or-equal' | 'less-than' | 'less-than-or-equal'
+  readonly mode: ThresholdComparison
   readonly selection: PlaneSelection
   readonly connectivity: 4 | 8
 }): AnalysisGraph {
@@ -334,6 +348,54 @@ export function connectedComponentsGraph(options: {
   }
 }
 
+const COMPARISONS = new Map([
+  ['greater-than', 'greater than'],
+  ['greater-or-equal', 'greater than or equal to'],
+  ['less-than', 'less than'],
+  ['less-or-equal', 'less than or equal to'],
+])
+
+/** The threshold that made a list of connected regions. Undefined when the graph lists something else. */
+export function connectedRegionRule(graph: AnalysisGraph): string | undefined {
+  const objects = graph.outputs.find(({ name }) => name === 'objects')?.source
+  const regions = graph.nodes.find(
+    ({ id, operation }) =>
+      objects?.kind === 'node' &&
+      objects.nodeId === id &&
+      operation.id === ANALYSIS_OPERATIONS.connectedComponents,
+  )
+  const mask = regions?.inputs[0]?.source
+  const rule = graph.nodes.find(({ id }) => mask?.kind === 'node' && mask.nodeId === id)
+  const parameters: unknown = rule?.parameters
+  if (!isRecord(parameters)) return undefined
+  const threshold = parameters['threshold']
+  const comparison = COMPARISONS.get(String(parameters['mode']))
+  if (regions === undefined || typeof threshold !== 'number' || comparison === undefined)
+    return undefined
+  return `Threshold: ${comparison} ${formatExact(threshold)}.`
+}
+
+/**
+ * What the objects of a count are. A threshold finds them, and only a look at the image tells if
+ * each one is a particle. Undefined when the graph does not count.
+ */
+export function foundObjectsNote(graph: AnalysisGraph): string | undefined {
+  const has = (id: string) => graph.nodes.find(({ operation }) => operation.id === id)
+  const parameters: unknown = has(MATERIALS_OPERATION_IDS.thresholdReference)?.parameters
+  if (has(MATERIALS_OPERATION_IDS.particleAnalysis) === undefined || !isRecord(parameters))
+    return undefined
+  const isBright = parameters['polarity'] !== 'dark'
+  const pixels =
+    parameters['method'] === 'manual'
+      ? `Connected pixels ${isBright ? 'between' : 'outside of'} the two values`
+      : isBright
+        ? 'Connected bright pixels above the threshold'
+        : 'Connected dark pixels below the threshold'
+  const split =
+    has(MATERIALS_OPERATION_IDS.watershed) === undefined ? '' : ', split where two seem to touch'
+  return `${pixels}${split}. Look at the image to see if each one is a particle.`
+}
+
 function roiGraph(
   operation: string,
   output: string,
@@ -367,6 +429,15 @@ export function statisticsGraph(selection: PlaneSelection, component: number): A
     percentiles: [5, 25, 50, 75, 95],
     percentileMaxSamples: 65_536,
     emptyPolicy: 'error',
+  })
+}
+
+/** The numbers of one region. A region without a valid sample is an answer and not a failure. */
+export function regionGraph(selection: PlaneSelection, component: number): AnalysisGraph {
+  return roiGraph(ANALYSIS_OPERATIONS.statistics, 'statistics', selection, component, {
+    percentiles: [],
+    percentileMaxSamples: 2,
+    emptyPolicy: 'nan',
   })
 }
 

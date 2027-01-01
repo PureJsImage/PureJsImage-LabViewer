@@ -9,16 +9,35 @@ The application is not yet versioned for release (`0.0.0`).
 
 ### Added
 
-- Lab links local GSF images to EDAX maps. Inspect a pair, measure a region,
-  save the detector counts as a job ZIP and verify it with the original files.
-- Lab loads all 138 scientific browser readers from PureJsImage 0.28.0 on demand.
+- Citations. **Cite** saves a small file with the place, the number and the SHA-256 of the file.
+  Lab reads the file a second time before it offers the save button. Anyone with the same file can
+  open the citation. Lab then says whether the file, the place and the number are the same, and
+  shows both numbers when they are not.
+- Papers. A PDF opens with its pages and its stored pictures. A region of a page can be cited, saved
+  as PNG and found again, also in a turned view. Lab says whether something is a cut of the page, a
+  picture stored in the PDF or the original file, and can show a panel beside its original.
+- A number right after drawing: mean, range and size of a rectangle, the value of a point, the
+  length of a line. Each has its unit, or the words that the file gives none.
+- The **Info** tab says in one sentence what a file is, explains its axes, unit and pixel size, and
+  names what one can do next.
+- A spectrum can be read from any pixel of a cube, and two pixels can be compared.
+- Every step from opening to saving works with the keyboard alone. `?` shows all keys.
+- Five example files from PureJsImage-corpus with thumbnails and full credits: a gold
+  micrograph, a step height grid, an ALMA cube of Titan, a confocal stack and a paper.
+- The first screen opens each of them with one click, at the right plane or page and with the right
+  tool, and keeps the first task on the image until it is done. Files can be dropped anywhere.
+- The example library has groups, a search, small pictures made from the files, and a card for the
+  linked EDS files. It no longer has a tab for planned datasets.
+- Lab links local GSF images to EDAX maps. Check the files, count the X-rays of a region,
+  save the counts as a ZIP and compare it later with the original files.
+- Lab loads all 140 scientific browser readers from PureJsImage 0.34.0 on demand.
   Search **Supported formats** to choose a specific reader or open a dataset folder.
 - Lab previews one-dimensional spectra, including EMSA/MAS and Delmic spot measurements,
   while keeping the active image open.
 - Lab keeps double precision for float64 and wide integer tiles, cursor samples and
   display statistics. This fixes images that failed during conversion to float32.
-- The welcome screen links to NIH HeLa and CDC E. coli examples with original and
-  grayscale variants. The inspector can open over the viewport on small screens.
+- The library has NIH HeLa and CDC E. coli examples with original and grayscale variants.
+  The inspector can open over the viewport on small screens.
 
 - Shared `AgentConversationShell` for Science and Atlas, restricted Markdown answers, OpenRouter
   keys remembered in this browser unless the user unchecks that option, visible revocable
@@ -53,7 +72,41 @@ The application is not yet versioned for release (`0.0.0`).
 
 ### Changed
 
-- Updated the library and project provenance to `purejsimage@0.28.0`.
+- The image takes two thirds of a window of 1366 x 768. Before it was less than a third. Panels for
+  files and results start closed, and the tools are above the image. **Open** and **Project** each
+  have one menu. Below 1100 pixels the right panel lies over the image.
+- Opening a file leaves nothing of the file before: no region, number, spectrum or contrast. The
+  image before stays until the new one has its first picture, and also when a file does not open.
+- The contrast of an image comes from the whole plane, and for a large plane from 16 fixed parts of
+  it. So the same file always looks the same.
+- The Analysis tab shows one task at a time, with one main button, plain words, a unit at each
+  number and rare settings under **More settings**. It says how much memory a run needs. **Escape**
+  ends a run.
+- The results under the image have a headline, charts with units that the arrow keys can read, and a
+  table with the unit in each head. Rows and objects in the image select each other on every page of
+  the table. **Settings** leads back to the settings that made a result.
+- The Files panel, saved projects, command search, Script Studio and the agent use the same sizes,
+  colors and words. Files shows an open paper or spectrum above the image of the project.
+- A large window shows the examples with larger pictures.
+- The first screen waits only for the code that it needs. The panels for an open image, the results,
+  the agent and the example library load after it. The code for papers and citations loads with the
+  first paper or citation.
+- The generated sample and two generated examples open about a second sooner.
+- A file or an example that takes longer than half a second to open shows how much has arrived. A
+  large image says that it is still being drawn.
+- A count says "objects found" and explains what they are. Lab does not call them particles or cells.
+- The heads of an exported result table name the unit, such as `perimeter (nm)`. Scripts that look for
+  the old heads need this change. The CSV of regions has 16 more columns at its end, and the old
+  columns keep their name and place.
+- The name of each saved file begins with the name of the image.
+- Maps open with longitude across, also when the file stores latitude first.
+- The limits of the contrast are shown with six digits. Lab keeps all digits of a limit that nobody
+  changed.
+- Updated the library and project provenance to `purejsimage@0.34.0`. Lab now opens DNG and
+  OpenEXR files and compact Keysight MI scans. Scans of probe microscopes (JPK, NanoScope, Nanosurf NID, Nanonis
+  and Igor) start with the top line, so their picture is turned upside down compared with
+  older versions. DATX and FITS files show their pixel size. Micrometers are always written µm.
+  GRIB edition 1 files list every message.
 - Science and Atlas each ship one imaging Worker. Removing the fallback avoids
   bundling duplicate readers in each app.
 - Applied the PureJsImage mark, new light and dark palettes, clearer controls and
@@ -71,6 +124,38 @@ The application is not yet versioned for release (`0.0.0`).
   is no longer capped at 220 px.
 
 ### Fixed
+
+- The limits of the contrast can be typed digit by digit, also negative ones. Before, a field
+  jumped back to the old limit after the first digit.
+- The focus goes to the image or the page when a button is gone after its use: **Read a spectrum**,
+  **Close spectrum**, **Show the stored picture** and **Back to page**.
+- Safari shows the colors of the other theme at once, also for people who asked for less motion. Before,
+  the text kept its old color for up to a second and could not be read.
+- A citation that is opened with its file stays when a file chosen before finishes opening.
+- The title of a citation check says "same" only when the file, the place and the pixels are the same.
+- Median and quartiles are interpolated between samples. Before, Lab took the next sample.
+- A region whose outline crosses itself is measured from its counted pixels.
+- Particles and roughness work on one plane of a stack, and on maps with latitude first.
+- The saved steps of a project run again after its file is chosen, and a note says when one cannot run.
+- Regions of older projects are turned with the rows of JPK, Nanosurf NID, Nanonis 3DS and Igor scans.
+- The middle of an FFT is marked at the middle of its pixel. It was half a pixel away for even sizes.
+- The standard deviation of large values with a small spread is right in projections.
+- A file that cannot be opened or drawn says why in plain words. A project names the file it needs.
+- Turning, sorting or filtering a result table no longer draws the image again. Before, the colored
+  regions went away for a moment, and a click on one of them did nothing.
+- The list of a scan says "Not from this list" for a file that only opens in another way.
+- Clearing a filter of the object table brings back the count of the whole result.
+- The code in Script Studio is visible again. Typed text is no longer lost when another script opens.
+- **Save** and **Close** of a paper stay inside a narrow window.
+- The example library closes when another file opens before the chosen example.
+- Ctrl+O, Ctrl+Shift+O and Ctrl+S work while a slider or a field of Lab has the focus. Before, the
+  browser opened the file in place of Lab.
+- A tab that is clicked right after drawing a region stays open.
+- Projects saved before a reader update open again. Lab checks that the file, the reader and the
+  dataset are the same, and accepts a newer version of the reader. Results are calculated again.
+- Filters, thresholds, surface corrections and projections leave out every sample that the file
+  marks as missing: a list of values, a range, or values outside the valid range. Masks and
+  labels no longer inherit these marks.
 
 - Lab and Atlas keep a single imaging Worker handler when WebKit reloads a reader
   module. This prevents stale dataset errors on the first tile.

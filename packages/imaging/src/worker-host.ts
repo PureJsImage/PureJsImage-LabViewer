@@ -47,7 +47,6 @@ import {
   type ScientificCompanionResolver,
   type ScientificDocument,
 } from 'purejsimage/scientific'
-import { createScientificFileContext } from 'purejsimage/scientific/browser'
 import { HttpRangeSource } from 'purejsimage/sources/http-range'
 import {
   cacheCodecAdapterPlane,
@@ -64,6 +63,7 @@ import {
 } from './descriptor.js'
 import { omeZarrDirectoryFingerprint } from './ome-zarr-directory.js'
 import { composeOmeZarrDisplayTile } from './ome-zarr-display.js'
+import { countReads, type OpenProgress } from './open-progress.js'
 import { PUREJSIMAGE_PACKAGE_VERSION } from './package-version.js'
 import type { RegisteredHandler } from './registered-handler.js'
 import { tiffOpenLimits } from './tiff-open-limits.js'
@@ -87,6 +87,8 @@ import {
   displayStatisticsCacheKey,
   sampleRasterPoint,
 } from './worker-host/display-rpc.js'
+import { createFileContext, type MissingCompanions } from './worker-host/file-source.js'
+import { datasetWithValues, hasScale, tilesWithValues } from './worker-host/file-values.js'
 import {
   directoryMembersForOpen,
   directoryOmeZarrIdentity,
@@ -99,6 +101,7 @@ import {
   openOmeZarrScientificDocument,
   zipOmeZarrIdentity,
 } from './worker-host/ome-zarr-rpc.js'
+import { knownOpenFailure, openFailure, withOpenFailure } from './worker-host/open-failure.js'
 import {
   abortError,
   errorResult,
@@ -133,15 +136,21 @@ import {
   mapTile,
   numericValue,
 } from './worker-host/view-rpc.js'
-import { loadReadersForSource, openScientificSource, SUPPORTED_READERS } from './worker-readers.js'
+import {
+  loadReadersByExtension,
+  loadReadersForSource,
+  openScientificSource,
+  SUPPORTED_READERS,
+} from './worker-readers.js'
 
 export type { WorkerHostResult } from './worker-host/protocol.js'
 
 function wrapNumericSource(
   source: ReturnType<typeof resolveNumericTileSource>,
   readerId: string,
+  closed: AbortSignal,
 ): ReturnType<typeof resolveNumericTileSource> {
-  return usesCodecAdapterReader(readerId) ? cacheCodecAdapterPlane(source) : source
+  return usesCodecAdapterReader(readerId) ? cacheCodecAdapterPlane(source, closed) : source
 }
 
 const MAX_SERIES_EXPORT_CELLS = 1_000_000
@@ -259,6 +268,8 @@ export interface ImagingWorkerHostOptions {
   readonly rasterTransforms?: DerivedRasterTransformProvider
   /** Geo loads direct GeoTIFF/GeoZarr readers; the default Science profile never does. */
   readonly profile?: 'science' | 'geo'
+  /** Called at most ten times per second while the files of a source are read. */
+  readonly onOpenProgress?: (progress: OpenProgress) => void
 }
 
 const MiB = 1_024 * 1_024
@@ -271,6 +282,7 @@ async function readExactResponse(
   response: Response,
   expectedBytes: number,
   signal: AbortSignal,
+  onBytes: (bytes: number) => void,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const declaredLength = response.headers.get('content-length')
   if (declaredLength !== null && Number(declaredLength) !== expectedBytes)
@@ -299,6 +311,7 @@ async function readExactResponse(
       }
       bytes.set(value, offset)
       offset += value.byteLength
+      onBytes(value.byteLength)
     }
   } finally {
     reader.releaseLock()
@@ -323,6 +336,7 @@ export class ImagingWorkerHost {
   #nextId = 1
   #epoch = 1
   #limits: ImagingResourceLimits
+  readonly #onOpenProgress: ((progress: OpenProgress) => void) | undefined
   #releases = { documents: 0, datasets: 0, tiles: 0, runtimes: 0 }
   readonly #fetch: typeof fetch | undefined
   readonly #baseUrl: string | undefined
@@ -344,6 +358,7 @@ export class ImagingWorkerHost {
     this.#runRegistered = options.runRegistered
     this.#rasterTransforms = options.rasterTransforms
     this.#profile = options.profile ?? 'science'
+    this.#onOpenProgress = options.onOpenProgress
     this.#limits = resolveImagingResourceLimits(options.limits)
   }
 
@@ -564,6 +579,10 @@ export class ImagingWorkerHost {
     throw new Error(`Unhandled request: ${String(exhaustive)}`)
   }
 
+  #countReads(generation: number, totalBytes: number): ReturnType<typeof countReads> {
+    return countReads(generation, totalBytes, (progress) => this.#onOpenProgress?.(progress))
+  }
+
   async #openSample(
     request: Extract<WorkerRequest, { kind: 'source.open-sample' }>,
     signal: AbortSignal,
@@ -613,6 +632,10 @@ export class ImagingWorkerHost {
     request: Extract<WorkerRequest, { kind: 'source.open-local' }>,
     signal: AbortSignal,
   ): Promise<WorkerHostResult> {
+    const reads = this.#countReads(
+      request.payload.generation,
+      request.payload.files.reduce((sum, { size }) => sum + size, 0),
+    )
     try {
       const files = request.payload.files.map(
         (attachment) =>
@@ -623,9 +646,14 @@ export class ImagingWorkerHost {
       )
       if (request.payload.files[0]?.sha256 !== undefined) {
         for (const [index, file] of files.entries()) {
+          let hashed = 0
           const identity = await hashImageSource(blobSourceFromFile(file), {
             maxBytes: RPC_LIMITS.maxInventoryVerificationBytes,
             signal,
+            onProgress: ({ bytesRead }) => {
+              reads.add(bytesRead - hashed)
+              hashed = bytesRead
+            },
           })
           if (identity.digest !== request.payload.files[index]?.sha256)
             throw new RpcValidationError(
@@ -648,12 +676,15 @@ export class ImagingWorkerHost {
         signal,
         request.payload.readerId,
         request.payload.arrayPath,
+        reads.add,
       )
       const description = await this.#describeForView(record, signal)
       await this.#commitSource(record)
       return success(request.requestId, 'source.opened', description)
     } catch (error) {
       return errorResult(request.requestId, this.#openFailure(error))
+    } finally {
+      reads.end()
     }
   }
 
@@ -670,6 +701,9 @@ export class ImagingWorkerHost {
           'INVALID_PAYLOAD',
           'Bundled source must resolve to the application origin',
         )
+      // The code that reads the file comes while the file is on its way. Otherwise a slow network
+      // has to answer several more times after the last byte.
+      if (this.#profile === 'science') loadReadersByExtension(request.payload.name)
       const response = await (this.#fetch ?? globalThis.fetch)(url, {
         credentials: 'same-origin',
         signal,
@@ -679,7 +713,12 @@ export class ImagingWorkerHost {
           'INVALID_PAYLOAD',
           `Bundled source returned HTTP ${response.status}`,
         )
-      const bytes = await readExactResponse(response, request.payload.size, signal)
+      const bytes = await readExactResponse(
+        response,
+        request.payload.size,
+        signal,
+        this.#countReads(request.payload.generation, request.payload.size).add,
+      )
       const digest = await crypto.subtle.digest('SHA-256', bytes)
       const sha256 = [...new Uint8Array(digest)]
         .map((value) => value.toString(16).padStart(2, '0'))
@@ -703,8 +742,10 @@ export class ImagingWorkerHost {
       await this.#commitSource(record)
       const source = this.#describe(record)
       const summary = source.datasets.find((item) => item.capabilities.planeReads.kind !== 'none')
-      if (summary === undefined)
+      if (summary === undefined) {
+        await this.#releaseSource(record)
         throw new RpcValidationError('INVALID_PAYLOAD', 'Bundled document has no datasets')
+      }
       const datasetResult = await this.#openDataset(
         {
           schemaVersion: RPC_SCHEMA_VERSION,
@@ -742,6 +783,7 @@ export class ImagingWorkerHost {
     signal: AbortSignal,
     readerId?: string,
     arrayPath?: string,
+    onBytes?: (bytes: number) => void,
   ): Promise<SourceRecord> {
     const lifetime = new AbortController()
     let document: SourceRecord['document'] | undefined
@@ -765,7 +807,7 @@ export class ImagingWorkerHost {
         let opened: Awaited<ReturnType<ReturnType<typeof createGeoTiffReader>['open']>>
         try {
           opened = await createGeoTiffReader({ limits: tiffOpenLimits(primary.size) }).open(
-            createScientificFileContext(primary, { companions: files, signal }),
+            createFileContext(primary, { companions: files, signal }, undefined, onBytes),
           )
         } catch (error) {
           throw await this.#enrichTiffOpenFailure(
@@ -789,11 +831,17 @@ export class ImagingWorkerHost {
         geoTiffStructure = await opened.inspectStructure()
         cogInspection = cogInspectionFromGeoTiffStructure(geoTiffStructure)
       } else {
-        const context = createScientificFileContext(primary, {
-          companions: files,
-          signal,
-          ...(readerId === undefined ? {} : { readerId }),
-        })
+        const missing: MissingCompanions = { names: [], unnamed: false }
+        const context = createFileContext(
+          primary,
+          {
+            companions: files,
+            signal,
+            ...(readerId === undefined ? {} : { readerId }),
+          },
+          missing,
+          onBytes,
+        )
         const readers = await loadReadersForSource(
           primary.name,
           context.primary.source,
@@ -806,12 +854,14 @@ export class ImagingWorkerHost {
           const opened = await openScientificSource(readers, context)
           document = { kind: 'scientific', value: opened }
         } catch (error) {
-          throw await this.#enrichTiffOpenFailure(
+          const failure = await openFailure(error, readers, context, missing)
+          const enriched = await this.#enrichTiffOpenFailure(
             error,
             blobSourceFromFile(primary),
             primary.name,
             signal,
           )
+          throw withOpenFailure(enriched, failure)
         }
         cogInspection = shouldInspectScientificTiff(primary.name, document.value.reader.id)
           ? await inspectReadableTiff(blobSourceFromFile(primary), signal)
@@ -926,7 +976,11 @@ export class ImagingWorkerHost {
           const opened = await openScientificSource(readers, context)
           document = { kind: 'scientific', value: opened }
         } catch (error) {
-          throw await this.#enrichTiffOpenFailure(error, primary, name, signal)
+          const failure = await openFailure(error, readers, context)
+          throw withOpenFailure(
+            await this.#enrichTiffOpenFailure(error, primary, name, signal),
+            failure,
+          )
         }
         cogInspection = shouldInspectScientificTiff(name, document.value.reader.id)
           ? await inspectReadableTiff(primary, signal)
@@ -1384,13 +1438,20 @@ export class ImagingWorkerHost {
             },
           })
           const readerId = source.document.value.reader.id
-          const numericSource = wrapNumericSource(
-            resolveNumericTileSource(dataset, {
-              targetSampleType: displaySampleType(dataset.descriptor),
-            }),
+          // A map keeps its counts, because its layers bring a scale of their own.
+          const isMap = geoDataset !== undefined
+          const displayType =
+            !isMap && hasScale(dataset.descriptor)
+              ? 'float64'
+              : displaySampleType(dataset.descriptor)
+          const storedSource = wrapNumericSource(
+            resolveNumericTileSource(dataset, { targetSampleType: displayType }),
             readerId,
+            source.lifetime.signal,
           )
-          const analysisDataset = wrapCodecAdapterDataset(dataset, readerId, numericSource)
+          const numericSource = isMap ? storedSource : tilesWithValues(storedSource)
+          const storedDataset = wrapCodecAdapterDataset(dataset, readerId, storedSource)
+          const analysisDataset = isMap ? storedDataset : datasetWithValues(storedDataset)
           const handleId = this.#id('dataset') as DatasetHandleId
           const record: DatasetRecord = {
             handleId,
@@ -1407,6 +1468,7 @@ export class ImagingWorkerHost {
                   },
                 }),
             analysisDataset,
+            displayType,
             readerId,
             runtime,
             tileSource: numericTileSourceToTileSource(numericSource),
@@ -1546,7 +1608,7 @@ export class ImagingWorkerHost {
         },
         priority: request.payload.priority,
         signal,
-        target: { sampleType: displaySampleType(record.dataset.descriptor) },
+        target: { sampleType: record.displayType },
       })
       signal.throwIfAborted()
       const mapped = mapTile(tile, request.payload.component, request.payload.mapping)
@@ -1629,7 +1691,7 @@ export class ImagingWorkerHost {
         },
         priority: request.payload.priority,
         signal,
-        target: { sampleType: displaySampleType(record.dataset.descriptor) },
+        target: { sampleType: record.displayType },
       })
       signal.throwIfAborted()
       const { rgba } = mapTile(tile, request.payload.component, request.payload.mapping)
@@ -2150,13 +2212,15 @@ export class ImagingWorkerHost {
           result.axis.values.length,
           result.series.length + 1,
         )
+        // The library leaves out the unit of a way that is measured in pixels.
+        const axisUnit = result.axis.unit ?? (result.axis.name === 'distance' ? 'px' : undefined)
         return success(request.requestId, 'analysis.series-export', {
           rowCount,
           truncated: rowCount < result.axis.values.length,
           columns: [
             {
               name: result.axis.name,
-              ...(result.axis.unit === undefined ? {} : { unit: result.axis.unit }),
+              ...(axisUnit === undefined ? {} : { unit: axisUnit }),
               values: Array.from(result.axis.values.slice(0, rowCount), numeric),
             },
             ...result.series.map((series) => ({
@@ -2573,7 +2637,17 @@ export class ImagingWorkerHost {
   }
 
   #openFailure(error: unknown): StructuredRpcError {
-    return structuredError(error, 'SOURCE_OPEN_FAILED')
+    const structured = structuredError(error, 'SOURCE_OPEN_FAILED')
+    const openFailure = knownOpenFailure(error)
+    // A server that refuses to answer says nothing about the file.
+    const aboutFile = [
+      'LIMIT_EXCEEDED',
+      'MALFORMED_METADATA',
+      'UNSUPPORTED',
+      'UNSUPPORTED_COMPRESSION',
+      'UNSUPPORTED_LAYOUT',
+    ].includes(structured.code)
+    return openFailure && aboutFile ? { ...structured, details: { openFailure } } : structured
   }
 
   async #enrichTiffOpenFailure(

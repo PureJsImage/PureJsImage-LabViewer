@@ -63,7 +63,40 @@ describe('camera math', () => {
     ).toEqual({ worldLength: 40, screenLength: 80, label: '20 nm' })
     expect(
       calculateScaleBar({ center: { x: 0, y: 0 }, zoom: 64 }, { unitsPerPixel: 1e-6, unit: 'm' }),
-    ).toEqual({ worldLength: 1, screenLength: 64, label: '1e-6 m' })
+    ).toEqual({ worldLength: 1, screenLength: 64, label: '1 µm' })
+    const label = (unitsPerPixel: number, unit: string) =>
+      calculateScaleBar({ center: { x: 0, y: 0 }, zoom: 1 }, { unitsPerPixel, unit }).label
+    expect(label(50, 'nm')).toBe('5 µm')
+    expect(label(5e-8, 'm')).toBe('5 µm')
+    expect(label(1000, 'nm')).toBe('100 µm')
+    expect(label(1e-12, 'm')).toBe('100 pm')
+    expect(label(0.01, '1/nm')).toBe('1 1/nm')
+    expect(label(1e-5, 'degree')).toBe('2″')
+  })
+
+  it('gives the scale bar a round length in the unit of its label', () => {
+    for (const unit of ['deg', 'arcmin', 'arcsec', 'nm', 'µm', 'm', 'px', '1/nm']) {
+      for (let exponent = -9; exponent <= 3; exponent += 0.37) {
+        const unitsPerPixel = 10 ** exponent
+        const bar = calculateScaleBar({ center: { x: 0, y: 0 }, zoom: 3 }, { unitsPerPixel, unit })
+        // The first digits of the label, without zeros and the decimal point.
+        const digits = bar.label.match(/^[\d.\u2009]+/u)?.[0].replace(/[0.\u2009]/gu, '')
+        expect(['1', '2', '5'], `${bar.label} for ${unitsPerPixel} ${unit}`).toContain(digits)
+        expect(bar.screenLength).toBeLessThanOrEqual(120.001)
+        expect(bar.screenLength).toBeGreaterThan(40)
+      }
+    }
+  })
+
+  it('draws the bar as long as its label says', () => {
+    // One pixel of the Titan example is 0.025 seconds of arc.
+    const bar = calculateScaleBar(
+      { center: { x: 0, y: 0 }, zoom: 10 },
+      { unitsPerPixel: 0.025 / 3600, unit: 'deg' },
+    )
+    expect(bar.label).toBe('0.2″')
+    expect(bar.worldLength).toBeCloseTo(8, 9)
+    expect(bar.screenLength).toBeCloseTo(80, 8)
   })
 
   it('hit tests the highest priority overlapping overlay', () => {

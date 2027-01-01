@@ -1,5 +1,9 @@
 # Workbench UX and visual system V2
 
+This is the plan of August 2026. It is kept to show why the workbench looks as it does. The layout,
+the sizes and the words of today are in [UX_SYSTEM.md](UX_SYSTEM.md). Where the two differ, that page
+is right.
+
 ## Design posture
 
 The app should feel like a modern scientific instrument:

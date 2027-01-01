@@ -149,6 +149,8 @@ Worker, Problems, an advanced capability manifest, deterministic fixture tests, 
 provenance, saved-snapshot diff, import/export, duplication, revert, cancellation, one-click local
 execution, and one-click local installation. The editor, TypeScript compiler Worker, sandbox Worker,
 and QuickJS-WASM runtime remain separate lazy assets and are not requested during normal startup.
+The content policy of the page blocks style elements, so the editor lives in a shadow root, where it
+uses constructed style sheets. Typed text is saved before another script opens or the studio closes.
 
 `ScriptStudioRepository` is the versioned storage boundary. The browser implementation stores at
 most 256 validated records in IndexedDB database `purejsimage-lab-script-studio-v1`; records include
@@ -195,7 +197,8 @@ The Script Studio should include:
 - Problems panel with parse/type/schema errors;
 - compact local-capability summary;
 - fixture/example selector;
-- Run, Dry Run, Test, Cancel, Install Locally, Export, Duplicate, and Revert actions;
+- one main button, **Run**, which becomes **Cancel**; **Check**, **Test** and **Save** beside it; and
+  the menu **More** with a trial without an analysis, install, copy, export and undo all changes;
 - diff view for AI- or user-proposed changes;
 - bounded console/output panel;
 - operation graph and result links;

@@ -120,7 +120,7 @@ function scalarPlaneDescriptor(
   source: NormalizedScientificDatasetDescriptor,
   value: OperationJsonObject,
   sampleType: 'uint8' | 'float32',
-  override?: Readonly<{ width: number; height: number; name: string }>,
+  override?: Readonly<{ width?: number; height?: number; name?: string; unit?: string }>,
 ): NormalizedScientificDatasetDescriptor {
   const { horizontal, vertical } = selectedAxes(source, value)
   const width = override?.width ?? horizontal.length
@@ -133,7 +133,13 @@ function scalarPlaneDescriptor(
     schemaVersion: 1,
     sampleType,
     axes,
-    components: [{ id: sampleType === 'uint8' ? 'mask' : 'value', kind: 'scalar' }],
+    components: [
+      {
+        id: sampleType === 'uint8' ? 'mask' : 'value',
+        kind: 'scalar',
+        ...(override?.unit === undefined ? {} : { unit: override.unit }),
+      },
+    ],
     levels: [{ level: 0, axisLengths: axes.map(({ id, length }) => ({ axisId: id, length })) }],
     capabilities: {
       regionReads: true,
@@ -286,7 +292,7 @@ export const fftOperationDefinition: OperationDefinition = {
     )
       return invalid(
         new Error(
-          'Non-power-of-two FFT axes are limited to 512 samples; select a smaller ROI or a power-of-two size.',
+          'Choose a region of at most 512 px on each side. A longer side has to be a power of two, such as 1024 or 2048 px.',
         ),
       )
     return normalized
@@ -467,16 +473,20 @@ export const surfaceCorrectionOperationDefinition = createOperationDefinition({
   descriptor: surfaceCorrectionDescriptor,
   inferOutputShapes(request) {
     try {
+      const source = descriptor(request.inputs[0])
+      const value = parameters(request.parameters)
+      // A corrected height is still a height.
+      const unit = source.components[Number(value['component'] ?? 0)]?.unit
       return {
         valid: true,
         issues: [],
         value: [
           scientificDatasetCharacteristics(
             scalarPlaneDescriptor(
-              descriptor(request.inputs[0]),
-              parameters(request.parameters),
+              source,
+              value,
               'float32',
-              undefined,
+              unit === undefined ? undefined : { unit },
             ),
           ),
         ],
