@@ -1,4 +1,4 @@
-import { formatValue } from '@pji-workbench/contracts'
+import { formatArea, formatValue } from '@pji-workbench/contracts'
 
 // Operations name their outputs and columns for programs: `heightHistogram`, `pixelArea`. Files that
 // a person saves keep these names. The screen shows words.
@@ -82,7 +82,9 @@ export function resultTitle(name: string, unit: string | undefined): string {
   return shown === undefined ? resultWord(name) : `${resultWord(name)} (${shown})`
 }
 
-/** "6.23 nm" */
+/** "6.23 nm", or "70.95 nm²" for an area in m². */
 export function resultNumber(value: number, unit: string | undefined): string {
-  return formatValue(value, resultUnit(unit))
+  const shown = resultUnit(unit)
+  const side = /^([^\s·/]+)²$/u.exec(shown ?? '')?.[1]
+  return side === undefined ? formatValue(value, shown) : formatArea(value, side)
 }
