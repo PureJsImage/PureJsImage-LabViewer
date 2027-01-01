@@ -8,6 +8,7 @@ import { PositionEditor } from './PositionEditor.js'
 import type { PixelSize, ShapeFact } from './region-shape.js'
 import { shapeFacts } from './region-shape.js'
 import {
+  countedPixels,
   noNumberText,
   type RegionReading,
   type RegionValue,
@@ -179,7 +180,9 @@ export function RegionDetails({
       <Facts
         facts={[
           ...numberFacts(geometry, value, image),
-          ...shapeFacts(geometry, size).filter(({ label }) => label !== main?.label || hasSamples),
+          ...shapeFacts(geometry, size, value && countedPixels(value)).filter(
+            ({ label }) => label !== main?.label || hasSamples,
+          ),
         ]}
       />
       {geometry.kind !== 'point' && geometry.kind !== 'rectangle' ? null : isEditing ? (

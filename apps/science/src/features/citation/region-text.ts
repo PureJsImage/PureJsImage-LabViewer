@@ -90,7 +90,12 @@ export function regionText(region: CopiedRegion): string {
   const scaled = pixelSize === undefined ? '' : ` at ${pixelSize}`
   const shape = sizes
     .filter(({ label }) => !(geometry.kind === 'rectangle' && label === 'Area'))
-    .map((fact) => (fact.label === 'Size' ? fact.value : `${fact.label} ${fact.value}`))
+    .map(({ detail, label, value: text }) =>
+      label === 'Size'
+        ? text
+        : // The other details give the same length again in pixels.
+          `${label} ${text}${label === 'Area' && detail !== undefined ? ` (${detail})` : ''}`,
+    )
     .join(', ')
   return [
     value === undefined ? undefined : numberText(geometry, value, unit),

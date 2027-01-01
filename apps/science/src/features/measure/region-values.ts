@@ -54,6 +54,11 @@ export function regionValue({ outputs }: AnalysisExecutionResponse): RegionValue
   }
 }
 
+/** All pixels inside of a region, with and without a number. */
+export function countedPixels({ samples, missing }: RegionValue): number {
+  return samples + missing
+}
+
 export function samplesText({ samples, missing }: RegionValue): string {
   return missing === 0
     ? `${formatCount(samples)}, none missing`

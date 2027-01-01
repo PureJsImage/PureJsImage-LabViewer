@@ -23,7 +23,7 @@ import { PixelSizePart } from '../measure/PixelSizeEditor.js'
 import { mainNumber, RegionDetails } from '../measure/RegionDetails.js'
 import { copyText, regionsCsv, saveText } from '../measure/region-output.js'
 import { pixelSize, regionLength, shapeFacts } from '../measure/region-shape.js'
-import { noNumberText } from '../measure/region-values.js'
+import { countedPixels, noNumberText } from '../measure/region-values.js'
 import type { WorkspaceHistoryControls } from '../project/useWorkspaceHistory.js'
 
 /** Shows the cited plane. Nothing when it is on the screen already, or not in the open file. */
@@ -130,11 +130,12 @@ export function MeasureTab({
 
   const textOf = async (region: ViewportRoi): Promise<string> => {
     const state = readingOf(region)
+    const value = state?.state === 'ready' ? state.value : undefined
     const file = await citations.openFile()
     return regionText({
       geometry: region.geometry,
-      facts: shapeFacts(region.geometry, size),
-      value: state?.state === 'ready' ? state.value : undefined,
+      facts: shapeFacts(region.geometry, size, value && countedPixels(value)),
+      value,
       unit: image?.unit,
       pixelSize:
         sizeText && `${sizeText}, ${from === 'file' ? 'from the file' : 'set by a person'}`,
