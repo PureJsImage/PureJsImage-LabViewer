@@ -7,7 +7,7 @@ import type {
   WorkspaceSelection,
   WorkspaceSourceReference,
 } from '@pji-workbench/workspace'
-import { semanticIdentityEqual, validateSemanticIdentity } from '@pji-workbench/workspace'
+import { sourceIdentityDecision, validateSemanticIdentity } from '@pji-workbench/workspace'
 
 export interface RuntimeMaterialization {
   readonly semanticSourceId: SemanticSourceId
@@ -53,7 +53,7 @@ export class WorkbenchWorkspaceRuntime implements WorkspaceRuntimePort {
     const cached = this.#materialization
     if (cached?.semanticSourceId === source.id && cached.dataset.dataset.id === dataset.datasetId) {
       const actual = validateSemanticIdentity(cached.source.identity)
-      if (semanticIdentityEqual(source.identity, actual)) {
+      if (sourceIdentityDecision(source.identity, actual).kind !== 'mismatch') {
         if (JSON.stringify(cached.dataset.selection) !== JSON.stringify(selection.plane)) {
           await this.client.setPlane(
             cached.dataset.handleId,

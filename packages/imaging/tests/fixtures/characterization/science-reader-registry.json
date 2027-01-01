@@ -1,8 +1,22 @@
 {
-  "accept": ".3ds,.al3d,.ang,.ar2v,.asdf,.bcf,.bcrf,.bdv,.bif,.blo,.bmp,.brix,.cbf,.ccp4,.chgcar,.ctf,.cub,.cube,.czi,.dat,.datx,.dcm,.dib,.dicom,.dm3,.dm4,.dsn6,.dv,.dx,.ebsp,.edf,.eer,.elid,.emd,.emi,.emsa,.envi,.evt3,.f2d,.fit,.fit.gz,.fits,.fits.gz,.frt,.fts,.fts.gz,.fz,.ge,.grb,.grb1,.grb2,.grib,.grib1,.grib2,.gsf,.gwy,.h5,.h5oina,.hdf,.hdf5,.hdr,.he5,.head,.hspy,.ibw,.img,.imgcif,.ims,.imzml,.jp2,.jpe,.jpeg,.jpg,.jpk,.kcd,.lbl,.lext,.lif,.lsm,.map,.mar1200,.mar1600,.mar1800,.mar2000,.mar2300,.mar2400,.mar2560,.mar3000,.mar345,.mar3450,.mat,.mdt,.mgh,.mgh.gz,.mgz,.mha,.mhd,.mi,.mib,.mnc,.mnc1,.mnc2,.mpa,.mrc,.mrxs,.msa,.msk,.nc,.nc4,.nd2,.ndpi,.netcdf,.nexus,.nhdr,.nid,.nii,.nii.gz,.npy,.npz,.nrrd,.nx5,.nxs,.oir,.omap,.ome.tif,.ome.tiff,.opd,.opdx,.par,.plu,.plux,.png,.pro,.prz,.ptu,.r3d,.raw,.rpl,.safe,.scn,.sdf,.sdt,.segy,.ser,.sfrm,.sgy,.sif,.smv,.spc,.spd,.spe,.spm,.spx,.sur,.svs,.sxm,.tif,.tiff,.tvf,.tvips,.unf,.vic,.vicar,.vk3,.vk4,.vk6,.vti,.wdf,.webp,.x3p,.xisf,.xml,.xpoints,.xsf,.zspy",
+  "accept": ".3ds,.al3d,.ang,.ar2v,.asdf,.bcf,.bcrf,.bdv,.bif,.blo,.bmp,.brix,.cbf,.ccp4,.chgcar,.ctf,.cub,.cube,.czi,.dat,.datx,.dcm,.dib,.dicom,.dm3,.dm4,.dng,.dsn6,.dv,.dx,.ebsp,.edf,.eer,.elid,.emd,.emi,.emsa,.envi,.evt3,.exr,.f2d,.fit,.fit.gz,.fits,.fits.gz,.frt,.fts,.fts.gz,.fz,.ge,.grb,.grb1,.grb2,.grib,.grib1,.grib2,.gsf,.gwy,.h5,.h5oina,.hdf,.hdf5,.hdr,.he5,.head,.hspy,.ibw,.img,.imgcif,.ims,.imzml,.j2c,.jhc,.jp2,.jpe,.jpeg,.jpg,.jph,.jpk,.kcd,.lbl,.lext,.lif,.lsm,.map,.mar1200,.mar1600,.mar1800,.mar2000,.mar2300,.mar2400,.mar2560,.mar3000,.mar345,.mar3450,.mat,.mdt,.mgh,.mgh.gz,.mgz,.mha,.mhd,.mi,.mib,.mnc,.mnc1,.mnc2,.mpa,.mrc,.mrxs,.msa,.msk,.nc,.nc4,.nd2,.ndpi,.netcdf,.nexus,.nhdr,.nid,.nii,.nii.gz,.npy,.npz,.nrrd,.nx5,.nxs,.oir,.omap,.ome.tif,.ome.tiff,.opd,.opdx,.par,.plu,.plux,.png,.pro,.prz,.ptu,.r3d,.raw,.rpl,.safe,.scn,.sdf,.sdt,.segy,.ser,.sfrm,.sgy,.sif,.smv,.spc,.spd,.spe,.spm,.spx,.sur,.svs,.sxm,.tif,.tiff,.tvf,.tvips,.unf,.vic,.vicar,.vk3,.vk4,.vk6,.vti,.wdf,.webp,.x3p,.xisf,.xml,.xpoints,.xsf,.zspy",
   "application": "science-workbench",
-  "pureJsImagePackageVersion": "0.28.0",
+  "pureJsImagePackageVersion": "0.34.0",
   "readers": [
+    {
+      "extensions": ["dng"],
+      "format": "DNG",
+      "id": "purejsimage/dng",
+      "mediaTypes": ["image/x-adobe-dng"],
+      "version": "1.0.0"
+    },
+    {
+      "extensions": ["exr"],
+      "format": "OpenEXR",
+      "id": "purejsimage/exr",
+      "mediaTypes": ["image/x-exr"],
+      "version": "1.0.0"
+    },
     {
       "extensions": ["gsf"],
       "format": "Gwyddion Simple Field",
@@ -15,21 +29,21 @@
       "format": "Nanonis SXM",
       "id": "purejsimage/nanonis-sxm",
       "mediaTypes": ["application/x-nanonis-sxm"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["ibw"],
       "format": "Igor Binary Wave v5",
       "id": "purejsimage/igor-binary-wave",
       "mediaTypes": ["application/x-igor-binary-wave"],
-      "version": "1.0.0"
+      "version": "1.2.0"
     },
     {
       "extensions": ["sur", "pro"],
       "format": "Digital Surf SUR/PRO",
       "id": "purejsimage/digital-surf",
       "mediaTypes": ["application/x-digitalsurf-sur"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["x3p"],
@@ -43,14 +57,14 @@
       "format": "ENVI",
       "id": "purejsimage/envi",
       "mediaTypes": ["application/x-envi"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["fits", "fit", "fts", "fz", "gz"],
       "format": "FITS",
       "id": "purejsimage/fits",
       "mediaTypes": ["application/fits", "image/fits"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["asdf"],
@@ -99,14 +113,14 @@
       "format": "JPEG",
       "id": "purejsimage/jpeg",
       "mediaTypes": ["image/jpeg"],
-      "version": "1.0.0"
+      "version": "1.2.0"
     },
     {
       "extensions": ["webp"],
       "format": "WebP",
       "id": "purejsimage/webp",
       "mediaTypes": ["image/webp"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["bmp", "dib"],
@@ -116,39 +130,39 @@
       "version": "1.0.0"
     },
     {
-      "extensions": ["jp2"],
+      "extensions": ["jp2", "jph", "jhc", "j2c"],
       "format": "JPEG 2000 / JP2",
       "id": "purejsimage/jp2",
-      "mediaTypes": ["image/jp2"],
-      "version": "1.0.0"
+      "mediaTypes": ["image/jp2", "image/jph", "image/jphc"],
+      "version": "1.2.0"
     },
     {
       "extensions": ["tif", "tiff"],
       "format": "TIFF",
       "id": "purejsimage/tiff",
       "mediaTypes": ["image/tiff", "image/x-tiff"],
-      "version": "1.1.0"
+      "version": "1.3.0"
     },
     {
       "extensions": ["tif", "tiff"],
       "format": "OME-TIFF",
       "id": "purejsimage/ome-tiff",
       "mediaTypes": ["image/tiff", "image/x-tiff"],
-      "version": "1.0.0"
+      "version": "1.3.0"
     },
     {
       "extensions": ["zarr", "ozx"],
       "format": "OME-Zarr",
       "id": "purejsimage/ome-zarr",
       "mediaTypes": ["application/vnd.ome.zarr", "application/x-zarr"],
-      "version": "1.1.0"
+      "version": "1.3.0"
     },
     {
       "extensions": ["svs"],
       "format": "Aperio SVS",
       "id": "purejsimage/aperio-svs",
       "mediaTypes": ["image/tiff", "image/x-tiff"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["dm3", "dm4"],
@@ -159,7 +173,7 @@
         "application/x-gatan-dm4",
         "application/x-digital-micrograph"
       ],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["ser"],
@@ -195,7 +209,7 @@
       "format": "FEI/Thermo Velox EMD",
       "id": "purejsimage/velox-emd",
       "mediaTypes": ["application/x-hdf5"],
-      "version": "1.0.0"
+      "version": "1.2.0"
     },
     {
       "extensions": ["rpl", "raw"],
@@ -216,7 +230,7 @@
       "format": "NRRD",
       "id": "purejsimage/nrrd",
       "mediaTypes": ["application/x-nrrd"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["mhd", "mha"],
@@ -237,14 +251,14 @@
       "format": "DICOM Part 10 Image",
       "id": "purejsimage/dicom",
       "mediaTypes": ["application/dicom"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["h5", "hdf5", "hdf", "he5"],
       "format": "HDF5",
       "id": "purejsimage/hdf5",
       "mediaTypes": ["application/x-hdf5", "application/x-hdf"],
-      "version": "1.0.0"
+      "version": "1.2.0"
     },
     {
       "extensions": ["npz"],
@@ -258,7 +272,7 @@
       "format": "Imaris IMS",
       "id": "purejsimage/ims",
       "mediaTypes": ["application/x-imaris"],
-      "version": "1.0.0"
+      "version": "1.2.0"
     },
     {
       "extensions": ["lif"],
@@ -279,63 +293,63 @@
       "format": "Zeiss CZI",
       "id": "purejsimage/czi",
       "mediaTypes": ["application/x-czi"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["nc", "nc4", "netcdf"],
       "format": "NetCDF-4",
       "id": "purejsimage/netcdf4",
       "mediaTypes": ["application/x-netcdf"],
-      "version": "1.0.0"
+      "version": "1.2.0"
     },
     {
       "extensions": ["nxs", "nx5", "nexus"],
       "format": "NeXus NXdata",
       "id": "purejsimage/nexus",
       "mediaTypes": ["application/x-nexus"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["ndpi"],
       "format": "Hamamatsu NDPI",
       "id": "purejsimage/ndpi",
       "mediaTypes": ["image/x-ndpi"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["bdv", "h5", "xml"],
       "format": "BigDataViewer HDF5",
       "id": "purejsimage/bdv",
       "mediaTypes": ["application/x-bdv"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["mat"],
       "format": "MATLAB v7.3",
       "id": "purejsimage/mat",
       "mediaTypes": ["application/x-matlab-data"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["h5", "hdf5"],
       "format": "Delmic Odemis HDF5",
       "id": "purejsimage/delmic",
       "mediaTypes": ["application/x-hdf5"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["h5", "hdf5"],
       "format": "Tofwerk fibTOF",
       "id": "purejsimage/tofwerk",
       "mediaTypes": ["application/x-hdf5"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["hspy"],
       "format": "HyperSpy HSpy",
       "id": "purejsimage/hspy",
       "mediaTypes": ["application/x-hspy"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["zspy"],
@@ -356,7 +370,7 @@
       "format": "Nanonis 3DS",
       "id": "purejsimage/nanonis-3ds",
       "mediaTypes": ["application/x-nanonis-3ds"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["lsm"],
@@ -370,28 +384,28 @@
       "format": "Leica SCN",
       "id": "purejsimage/scn",
       "mediaTypes": ["image/x-scn"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["xml"],
       "format": "NASA PDS4",
       "id": "purejsimage/pds4",
       "mediaTypes": ["application/x-pds4+xml"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["h5", "hdf5", "nxs"],
       "format": "EIGER NXmx",
       "id": "purejsimage/eiger",
       "mediaTypes": ["application/x-hdf5", "application/x-nexus"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["jpg", "jpeg"],
       "format": "FLIR radiometric JPEG",
       "id": "purejsimage/flir",
       "mediaTypes": ["image/jpeg"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["edf"],
@@ -426,14 +440,14 @@
       "format": "Oxford H5OINA",
       "id": "purejsimage/h5oina",
       "mediaTypes": ["application/x-hdf5"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["tif", "tiff"],
       "format": "Philips TIFF",
       "id": "purejsimage/philips-tiff",
       "mediaTypes": ["image/tiff", "image/x-tiff"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["mgh", "mgz"],
@@ -461,7 +475,7 @@
       "format": "ODIM_H5 radar",
       "id": "purejsimage/odim-h5",
       "mediaTypes": ["application/x-hdf5"],
-      "version": "1.0.0"
+      "version": "1.2.0"
     },
     {
       "extensions": ["mat"],
@@ -489,7 +503,7 @@
       "format": "MINC2",
       "id": "purejsimage/minc2",
       "mediaTypes": ["application/x-minc"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["chgcar"],
@@ -545,7 +559,7 @@
       "format": "Bruker NanoScope raw images",
       "id": "purejsimage/nanoscope",
       "mediaTypes": ["application/x-bruker-nanoscope"],
-      "version": "1.0.0"
+      "version": "1.2.0"
     },
     {
       "extensions": ["tif", "tiff"],
@@ -594,7 +608,7 @@
       "format": "NASA PDS3",
       "id": "purejsimage/pds3",
       "mediaTypes": ["application/x-pds3"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["grib2", "grb2", "grib", "grb"],
@@ -622,21 +636,21 @@
       "format": "Nanosurf NID",
       "id": "purejsimage/nid",
       "mediaTypes": ["application/x-nanosurf-nid"],
-      "version": "1.0.0"
+      "version": "1.2.0"
     },
     {
       "extensions": ["jpk"],
       "format": "JPK image TIFF",
       "id": "purejsimage/jpk",
       "mediaTypes": ["image/x-jpk"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["zarr"],
       "format": "Zarr",
       "id": "purejsimage/zarr",
       "mediaTypes": ["application/x-zarr"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["dat"],
@@ -675,7 +689,7 @@
       "format": "USGS ISIS3",
       "id": "purejsimage/isis3",
       "mediaTypes": ["application/x-isis3"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["ar2v"],
@@ -710,14 +724,14 @@
       "format": "Ventana BIF",
       "id": "purejsimage/ventana",
       "mediaTypes": ["image/x-ventana-bif"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["mrxs"],
       "format": "MIRAX MRXS",
       "id": "purejsimage/mirax",
       "mediaTypes": ["application/x-mirax"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["wdf"],
@@ -836,7 +850,7 @@
       "format": "Hamamatsu streak camera IMG",
       "id": "purejsimage/hamamatsu-img",
       "mediaTypes": ["application/x-hamamatsu-img"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["kcd"],
@@ -899,28 +913,28 @@
       "format": "FRT MicroProf",
       "id": "purejsimage/frt",
       "mediaTypes": ["application/x-frt"],
-      "version": "1.0.0"
+      "version": "1.2.0"
     },
     {
       "extensions": ["mdt"],
       "format": "NT-MDT scanned height",
       "id": "purejsimage/mdt",
       "mediaTypes": ["application/x-mdt"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["mi"],
       "format": "Molecular Imaging MI",
       "id": "purejsimage/mi",
       "mediaTypes": ["application/x-mi"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["opd"],
       "format": "Wyko OPD",
       "id": "purejsimage/opd",
       "mediaTypes": ["application/x-opd"],
-      "version": "1.0.0"
+      "version": "1.2.0"
     },
     {
       "extensions": ["plu"],
@@ -962,21 +976,21 @@
       "format": "Dectris ARINA",
       "id": "purejsimage/arina",
       "mediaTypes": ["application/x-hdf5"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["grb", "grib", "grb1", "grib1"],
       "format": "GRIB edition 1",
       "id": "purejsimage/grib1",
       "mediaTypes": ["application/x-grib1"],
-      "version": "1.0.0"
+      "version": "1.1.0"
     },
     {
       "extensions": ["datx"],
       "format": "Zygo DATX",
       "id": "purejsimage/datx",
       "mediaTypes": ["application/x-datx"],
-      "version": "1.0.0"
+      "version": "1.2.0"
     },
     {
       "extensions": ["lext"],

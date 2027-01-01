@@ -9,6 +9,7 @@ import {
   type ExampleInitialAnalysisV1,
   type ExampleScenarioV1,
   type ExampleTestPlanV1,
+  type ExampleViewV1,
   type ExampleWorkflowStepAction,
   type ExampleWorkflowV1,
 } from './types.js'
@@ -515,6 +516,138 @@ function bundled(
   }
 }
 
+const CORPUS_COMMIT = 'e8d202a17636bd2377be61fd3f620c376992326f'
+const CORPUS_REVIEWED_AT = '2027-01-01'
+
+function corpusLicense(
+  id: 'CC0-1.0' | 'CC-BY-4.0',
+  attribution: string,
+  evidenceUrl: string,
+): CorpusLicenseV1 {
+  return {
+    id,
+    name: id === 'CC0-1.0' ? 'CC0 1.0 Universal' : 'Creative Commons Attribution 4.0 International',
+    url:
+      id === 'CC0-1.0'
+        ? 'https://creativecommons.org/publicdomain/zero/1.0/'
+        : 'https://creativecommons.org/licenses/by/4.0/',
+    attribution,
+    citation: evidenceUrl,
+    redistribution: 'approved',
+    verifiedAt: CORPUS_REVIEWED_AT,
+  }
+}
+
+interface CorpusExample {
+  readonly id: string
+  readonly status: 'enabled' | 'disabled'
+  readonly statusReason: string
+  readonly caseId: string
+  readonly title: string
+  readonly summary: string
+  readonly modality: string
+  readonly vendor: string
+  readonly format: string
+  readonly calibration: string
+  readonly name: string
+  readonly sizeBytes: number
+  readonly sha256: string
+  readonly mediaType: string
+  readonly license: CorpusLicenseV1
+  readonly previewCredit: string
+  readonly view?: ExampleViewV1
+  readonly tags: readonly string[]
+  readonly learningGoals: readonly string[]
+  readonly workflow: ExampleWorkflowV1
+  readonly expected: ExampleScenarioV1['expected']
+}
+
+/** A file of PureJsImage-corpus, served unchanged, with a thumbnail made from it. */
+function corpusExample(example: CorpusExample): ExampleScenarioV1 {
+  const stem = example.name.slice(0, example.name.lastIndexOf('.'))
+  return {
+    schemaVersion: CORPUS_SCHEMA_VERSION,
+    id: example.id,
+    status: example.status,
+    tier: 'bundled',
+    statusReason: example.statusReason,
+    title: example.title,
+    summary: example.summary,
+    modality: example.modality,
+    vendor: example.vendor,
+    format: example.format,
+    sizeClass: 'small',
+    calibration: example.calibration,
+    source: {
+      kind: 'bundled',
+      landingPage: example.license.citation ?? example.license.url,
+      files: [
+        {
+          path: `examples/corpus/${example.name}`,
+          sizeBytes: example.sizeBytes,
+          sha256: example.sha256,
+          mediaType: example.mediaType,
+          delivery: 'bundled',
+        },
+      ],
+    },
+    license: example.license,
+    preview: {
+      kind: 'bundled-image',
+      value: `/examples/thumbnails/${stem}.jpg`,
+      alt: `${example.title} preview`,
+      credit: example.previewCredit,
+    },
+    ...(example.view === undefined ? {} : { view: example.view }),
+    corpus: { caseId: example.caseId, commit: CORPUS_COMMIT },
+    tags: example.tags,
+    learningGoals: example.learningGoals,
+    workflows: [example.workflow],
+    expected: example.expected,
+    budgets: BUNDLED_BUDGETS,
+    testPlan: {
+      tier: 'pr',
+      capabilities: [
+        'source.reader-dataset',
+        'source.first-useful-tile',
+        'viewport.navigation-value-readout',
+      ],
+      screenshotStates: [],
+      accessibility: false,
+      projectReplay: false,
+      agentEvalCaseIds: [],
+    },
+    testTags: ['pr', 'offline', 'bundled', 'real-data'],
+    verifiedAt: CORPUS_REVIEWED_AT,
+  }
+}
+
+const CORPUS_EXAMPLE_REASON =
+  'A reviewed file of PureJsImage-corpus, served unchanged with its size and SHA-256.'
+
+function describeWorkflow(id: string, title: string, artifactId: string): ExampleWorkflowV1 {
+  return workflow(
+    id,
+    title,
+    artifactId,
+    'script',
+    'Check the sample type, axis lengths and units that the reader reports.',
+  )
+}
+
+const exact = (
+  id: string,
+  description: string,
+  value: string | number,
+  unit?: string,
+): ExampleScenarioV1['expected'][number] => ({
+  id,
+  level: 'exact',
+  description,
+  value,
+  ...(unit === undefined ? {} : { unit }),
+})
+
 function external(
   id: string,
   status: Exclude<CorpusStatus, 'enabled'>,
@@ -585,6 +718,188 @@ const HELA_HEIGHT_SPAN: ExampleScenarioV1['expected'] = [
 ]
 
 const scenarios: readonly ExampleScenarioV1[] = [
+  corpusExample({
+    id: 'sytwu.gold-hrtem',
+    status: 'enabled',
+    statusReason: CORPUS_EXAMPLE_REASON,
+    caseId: 'scientific/gsf/gold-hrtem-crop',
+    title: 'Gold nanoparticles',
+    summary:
+      'Measure a particle about 5 nm wide. Gold particles on a carbon film, cropped from a larger electron micrograph. The field is 15.5 nm wide and the lattice rows are visible.',
+    modality: 'Electron microscopy (real)',
+    vendor: 'Sytwu and others',
+    format: 'GSF',
+    calibration: '20.25 pm per pixel · the file gives no unit for its values',
+    name: 'gold-hrtem-crop.gsf',
+    sizeBytes: 2_359_492,
+    sha256: '010d70fb17074c401fe8e5b6e9ffb39d564c9564d3317bded5057c9ff1534b19',
+    mediaType: 'application/octet-stream',
+    license: corpusLicense(
+      'CC0-1.0',
+      'Crop of Au_UTC_330kX_2650e_0p1596s_03.dm3 and its label from: Sytwu, K., Rangel DaCosta, L., Scott, M. (2023). Segmented high-resolution transmission electron microscopy images of nanoparticles. https://doi.org/10.7941/D1SP93. CC0 1.0.',
+      'https://zenodo.org/records/8201849',
+    ),
+    previewCredit: 'Thumbnail: one particle cut from the file, scaled, with gray levels stretched.',
+    view: { tool: 'rectangle' },
+    tags: ['real-data', 'electron-microscopy', 'HRTEM', 'nanoparticles', 'measurement'],
+    learningGoals: ['Measure a particle', 'Read the pixel size from the file'],
+    workflow: describeWorkflow(
+      'real.gold.describe',
+      'Check the gold micrograph',
+      'builtin.gold-inspection',
+    ),
+    expected: [
+      exact(
+        'real.gold.mean',
+        'Mean of the rectangle x 340, y 560, 96 × 96 pixels.',
+        663.1775114999878,
+      ),
+    ],
+  }),
+  corpusExample({
+    id: 'rankl.keysight-grid',
+    status: 'enabled',
+    statusReason: CORPUS_EXAMPLE_REASON,
+    caseId: 'scientific/mi/keysight-grid',
+    title: 'Step height grid',
+    summary:
+      'Read heights with their unit. An atomic force microscope height map of a calibration grid. The record of the data names a 5 µm pitch, but the file has no pixel size, so lateral lengths are in pixels.',
+    modality: 'Atomic force microscopy',
+    vendor: 'Keysight AFM · Christian Rankl',
+    format: 'MI',
+    calibration: 'No machine-readable calibration for x and y · heights in µm',
+    name: 'image_7.mi',
+    sizeBytes: 2_097_902,
+    sha256: 'd38514378efe521c97361f81ca440900ff56073b0cace6c88f6d23f30b633c4d',
+    mediaType: 'application/octet-stream',
+    license: corpusLicense(
+      'CC-BY-4.0',
+      'Christian Rankl (2016). Atomic Force Microscopy Images of Various Specimens, image_7.mi. Zenodo. https://doi.org/10.5281/zenodo.60434. CC BY 4.0. Unchanged file.',
+      'https://zenodo.org/records/60434',
+    ),
+    previewCredit: 'Thumbnail: part of the height map, not leveled, as gray levels.',
+    view: { tool: 'rectangle' },
+    tags: ['real-data', 'AFM', 'height', 'calibration-grid', 'measurement'],
+    learningGoals: ['Read heights with their unit', 'See what a file without a pixel size allows'],
+    workflow: describeWorkflow(
+      'real.grid.describe',
+      'Check the height map',
+      'builtin.grid-inspection',
+    ),
+    expected: [
+      {
+        id: 'real.grid.mean',
+        level: 'tolerance',
+        description: 'Mean height of the rectangle x 110, y 80, 20 × 20 pixels.',
+        value: 0.965058,
+        tolerance: 5e-7,
+        unit: 'µm',
+      },
+    ],
+  }),
+  corpusExample({
+    id: 'cordiner.titan-ch3cn',
+    status: 'enabled',
+    statusReason: CORPUS_EXAMPLE_REASON,
+    caseId: 'scientific/fits/alma-titan-ch3cn-2016',
+    title: 'Titan, seen by ALMA',
+    summary:
+      'Click a pixel and read its spectrum. A radio telescope cube of methyl cyanide on Titan: 51 × 51 pixels at 131 frequencies. The first row is at the top, as in the file.',
+    modality: 'Radio astronomy',
+    vendor: 'ALMA · Cordiner and Garcia-Berrios',
+    format: 'FITS',
+    calibration: '0.025″ per pixel · 244.1 kHz between frequencies · Jy/beam',
+    name: 'titan-ch3cn.fits',
+    sizeBytes: 1_370_880,
+    sha256: 'c3d29acfe44e102d2b6a938dc0e1e676569ad0fa8a2d9547c6204c4613bd40da',
+    mediaType: 'application/fits',
+    license: corpusLicense(
+      'CC-BY-4.0',
+      'Martin Cordiner and Emmanuel Garcia-Berrios (2020). ALMA Titan image cubes for CH3CN, HC3N and HNC observed August 2016 and May 2017. Zenodo. https://doi.org/10.5281/zenodo.3965930. CC BY 4.0. Unchanged file. This work makes use of the following ALMA data: ADS/JAO.ALMA#2015.1.01023.S. ALMA is a partnership of ESO (representing its member states), NSF (USA) and NINS (Japan), together with NRC (Canada), NSTC and ASIAA (Taiwan), and KASI (Republic of Korea), in cooperation with the Republic of Chile. The Joint ALMA Observatory is operated by ESO, AUI/NRAO and NAOJ.',
+      'https://zenodo.org/records/3965930',
+    ),
+    previewCredit: 'Thumbnail: one frequency channel, cut and enlarged, as gray levels.',
+    view: { plane: 9, point: { x: 24, y: 38 }, tool: 'point' },
+    tags: ['real-data', 'FITS', 'astronomy', 'spectrum', 'stack'],
+    learningGoals: ['Read a spectrum at one pixel', 'Step through frequencies'],
+    workflow: describeWorkflow('real.titan.describe', 'Check the cube', 'builtin.titan-inspection'),
+    expected: [
+      {
+        id: 'real.titan.peak',
+        level: 'tolerance',
+        description: 'Largest value, at frequency 9, pixel 24, 38, all counted from 0.',
+        value: 0.45714855194091797,
+        tolerance: 1e-7,
+        unit: 'Jy/beam',
+      },
+    ],
+  }),
+  corpusExample({
+    id: 'takehara.plos-0232992',
+    status: 'disabled',
+    statusReason: 'Waits for the paper view.',
+    caseId: 'document/pdf/plos-0232992',
+    title: 'Petal cells in a paper',
+    summary:
+      'Cite one panel of Figure 2. An open access paper with electron micrographs of fresh plants.',
+    modality: 'Scientific paper',
+    vendor: 'PLOS ONE · Takehara and others',
+    format: 'PDF',
+    calibration: 'No machine-readable calibration',
+    name: 'plos-0232992.pdf',
+    sizeBytes: 2_427_455,
+    sha256: '7ab411a4e3b628b5cffde58cdce40f8d4e73e89966f7ec5a42e3f18ba2542562',
+    mediaType: 'application/pdf',
+    license: corpusLicense(
+      'CC-BY-4.0',
+      'Takehara S, Takaku Y, Shimomura M, Hariyama T (2020) Imaging dataset of fresh hydrous plants obtained by field-emission scanning electron microscopy conducted using a protective NanoSuit. PLoS ONE 15(5): e0232992. https://doi.org/10.1371/journal.pone.0232992. CC BY 4.0.',
+      'https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0232992',
+    ),
+    previewCredit: 'Thumbnail: cut from Figure 2 (panel A, page 4) and scaled, in gray levels.',
+    tags: ['real-data', 'PDF', 'paper', 'SEM'],
+    learningGoals: ['Cite one panel of a figure'],
+    // A placeholder, as for the planned datasets. A disabled example has no script to run.
+    workflow: workflow(
+      'real.paper.inspect',
+      'Read the paper',
+      'builtin.particle-count-recipe',
+      'recipe',
+      'The workflow stays unavailable until the paper view exists.',
+    ),
+    expected: [exact('real.paper.pages', 'The paper has 8 pages.', 8)],
+  }),
+  corpusExample({
+    id: 'morone.tubulin',
+    status: 'enabled',
+    statusReason: CORPUS_EXAMPLE_REASON,
+    caseId: 'scientific/tiff/tubulin-zstack',
+    title: 'Microtubules in a HeLa cell',
+    summary:
+      'Step through 3.6 µm of depth. A confocal Z stack of tubulin: 26 planes of 256 × 256 pixels.',
+    modality: 'Confocal microscopy',
+    vendor: 'Diego Morone',
+    format: 'TIFF',
+    calibration: '34.23 nm per pixel · 144.5 nm between planes',
+    name: 'tubulin.tif',
+    sizeBytes: 2_151_716,
+    sha256: '8c047712feb1474a972e19d1d2ef0d0c28d605d8a79e0c77131bc11c89491fca',
+    mediaType: 'image/tiff',
+    license: corpusLicense(
+      'CC-BY-4.0',
+      'Diego Morone (2025). Test sample for deconvolution benchmarking, small.tif. Zenodo. https://doi.org/10.5281/zenodo.17736039. CC BY 4.0. Unchanged file.',
+      'https://zenodo.org/records/17736039',
+    ),
+    previewCredit: 'Thumbnail: part of plane 16 of 26, enlarged, with gray levels stretched.',
+    view: { plane: 15, tool: 'move' },
+    tags: ['real-data', 'microscopy', 'confocal', 'stack', 'TIFF'],
+    learningGoals: ['Step through depth', 'Read the plane distance from the file'],
+    workflow: describeWorkflow(
+      'real.tubulin.describe',
+      'Check the stack',
+      'builtin.tubulin-inspection',
+    ),
+    expected: [exact('real.tubulin.planes', 'The stack has 26 planes along Z.', 26)],
+  }),
   generated(
     'generated.calibrated-particles',
     'Calibrated particle field',
@@ -1346,7 +1661,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
 
 export const corpusManifest: CorpusManifestV1 = normalizeCorpusManifest({
   schemaVersion: CORPUS_SCHEMA_VERSION,
-  generatedAt: '2026-12-20',
+  generatedAt: '2027-01-01',
   scenarios,
 })
 
@@ -1355,7 +1670,9 @@ export function enabledExampleScenarios(): readonly ExampleScenarioV1[] {
 }
 
 export function researchExampleScenarios(): readonly ExampleScenarioV1[] {
-  return corpusManifest.scenarios.filter(({ status }) => status !== 'enabled')
+  return corpusManifest.scenarios.filter(
+    ({ status }) => status !== 'enabled' && status !== 'disabled',
+  )
 }
 
 export interface GeneratedFixtureResolutionV1 {

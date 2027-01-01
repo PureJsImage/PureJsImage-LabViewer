@@ -28,7 +28,7 @@
 3. Expand **Results** to inspect the area distribution, select an object or export a table. The original image contains a visible scale bar but no machine-readable pixel spacing. Measurements stay in pixels.
 4. To try a calibrated measurement, open **Examples** from the left rail and search for **Calibrated particle field**. In **ROI**, draw a line and check the length in nanometers. The synthetic image has a known pixel size of **0.42 nm/px**.
 
-The [example library](docs/CORPUS_AUDIT.md) has 14 ready scenarios. Search for **topography** to measure height on a 25 × 25 µm HeLa cell section. The [surface walkthrough](apps/science/public/examples/real/README.md#hela-cell-section-topography) shows how to check its 141.6 nm height range. You can also inspect a calibrated Leica slice, open six generated datasets or explore six examples from four public-domain micrographs. The HeLa and E. coli micrographs each have an original JPEG and a grayscale GSF intensity image.
+The [example library](docs/CORPUS_AUDIT.md) has 18 ready scenarios. The first five on the start page are a gold micrograph, a step height grid, a spectral cube of Titan, a stack of microtubules and, once the paper view is in, a figure from a paper. Search for **topography** to measure height on a 25 × 25 µm HeLa cell section. The [surface walkthrough](apps/science/public/examples/real/README.md#hela-cell-section-topography) shows how to check its 141.6 nm height range. You can also inspect a calibrated Leica slice, open six generated datasets or explore six examples from four public-domain micrographs. The HeLa and E. coli micrographs each have an original JPEG and a grayscale GSF intensity image.
 
 ## Choose a workspace
 
@@ -38,13 +38,13 @@ The [example library](docs/CORPUS_AUDIT.md) has 14 ready scenarios. Search for *
 | [Atlas](https://geo.purejsimage.com/) | [Geospatial raster analysis](docs/GEO_RASTER_ANALYSIS.md), including GeoTIFF, cloud optimized GeoTIFF, GeoZarr, band math and terrain profiles | `pnpm dev:geo` |
 | Gallery | A local directory of the two apps and a planned medical workspace | `pnpm dev:gallery` |
 
-Both workspaces use the public exports of [purejsimage 0.28.0](https://www.npmjs.com/package/purejsimage/v/0.28.0). Each app has its own Vite build and Cloudflare configuration.
+Both workspaces use the public exports of [purejsimage 0.34.0](https://www.npmjs.com/package/purejsimage/v/0.34.0). Each app has its own Vite build and Cloudflare configuration.
 
 ### Open your own files
 
 Drop a file onto the viewport or use **Open files**. Select all required companion files together. Choose **Open URL** for an HTTPS source that permits browser access and range reads. The **OME-Zarr** menu accepts a directory, ZIP archive or store URL.
 
-Lab uses all [138 scientific browser readers](docs/IMAGING_WORKER.md#scientific-reader-coverage) in PureJsImage 0.28.0. Expand **Supported formats** in the navigator and search by name or extension. Choose a reader there if the file has no extension, if several readers share one, or if automatic detection reaches its limit.
+Lab uses all [140 scientific browser readers](docs/IMAGING_WORKER.md#scientific-reader-coverage) in PureJsImage 0.34.0. Expand **Supported formats** in the navigator and search by name or extension. Choose a reader there if the file has no extension, if several readers share one, or if automatic detection reaches its limit.
 
 - For a Zarr array, N5 dataset or Neuroglancer volume, choose the reader and select the folder that contains its root metadata. For Astronomy Zarr, enter the array path first. It defaults to `SKY`.
 - For a file pair such as `.imzML` and `.ibd`, choose both together. Lab accepts up to 256 local files. The dedicated **OME-Zarr** directory picker accepts up to 4,096.

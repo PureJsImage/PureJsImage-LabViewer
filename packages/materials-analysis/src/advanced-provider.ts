@@ -41,6 +41,7 @@ import {
   isEfficientFftLength,
   radialFrequencyProfile,
 } from './frequency.js'
+import { missingSample } from './missing.js'
 import { alignStack, montageStack, projectStack, stackStatistics } from './stack.js'
 import {
   correctSurface,
@@ -136,6 +137,7 @@ async function readPlane(
     throw new Error(`Plane exceeds the ${ADVANCED_MAX_PLANE_PIXELS.toLocaleString()} pixel limit.`)
   const values = new Float64Array(pixels)
   values.fill(Number.NaN)
+  const missing = missingSample(dataset.descriptor, selected.component)
   const source = resolveNumericTileSource(dataset, { targetSampleType: 'float64' })
   for await (const tile of source.readNumericTiles({
     displayAxes: selected.displayAxes,
@@ -152,9 +154,12 @@ async function readPlane(
       for (let y = 0; y < tile.height; y += 1) {
         signal.throwIfAborted()
         for (let x = 0; x < tile.width; x += 1) {
-          const sample = tile.data[numericTileSampleOffset(tile, x, y, selected.component)]
-          values[(tile.y + y) * normalized.width + tile.x + x] =
-            typeof sample === 'bigint' ? Number(sample) : (sample ?? Number.NaN)
+          const sample = Number(
+            tile.data[numericTileSampleOffset(tile, x, y, selected.component)] ?? Number.NaN,
+          )
+          values[(tile.y + y) * normalized.width + tile.x + x] = missing?.(sample)
+            ? Number.NaN
+            : sample
         }
       }
     } finally {
@@ -192,6 +197,7 @@ async function readPlaneRegion(
     throw new Error('Requested analysis region is outside the admitted plane.')
   const values = new Float64Array(region.width * region.height)
   values.fill(Number.NaN)
+  const missing = missingSample(dataset.descriptor, selected.component)
   const source = resolveNumericTileSource(dataset, { targetSampleType: 'float64' })
   for await (const tile of source.readNumericTiles({
     displayAxes: selected.displayAxes,
@@ -205,7 +211,9 @@ async function readPlaneRegion(
       for (let y = 0; y < tile.height; y += 1) {
         signal.throwIfAborted()
         for (let x = 0; x < tile.width; x += 1) {
-          const sample = tile.data[numericTileSampleOffset(tile, x, y, selected.component)]
+          const sample = Number(
+            tile.data[numericTileSampleOffset(tile, x, y, selected.component)] ?? Number.NaN,
+          )
           const destinationX = tile.x + x - region.x
           const destinationY = tile.y + y - region.y
           if (
@@ -214,8 +222,9 @@ async function readPlaneRegion(
             destinationX < region.width &&
             destinationY < region.height
           )
-            values[destinationY * region.width + destinationX] =
-              typeof sample === 'bigint' ? Number(sample) : (sample ?? Number.NaN)
+            values[destinationY * region.width + destinationX] = missing?.(sample)
+              ? Number.NaN
+              : sample
         }
       }
     } finally {

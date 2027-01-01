@@ -8,6 +8,10 @@ export const SCIENCE_DOMAIN_ID = 'science' as const
 export const SCIENCE_READER_IDS = registeredReaderIds
 
 export const SCIENCE_EXAMPLE_SCENARIO_IDS = Object.freeze([
+  'sytwu.gold-hrtem',
+  'rankl.keysight-grid',
+  'cordiner.titan-ch3cn',
+  'morone.tubulin',
   'generated.calibrated-particles',
   'generated.touching-particles',
   'generated.periodic-lattice',

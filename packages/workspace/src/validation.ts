@@ -996,9 +996,40 @@ interface LegacyWorkspaceV0 {
   readonly notes?: unknown
 }
 
+// Version 1.0.0 of the GRIB edition 1 reader showed only the first message, as
+// the dataset "image". Later versions list every message and call it "field/0".
+function renameFirstGribMessage(project: Readonly<Record<string, unknown>>): unknown {
+  // Layers and selections name a dataset as `source:dataset`.
+  const references = new Map<unknown, string>()
+  const datasets: readonly unknown[] = Array.isArray(project['datasets']) ? project['datasets'] : []
+  for (const dataset of datasets as readonly (Partial<WorkspaceDatasetReference> | null)[])
+    if (dataset?.datasetId === 'image' && isOldGrib(dataset.identity))
+      references.set(dataset.id, `${dataset.sourceId}:field/0`)
+  const rename = (part: unknown): unknown => {
+    if (Array.isArray(part)) return part.map(rename)
+    if (typeof part !== 'object' || part === null) return references.get(part) ?? part
+    const item = Object.fromEntries(
+      Object.entries(part).map(([key, child]) => [key, rename(child)]),
+    )
+    if (isOldGrib(item['kind'] === 'scientific-dataset' ? item : item['identity']))
+      for (const key of ['datasetId', 'id']) if (item[key] === 'image') item[key] = 'field/0'
+    return item
+  }
+  return rename(project)
+}
+
+function isOldGrib(identity: unknown): boolean {
+  const reader = (identity as { reader?: { id?: unknown; version?: unknown } } | undefined)?.reader
+  return reader?.id === 'purejsimage/grib1' && reader.version === '1.0.0'
+}
+
 export function migrateWorkspaceProject(value: unknown): unknown {
   const candidate = record(value, 'project')
-  if (candidate.schemaVersion === WORKSPACE_SCHEMA_VERSION) return value
+  if (candidate.schemaVersion === WORKSPACE_SCHEMA_VERSION)
+    return Array.isArray(candidate['sources']) &&
+      candidate['sources'].some((source) => source?.identity?.reader?.id === 'purejsimage/grib1')
+      ? renameFirstGribMessage(candidate)
+      : value
   if (candidate.schemaVersion !== 0) {
     throw new WorkspaceValidationError('INVALID_PROJECT', 'no migration path for project schema')
   }

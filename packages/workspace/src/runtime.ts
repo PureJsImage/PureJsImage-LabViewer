@@ -13,11 +13,44 @@ import { semanticIdentityEqual } from './validation.js'
 export type SourceIdentityDecision =
   | Readonly<{ kind: 'match' }>
   | Readonly<{
+      /** The same file, read by another version of the same reader. */
+      kind: 'reader-updated'
+      expected: AnalysisSemanticIdentity
+      actual: AnalysisSemanticIdentity
+      message: string
+    }>
+  | Readonly<{
       kind: 'mismatch'
       expected: AnalysisSemanticIdentity
       actual: AnalysisSemanticIdentity
       message: string
     }>
+
+/** Compare the identity saved with a project with the identity of the opened source. */
+export function sourceIdentityDecision(
+  expected: AnalysisSemanticIdentity,
+  actual: AnalysisSemanticIdentity,
+): SourceIdentityDecision {
+  if (semanticIdentityEqual(expected, actual)) return { kind: 'match' }
+  if (
+    expected.kind === 'scientific-dataset' &&
+    actual.kind === 'scientific-dataset' &&
+    expected.reader.id === actual.reader.id &&
+    semanticIdentityEqual({ ...expected, reader: actual.reader }, actual)
+  )
+    return {
+      kind: 'reader-updated',
+      expected,
+      actual,
+      message: `This project was saved with version ${expected.reader.version} of the reader ${expected.reader.id}. Version ${actual.reader.version} reads the file now. Results are calculated again. Regions keep their pixel positions, so check them against the image.`,
+    }
+  return {
+    kind: 'mismatch',
+    expected,
+    actual,
+    message: 'The selected source does not match the identity saved with this project.',
+  }
+}
 
 export interface WorkspaceRuntimePort {
   materialize(
@@ -68,19 +101,12 @@ export class WorkspaceRuntimeReconciler {
       return { status: 'needs-rebind', source }
     }
     const actual = await this.port.materialize(source, dataset, current.active, controller.signal)
-    if (!semanticIdentityEqual(source.identity, actual)) {
-      return {
-        status: 'identity-mismatch',
-        source,
-        identity: {
-          kind: 'mismatch',
-          expected: source.identity,
-          actual,
-          message: 'The selected source does not match the identity saved with this project.',
-        },
-      }
+    const identity = sourceIdentityDecision(source.identity, actual)
+    return {
+      status: identity.kind === 'mismatch' ? 'identity-mismatch' : 'ready',
+      source,
+      identity,
     }
-    return { status: 'ready', source, identity: { kind: 'match' } }
   }
 
   cancel(): void {
