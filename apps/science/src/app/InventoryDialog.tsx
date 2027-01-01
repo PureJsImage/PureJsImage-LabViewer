@@ -27,10 +27,10 @@ function scale(plane: InventoryPlane) {
   }
   const xy = displayCalibration(axis('x'), axis('y'))
   if (!xy || !Number.isFinite(xy.stepX + xy.stepY) || !xy.stepX || !xy.stepY)
-    return 'Pixels only. No shared physical scale is listed for X and Y.'
+    return 'Pixels only. The list has no common scale for X and Y.'
   const x = Number(xy.stepX.toPrecision(5))
   const y = Number(xy.stepY.toPrecision(5))
-  return `Listed scale · ${x === y ? x : `X ${x} · Y ${y}`} ${xy.unit}/px`
+  return `Scale in the list: ${x === y ? x : `X ${x}, Y ${y}`} ${xy.unit}/px`
 }
 
 export default function InventoryDialog({ file, client, onReplace, onOpen, onClose }: Props) {
@@ -68,7 +68,7 @@ export default function InventoryDialog({ file, client, onReplace, onOpen, onClo
       },
       (reason: unknown) => {
         if (!task.signal.aborted)
-          setError(reason instanceof Error ? reason.message : 'Unable to read this inventory.')
+          setError(reason instanceof Error ? reason.message : 'This list cannot be read.')
       },
     )
     return () => attempt.current?.abort()
@@ -85,7 +85,7 @@ export default function InventoryDialog({ file, client, onReplace, onOpen, onClo
       if (!task.signal.aborted) dialog.current?.close()
     } catch (reason) {
       if (!task.signal.aborted)
-        setError(reason instanceof Error ? reason.message : 'Could not match this selection.')
+        setError(reason instanceof Error ? reason.message : 'These files do not fit the list.')
     } finally {
       if (!task.signal.aborted) setBusy(false)
     }
@@ -105,7 +105,7 @@ export default function InventoryDialog({ file, client, onReplace, onOpen, onClo
           <h2 id="scan-title">Review scan inventory</h2>
           {review ? (
             <p>
-              {review.files} files · {review.groups.length} groups · {review.skipped} skipped
+              {review.files} files in {review.groups.length} groups, {review.skipped} left out
             </p>
           ) : null}
         </div>
@@ -124,7 +124,7 @@ export default function InventoryDialog({ file, client, onReplace, onOpen, onClo
             e.currentTarget.value = ''
           }}
         />
-        <Button onClick={() => replacement.current?.click()}>Change inventory</Button>
+        <Button onClick={() => replacement.current?.click()}>Choose another list</Button>
       </header>
       {review ? (
         <div className="scan-columns">
@@ -156,26 +156,29 @@ export default function InventoryDialog({ file, client, onReplace, onOpen, onClo
                 >
                   <strong>{item.primary}</strong>
                   <span>
-                    {item.format} ·{' '}
+                    {item.format},{' '}
                     {item.members.length === 1 ? '1 file' : `${item.members.length} files`}
                   </span>
-                  {item.reason ? <small>Review only</small> : null}
+                  {item.reason ? <small>Cannot be opened</small> : null}
                 </button>
               ))}
             </div>
           </div>
           <section aria-label="Selected group">
             {!group ? (
-              <p>{review.groups.length ? 'No matching groups.' : 'No groups in this scan.'}</p>
+              <p>
+                {review.groups.length ? 'No group has these words.' : 'This list has no groups.'}
+              </p>
             ) : (
               <>
                 <h3>{group.format}</h3>
                 {group.datasetCount > group.planes.length && group.planes.length > 0 ? (
                   <p>
-                    {group.planes.length} of {group.datasetCount} datasets have a listed X/Y plane.
+                    {group.planes.length} of {group.datasetCount} datasets have an image plane in
+                    the list.
                   </p>
                 ) : null}
-                <p>Listed files</p>
+                <p>Files that belong together</p>
                 <ul>
                   {group.members.map((m) => (
                     <li key={m.path}>
@@ -188,7 +191,7 @@ export default function InventoryDialog({ file, client, onReplace, onOpen, onClo
                   <>
                     {group.datasetCount > 1 ? (
                       <label>
-                        Listed dataset
+                        Dataset
                         <select
                           disabled={busy}
                           value={plane.index}
@@ -199,29 +202,29 @@ export default function InventoryDialog({ file, client, onReplace, onOpen, onClo
                         >
                           {group.planes.map((p) => (
                             <option key={p.index} value={p.index}>
-                              #{p.index} · {p.width} × {p.height}
+                              {p.index}: {p.width} × {p.height} px
                             </option>
                           ))}
                         </select>
                       </label>
                     ) : null}
                     <h3>
-                      {plane.width} × {plane.height} · {plane.sampleType}
+                      {plane.width} × {plane.height} px, {plane.sampleType}
                     </h3>
                     <p>{scale(plane)}</p>
                     {plane.axes
                       .filter((a) => a.id !== 'x' && a.id !== 'y')
                       .map((a) => (
                         <p key={a.id}>
-                          {a.id} · {a.length} samples{a.unit ? ` (${a.unit})` : ''}
+                          {a.id}: {a.length} samples{a.unit ? ` (${a.unit})` : ''}
                         </p>
                       ))}
                   </>
                 ) : null}
                 {!group.reason ? (
                   <p>
-                    Select the listed files together. Lab checks their names, sizes, SHA-256
-                    checksums and dataset details before opening.
+                    Choose all of these files in one go. Before they open, the Lab checks their
+                    names, sizes, checksums and datasets against the list.
                   </p>
                 ) : null}
               </>
@@ -229,13 +232,11 @@ export default function InventoryDialog({ file, client, onReplace, onOpen, onClo
           </section>
         </div>
       ) : error ? null : (
-        <p role="status">Reading inventory…</p>
+        <p role="status">Reading the list…</p>
       )}
-      {error ? <p role="alert">{error} The workbench is unchanged.</p> : null}
+      {error ? <p role="alert">{error} Nothing was changed.</p> : null}
       <footer>
-        <span role="status">
-          {busy ? 'Checking files and opening…' : 'Local only · Values come from the files'}
-        </span>
+        <span role="status">{busy ? 'Checking the files…' : 'The files stay on this device.'}</span>
         <input
           ref={picker}
           hidden
