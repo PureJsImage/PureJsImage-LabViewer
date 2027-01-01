@@ -1,11 +1,8 @@
-import {
-  type ExampleScenarioV1,
-  type ExampleWorkflowV1,
-  researchExampleScenarios,
-} from '@pji-workbench/test-corpus'
+import type { ExampleScenarioV1, ExampleWorkflowV1 } from '@pji-workbench/test-corpus'
 import { Button, Icon } from '@pji-workbench/ui'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { handleDialogKeyDown } from '../../app/dialog-keyboard.js'
+import './example-gallery.css'
 
 export const RECENT_EXAMPLES_KEY = 'pji-workbench.recent-examples.v1'
 
@@ -91,6 +88,31 @@ function options(
   )
 }
 
+const GROUPS = ['First examples', 'Microscopy', 'Generated, with known answers'] as const
+
+/**
+ * Files from the corpus come first, in the order of the manifest. In the other groups the
+ * recently opened examples come first, then the rest by title.
+ */
+export function exampleGroup(scenario: ExampleScenarioV1): (typeof GROUPS)[number] {
+  if (scenario.corpus !== undefined) return 'First examples'
+  return scenario.source.kind === 'generated' ? 'Generated, with known answers' : 'Microscopy'
+}
+
+export function orderExampleScenarios(
+  scenarios: readonly ExampleScenarioV1[],
+  recent: readonly string[] = [],
+): readonly ExampleScenarioV1[] {
+  const rank = ({ id }: ExampleScenarioV1): number =>
+    recent.includes(id) ? recent.indexOf(id) : recent.length
+  return [...scenarios].sort((left, right) => {
+    const group = GROUPS.indexOf(exampleGroup(left)) - GROUPS.indexOf(exampleGroup(right))
+    if (group !== 0) return group
+    if (left.corpus !== undefined) return 0
+    return rank(left) - rank(right) || left.title.localeCompare(right.title)
+  })
+}
+
 function formatBytes(bytes: number | undefined): string {
   if (bytes === undefined) return 'size pending verification'
   if (bytes === 0) return 'generated on demand'
@@ -140,8 +162,6 @@ export function ExampleGallery({
   readonly returnFocusTo: HTMLElement | null
 }) {
   const enabled = enabledScenarios
-  const research = useMemo(() => researchExampleScenarios(), [])
-  const [view, setView] = useState<'examples' | 'research'>('examples')
   const [filters, setFilters] = useState<ExampleFilters>({ ...EMPTY_FILTERS, query: initialQuery })
   const [recent, setRecent] = useState(() => readRecentExampleIds(window.localStorage))
   const [activity, setActivity] = useState<Activity>()
@@ -152,33 +172,11 @@ export function ExampleGallery({
       (document.activeElement instanceof HTMLElement ? document.activeElement : null),
   )
   const searchInput = useRef<HTMLInputElement>(null)
-  const viewTabs = useRef<HTMLDivElement>(null)
-  const visibleSource = view === 'examples' ? enabled : research
-  const filtered = filterExampleScenarios(visibleSource, filters)
-  const ordered = [...filtered].sort((left, right) => {
-    const leftRecent = recent.indexOf(left.id)
-    const rightRecent = recent.indexOf(right.id)
-    if (leftRecent >= 0 || rightRecent >= 0)
-      return (
-        (leftRecent < 0 ? Number.MAX_SAFE_INTEGER : leftRecent) -
-        (rightRecent < 0 ? Number.MAX_SAFE_INTEGER : rightRecent)
-      )
-    return left.title.localeCompare(right.title)
-  })
-  const taskOptions = [...new Set(visibleSource.flatMap(({ tags }) => tags))].sort((left, right) =>
+  const filtered = filterExampleScenarios(enabled, filters)
+  const ordered = orderExampleScenarios(filtered, recent)
+  const taskOptions = [...new Set(enabled.flatMap(({ tags }) => tags))].sort((left, right) =>
     left.localeCompare(right),
   )
-
-  const selectView = (next: 'examples' | 'research', focus = false): void => {
-    if (next !== view) setFilters(EMPTY_FILTERS)
-    setView(next)
-    if (focus)
-      queueMicrotask(() =>
-        viewTabs.current
-          ?.querySelector<HTMLButtonElement>(`[data-example-view="${next}"]`)
-          ?.focus(),
-      )
-  }
 
   useEffect(() => {
     const galleryInput = searchInput.current
@@ -243,73 +241,10 @@ export function ExampleGallery({
             <p>Local-first scientific corpus</p>
             <h2>Example library</h2>
           </div>
-          <span className="example-gallery__count">
-            {enabled.length} ready · {research.length} planned
-          </span>
+          <span className="example-gallery__count">{enabled.length} ready</span>
         </header>
 
-        <div
-          aria-label="Example catalog views"
-          className="example-gallery__views"
-          ref={viewTabs}
-          role="tablist"
-        >
-          <Button
-            aria-controls="example-gallery-results"
-            aria-selected={view === 'examples'}
-            data-example-view="examples"
-            onClick={() => selectView('examples')}
-            onKeyDown={(event) => {
-              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
-              event.preventDefault()
-              selectView(
-                event.key === 'End' || event.key === 'ArrowRight' ? 'research' : 'examples',
-                true,
-              )
-            }}
-            role="tab"
-            tabIndex={view === 'examples' ? 0 : -1}
-            variant={view === 'examples' ? 'primary' : 'secondary'}
-          >
-            Ready examples
-          </Button>
-          <Button
-            aria-controls="example-gallery-results"
-            aria-selected={view === 'research'}
-            data-example-view="research"
-            onClick={() => selectView('research')}
-            onKeyDown={(event) => {
-              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
-              event.preventDefault()
-              selectView(
-                event.key === 'Home' || event.key === 'ArrowLeft' ? 'examples' : 'research',
-                true,
-              )
-            }}
-            role="tab"
-            tabIndex={view === 'research' ? 0 : -1}
-            variant={view === 'research' ? 'primary' : 'secondary'}
-          >
-            Planned datasets
-          </Button>
-        </div>
-
         <div className="example-gallery__controls">
-          {view === 'research' ? (
-            <aside className="example-gallery__notice">
-              <div>
-                <strong>Planned datasets are not available to open yet.</strong>
-                <p>
-                  These candidates are awaiting license, file-integrity, delivery, and scientific
-                  oracle checks. They are shown for roadmap transparency only.
-                </p>
-              </div>
-              <Button onClick={() => selectView('examples', true)} variant="primary">
-                Browse ready examples
-              </Button>
-            </aside>
-          ) : null}
-
           <div className="example-gallery__filters">
             <label>
               Search
@@ -322,11 +257,11 @@ export function ExampleGallery({
               />
             </label>
             {[
-              ['Modality', 'modality', options(visibleSource, ({ modality }) => modality)],
-              ['Format', 'format', options(visibleSource, ({ format }) => format)],
-              ['Vendor', 'vendor', options(visibleSource, ({ vendor }) => vendor ?? '')],
+              ['Modality', 'modality', options(enabled, ({ modality }) => modality)],
+              ['Format', 'format', options(enabled, ({ format }) => format)],
+              ['Vendor', 'vendor', options(enabled, ({ vendor }) => vendor ?? '')],
               ['Task', 'task', taskOptions],
-              ['Size', 'size', options(visibleSource, ({ sizeClass }) => sizeClass)],
+              ['Size', 'size', options(enabled, ({ sizeClass }) => sizeClass)],
             ].map(([label, key, values]) => (
               <label key={String(key)}>
                 {String(label)}
@@ -359,26 +294,23 @@ export function ExampleGallery({
             </div>
           )}
           <p aria-live="polite" className="visually-hidden">
-            {ordered.length} {view === 'examples' ? 'ready examples' : 'planned datasets'} shown.
+            {ordered.length} ready examples shown.
           </p>
         </div>
 
-        <div
-          aria-label={view === 'examples' ? 'Ready examples' : 'Planned datasets'}
-          className="example-gallery__results"
-          id="example-gallery-results"
-          role="tabpanel"
-        >
+        <section aria-label="Ready examples" className="example-gallery__results">
           {ordered.length === 0 ? (
             <p className="example-gallery__empty">No examples match these filters.</p>
           ) : (
-            ordered.map((scenario) => {
+            ordered.map((scenario, index) => {
               const busy = activity?.scenarioId === scenario.id
               const workflow = scenario.workflows[0]
               const local =
                 scenario.source.kind === 'generated' || scenario.source.kind === 'bundled'
               const analyzed = scenario.initialAnalysis !== undefined
-              return (
+              const previous = ordered[index - 1]
+              const group = exampleGroup(scenario)
+              const card = (
                 <article className="example-card" key={scenario.id}>
                   {scenario.preview.kind === 'bundled-image' ? (
                     <img
@@ -495,6 +427,7 @@ export function ExampleGallery({
                         {scenario.license.id}
                       </a>{' '}
                       · {scenario.license.attribution}
+                      {scenario.preview.credit === undefined ? null : ` ${scenario.preview.credit}`}
                       {scenario.source.kind === 'generated' ? null : (
                         <>
                           {' · '}
@@ -513,9 +446,18 @@ export function ExampleGallery({
                   </div>
                 </article>
               )
+              // A heading takes a whole row of the grid.
+              return previous !== undefined && exampleGroup(previous) === group ? (
+                card
+              ) : (
+                <Fragment key={scenario.id}>
+                  <h3 className="example-gallery__group">{group}</h3>
+                  {card}
+                </Fragment>
+              )
             })
           )}
-        </div>
+        </section>
 
         <div className="url-dialog__actions">
           <span>External assets are never fetched until an enabled action requests them.</span>

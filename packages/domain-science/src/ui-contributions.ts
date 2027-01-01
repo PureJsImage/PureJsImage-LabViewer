@@ -1,17 +1,41 @@
 import type { DomainUiContributions } from '@pji-workbench/workbench-core'
 
+/** The five first examples, in the order of the first screen. Text matches the manifest. */
 export const scienceFeaturedExamples = Object.freeze([
   {
-    id: 'nih.hela-cells-3709-jpeg',
-    name: 'Dividing HeLa cells',
-    credit: 'NIH · Electron microscopy',
-    query: 'HeLa',
+    id: 'sytwu.gold-hrtem',
+    name: 'Gold nanoparticles',
+    credit: 'Sytwu and others 2023, CC0',
+    task: 'Measure a particle about 5 nm wide',
+    query: 'Gold nanoparticles',
   },
   {
-    id: 'cdc.ecoli-sem-jpeg',
-    name: 'E. coli colony',
-    credit: 'CDC · Scanning electron microscopy',
-    query: 'E. coli',
+    id: 'rankl.keysight-grid',
+    name: 'Step height grid',
+    credit: 'Rankl 2016, CC BY 4.0',
+    task: 'Read heights with their unit',
+    query: 'Step height grid',
+  },
+  {
+    id: 'cordiner.titan-ch3cn',
+    name: 'Titan, seen by ALMA',
+    credit: 'Cordiner and Garcia-Berrios 2020, CC BY 4.0',
+    task: 'Click a pixel and read its spectrum',
+    query: 'Titan, seen by ALMA',
+  },
+  {
+    id: 'takehara.plos-0232992',
+    name: 'Petal cells in a paper',
+    credit: 'Takehara and others 2020, CC BY 4.0, cut from Figure 2',
+    task: 'Cite one panel of Figure 2',
+    query: 'Petal cells in a paper',
+  },
+  {
+    id: 'morone.tubulin',
+    name: 'Microtubules in a HeLa cell',
+    credit: 'Morone 2025, CC BY 4.0',
+    task: 'Step through 3.6 µm of depth',
+    query: 'Microtubules in a HeLa cell',
   },
 ])
 

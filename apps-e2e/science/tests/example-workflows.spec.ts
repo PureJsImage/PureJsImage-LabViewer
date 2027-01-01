@@ -38,6 +38,8 @@ test('browses, filters, opens, and prepares verified example workflows without n
   await page.getByLabel('Project title').fill('AFM corpus replay')
   await page.getByLabel('Project title').blur()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
+  // The project is written after the click. A reload before that loses it.
+  await expect(page.getByText('Saved locally', { exact: true })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('button', { name: 'afm-tilted-surface.gsf generated' })).toBeVisible()
   await expect(page.getByRole('img', { name: /Scientific image viewport/ })).toBeVisible()
@@ -59,19 +61,18 @@ test('browses, filters, opens, and prepares verified example workflows without n
   await studio.getByRole('button', { name: 'Close Script Studio' }).click()
 
   await page.getByRole('button', { name: 'Examples mode' }).click()
-  await gallery.getByRole('tab', { name: 'Planned datasets' }).click()
-  await expect(gallery).toContainText('Planned datasets are not available to open yet.')
-  await expect(gallery.getByRole('button', { name: 'Browse ready examples' })).toBeVisible()
+  // Planned datasets and the paper, which has no view yet, are not offered.
+  await expect(gallery.getByRole('tab')).toHaveCount(0)
   await gallery.getByRole('searchbox', { name: 'Search' }).fill('Aperio')
-  const aperio = gallery.locator('.example-card').filter({ hasText: 'Aperio CMU-1 whole slide' })
-  await expect(aperio).toContainText('scheduled')
-  await expect(aperio).toContainText('Not available:')
-  await expect(aperio.getByRole('button', { name: 'Open example', exact: true })).toHaveCount(0)
+  await expect(gallery.locator('.example-card')).toHaveCount(0)
+  await gallery.getByRole('searchbox', { name: 'Search' }).fill('Petal cells')
+  await expect(gallery.locator('.example-card')).toHaveCount(0)
 })
 
 test('prepares the NIH original with its own Script Studio fixture', async ({ page }) => {
-  await page.getByRole('button', { name: /Dividing HeLa cells/ }).click()
+  await page.getByRole('button', { name: 'Examples mode' }).click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
+  await gallery.getByRole('searchbox', { name: 'Search' }).fill('HeLa')
   const original = gallery
     .locator('.example-card')
     .filter({ hasText: 'Dividing HeLa cells (original JPEG)' })

@@ -88,6 +88,21 @@ export interface ExamplePreviewV1 {
   readonly kind: 'generated-pattern' | 'bundled-image'
   readonly value: string
   readonly alt: string
+  /** What the picture was cut from and what was changed. Shown with the credit. */
+  readonly credit?: string | undefined
+}
+
+/** How the example should open. Plane and pixel count from 0. The app reads it in a later step. */
+export interface ExampleViewV1 {
+  readonly plane?: number | undefined
+  readonly point?: Readonly<{ x: number; y: number }> | undefined
+  readonly tool?: 'move' | 'point' | 'rectangle' | undefined
+}
+
+/** Where the file comes from in PureJsImage-corpus. The corpus stays the source of truth. */
+export interface ExampleCorpusReferenceV1 {
+  readonly caseId: string
+  readonly commit: string
 }
 
 export type ExampleInitialAnalysisV1 =
@@ -180,6 +195,8 @@ export interface ExampleScenarioV1 {
   readonly source: ExampleSourceV1
   readonly license: CorpusLicenseV1
   readonly preview: ExamplePreviewV1
+  readonly view?: ExampleViewV1 | undefined
+  readonly corpus?: ExampleCorpusReferenceV1 | undefined
   readonly initialAnalysis?: ExampleInitialAnalysisV1 | undefined
   readonly tags: readonly string[]
   readonly learningGoals: readonly string[]

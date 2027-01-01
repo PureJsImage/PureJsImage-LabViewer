@@ -1,0 +1,9 @@
+/* Header, filters, results and actions: there is no row of tabs. */
+.url-dialog.example-gallery {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.example-gallery__group {
+  grid-column: 1 / -1;
+  margin: 0;
+}

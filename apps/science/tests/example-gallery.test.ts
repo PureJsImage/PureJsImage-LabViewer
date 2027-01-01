@@ -3,7 +3,9 @@ import { enabledExampleScenarios } from '@pji-workbench/test-corpus'
 import { describe, expect, it } from 'vitest'
 
 import {
+  exampleGroup,
   filterExampleScenarios,
+  orderExampleScenarios,
   RECENT_EXAMPLES_KEY,
   readRecentExampleIds,
   rememberRecentExample,
@@ -81,5 +83,22 @@ describe('example gallery model', () => {
     const storage = new MemoryStorage()
     storage.setItem(RECENT_EXAMPLES_KEY, '{not-json')
     expect(readRecentExampleIds(storage)).toEqual([])
+  })
+})
+
+describe('example gallery order', () => {
+  it('lists the corpus examples first and groups the rest', () => {
+    const ordered = orderExampleScenarios(enabledExampleScenarios())
+    expect(ordered.slice(0, 4).map(({ title }) => title)).toEqual([
+      'Gold nanoparticles',
+      'Step height grid',
+      'Titan, seen by ALMA',
+      'Microtubules in a HeLa cell',
+    ])
+    expect([...new Set(ordered.map(exampleGroup))]).toEqual([
+      'First examples',
+      'Microscopy',
+      'Generated, with known answers',
+    ])
   })
 })

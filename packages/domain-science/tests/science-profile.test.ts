@@ -1,6 +1,6 @@
 import { WorkbenchActionHost } from '@pji-workbench/actions'
 import { SUPPORTED_FILE_ACCEPT, SUPPORTED_READERS } from '@pji-workbench/imaging'
-import { enabledExampleScenarios } from '@pji-workbench/test-corpus'
+import { corpusManifest, enabledExampleScenarios } from '@pji-workbench/test-corpus'
 import {
   exampleScenariosForProfile,
   fileAcceptForProfile,
@@ -15,6 +15,7 @@ import {
   SCIENCE_EXAMPLE_SCENARIO_IDS,
   SCIENCE_READER_IDS,
   scienceDomainProfile,
+  scienceFeaturedExamples,
   scienceUiContributions,
   workbenchActionRegistry,
 } from '../src/index.js'
@@ -182,5 +183,16 @@ describe('science domain profile', () => {
     await expect(host.execute('script.read', 1, { id: 'x' }, context, signal)).rejects.toThrow(
       /No action handler registered/,
     )
+  })
+})
+
+describe('first examples', () => {
+  it('names the five corpus examples in order with the titles of the manifest', () => {
+    const corpus = corpusManifest.scenarios.filter(({ corpus }) => corpus !== undefined)
+    expect(scienceFeaturedExamples.map(({ id, name }) => [id, name])).toEqual(
+      corpus.map(({ id, title }) => [id, title]),
+    )
+    for (const [index, card] of scienceFeaturedExamples.entries())
+      expect(corpus[index]?.summary, card.id).toContain(card.task)
   })
 })
