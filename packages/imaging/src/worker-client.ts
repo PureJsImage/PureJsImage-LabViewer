@@ -56,6 +56,7 @@ import {
   type OpenProgress,
   type OpenProgressMessage,
 } from './open-progress.js'
+import { RequestSlots } from './request-slots.js'
 
 export class ImagingRpcError extends Error {
   readonly detail: StructuredRpcError
@@ -87,6 +88,9 @@ export class ImagingWorkerStoppedError extends Error {
 /** Requests that need nothing from before. They start a stopped Worker again. */
 const startsAgain = (kind: WorkerRequest['kind']): boolean =>
   kind.startsWith('source.open-') || kind === 'source.review-inventory'
+
+/** Enough to keep the Worker busy. With more of them the next file waits behind them. */
+const TILE_SLOTS = 6
 
 type CrashListener = (error: Error) => void
 type SuccessfulResponse = Extract<WorkerResponse, { ok: true }>
@@ -148,6 +152,7 @@ export class ImagingWorkerClient {
   #stopped: ImagingWorkerStoppedError | undefined
   #crashListeners = new Set<CrashListener>()
   readonly #progressListeners = new Set<(progress: OpenProgress) => void>()
+  readonly #tiles = new RequestSlots(TILE_SLOTS)
 
   constructor(workerFactoryOrOptions: (() => Worker) | ImagingWorkerClientOptions) {
     const options =
@@ -563,10 +568,12 @@ export class ImagingWorkerClient {
     await this.#call('plane.set', { handleId, generation, selection })
   }
 
-  requestTile(request: RenderTileRequest, signal?: AbortSignal): Promise<RenderTile> {
-    return this.#call('tile.request', request, signal).then((response) =>
-      this.#payload(response, 'tile.ready'),
-    )
+  async requestTile(request: RenderTileRequest, signal?: AbortSignal): Promise<RenderTile> {
+    const send = () => this.#call('tile.request', request, signal)
+    const { height, width } = request.region
+    // A person points at a single pixel. It does not wait for the rest of a large picture.
+    const response = await (width * height === 1 ? send() : this.#tiles.run(send, signal))
+    return this.#payload(response, 'tile.ready')
   }
 
   requestDisplayTile(request: DisplayTileRequest, signal?: AbortSignal): Promise<DisplayTile> {
@@ -692,18 +699,18 @@ export class ImagingWorkerClient {
     request: AnalysisOverlayTileRequest,
     signal?: AbortSignal,
   ): Promise<AnalysisOverlayTile> {
-    return this.#call('analysis.overlay-tile', request, signal).then((response) =>
-      this.#payload(response, 'analysis.overlay-tile'),
-    )
+    return this.#tiles
+      .run(() => this.#call('analysis.overlay-tile', request, signal), signal)
+      .then((response) => this.#payload(response, 'analysis.overlay-tile'))
   }
 
   requestAnalysisDatasetTile(
     request: AnalysisDatasetTileRequest,
     signal?: AbortSignal,
   ): Promise<RenderTile> {
-    return this.#call('analysis.dataset-tile', request, signal).then((response) =>
-      this.#payload(response, 'analysis.dataset-tile'),
-    )
+    return this.#tiles
+      .run(() => this.#call('analysis.dataset-tile', request, signal), signal)
+      .then((response) => this.#payload(response, 'analysis.dataset-tile'))
   }
 
   requestAnalysisTablePage(
@@ -899,6 +906,7 @@ export class ImagingWorkerClient {
   }
 
   #rejectPending(error: Error): void {
+    this.#tiles.rejectWaiting(error)
     for (const pending of this.#pending.values()) pending.reject(error)
     this.#pending.clear()
   }
