@@ -578,6 +578,25 @@ describe('history, serialization, migration, and storage', () => {
     expect(history.redo().snapshot.active).toEqual(saved.active)
   })
 
+  it('undoes a new region and its selection as one named step', () => {
+    const initial = populated()
+    const history = new WorkspaceHistory(initial)
+    const drawing = Symbol()
+    for (const mutation of [
+      { kind: 'roi.add', roi },
+      { kind: 'roi.select', roiId: roi.id },
+    ] as const)
+      history.dispatch(
+        workspaceCommand(history.state.snapshot, mutation.kind, NOW, mutation),
+        drawing,
+      )
+    expect(history.state.snapshot.workflow.selectedRoiId).toBe(roi.id)
+    expect(history.state.undo.map(({ description }) => description)).toEqual([
+      'Added ROI Precipitates',
+    ])
+    expect(history.undo().snapshot).toEqual(initial)
+  })
+
   it('undoes, redoes, and clears redo after a new command', () => {
     const history = new WorkspaceHistory(empty())
     history.dispatch(
