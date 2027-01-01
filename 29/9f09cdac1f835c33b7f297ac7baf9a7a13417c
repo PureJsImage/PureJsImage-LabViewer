@@ -1,0 +1,27 @@
+apps/science/src/ScientificViewport.tsx
+  s_8ccd3553d86d61::t_c15850b339c0d8 39,523,573
+apps/science/src/image-marks.ts
+  s_8ccd3553d86d61::t_0567a162cb99e5 187-216
+apps/science/tests/result-marks.test.ts
+  s_8ccd3553d86d61::t_1a85d50641ba99 1-23
+packages/materials-analysis/src/stack.ts
+  s_8ccd3553d86d61::t_45bf97f18d926e 97-99,107-109,118-119
+packages/materials-analysis/tests/stack.test.ts
+  s_8ccd3553d86d61::t_c6a416fd17a9fc 22-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "299f09cdac1f835c33b7f297ac7baf9a7a13417c",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
