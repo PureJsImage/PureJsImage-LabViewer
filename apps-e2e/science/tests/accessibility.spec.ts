@@ -74,7 +74,7 @@ test('@a11y project and remote-source dialogs have no serious violations', async
     ),
   ).toEqual([])
   await page
-    .getByRole('dialog', { name: 'Recent projects' })
+    .getByRole('dialog', { name: 'Saved projects' })
     .getByRole('button', {
       name: 'Close',
     })

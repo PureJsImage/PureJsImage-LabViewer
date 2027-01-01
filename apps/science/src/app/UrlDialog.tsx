@@ -88,25 +88,24 @@ export function UrlDialog({
   return (
     <div className="url-dialog-backdrop">
       <form
-        aria-label={
-          urlDialogKind === 'ome-zarr'
-            ? 'Open remote OME-Zarr store'
-            : 'Open remote scientific source'
-        }
+        aria-labelledby="url-dialog-title"
         aria-modal="true"
         className="url-dialog"
         onKeyDown={(event) => handleDialogKeyDown(event, closeUrlDialog)}
         onSubmit={submitRemote}
         role="dialog"
       >
-        <h2>{urlDialogKind === 'ome-zarr' ? 'Open OME-Zarr URL' : 'Open remote source'}</h2>
+        <h2 id="url-dialog-title">
+          {urlDialogKind === 'ome-zarr' ? 'Open OME-Zarr from the web' : 'Open a web address'}
+        </h2>
         <p>
           {urlDialogKind === 'ome-zarr'
-            ? 'HTTPS is required outside localhost. Paste a store root, zarr.json, .zgroup, or .zattrs URL. The server must support CORS and Range.'
-            : 'HTTPS is required outside localhost. The server must support CORS and byte ranges.'}
+            ? 'Paste the address of the store, or of its zarr.json, .zgroup or .zattrs.'
+            : 'Paste the address of one file.'}{' '}
+          The Lab reads only the parts that it shows.
         </p>
         <label>
-          Source URL
+          Address
           <input
             onChange={(event) => setRemoteUrl(event.target.value)}
             placeholder={
@@ -120,12 +119,16 @@ export function UrlDialog({
             value={remoteUrl}
           />
         </label>
+        <p className="url-dialog__small">
+          The address starts with https. Its server must allow other websites to read it (CORS), and
+          to read a part of a file (byte ranges).
+        </p>
         <div className="url-dialog__actions">
           <Button onClick={closeUrlDialog} type="button">
             Cancel
           </Button>
           <Button type="submit" variant="primary">
-            Open URL
+            Open
           </Button>
         </div>
       </form>

@@ -38,7 +38,7 @@ test('opens a project from an older reader version and still refuses another fil
   expect(older).toContain('"version":"0.1.0"')
 
   const note = page.getByTestId('reader-update')
-  const mismatch = page.getByRole('alertdialog', { name: 'Source identity mismatch' })
+  const mismatch = page.getByRole('alertdialog', { name: 'This is another file' })
   // The same project file each time, as a person would choose it.
   const project = info.outputPath('older.pji-lab.json')
   await writeFile(project, older)
