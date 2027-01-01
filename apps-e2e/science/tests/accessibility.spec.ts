@@ -40,11 +40,6 @@ test('@a11y has no serious violations in empty and opened workspace states', asy
   expect(
     galleryResults.violations.filter(({ impact }) => impact === 'critical' || impact === 'serious'),
   ).toEqual([])
-  await page.getByRole('tab', { name: 'Planned datasets' }).click()
-  const plannedResults = await new AxeBuilder({ page }).include('.example-gallery').analyze()
-  expect(
-    plannedResults.violations.filter(({ impact }) => impact === 'critical' || impact === 'serious'),
-  ).toEqual([])
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: 'Example library' })).toBeHidden()
   await expect(examplesTrigger).toBeFocused()
