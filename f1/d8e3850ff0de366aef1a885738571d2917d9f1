@@ -1,0 +1,143 @@
+CHANGELOG.md
+  s_8ccd3553d86d61::t_047574b8fd17c7 12-24,31-32,75-81,91-104,128-146
+README.md
+  s_8ccd3553d86d61::t_26b19cac61eb5e 20,22,24,26,28-64,78,80,84,89,93,95,97-98,100,102,110,126,130,162,194-231
+apps-e2e/science/tests/accessibility.spec.ts
+  s_8ccd3553d86d61::t_043721fef51510 1,4-6,16-28,39-70,79,84,156-173,177-178,186,188-189,192,198,206,214-259
+apps-e2e/science/tests/analysis-results.spec.ts
+  s_8ccd3553d86d61::t_ca94a84bf2837e 49-60,63-64,78
+apps-e2e/science/tests/examples.spec.ts
+  s_8ccd3553d86d61::t_d56df17ff1f4b5 143-146,148-171,173
+apps-e2e/science/tests/journeys.spec.ts
+  s_8ccd3553d86d61::t_2fde14c20c59ba 1-484
+apps-e2e/science/tests/narrow.spec.ts
+  s_8ccd3553d86d61::t_f95ac9591f643a 77-90,92-93,98-99,101-104
+apps-e2e/science/tests/open-files.spec.ts
+  s_8ccd3553d86d61::t_5b8fc1847f9528 7,59-65,69,72-75,77,79,81-87,89-92,94,97-98,101-104,106-107,110,113-116,118-119,121,123-127,129-133,137-158
+apps-e2e/science/tests/paper-app.spec.ts
+  s_8ccd3553d86d61::t_e2da80742aaa5e 329-330
+apps-e2e/science/tests/paper.spec.ts
+  s_8ccd3553d86d61::t_a4778ed1ae4a7e 34-38,333-334,344,355
+apps-e2e/science/tests/particle-analysis.spec.ts
+  s_8ccd3553d86d61::t_2b35c6e584ce9e 130-137
+apps-e2e/science/tests/performance.spec.ts
+  s_8ccd3553d86d61::t_d1431c66d27959 63-92
+apps-e2e/science/tests/registered.spec.ts
+  s_8ccd3553d86d61::t_5528e33475df24 49-50,58-59
+apps-e2e/science/tests/stack.spec.ts
+  s_8ccd3553d86d61::t_d11c8c9adb0795 3,5,216-258
+apps-e2e/science/tests/start-page.spec.ts
+  s_8ccd3553d86d61::t_10497ff64b103f 1,55-62,157-159,177-180,183,186-189,328-333,335-336,339-341,344-349
+apps-e2e/science/tests/support/file-numbers.ts
+  s_8ccd3553d86d61::t_b2ff9dbf2e523a 1-90
+apps-e2e/science/tests/support/late-answers.ts
+  s_8ccd3553d86d61::t_d186e97ee30cda 13-14,57-59
+apps-e2e/science/tests/support/person.ts
+  s_8ccd3553d86d61::t_2a40c04b251b54 1-82
+apps-e2e/science/tests/support/regions.ts
+  s_8ccd3553d86d61::t_60983e839b4722 59-67
+apps-e2e/science/tests/support/science-baselines.ts
+  s_8ccd3553d86d61::t_332e35dd9c56c5 11,42,48,61
+apps-e2e/science/tests/support/workbench.ts
+  s_8ccd3553d86d61::t_57af750d55932a 39-44,46-56,60-67,69
+apps-e2e/science/tests/switching.spec.ts
+  s_8ccd3553d86d61::t_bb79bfb7ead1e2 104,176
+apps-e2e/science/tests/trust.spec.ts
+  s_8ccd3553d86d61::t_475f52cd975006 93-103,329,334-345
+apps-e2e/science/tests/ux-validation.spec.ts
+  s_8ccd3553d86d61::t_e66cce68997e40 81-113,191,219-221
+apps-e2e/science/tests/view-number.spec.ts
+  s_8ccd3553d86d61::t_3112ea67192384 3-4,7,152-170
+apps/science/public/examples/real/README.md
+  s_8ccd3553d86d61::t_7986884ab31c9e 42-44,46,48
+apps/science/src/ScientificViewport.tsx
+  s_8ccd3553d86d61::t_365cf4671a9d13 29,485-490,513-514,643,839
+apps/science/src/app/InventoryDialog.tsx
+  s_8ccd3553d86d61::t_dc6284d64973bd 162
+apps/science/src/app/PlaneNavigator.tsx
+  s_8ccd3553d86d61::t_10295f62afbb18 26,72-79
+apps/science/src/app/useOpening.ts
+  s_8ccd3553d86d61::t_b54741a8ac1e3c 612-613,623
+apps/science/src/app/useResults.ts
+  s_8ccd3553d86d61::t_888762a1f28977 33-35,163
+apps/science/src/features/inspector/DisplayTab.tsx
+  s_8ccd3553d86d61::t_75ba133da0fb3a 9,69
+apps/science/src/features/inspector/RangeInputs.tsx
+  s_8ccd3553d86d61::t_5f07597549a45a 1-87
+apps/science/src/features/paper/CompareBlock.tsx
+  s_8ccd3553d86d61::t_73c34950a97942 69-70,74-77
+apps/science/src/features/paper/PageCanvas.tsx
+  s_8ccd3553d86d61::t_141bfb49f54567 274-279
+apps/science/src/features/paper/PaperInfoTab.tsx
+  s_8ccd3553d86d61::t_8db916a986e995 70-77,79
+apps/science/src/features/paper/example-paper.ts
+  s_8ccd3553d86d61::t_7d91bd0a26f433 17
+apps/science/src/features/paper/known-panels.ts
+  s_8ccd3553d86d61::t_fe94e9af5ff877 21,53
+apps/science/src/features/paper/paper-view-types.ts
+  s_8ccd3553d86d61::t_f1f2b822d6e14a 9
+apps/science/tests/example-paper.test.ts
+  s_8ccd3553d86d61::t_5348b31769dd50 32
+apps/science/tests/guides.test.ts
+  s_8ccd3553d86d61::t_0226bea6bff11f 1-91
+apps/science/tests/range-inputs.test.ts
+  s_8ccd3553d86d61::t_14594ef3d71706 1-28
+apps/science/tests/reader-corpus.ts
+  s_8ccd3553d86d61::t_daa38c9689f33b 20
+docs/AI_AGENT.md
+  s_8ccd3553d86d61::t_dc716c58a42ae0 26
+docs/CORPUS_AUDIT.md
+  s_8ccd3553d86d61::t_81433b612d7863 5-9,56,67,69-72
+docs/EXAMPLE_LIBRARY_AND_CORPUS.md
+  s_8ccd3553d86d61::t_3258dd9d22e557 20-25,85,87-88,146-147
+docs/IMAGING_WORKER.md
+  s_8ccd3553d86d61::t_4f3387103d74c3 41,51,55,58-65,113,441
+docs/MATERIALS_ANALYSIS_WORKFLOW.md
+  s_8ccd3553d86d61::t_c32672ee3b1b46 17-18,64-65
+docs/QUALITY_GATES.md
+  s_8ccd3553d86d61::t_cde1f7decd8d35 5,31-33,61,137-149,165-168,180-183,200,220-223,252-260,316-317
+docs/USABILITY_TEST_PROTOCOL.md
+  s_8ccd3553d86d61::t_1f85313a3b9a3d 4-5
+docs/UX_SYSTEM.md
+  s_8ccd3553d86d61::t_3e5eb7a56050e9 3-4,6,8-13,15,17-18,20-26,28,31-45,48-59,61,63-66,68,70-71,73-74,76,78-80,82,84-89,91,93-98,100-101,103,105-106,108,121-126,130,132,134-139,141,143,145-150,152,154,156-159,161,163,165-169,171,173-174,176,206-207,209,211-212,214-217,219-220,222,224,226-234,236-242,244,246,248-266
+docs/UX_V2.md
+  s_8ccd3553d86d61::t_2aa3c2a456f22c 3-6
+docs/VISUAL_BASELINE_REPORT_PROMPT_05.md
+  s_8ccd3553d86d61::t_f6060009346d68 5-7
+docs/milestones/checked-numbers.md
+  s_8ccd3553d86d61::t_6c450f5f594bb2 1-64
+docs/registered-scientific-measurements.md
+  s_8ccd3553d86d61::t_661e52d8547bf6 4,8,19,41,46,53-58,68,75,77-78
+packages/imaging/src/worker-host/source-rpc.ts
+  s_8ccd3553d86d61::t_d18d6b26f33bd1 150-166,226-227,249
+packages/test-corpus/src/manifest.ts
+  s_8ccd3553d86d61::t_bd00912364a94a 541
+packages/test-corpus/tests/fixtures/corpus-examples.json
+  s_8ccd3553d86d61::t_01a40fa5ce5c23 2
+playwright.config.ts
+  s_8ccd3553d86d61::t_50879e0ef2958f 3-6,13-14,42,45
+tooling/baselines/science-workbench.json
+  s_8ccd3553d86d61::t_3c88a1a02ae429 11
+tooling/scripts/bundle-sizes.test.ts
+  s_8ccd3553d86d61::t_26ab35f076de38 56
+tooling/scripts/run-e2e.mjs
+  s_8ccd3553d86d61::t_3be107c3cfceea 8
+tooling/scripts/run-e2e.test.ts
+  s_8ccd3553d86d61::t_9730a550a3a11a 124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f1d8e3850ff0de366aef1a885738571d2917d9f1",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
