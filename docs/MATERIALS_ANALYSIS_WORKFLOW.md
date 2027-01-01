@@ -61,7 +61,8 @@ charts and a table.
 - A click on a row marks the object in the image. A click on an object in the image shows its row,
   also on another page of the table.
 - In a chart, move the pointer or use the arrow keys to read a value.
-- **Export CSV** saves all rows. **More** has the page on the screen, JSON and the clipboard.
+- **Export CSV** saves all rows, with the unit in each head, such as `perimeter (nm)`. **More** has the
+  page on the screen, JSON and the clipboard.
 - **Settings** leads back to the task with the settings of this result.
 - **Keep in project** keeps the numbers with the project. The **Files** panel lists them with their
   region, their settings and their date.
