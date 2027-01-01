@@ -1,9 +1,4 @@
-import type {
-  OpenedDatasetDescriptor,
-  OpenedSourceDescriptor,
-  SeriesPreview,
-  SeriesReadRequest,
-} from '@pji-workbench/contracts'
+import type { OpenedDatasetDescriptor, OpenedSourceDescriptor } from '@pji-workbench/contracts'
 import {
   connectedComponentsGraph,
   DEFAULT_PARTICLE_WORKFLOW,
@@ -32,7 +27,6 @@ import type { WorkspaceSourceReference } from '@pji-workbench/workspace'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PublicEnvironment } from '../environment.js'
 import { atPlane } from '../features/examples/example-view.js'
-import { isPaper } from '../features/paper/usePaper.js'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import type { ScriptStudioState } from '../features/scripts/useScriptStudio.js'
 import {
@@ -44,6 +38,7 @@ import {
 import { RECENT_SOURCE_KEY, readRecentSources } from '../features/source/source-model.js'
 import { isCompanion } from '../features/source/spectrum.js'
 import { beginUxTask } from '../ux-instrumentation.js'
+import { sortChosenFiles } from './chosen-files.js'
 import { openName, openProblem } from './open-problem.js'
 import { wholePlaneRoi } from './plane-regions.js'
 import type { AdvancedAnalysis } from './useAdvancedAnalysis.js'
@@ -53,27 +48,11 @@ import type { Messages } from './useMessages.js'
 import type { Panels } from './usePanels.js'
 import type { Papers } from './usePapers.js'
 import type { ParticleAnalysis } from './useParticleAnalysis.js'
+import type { SpectrumFiles } from './useSpectrumFile.js'
 import type { View } from './useView.js'
 import type { WorkbenchServices } from './WorkbenchProviders.js'
 
 export type OpenStatus = 'ready' | 'opening' | 'crashed'
-
-/** A file with only spectra. Its source stays open until the dialog closes. */
-export function useSeriesPreview(client: ImagingWorkerClient) {
-  const [seriesPreview, setSeriesPreview] = useState<{
-    preview: SeriesPreview
-    request?: SeriesReadRequest
-  }>()
-  useEffect(() => {
-    const request = seriesPreview?.request
-    return () => {
-      if (request)
-        void client.closeSource(request.sourceId, request.generation).catch(() => undefined)
-    }
-  }, [client, seriesPreview])
-
-  return [seriesPreview, setSeriesPreview] as const
-}
 
 /** Opening files, folders, web addresses and examples. A failed open keeps the image before. */
 export function useOpening({
@@ -89,7 +68,7 @@ export function useOpening({
   runtime,
   scripts,
   session,
-  setSeriesPreview,
+  spectrumFile,
   view,
 }: {
   readonly advanced: AdvancedAnalysis
@@ -104,21 +83,23 @@ export function useOpening({
   readonly runtime: WorkbenchServices['runtime']
   readonly scripts: ScriptStudioState
   readonly session: AnalysisSession
-  readonly setSeriesPreview: ReturnType<typeof useSeriesPreview>[1]
+  readonly spectrumFile: SpectrumFiles
   readonly view: View
 }) {
   const { setBatchRows } = advanced
   const { applyProjectMutation, currentSnapshot } = history
-  const { executeAnalysisGraph } = measurements
+  const { executeAnalysisGraph, openedCitation } = measurements
+  const { connect: connectCitation, leave: leaveCitation, open: readCitation } = openedCitation
   const { appendLog, setError, setProblem, setReaderNotice } = messages
   const { setInspectorTab, setShowInspector, showSeveralFiles } = panels
   const {
     cancel: cancelPaper,
+    checkCitation: checkPaperCitation,
     close: closePaper,
     openExample: openPaperExample,
-    openFiles: openPaperFiles,
     openPaper,
   } = papers
+  const { close: closeSpectrum, show: showSpectrum } = spectrumFile
   const { setParticleSettings } = particles
   const { setScriptArtifactId, setScriptRecipe, setScriptStudioOpen } = scripts
   const {
@@ -150,6 +131,8 @@ export function useOpening({
   const fileInput = useRef<HTMLInputElement>(null)
   const omeZarrZipInput = useRef<HTMLInputElement>(null)
   const omeZarrDirectoryInput = useRef<HTMLInputElement>(null)
+  /** Counts what a person asked to open. Files that were chosen before the last one do not open. */
+  const asked = useRef(0)
 
   useEffect(() => {
     void client
@@ -220,6 +203,7 @@ export function useOpening({
       runtime.adopt(sourceMutation.source.id, nextSource, nextDataset)
       viewNumber.raise()
       closePaper()
+      closeSpectrum()
       setReaderNotice(undefined)
       setShowInspector(false)
       setSource(nextSource)
@@ -254,6 +238,7 @@ export function useOpening({
       appendLog,
       applyProjectMutation,
       closePaper,
+      closeSpectrum,
       currentSnapshot,
       rememberSource,
       runtime,
@@ -292,11 +277,13 @@ export function useOpening({
       reviewSignal?: AbortSignal,
     ): Promise<OpenedDatasetDescriptor | undefined> => {
       const finishUxTask = beginUxTask('source.open')
+      asked.current += 1
       const { generation: nextGeneration, signal: activitySignal } = activity.current.startOpen()
       const signal = reviewSignal ? AbortSignal.any([activitySignal, reviewSignal]) : activitySignal
       const name = openName(files, locator)
       const turn = ++lastOpen.current
       cancelPaper()
+      leaveCitation(files ?? [])
       setStatus('opening')
       setOpeningName(name)
       setError(undefined)
@@ -304,28 +291,19 @@ export function useOpening({
         const openedResult = await opener(nextGeneration, signal)
         const nextSource = 'dataset' in openedResult ? openedResult.source : openedResult
         if (nextSource.seriesPreview) {
-          const { sourceId, documentId, generation, seriesPreview: preview } = nextSource
-          const series = nextSource.datasets.find(isCompanion)
-          const axis = series?.axes[0]
-          if (signal.aborted || !series || !axis || preview.x.length === preview.length) {
-            await workerClient.closeSource(sourceId, generation)
+          if (signal.aborted) {
+            await workerClient.closeSource(nextSource.sourceId, nextSource.generation)
             signal.throwIfAborted()
-            setSeriesPreview({ preview })
-          } else {
-            setSeriesPreview({
-              preview,
-              request: {
-                sourceId,
-                documentId,
-                generation,
-                datasetId: series.id,
-                axisId: axis.id,
-                component: 0,
-                fixedIndices: [],
-                start: 0,
-              },
-            })
           }
+          closePaper()
+          showSpectrum({
+            source: nextSource,
+            locator: typeof locator === 'function' ? locator(nextSource) : locator,
+            preview: nextSource.seriesPreview,
+            isOpen: true,
+          })
+          setReaderNotice(undefined)
+          appendLog(`Opened ${nextSource.source.name} with ${nextSource.reader.id}`)
           setStatus('ready')
           return undefined
         }
@@ -349,7 +327,9 @@ export function useOpening({
         if (signal.aborted) {
           appendLog('Source opening cancelled; the previous workspace was retained')
         } else if (openError instanceof NoImagePlaneError && !throwOnError) {
-          setSeriesPreview({ preview: openError.preview })
+          const { preview, source: closed } = openError
+          closePaper()
+          showSpectrum({ source: closed, preview, isOpen: false })
         } else if (!reviewSignal) {
           setProblem(
             openProblem(openError, {
@@ -369,16 +349,19 @@ export function useOpening({
       }
     },
     [
+      activity,
       appendLog,
       cancelPaper,
       client,
+      closePaper,
       finishOpen,
+      leaveCitation,
       openedRef,
       runtime,
-      activity,
       setError,
       setProblem,
-      setSeriesPreview,
+      setReaderNotice,
+      showSpectrum,
     ],
   )
 
@@ -416,8 +399,10 @@ export function useOpening({
   }, [])
 
   const openExample = useCallback(
-    async (scenario: ExampleScenarioV1, signal: AbortSignal): Promise<void> => {
-      if (await openPaperExample(scenario, signal)) return
+    async (scenario: ExampleScenarioV1, signal: AbortSignal, citation?: File): Promise<void> => {
+      asked.current += 1
+      if (citation === undefined) leaveCitation([])
+      if (await openPaperExample(scenario, signal, citation)) return
       const fixture = resolveExampleFixture(scenario.id)
       const cancel = (): void => {
         activity.current.cancelOpen()
@@ -456,7 +441,8 @@ export function useOpening({
             ? { ...DEFAULT_PARTICLE_WORKFLOW, watershed: true }
             : DEFAULT_PARTICLE_WORKFLOW,
         )
-        const preset = scenario.initialAnalysis
+        // A prepared analysis would hide the cited place.
+        const preset = citation === undefined ? scenario.initialAnalysis : undefined
         if (preset !== undefined) {
           // Let React commit the opened dataset and run its lifecycle effects before tracking the
           // preset analysis. Otherwise cleanup for the previous dataset can cancel the new run.
@@ -530,6 +516,7 @@ export function useOpening({
       appendLog,
       client,
       executeAnalysisGraph,
+      leaveCitation,
       openPaperExample,
       openSample,
       runOpen,
@@ -570,13 +557,8 @@ export function useOpening({
     ],
   )
 
-  const openFiles = useCallback(
+  const openImages = useCallback(
     (input: readonly File[], selection?: LocalReaderSelection): void => {
-      if (!selection && input.length === 1 && input[0]?.name === 'inventory.json') {
-        setInventoryFile(input[0])
-        return
-      }
-      if (!selection && openPaperFiles(input)) return
       let files: readonly File[]
       try {
         files = prepareLocalFiles(input, selection?.readerId)
@@ -586,24 +568,70 @@ export function useOpening({
       }
       const primary = files[0]
       if (primary === undefined) return
-      let paper = false
       void runOpen(
-        async (nextGeneration, signal) => {
-          // A PDF can have any name. Its first bytes tell.
-          paper = !selection && (await isPaper(primary))
-          if (paper) activity.current.cancelOpen()
-          signal.throwIfAborted()
-          return client.openLocal(files, primary, nextGeneration, signal, selection, 'paged')
-        },
+        (nextGeneration, signal) =>
+          client.openLocal(files, primary, nextGeneration, signal, selection, 'paged'),
         localSourceLocator(files),
         false,
         client,
         files,
-      ).then(() => {
-        if (paper) void openPaper(primary)
-      })
+      )
     },
-    [activity, client, openPaper, openPaperFiles, runOpen, setError],
+    [client, runOpen, setError],
+  )
+
+  /** The open paper checks a citation about a paper. All others need the image area. */
+  const openCitation = useCallback(
+    async (citation: File, cited?: File): Promise<void> => {
+      if (cited === undefined && (await checkPaperCitation(citation))) return
+      closePaper()
+      closeSpectrum()
+      await readCitation(citation, cited)
+    },
+    [checkPaperCitation, closePaper, closeSpectrum, readCitation],
+  )
+
+  /** Every file that a person chooses or drops comes here. Its content decides, not its name. */
+  const openFiles = useCallback(
+    (input: readonly File[], selection?: LocalReaderSelection): void => {
+      // Files for a chosen reader are what the person says they are.
+      if (selection !== undefined) {
+        openImages(input, selection)
+        return
+      }
+      asked.current += 1
+      const turn = asked.current
+      const open = async (): Promise<void> => {
+        const chosen = await sortChosenFiles(input)
+        if (turn !== asked.current) return
+        if (chosen.kind === 'inventory') setInventoryFile(chosen.file)
+        else if (chosen.kind === 'citation') await openCitation(chosen.citation)
+        else if (chosen.kind === 'paper') {
+          leaveCitation([])
+          await openPaper(chosen.paper, chosen.citation)
+        } else if (chosen.citation === undefined) openImages(chosen.files)
+        else {
+          // Only one file can be cited. It is checked first, and then it opens as the checked one.
+          await openCitation(
+            chosen.citation,
+            chosen.files.length === 1 ? chosen.files[0] : undefined,
+          )
+          if (turn === asked.current) openImages(chosen.files)
+        }
+      }
+      void open()
+    },
+    [leaveCitation, openCitation, openImages, openPaper],
+  )
+  useEffect(
+    () =>
+      connectCitation({
+        openImages,
+        openPaper,
+        openExample: (scenario, citation) =>
+          openExample(scenario, new AbortController().signal, citation),
+      }),
+    [connectCitation, openExample, openImages, openPaper],
   )
 
   const openOmeZarrDirectoryFiles = useCallback(

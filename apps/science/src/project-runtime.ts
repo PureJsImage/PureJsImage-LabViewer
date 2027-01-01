@@ -133,6 +133,7 @@ export class WorkbenchWorkspaceRuntime implements WorkspaceRuntimePort {
       signal,
     )
     await this.client.setPlane(openedDataset.handleId, generation, selection.plane)
+    signal.throwIfAborted()
     this.#generation = generation
     this.#materialization = {
       semanticSourceId: source.id,

@@ -8,7 +8,14 @@ import { datasetSelectMutation } from '@pji-workbench/workbench-core'
 import type { SpectrumSelection } from '@pji-workbench/workspace'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
-import { isCompanion, seriesRequest, spectralAxes } from '../features/source/spectrum.js'
+import {
+  atPlane,
+  isCompanion,
+  planeCount,
+  seriesRequest,
+  spectralAxes,
+  steppedAxis,
+} from '../features/source/spectrum.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import type { Messages } from './useMessages.js'
 import type { View } from './useView.js'
@@ -204,7 +211,11 @@ export function useViewChanges({
             applyProjectMutation(
               {
                 kind: 'dataset.select',
-                selection: { ...base, plane: next, ...(keep ? { spectrum } : {}) },
+                selection: {
+                  ...base,
+                  plane: next,
+                  ...(keep ? { spectrum: atPlane(spectrum, active.plane, next) } : {}),
+                },
               },
               gesture,
             )
@@ -252,20 +263,18 @@ export function useViewChanges({
     [changeSelection, selection],
   )
 
-  /** The plane before or after this one, along the first axis that is not on the screen. */
+  /** The plane before or after this one, along the axis of the open spectrum or the first one. */
   const stepPlane = useCallback(
     (step: -1 | 1, gesture?: symbol): void => {
-      const level = opened?.dataset.levels.find(({ level }) => level === selection?.resolutionLevel)
-      for (const axis of opened?.dataset.axes ?? []) {
-        const index = selection?.fixedIndices.find(({ axisId }) => axisId === axis.id)?.index
-        const length =
-          level?.axisLengths.find(({ axisId }) => axisId === axis.id)?.length ?? axis.length
-        if (index === undefined || length < 2) continue
-        if (index + step >= 0 && index + step < length) changeIndex(axis.id, index + step, gesture)
-        return
-      }
+      if (opened === undefined || selection === undefined) return
+      const axis = steppedAxis(opened.dataset, selection, spectrum)
+      const index = selection.fixedIndices.find(({ axisId }) => axisId === axis?.id)?.index
+      if (axis === undefined || index === undefined) return
+      const next = index + step
+      if (next >= 0 && next < planeCount(opened.dataset, selection, axis))
+        changeIndex(axis.id, next, gesture)
     },
-    [changeIndex, opened, selection],
+    [changeIndex, opened, selection, spectrum],
   )
 
   const changeComponent = useCallback(

@@ -1,8 +1,10 @@
+import { describeFile } from '@pji-workbench/contracts'
 import { connectedComponentsGraph } from '@pji-workbench/domain-science'
 import { ImagingWorkerClient, ImagingWorkerHost } from '@pji-workbench/imaging'
 import { afterAll, describe, expect, it } from 'vitest'
 import { grayTiff, HostWorker } from '../../../packages/imaging/tests/open-files.js'
-import { calibrationLabel } from '../src/features/source/source-model.js'
+import { pixelSizeText, printResolutionText } from '../src/app/open-file.js'
+import { fileWords } from '../src/features/inspector/file-words.js'
 
 const client = new ImagingWorkerClient(
   () => new HostWorker(new ImagingWorkerHost()) as unknown as Worker,
@@ -42,8 +44,21 @@ async function measuredRegion(file: File, pixelSize?: { size: number; unit: stri
     offset: 0,
     limit: 10,
   })
+  const { dataset, selection } = opened
+  const description = describeFile(source, { dataset, selection })
+  const dpi = description?.pixelSize?.dpi
   return {
-    label: calibrationLabel(opened),
+    label:
+      description &&
+      fileWords({
+        companions: 0,
+        dataset,
+        description,
+        pixelSize: dpi
+          ? printResolutionText(dpi)
+          : pixelSizeText(dataset.axes, selection.displayAxes),
+        source,
+      }).values.find(({ label }) => label === 'Pixel size'),
     units: columns.flatMap(({ name, unit }) =>
       /[Aa]rea|erimeter/.test(name) ? [[name, unit]] : [],
     ),
@@ -53,14 +68,18 @@ async function measuredRegion(file: File, pixelSize?: { size: number; unit: stri
 describe('the size of a pixel', () => {
   it('is never a resolution for printing', async () => {
     expect(await measuredRegion(grayTiff(271, 2))).toEqual({
-      label: 'Print resolution 271 dpi',
+      label: {
+        label: 'Pixel size',
+        value: 'not in this file',
+        detail: 'Print resolution 271 dpi. That is the size on paper.',
+      },
       units: [['pixelArea', 'pixel²']],
     })
   })
 
   it('comes from the tags of a detector or from a person', async () => {
     expect(await measuredRegion(grayTiff(100, 3))).toEqual({
-      label: '100 µm/px',
+      label: { label: 'Pixel size', value: '100 µm per pixel', detail: 'from the file' },
       units: [
         ['pixelArea', 'pixel²'],
         ['physicalArea', 'µm²'],

@@ -104,3 +104,31 @@ export function grayTiff(perUnit: number, unit: 2 | 3, width = 2, height = 2): F
     view.setUint8(pixels + index, (Math.floor(index / width) + (index % width)) % 256)
   return new File([view.buffer], `gray-${perUnit}-${unit}.tif`)
 }
+
+/** A scan of 32 × 32 nm in steps of 1 nm, around a place 134 nm right and 138 nm below the zero. */
+export function nanonisScan(): File {
+  const header = [
+    ':NANONIS_VERSION:',
+    '2',
+    ':SCAN_PIXELS:',
+    '32 32',
+    ':SCAN_RANGE:',
+    '32e-9 32e-9',
+    ':SCAN_OFFSET:',
+    '134e-9 -138e-9',
+    ':SCAN_ANGLE:',
+    '0',
+    ':SCAN_DIR:',
+    'down',
+    ':DATA_INFO:',
+    'Index\tName\tUnit\tDirection\tCalibration\tOffset',
+    '0\tHeight\tm\tforward\t1\t0',
+    ':SCANIT_TYPE:',
+    'FLOAT MSBFIRST',
+    ':SCANIT_END:',
+    '',
+  ].join('\n')
+  const samples = new DataView(new ArrayBuffer(32 * 32 * 4))
+  for (let index = 0; index < 32 * 32; index += 1) samples.setFloat32(index * 4, index * 1e-12)
+  return new File([header, new Uint8Array([0x1a, 0x04]), samples], 'scan.sxm')
+}

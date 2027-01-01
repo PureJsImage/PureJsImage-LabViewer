@@ -124,6 +124,7 @@ export function useMeasurements({
     setAnalysisDataset,
     setAnalysisOverlay,
     shownLevel,
+    viewNumber,
   } = view
   const planeRois = useMemo(
     () =>
@@ -136,6 +137,8 @@ export function useMeasurements({
   const selectedOnPlane =
     selectedRegion && planeRois.includes(selectedRegion) ? selectedRegion : undefined
   const [roiTool, setRoiTool] = useState<RoiTool>('select')
+  // For one open image. The form of another one starts closed.
+  const [sizeFormOf, setSizeFormOf] = useState<string>()
   const measuredRegions = useMemo(
     () =>
       planeRois.flatMap((roi) => {
@@ -491,6 +494,17 @@ export function useMeasurements({
     ): Promise<ViewportRoi | undefined> => {
       if (opened === undefined || selection === undefined) return undefined
       const id = `roi-${crypto.randomUUID()}`
+      let roi: ViewportRoi | undefined
+      // Another file or plane can come while the Worker checks the region. It does not belong there.
+      const add = viewNumber.only((checked: ViewportRoi) => {
+        roi = checked
+        // One region is one step to undo.
+        const step = Symbol('new region')
+        applyProjectMutation({ kind: 'roi.add', roi: checked }, step)
+        applyProjectMutation({ kind: 'roi.select', roiId: checked.id }, step)
+        // Somebody may have chosen the next tool while this region was being saved.
+        setRoiTool((chosen) => (chosen === roiTool ? 'select' : chosen))
+      })
       const normalized = await client.normalizeRoi(
         {
           datasetHandleId: opened.handleId,
@@ -512,16 +526,19 @@ export function useMeasurements({
         setError(String(normalized.issues[0]?.['message'] ?? 'This region is not valid.'))
         return undefined
       }
-      const roi = normalized.roi as unknown as ViewportRoi
-      // One region is one step to undo.
-      const step = Symbol('new region')
-      applyProjectMutation({ kind: 'roi.add', roi }, step)
-      applyProjectMutation({ kind: 'roi.select', roiId: roi.id }, step)
-      // Somebody may have chosen the next tool while this region was being saved.
-      setRoiTool((chosen) => (chosen === roiTool ? 'select' : chosen))
+      add(normalized.roi as unknown as ViewportRoi)
       return roi
     },
-    [applyProjectMutation, client, currentSnapshot, opened, roiTool, selection, setError],
+    [
+      applyProjectMutation,
+      client,
+      currentSnapshot,
+      opened,
+      roiTool,
+      selection,
+      setError,
+      viewNumber,
+    ],
   )
 
   const updateRoi = useCallback(
@@ -587,6 +604,21 @@ export function useMeasurements({
       }
     },
     [createRoi, setError, setInspectorTab, shownLevel],
+  )
+
+  /** A point on one pixel, in front in Measure. A point that is there already is used again. */
+  const markPixel = useCallback(
+    async (x: number, y: number): Promise<void> => {
+      const point = { x: x + 0.5, y: y + 0.5 }
+      const there = measuredRegions.find(
+        ({ geometry }) =>
+          geometry.kind === 'point' && geometry.point.x === point.x && geometry.point.y === point.y,
+      )
+      if (there === undefined) await handleCreateRoi({ kind: 'point', point })
+      else applyProjectMutation({ kind: 'roi.select', roiId: there.id })
+      openInspector('roi')
+    },
+    [applyProjectMutation, handleCreateRoi, measuredRegions, openInspector],
   )
 
   const reshapeRoi = useCallback(
@@ -663,6 +695,7 @@ export function useMeasurements({
     executeAnalysisGraph,
     handleCreateRoi,
     loadTablePage,
+    markPixel,
     measuredRegions,
     measureSelectedRoi,
     openedCitation,
@@ -674,6 +707,11 @@ export function useMeasurements({
     selectedRegion,
     selectRoi,
     setRoiTool,
+    /** The form for the pixel size, in the Measure tab. */
+    sizeForm: {
+      isOpen: opened !== undefined && sizeFormOf === opened.handleId,
+      setOpen: (isOpen: boolean) => setSizeFormOf(isOpen ? opened?.handleId : undefined),
+    },
     updateRoi,
     values,
     visibleRois,

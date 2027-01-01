@@ -1,4 +1,4 @@
-import { type OpenFailure, openFailureOf } from '@pji-workbench/contracts'
+import { formatBytes, formatCount, type OpenFailure, openFailureOf } from '@pji-workbench/contracts'
 import { ImagingRpcError } from '@pji-workbench/imaging'
 import { describe, expect, it } from 'vitest'
 import { openName, openProblem } from '../src/app/open-problem.js'
@@ -29,6 +29,47 @@ describe('the words for a file that did not open', () => {
       title: 'This file needs a second file',
       text: 'The pixels are in a second file. Choose both files together.',
       action: { kind: 'add-file', files },
+    })
+  })
+
+  it('has other words when the missing file is no file of pixels', () => {
+    const names = ['annotation/s1a-iw.xml']
+    expect(
+      openProblem(failed({ code: 'companion-missing', names }), {
+        ...opened,
+        name: 'manifest.safe',
+      }),
+    ).toEqual({
+      title: 'This file needs a second file',
+      text: 'manifest.safe needs the other files of its folder, such as annotation/s1a-iw.xml. Choose its format in the list, and then the folder.',
+      action: { kind: 'show-formats' },
+    })
+    const part = { ...opened, name: 'a.ome.tif' }
+    expect(
+      openProblem(failed({ code: 'companion-missing', names: ['b.ome.tif'] }), part).text,
+    ).toBe('Other parts of this image are in b.ome.tif.')
+  })
+
+  it('gives both numbers of a limit when they are known', () => {
+    const large = { code: 'too-large', reason: 'The element count is too large' } as const
+    const text = (failure: OpenFailure): string => openProblem(failed(failure), opened).text
+    expect(text({ ...large, allowed: 536_870_912, required: 2_147_483_648, unit: 'bytes' })).toBe(
+      `This file needs more memory than the Lab allows. It needs ${formatBytes(2_147_483_648)}, and the limit is ${formatBytes(536_870_912)}.`,
+    )
+    expect(text({ ...large, allowed: 9_000, required: 20_000, unit: 'pixels' })).toBe(
+      `This file needs more memory than the Lab allows. It needs ${formatCount(20_000)} pixels, and the limit is ${formatCount(9_000)} pixels.`,
+    )
+    expect(text(large)).toBe(
+      'This file needs more memory than the Lab allows. The element count is too large.',
+    )
+  })
+
+  it('does not call a file large when only its format was not found', () => {
+    const reason = 'Scientific detection exceeds maxTotalBytes 65536'
+    expect(openProblem(failed({ code: 'too-large', reason }), opened)).toEqual({
+      title: 'Could not open scan.hdr',
+      text: 'The Lab could not find out what kind of file this is. Choose its format in the list.',
+      action: { kind: 'show-formats' },
     })
   })
 

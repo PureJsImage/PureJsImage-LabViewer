@@ -238,6 +238,11 @@ test('opens the files of a source with several images', async ({ page }) => {
   await files.getByRole('button', { name: 'Close files' }).click()
   await expect(files).toBeHidden()
   await expect(panelButton(page, 'Files')).toHaveAttribute('aria-pressed', 'false')
+  const info = page.getByTestId('file-info')
+  await expect(info).toContainText('2 images in one file')
+  await expect(info).toContainText('On the screen: one image')
+  await info.getByRole('button', { name: 'Show all images' }).click()
+  await expect(files).toBeVisible()
 })
 
 test('does not show the resolution for printing as the size of a pixel', async ({ page }) => {
@@ -395,9 +400,9 @@ test('opens an original from the library, then replaces it without closing the s
     .filter({ hasText: 'Dividing HeLa cells (original JPEG)' })
   await original.getByRole('button', { name: 'Open example', exact: true }).click()
   await expect(gallery).toBeHidden({ timeout: 30_000 })
-  await expect(page.locator('.inspector-facts')).toContainText('3260')
-  await expect(page.locator('.inspector-facts')).toContainText('2646')
-  await expect(page.locator('.inspector-facts')).toContainText('Uncalibrated')
+  await expect(page.getByTestId('file-info')).toContainText('3260 px')
+  await expect(page.getByTestId('file-info')).toContainText('2646 px')
+  await expect(page.getByTestId('file-info')).toContainText('Pixel sizenot in this file')
   await panelButton(page, 'Examples').click()
   await expect(gallery.getByRole('searchbox')).toHaveValue('')
   const ecoli = gallery
@@ -405,8 +410,8 @@ test('opens an original from the library, then replaces it without closing the s
     .filter({ hasText: 'E. coli colony (original JPEG)' })
   await ecoli.getByRole('button', { name: 'Open example', exact: true }).click()
   await expect(gallery).toBeHidden({ timeout: 30_000 })
-  await expect(page.locator('.inspector-facts')).toContainText('700')
-  await expect(page.locator('.inspector-facts')).toContainText('475')
+  await expect(page.getByTestId('file-info')).toContainText('700 px')
+  await expect(page.getByTestId('file-info')).toContainText('475 px')
   expect(errors).toEqual([])
 })
 

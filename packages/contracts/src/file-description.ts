@@ -181,6 +181,11 @@ const QUANTITY_RULES: readonly (readonly [RegExp, SpectralQuantity])[] = [
   [/^[mµk]?V$/, 'voltage'],
 ]
 
+/** What an axis measures when it is a spectral one, and nothing for all others. */
+export function quantityOf(axis: AxisDescriptor): SpectralQuantity | undefined {
+  return isSpectral(axis) ? spectralQuantity(axis) : undefined
+}
+
 function spectralQuantity({ id, name, unit = '' }: AxisDescriptor): SpectralQuantity {
   const known = QUANTITY_RULES.find(([pattern]) => pattern.test(unit.trim()))
   if (known) return known[1]
@@ -190,6 +195,13 @@ function spectralQuantity({ id, name, unit = '' }: AxisDescriptor): SpectralQuan
       label.toLowerCase().includes(word),
     ) ?? 'channel'
   )
+}
+
+/** The coordinates are distances from the reference pixel of the file, not sky coordinates. */
+export function countsFromReferencePixel({
+  calibration,
+}: Pick<AxisDescriptor, 'calibration'>): boolean {
+  return [calibration ?? []].flat().some(({ formula }) => formula === 'fits-pixel-scale-v1')
 }
 
 export interface AxisDescription {
@@ -240,8 +252,11 @@ export type FileContent =
   /** `shown` is the image on the screen, one of `count`. */
   | Readonly<{ kind: 'several-images'; count: number; shown: ImageContent }>
   | Readonly<{ kind: 'spectrum-only'; spectra: number; length: number; quantity: SpectralQuantity }>
-  /** One value after the other along a length, a time or a count, such as a height profile. */
-  | Readonly<{ kind: 'curve-only'; curves: number; length: number }>
+  /**
+   * One value after the other along a length, a time or a count, such as a height profile.
+   * `longest` is there when the curves have different lengths. Then `length` is the shortest.
+   */
+  | Readonly<{ kind: 'curve-only'; curves: number; length: number; longest?: number }>
 
 export interface PixelSizeDescription {
   readonly origin: ScaleOrigin
@@ -324,7 +339,7 @@ function describeAxis(
     ...(last === first ? {} : { direction: last > first ? 'increasing' : 'decreasing' }),
     ...(heading === undefined ? {} : { heading }),
     ...(dpi === undefined ? {} : { dpi }),
-    ...(evidence.some(({ formula }) => formula === 'fits-pixel-scale-v1')
+    ...(scale !== 'user' && countsFromReferencePixel(axis)
       ? { offsetFrom: 'reference-pixel' }
       : {}),
   }
@@ -397,9 +412,17 @@ export function describeFile(
     const only = axes[0]
     if (!only) return undefined
     const { length, quantity } = only
+    const lengths = spectra.map((curve) => curve.axes[0]?.length ?? 0)
+    const shortest = lengths.reduce((least, next) => Math.min(least, next), length)
+    const longest = lengths.reduce((most, next) => Math.max(most, next), length)
     const content: FileContent = quantity
       ? { kind: 'spectrum-only', spectra: spectra.length, length, quantity }
-      : { kind: 'curve-only', curves: spectra.length, length }
+      : {
+          kind: 'curve-only',
+          curves: spectra.length,
+          length: shortest,
+          ...(longest === shortest ? {} : { longest }),
+        }
     return { content, axes, values, next: [] }
   }
   const content = imageContent(dataset, shown.selection.displayAxes)

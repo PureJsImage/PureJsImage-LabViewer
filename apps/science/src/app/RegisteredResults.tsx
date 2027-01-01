@@ -4,8 +4,9 @@ import type {
   RegisteredPixel,
 } from '@pji-workbench/contracts'
 import { Button } from '@pji-workbench/ui'
-import { useState } from 'react'
-import { SeriesChart } from './SeriesPreviewDialog.js'
+import { useMemo, useState } from 'react'
+import { SpectrumChart } from '../features/source/SpectrumChart.js'
+import { spectrumScale } from '../features/source/spectrum-scale.js'
 
 function number(value: number) {
   return Number(value.toPrecision(6))
@@ -71,7 +72,10 @@ export function RegisteredResults({
   readonly hide: () => void
 }) {
   const [bin, setBin] = useState(0)
-  const { stitch, pixels } = counts
+  const { spectrum, stitch, pixels } = counts
+  const scale = useMemo(() => spectrumScale(spectrum, undefined, 0), [spectrum])
+  const energy = (index: number): string =>
+    `${spectrum.xName} ${scale.placeText(index) ?? index + 1}`
   return (
     <section className="eds-results" aria-label="Linked EDS results">
       <div className="eds-totals">
@@ -98,7 +102,21 @@ export function RegisteredResults({
         </div>
       </div>
       <div className="eds-spectrum">
-        <SeriesChart preview={counts.spectrum} start={0} sample={bin} onSample={setBin} />
+        <SpectrumChart
+          cursor={{
+            count: spectrum.length,
+            index: bin,
+            name: spectrum.xName,
+            onIndex: setBin,
+            text: energy,
+          }}
+          preview={spectrum}
+          scale={scale}
+          start={0}
+        />
+        <output>
+          {energy(bin)} · {spectrum.yName} {scale.valueText(spectrum.y[bin])}
+        </output>
       </div>
       <div className="eds-centers">
         <label>

@@ -52,6 +52,8 @@ export function useKeyboard({
       return
     }
     if (hasPaper || !view.hasDataset) return
+    // The files of a project are read again, and no image is on the screen.
+    if (opening.status === 'opening' && opening.openingName === undefined) return
     const key = imageKey(event)
     if (key === undefined) return
     event.preventDefault()
