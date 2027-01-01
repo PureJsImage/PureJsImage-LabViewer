@@ -127,6 +127,7 @@ function FileSpectrum({
   return (
     <SpectrumPanel
       {...panel}
+      fileName={file.source.source.name}
       first={isFirst ? { current: preview, ...(request ? { request } : {}) } : undefined}
       key={`${selection.datasetId} ${request?.start ?? 0}`}
       keys={false}

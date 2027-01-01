@@ -129,10 +129,13 @@ test('compares pinned Raman samples, exports aligned values and restores both po
   await expect(panel.locator('.spectrum-chart path')).toHaveCount(2)
   const downloading = page.waitForEvent('download')
   await panel.getByRole('button', { name: 'CSV' }).click()
+  expect((await downloading).suggestedFilename()).toMatch(/-spectrum\.csv$/u)
   const csv = await readFile(await (await downloading).path(), 'utf8')
   const [header, ...rows] = csv.trim().split(/\r?\n/)
   expect(header).toContain('x=1 y=0')
   expect(header).toContain('x=1 y=1')
+  // The same word as on the screen.
+  expect(header).toContain('Current minus kept [counts]')
   expect(header).toContain('cm⁻¹')
   expect(rows).toEqual(['0,500,2,5,-3', '1,503,12,15,-3', '2,504,22,25,-3', '3,507,32,35,-3'])
   await saveProject(page)

@@ -71,6 +71,7 @@ function Comparison({
 export function SpectrumPanel({
   axis,
   client,
+  fileName,
   first,
   keys,
   name,
@@ -86,6 +87,8 @@ export function SpectrumPanel({
   /** The axis of the spectrum. */
   readonly axis: AxisDescriptor
   readonly client: ImagingWorkerClient
+  /** The open file. Saved numbers are named after it. */
+  readonly fileName: string
   /** Samples that are read already. */
   readonly first?: SpectrumPage | undefined
   /** The keys [ and ] move along this spectrum. */
@@ -169,7 +172,7 @@ export function SpectrumPanel({
           text={cursor.text(cursor.index)}
         />
         {page ? (
-          <SpectrumTools client={client} onIndex={cursor.onIndex} page={page}>
+          <SpectrumTools client={client} fileName={fileName} onIndex={cursor.onIndex} page={page}>
             {pixel ? (
               <Button
                 aria-label={keepName}

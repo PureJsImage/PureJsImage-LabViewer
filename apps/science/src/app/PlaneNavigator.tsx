@@ -248,6 +248,7 @@ export function PlaneNavigator({
         <SpectrumPanel
           axis={openAxis}
           client={client}
+          fileName={source.source.name}
           key={JSON.stringify([pageRequest, pinnedRequest])}
           keys={openPlane !== undefined}
           name={series?.name ?? 'Spectrum'}

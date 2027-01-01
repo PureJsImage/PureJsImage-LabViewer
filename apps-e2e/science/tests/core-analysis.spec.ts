@@ -138,7 +138,7 @@ test('chains crop and filtering into a line profile and bounded CSV export', asy
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
   const download = await downloadPromise
-  expect(download.suggestedFilename()).toBe('purejsimage-analysis.csv')
+  expect(download.suggestedFilename()).toBe('sample-sem-results.csv')
   const path = await download.path()
   expect(path).not.toBeNull()
   if (path !== null) {

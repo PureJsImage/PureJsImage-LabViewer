@@ -127,8 +127,8 @@ export async function spectrumCsv(
   ]
   if (pinned)
     headers.push(
-      column('Pinned', pinnedRequest, pinned),
-      header(`Current minus pinned [${current.yUnit}]`),
+      column('Kept', pinnedRequest, pinned),
+      header(`Current minus kept [${current.yUnit}]`),
     )
   const parts: Uint8Array<ArrayBuffer>[] = []
   const encoder = new TextEncoder()

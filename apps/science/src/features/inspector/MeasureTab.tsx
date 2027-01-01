@@ -18,6 +18,7 @@ import {
 } from '../citation/lab-block.js'
 import { RegionCitationPart } from '../citation/RegionCitationPart.js'
 import { planeText, regionText } from '../citation/region-text.js'
+import { exportName } from '../export.js'
 import { ShapeMark } from '../measure/marks.js'
 import { PixelSizePart } from '../measure/PixelSizeEditor.js'
 import { mainNumber, RegionDetails } from '../measure/RegionDetails.js'
@@ -182,8 +183,11 @@ export function MeasureTab({
       const state = readingOf(region)
       return { region, value: state?.state === 'ready' ? state.value : undefined }
     })
-    const stem = (source?.source.name ?? 'image').replace(/\.[^.]+$/u, '')
-    saveText(`${stem}-regions.csv`, regionsCsv(rows, image?.unit), 'text/csv')
+    saveText(
+      exportName(source?.source.name, 'regions.csv'),
+      regionsCsv(rows, image?.unit),
+      'text/csv',
+    )
   }
 
   return (

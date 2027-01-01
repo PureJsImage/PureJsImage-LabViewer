@@ -9,6 +9,7 @@ import {
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import type { CalibrationOverride, WorkspaceSnapshot } from '@pji-workbench/workspace'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { exportName } from '../features/export.js'
 import { axesOfLevel, inFullImage, levelGrid } from '../features/measure/image-level.js'
 import { imagePlaces } from '../features/measure/image-places.js'
 import type {
@@ -180,13 +181,13 @@ export function useView({
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
-    anchor.download = 'purejsimage-rendered-view.png'
+    anchor.download = exportName(source?.source.name, 'view.png')
     anchor.click()
     URL.revokeObjectURL(url)
     appendLog(
       `Exported rendered PNG with ${mapping.mode} display mapping; source pixels were unchanged.`,
     )
-  }, [appendLog, mapping.mode, setError])
+  }, [appendLog, mapping.mode, setError, source])
 
   return {
     activeCalibration,
