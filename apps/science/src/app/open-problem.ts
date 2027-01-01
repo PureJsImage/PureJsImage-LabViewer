@@ -56,6 +56,10 @@ function sentence(text: string): string {
   return /[.!?]$/u.test(text) ? text : `${text}.`
 }
 
+/** The Lab itself saves such files. They belong to an image that has to be open. */
+const SAVED_COUNTS =
+  'If it has saved X-ray counts, open the image first. Then choose the ZIP file in Analysis, under Linked EDS counts.'
+
 const CUT_OFF = 'This file is incomplete. It ends before its data does.'
 const damaged = (reason: string): string => `This file is damaged. ${sentence(reason)}`
 
@@ -127,7 +131,10 @@ export function openProblem(
         needsSecond,
       )
     case 'unknown-kind':
-      return problem('The Lab does not know this kind of file.', { kind: 'show-formats' })
+      return problem(
+        `The Lab does not know this kind of file.${endingOf(name) === 'zip' ? ` ${SAVED_COUNTS}` : ''}`,
+        { kind: 'show-formats' },
+      )
     case 'unsupported-kind':
       return problem(
         PLAIN_REASONS.get(failure.reason) ?? `${failure.format}: ${sentence(failure.reason)}`,

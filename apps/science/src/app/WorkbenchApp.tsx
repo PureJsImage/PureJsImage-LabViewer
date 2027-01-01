@@ -20,6 +20,7 @@ import type { PublicEnvironment } from '../environment.js'
 import { useCitation } from '../features/citation/useCitation.js'
 import { ExampleTask } from '../features/examples/ExampleTask.js'
 import { useExamples } from '../features/examples/useExamples.js'
+import { exportName } from '../features/export.js'
 import { type ResizeConfig, startPanelResize } from '../features/layout/panel-resize.js'
 import { createProject } from '../features/project/project-actions.js'
 import { useWorkspaceHistory } from '../features/project/useWorkspaceHistory.js'
@@ -305,7 +306,7 @@ function WorkbenchRuntime({
     view: visible,
   })
 
-  const { planeRois, selectedOnPlane, selectRoi } = measurements
+  const { planeRois, selectedOnPlane, selectRoi, setRoiTool } = measurements
   const { problem, readerNotice, setError, setReaderNotice } = messages
   const {
     fileInput,
@@ -424,7 +425,11 @@ function WorkbenchRuntime({
       session.setAnalysisTask('eds')
       openInspector('analysis')
     },
-    draw: () => openInspector('roi'),
+    draw: () => {
+      setRoiTool('rectangle')
+      openInspector('roi')
+    },
+    exportName: (ending) => exportName(source?.source.name, ending),
     show: () => setBottomTab('results'),
   })
   const analysisSettled = !analysisState.busy && !eds.busy
