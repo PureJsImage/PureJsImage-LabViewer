@@ -5,7 +5,7 @@ import { Button, Icon, IconButton } from '@pji-workbench/ui'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 
 import { handleDialogKeyDown } from '../../app/dialog-keyboard.js'
-import { progressText, useOpenProgress } from '../../app/open-progress.js'
+import { progressStyle, progressText, useOpenProgress } from '../../app/open-progress.js'
 import {
   downloadSize,
   exampleGroup,
@@ -257,7 +257,12 @@ function ScenarioCard({
             It did not open. Check the connection and try again.
           </strong>
         ) : (
-          <div className="example-card__opening" role="status">
+          <div
+            className="example-card__opening"
+            data-read={progress !== undefined}
+            role="status"
+            style={progressStyle(progress)}
+          >
             <span>
               {size === 0 ? 'Opening' : 'Opening, '}
               {size === 0 ? null : (
