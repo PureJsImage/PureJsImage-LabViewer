@@ -1,0 +1,35 @@
+apps-e2e/science/tests/trust.spec.ts
+  s_8ccd3553d86d61::t_ebfaba6e92c0c6 603
+apps/science/src/features/inspector/file-words.ts
+  s_8ccd3553d86d61::t_083e7cbf586bc3 8,129-130
+apps/science/src/features/measure/RegionDetails.tsx
+  s_8ccd3553d86d61::t_74a2946daed16c 1,31-34,37
+apps/science/tests/file-words.test.ts
+  s_8ccd3553d86d61::t_d029e12636905f 248,250-257
+apps/science/tests/materials-analysis.test.ts
+  s_8ccd3553d86d61::t_caae00a59a5fa3 215,227-239
+apps/science/tests/region-shape.test.ts
+  s_8ccd3553d86d61::t_e65b4c15fff2b6 132
+packages/contracts/tests/quantity.test.ts
+  s_8ccd3553d86d61::t_9216bdb8e16ae0 10,20,111-136,154-157
+packages/domain-science/src/analysis-workflows.ts
+  s_8ccd3553d86d61::t_fb9cb849da5b92 1-6,375
+packages/contracts/src/quantity.ts
+  s_8ccd3553d86d61::t_91bb58ebac4d50 81-82,100-102,109-112,124,127,130-151,223-228,232,240-246,251,257,265-272,278-279
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cf0c8e4bc544540d325997e92f8e05d84f70ab95",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
