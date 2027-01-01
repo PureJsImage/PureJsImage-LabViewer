@@ -129,7 +129,7 @@ test('opens data with its citation, chosen and dropped', async ({ page }) => {
 test('opens an image with its other file, and an inventory, chosen and dropped', async ({
   page,
 }) => {
-  const inventory = await readFile('packages/imaging/tests/fixtures/scan-control.json')
+  const inventory = await readFile('packages/imaging/tests/fixtures/scan-control.json', 'utf8')
   for (const [way, open] of WAYS) {
     const [header, samples] = enviFiles({ width: 8, height: 6, bands: 3 })
     await open(page, samples, header)
@@ -143,6 +143,18 @@ test('opens an image with its other file, and an inventory, chosen and dropped',
     await page.keyboard.press('Escape')
     await expect(review, way).toBeHidden()
   }
+
+  // Without its checksum the same image opens in another way, so the list must not say never.
+  const unchecked = inventory
+    .replace(/,?\s*"sha256":\s*"[0-9a-f]{64}"/u, '')
+    .replace(/"verifiedFiles":\s*1/u, '"verifiedFiles":0')
+  await selectFiles(page, new File([unchecked], 'inventory.json'))
+  const review = page.getByRole('dialog', { name: 'Review scan inventory' })
+  await expect(review).toContainText('A full checksum is missing.')
+  await expect(review.getByRole('button', { name: /^image\.gsf/u })).toContainText(
+    'Not from this list',
+  )
+  await page.keyboard.press('Escape')
 })
 
 test('says so when data and a citation do not belong together', async ({ page }) => {
