@@ -1,0 +1,21 @@
+apps-e2e/science/tests/shell.spec.ts
+  s_8ccd3553d86d61::t_20b86006d5f810 591-604
+apps/science/src/styles/shell.css
+  s_8ccd3553d86d61::t_00c660992e3cbc 480-485
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "757c48ae508315d6ff6aa87c490e8edf7485b36e",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
