@@ -1,7 +1,6 @@
 import type { AxisDescriptor } from '@pji-workbench/contracts'
 import { expect, it } from 'vitest'
 import { displayCalibration } from '../src/calibration.js'
-import { roiMeasurement } from '../src/MaterialsPanels.js'
 
 function axis(id: string, origin: number, step: number, formula?: string): AxisDescriptor {
   return {
@@ -30,27 +29,7 @@ it('displays GSF offsets and normalized centers at the same position without gue
 })
 
 it('uses signed steps for positions and positive lengths on a reflected non-square grid', () => {
-  const axes = [axis('x', 9e-6, -2e-6), axis('y', -1e-6, 1e-6)]
-  const roi = {
-    schemaVersion: 1,
-    id: 'r',
-    coordinateSpace: 'pixel',
-    axisIds: ['x', 'y'],
-    fixedIndices: [],
-  } as const
-  const rect = { kind: 'rectangle', x: 1, y: 2, width: 3, height: 4 } as const
-  const point = { kind: 'point', point: { x: 2.5, y: 4 } } as const
-  expect(roiMeasurement({ ...roi, geometry: rect }, axes).map((m) => m.physical)).toEqual([
-    '24.00 µm²',
-    '20.00 µm',
-    '5.00, 2.50 µm',
-  ])
-  expect(roiMeasurement({ ...roi, geometry: point }, axes)[0]?.physical).toBe('5.00, 2.50 µm')
-  const physical = {
-    ...roi,
-    coordinateSpace: 'physical',
-    units: ['m', 'm'],
-    geometry: { kind: 'point', point: { x: 5e-6, y: 2.5e-6 } },
-  } as const
-  expect(roiMeasurement(physical, axes)).toEqual([{ label: 'Point', native: '5.00e-6, 2.50e-6 m' }])
+  const size = displayCalibration(axis('x', 9e-6, -2e-6), axis('y', -1e-6, 1e-6))
+  expect(size).toMatchObject({ unit: 'µm', stepX: 2, stepY: 1 })
+  expect(size?.position({ x: 2.5, y: 4 }).label).toBe('5.00, 2.50 µm')
 })

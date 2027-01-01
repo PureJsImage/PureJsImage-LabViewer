@@ -257,6 +257,14 @@ export function particleAnalysisGraph(options: ParticleAnalysisGraphOptions): An
   }
 }
 
+/** The comparison as the operation names it. */
+const THRESHOLD_MODES = {
+  'greater-than': 'greater-than',
+  'greater-than-or-equal': 'greater-or-equal',
+  'less-than': 'less-than',
+  'less-than-or-equal': 'less-or-equal',
+} as const
+
 export function thresholdGraph(options: {
   readonly component: number
   readonly threshold: number
@@ -272,7 +280,7 @@ export function thresholdGraph(options: {
         operation: { id: ANALYSIS_OPERATIONS.threshold, version: 1 },
         inputs: [sourcePort()],
         parameters: {
-          mode: options.mode,
+          mode: THRESHOLD_MODES[options.mode],
           component: options.component,
           threshold: options.threshold,
         },
@@ -336,9 +344,9 @@ export function connectedComponentsGraph(options: {
 
 const COMPARISONS = new Map([
   ['greater-than', 'greater than'],
-  ['greater-than-or-equal', 'greater than or equal to'],
+  ['greater-or-equal', 'greater than or equal to'],
   ['less-than', 'less than'],
-  ['less-than-or-equal', 'less than or equal to'],
+  ['less-or-equal', 'less than or equal to'],
 ])
 
 /** The threshold that made a list of connected regions. Undefined when the graph lists something else. */
@@ -394,6 +402,15 @@ export function statisticsGraph(selection: PlaneSelection, component: number): A
     percentiles: [5, 25, 50, 75, 95],
     percentileMaxSamples: 65_536,
     emptyPolicy: 'error',
+  })
+}
+
+/** The numbers of one region. A region without a valid sample is an answer and not a failure. */
+export function regionGraph(selection: PlaneSelection, component: number): AnalysisGraph {
+  return roiGraph(ANALYSIS_OPERATIONS.statistics, 'statistics', selection, component, {
+    percentiles: [],
+    percentileMaxSamples: 2,
+    emptyPolicy: 'nan',
   })
 }
 
