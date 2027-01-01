@@ -304,7 +304,8 @@
   color: #f4f6fc;
   font: var(--wb-type-body);
 }
-.viewport-problem:empty {
+.viewport-problem:empty,
+.viewport-problem:not(:empty) + .viewport-waiting {
   display: none;
 }
 

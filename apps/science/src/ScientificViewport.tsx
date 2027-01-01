@@ -54,6 +54,8 @@ import { measureUxNextPaint } from './ux-instrumentation.js'
 export type { AnalysisDatasetSelection, AnalysisOverlaySelection, RoiTool, ViewportRoi }
 
 const PREFETCH_TILES = 1
+/** Most images are there before. */
+const WAITING_NOTE_MS = 1000
 /** Screen pixels between the whole image and the edge of its area. */
 const FIT_MARGIN = 12
 /** Screen pixels. A shorter movement is a click. */
@@ -461,6 +463,7 @@ export function ScientificViewport({
   mappingRef.current = mapping
   const scheduleTilesRef = useRef<() => void>(() => undefined)
   const problemRef = useRef<HTMLParagraphElement>(null)
+  const waitingRef = useRef<HTMLParagraphElement>(null)
   const pointerAt = useRef<Point | undefined>(undefined)
   const placeOfRef = useRef(placeOf)
   placeOfRef.current = placeOf
@@ -496,6 +499,7 @@ export function ScientificViewport({
     let frameRequest = 0
     let firstTile = true
     let rescheduleTimer = 0
+    let waitingTimer: number | undefined
     let retryWhenIdle = false
     let panning = false
     let spacePressed = false
@@ -637,6 +641,7 @@ export function ScientificViewport({
           zoomReadout.current.textContent = `${Math.round(camera.zoom * 100)}\u00a0%`
         window.__PJI_WORKBENCH_METRICS__.viewportFrames += 1
         if (!isComplete()) return
+        noteWaiting(false)
         onRenderSettled?.(true)
         for (const { resolve } of exportsWaiting) resolve()
         exportsWaiting = []
@@ -648,6 +653,19 @@ export function ScientificViewport({
       [...visibleIds].every(
         (id) => renderer.has(id) || renderer.hasOverlay(id) || failedIds.has(id),
       )
+
+    // A large file can take many seconds. Without a word its black image looks like a failure.
+    const noteWaiting = (isWaiting: boolean): void => {
+      if (!isWaiting) {
+        window.clearTimeout(waitingTimer)
+        waitingTimer = undefined
+        if (waitingRef.current !== null) waitingRef.current.textContent = ''
+        return
+      }
+      waitingTimer ??= window.setTimeout(() => {
+        if (waitingRef.current !== null) waitingRef.current.textContent = 'Drawing the image…'
+      }, WAITING_NOTE_MS)
+    }
 
     const finishRequest = (id: string, signal: AbortSignal): void => {
       pending.finish(id, signal)
@@ -772,6 +790,7 @@ export function ScientificViewport({
       visibleIds = visible
       renderer.retain(required)
       renderer.retainOverlays(requiredOverlays)
+      noteWaiting(rangeMissing || (visible.size > 0 && !isComplete()))
       draw()
     }
     scheduleTilesRef.current = scheduleTiles
@@ -1134,6 +1153,7 @@ export function ScientificViewport({
       for (const { reject } of exportsWaiting)
         reject(new Error('The image changed before the picture was ready. Save it again.'))
       window.clearTimeout(rescheduleTimer)
+      noteWaiting(false)
       onReady(null)
       onRenderSettled?.(false)
       // Another image must not keep the numbers of this one.
@@ -1222,6 +1242,7 @@ export function ScientificViewport({
         ref={problemRef}
         role="status"
       />
+      <p className="viewport-problem viewport-waiting" ref={waitingRef} role="status" />
     </div>
   )
 }

@@ -127,6 +127,31 @@ test('a picture that breaks off says in plain words that it cannot be drawn', as
   )
 })
 
+test('says that an image is being drawn when that takes long', async ({ page }) => {
+  // Holds the requests for pixels back, as a very large file does.
+  await page.addInitScript(() => {
+    const held: (() => void)[] = []
+    const send = Worker.prototype.postMessage
+    let isHolding = true
+    Worker.prototype.postMessage = function (this: Worker, ...values: unknown[]) {
+      const go = () => Reflect.apply(send, this, values)
+      if (isHolding && JSON.stringify(values[0])?.includes('"tileId"')) held.push(go)
+      else go()
+    }
+    window.addEventListener('let-pixels-go', () => {
+      isHolding = false
+      for (const go of held) go()
+    })
+  })
+  await openWorkbench(page)
+  await open(page, file('scan.gsf', gsf))
+  const note = page.getByText('Drawing the image…')
+  await expect(note).toBeVisible()
+  await page.evaluate(() => window.dispatchEvent(new Event('let-pixels-go')))
+  await waitForWorkbenchSettled(page)
+  await expect(note).toHaveCount(0)
+})
+
 test('a paper that does not open has the same card as an image', async ({ page }) => {
   await openSample(page)
   await open(page, file('broken.pdf', Buffer.from('%PDF-1.7\nnothing else')))
