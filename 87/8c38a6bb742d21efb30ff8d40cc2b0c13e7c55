@@ -1,0 +1,39 @@
+apps-e2e/science/tests/agent.spec.ts
+  s_8ccd3553d86d61::t_8da4d13296ec62 656
+apps-e2e/science/tests/characterization.spec.ts
+  s_8ccd3553d86d61::t_16c1820c8df8c0 41
+apps-e2e/science/tests/examples.spec.ts
+  s_8ccd3553d86d61::t_b3f7e383c06ec0 92-93,200,217-220
+apps-e2e/science/tests/fft-materials.spec.ts
+  s_8ccd3553d86d61::t_ded5df1836a7be 7,43-45,47,55-60,62,64,77-80,91
+apps-e2e/science/tests/particle-analysis.spec.ts
+  s_8ccd3553d86d61::t_2ca581dcd83417 32-36,38-40,42,44-46,48,50-51,61,64-70,74,77-80,92,147,152,165,176,182-185
+apps-e2e/science/tests/project-replay.spec.ts
+  s_8ccd3553d86d61::t_bb8baa4dd1419c 6,28,30-32
+apps-e2e/science/tests/registered.spec.ts
+  s_8ccd3553d86d61::t_85ed12ecba47ce 37-38,44,47-48,54,59-62,66-67,81,87-89,113,120,126,128-130,136,141,146,148,159,164,173-174,178,180,182-184,188,192,195-196,227-228,246,248,250,252
+apps-e2e/science/tests/roi-measurement.spec.ts
+  s_8ccd3553d86d61::t_1dbeb5896a8bd7 8,43-47,49-52
+apps-e2e/science/tests/scientific-integrity.spec.ts
+  s_8ccd3553d86d61::t_35913b1fe5bfbc 52,54,83-89
+apps-e2e/science/tests/surface-stack.spec.ts
+  s_8ccd3553d86d61::t_60b0b4dc5b6849 5,31-34,36-38
+apps-e2e/science/tests/trust.spec.ts
+  s_8ccd3553d86d61::t_4f31e6f735460b 577
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "878c38a6bb742d21efb30ff8d40cc2b0c13e7c55",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
