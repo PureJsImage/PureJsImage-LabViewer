@@ -26,7 +26,7 @@ const TOP = 6
 const RIGHT = 10
 const BOTTOM = 32
 /** About the width of one digit of the labels. */
-const DIGIT = 6.2
+const DIGIT = 6.65
 
 /** The size of an element, also after a panel is made larger. */
 function useSize() {
@@ -305,6 +305,19 @@ export function ResultPlot({
           </svg>
         )}
       </div>
+      {/* The arrow keys read the values, as in the spectrum of a pixel. */}
+      <input
+        aria-label={title}
+        aria-valuetext={readout ?? summary}
+        className="visually-hidden"
+        max={Math.max(1, isBars ? bars.length : shown.length)}
+        min={1}
+        onBlur={() => setPointed(undefined)}
+        onChange={(event) => setPointed(event.currentTarget.valueAsNumber - 1)}
+        onFocus={() => setPointed(pointed ?? 0)}
+        type="range"
+        value={(pointed ?? 0) + 1}
+      />
       {note === undefined ? null : <p>{note}</p>}
     </figure>
   )

@@ -119,9 +119,12 @@
 
 .task-more > summary {
   min-height: var(--wb-height-row);
-  color: var(--wb-accent-strong);
+  color: var(--wb-text-muted);
   line-height: var(--wb-height-row);
   cursor: pointer;
+}
+.task-more[open] > summary {
+  color: var(--wb-text);
 }
 .task-more > summary span {
   color: var(--wb-text-muted);

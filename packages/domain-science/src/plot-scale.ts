@@ -40,6 +40,8 @@ export function niceTicks(minimum: number, maximum: number, count: number): Plot
   const step = ([1, 2, 5, 10].find((factor) => factor * power >= rough * 0.999) ?? 10) * power
   const first = Math.ceil(minimum / step - 1e-9)
   const last = Math.floor(maximum / step + 1e-9)
+  // One number alone does not say how long an axis is.
+  if (last - first < 1 && count < 64) return niceTicks(minimum, maximum, count * 2)
   return {
     step,
     values: Array.from({ length: Math.max(0, last - first + 1) }, (_value, index) => {

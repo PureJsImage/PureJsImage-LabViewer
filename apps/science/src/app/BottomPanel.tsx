@@ -49,10 +49,14 @@ function ResultActions({
   const pages = state.table !== undefined && state.table.totalRows > state.table.rowCount
   return (
     <div className="result-actions">
-      <Button onClick={onSettings} title="Show the settings that made this result">
-        Settings
+      <Button onClick={onSettings} title="Show the settings that made this result" variant="ghost">
+        <Icon name="sliders" size={16} /> <span>Settings</span>
       </Button>
-      {hasRows ? <Button onClick={save('all', 'csv')}>Export CSV</Button> : null}
+      {hasRows ? (
+        <Button onClick={save('all', 'csv')} variant="ghost">
+          <Icon name="download" size={16} /> <span>Export CSV</span>
+        </Button>
+      ) : null}
       <Menu
         items={[
           ...(pages
