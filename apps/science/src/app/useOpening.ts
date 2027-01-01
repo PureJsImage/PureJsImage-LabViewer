@@ -142,7 +142,7 @@ export function useOpening({
         appendLog(
           initializationError instanceof Error
             ? initializationError.message
-            : 'Worker failed to start',
+            : 'The part that reads files did not start.',
         )
         setStatus('crashed')
       })
@@ -230,7 +230,7 @@ export function useOpening({
       openedAt.current = performance.now()
       window.__PJI_WORKBENCH_METRICS__.firstTileMilliseconds = null
       rememberSource(nextSource.source.name)
-      appendLog(`Opened ${nextSource.source.name} with ${nextSource.reader.id}`)
+      appendLog(`Opened ${nextSource.source.name}`)
       return nextDataset
     },
     [
@@ -302,7 +302,7 @@ export function useOpening({
             isOpen: true,
           })
           setReaderNotice(undefined)
-          appendLog(`Opened ${nextSource.source.name} with ${nextSource.reader.id}`)
+          appendLog(`Opened ${nextSource.source.name}`)
           setStatus('ready')
           return undefined
         }
@@ -324,7 +324,7 @@ export function useOpening({
         return nextDataset
       } catch (openError) {
         if (signal.aborted) {
-          appendLog('Source opening cancelled; the previous workspace was retained')
+          appendLog('Opening was cancelled. Nothing was changed.')
         } else if (openError instanceof NoImagePlaneError && !throwOnError) {
           const { preview, source: closed } = openError
           closePaper()
@@ -504,7 +504,7 @@ export function useOpening({
           }
           if (!succeeded)
             throw new Error(`${preset.title} could not be applied to ${scenario.title}.`)
-          appendLog(`Opened ${scenario.title} with ${preset.title} already applied`)
+          appendLog(`Ran the analysis of this example: ${preset.title}`)
         }
       } finally {
         signal.removeEventListener('abort', cancel)
@@ -542,7 +542,7 @@ export function useOpening({
       setScriptRecipe(undefined)
       setScriptArtifactId(workflow.artifactId)
       setScriptStudioOpen(true)
-      appendLog(`Prepared example workflow ${workflow.title} for review`)
+      appendLog(`Opened the script of this example: ${workflow.title}`)
     },
     [
       appendLog,

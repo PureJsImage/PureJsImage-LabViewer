@@ -4,7 +4,10 @@ import { formatOpenSourceError } from '@pji-workbench/workbench-core'
 import type { WorkspaceSourceReference } from '@pji-workbench/workspace'
 import type { Problem, ProblemAction } from './useMessages.js'
 
-const IMAGE_BEFORE = 'The image before is still open.'
+/** What was open before a failed open. It stays. */
+export type OpenBefore = 'image' | 'paper'
+
+const stillOpen = (before: OpenBefore): string => `The ${before} before is still open.`
 
 /** Reasons of the library that a person would not understand. */
 const PLAIN_REASONS: ReadonlyMap<string, string> = new Map([
@@ -53,6 +56,13 @@ function sentence(text: string): string {
   return /[.!?]$/u.test(text) ? text : `${text}.`
 }
 
+/** The Lab itself saves such files. They belong to an image that has to be open. */
+const SAVED_COUNTS =
+  'If it has saved X-ray counts, open the image first. Then choose the ZIP file in Analysis, under Linked EDS counts.'
+
+const CUT_OFF = 'This file is incomplete. It ends before its data does.'
+const damaged = (reason: string): string => `This file is damaged. ${sentence(reason)}`
+
 /** What a person calls the thing that was opened: a file, a folder or the end of an address. */
 export function openName(
   files: readonly File[] | undefined,
@@ -90,13 +100,14 @@ export function openProblem(
     heading = title,
   ): Problem => ({
     title: heading,
-    text: hasImage ? `${text} ${IMAGE_BEFORE}` : text,
+    text: hasImage ? `${text} ${stillOpen('image')}` : text,
     ...(action === undefined ? {} : { action }),
   })
   const failure = error instanceof ImagingRpcError ? openFailureOf(error.detail) : undefined
   const addFile: ProblemAction | undefined =
     files === undefined ? undefined : { kind: 'add-file', files }
   const needsSecond = 'This file needs a second file'
+  if (files?.[0]?.size === 0) return problem('This file is empty.')
   switch (failure?.code) {
     case 'companion-missing': {
       const names = likelyNames(failure.names)
@@ -120,16 +131,19 @@ export function openProblem(
         needsSecond,
       )
     case 'unknown-kind':
-      return problem('The Lab does not know this kind of file.', { kind: 'show-formats' })
+      return problem(
+        `The Lab does not know this kind of file.${endingOf(name) === 'zip' ? ` ${SAVED_COUNTS}` : ''}`,
+        { kind: 'show-formats' },
+      )
     case 'unsupported-kind':
       return problem(
         PLAIN_REASONS.get(failure.reason) ?? `${failure.format}: ${sentence(failure.reason)}`,
         { kind: 'show-formats' },
       )
     case 'cut-off':
-      return problem('This file is incomplete. It ends before its data does.')
+      return problem(CUT_OFF)
     case 'damaged':
-      return problem(`This file is damaged. ${sentence(failure.reason)}`)
+      return problem(damaged(failure.reason))
     case 'too-large':
       // The search for the format has a limit of its own. It says nothing about the image.
       if (failure.reason.startsWith('Scientific detection'))
@@ -151,4 +165,26 @@ export function openProblem(
         : problem(text)
     }
   }
+}
+
+/** The same card for a PDF. Its reasons are whole sentences already. */
+export function paperProblem(name: string, reason: string, before?: OpenBefore): Problem {
+  return {
+    title: `Could not open ${name}`,
+    text: before === undefined ? reason : `${reason} ${stillOpen(before)}`,
+    action: { kind: 'choose-again' },
+  }
+}
+
+/** An image opened, and then its pixels could not be read. `drawn` parts of it are on the screen. */
+export function tileProblem(
+  error: unknown,
+  drawn: number,
+  what: 'image' | 'result' = 'image',
+): string {
+  const lead = `${drawn > 0 ? 'A part of the' : 'The'} ${what} cannot be drawn.`
+  if (!(error instanceof Error) || error.message === '') return lead
+  const detail = error instanceof ImagingRpcError ? error.detail : undefined
+  if (detail !== undefined && openFailureOf(detail)?.code === 'cut-off') return `${lead} ${CUT_OFF}`
+  return `${lead} ${detail?.code === 'MALFORMED_METADATA' ? damaged(error.message) : sentence(error.message)}`
 }

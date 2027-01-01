@@ -863,6 +863,7 @@ describe('PureJsImage Worker host', () => {
       [0, 1, 2, 3],
       [1, 2, 3, 4],
     ])
+    expect(exported.columns[0]).toMatchObject({ name: 'distance', unit: 'px' })
     await host.dispose()
   })
 

@@ -2,7 +2,7 @@ import { formatCount, SERIES_PAGE_SIZE } from '@pji-workbench/contracts'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import { Button, Icon } from '@pji-workbench/ui'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { downloadBlob, MAX_EXPORT_ROWS } from '../export.js'
+import { downloadBlob, exportName, MAX_EXPORT_ROWS } from '../export.js'
 import { SourceIcon } from './source-icons.js'
 import { peakSample, type SpectrumPage, spectrumCsv } from './spectrum-data.js'
 
@@ -38,11 +38,13 @@ export function SamplePages({
 export function SpectrumTools({
   children,
   client,
+  fileName,
   onIndex,
   page,
 }: {
   readonly children?: ReactNode
   readonly client: ImagingWorkerClient
+  readonly fileName: string
   readonly onIndex: (index: number) => void
   readonly page: SpectrumPage
 }) {
@@ -69,7 +71,10 @@ export function SpectrumTools({
       if (!run.signal.aborted)
         downloadBlob(
           blob,
-          onlyPage ? `spectrum-${start + 1}-${start + current.x.length}.csv` : 'spectrum.csv',
+          exportName(
+            fileName,
+            onlyPage ? `spectrum-${start + 1}-${start + current.x.length}.csv` : 'spectrum.csv',
+          ),
         )
     } catch (failure) {
       if (!run.signal.aborted)

@@ -614,6 +614,19 @@ describe('reading a citation', () => {
     ).toBe('NOT_A_CITATION')
   })
 
+  it('says in plain words what is damaged', async () => {
+    const bytes = gsfFile()
+    const { citations } = await cite(bytes, { name: 'surface.gsf', point: { x: 2, y: 8 } })
+    const [citation] = citations
+    const citationWith = (place: object) =>
+      JSON.stringify({ ...citation, regions: [{ ...citation?.regions[0], ...place }] })
+    await expect(
+      start().call('citation.read', { citation: citationWith({ x: 1e6 }) }),
+    ).rejects.toThrow(
+      /^CITATION_DAMAGED: This citation is damaged: "x" must be a whole number from 0 to \d+\.$/u,
+    )
+  })
+
   it('tells which file it needs', async () => {
     const bytes = gsfFile()
     const { citations } = await cite(bytes, { name: 'surface.gsf', point: { x: 2, y: 8 } })

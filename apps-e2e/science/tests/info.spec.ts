@@ -1,6 +1,9 @@
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page, test } from '@playwright/test'
 import { grayTiff } from '../../../packages/imaging/tests/open-files.js'
-import { openFiles } from './support/regions.js'
+import { draw, onScreen, openFiles } from './support/regions.js'
 import { openWorkbench, panelButton, waitForWorkbenchSettled } from './support/workbench.js'
 
 const info = (page: Page) => page.getByTestId('file-info')
@@ -75,12 +78,30 @@ test('says what a cube is, what its axes mean and who made it', async ({ page })
   await expect(page.locator('.scientific-viewport canvas')).toBeFocused()
 })
 
+test('shows a map with longitude across, and says what its coordinates are', async ({ page }) => {
+  await openWorkbench(page)
+  const name = 'lat-lon.nc'
+  const map = await readFile(resolve('packages/imaging/tests/fixtures', name))
+  await openFiles(page, new File([new Uint8Array(map)], name))
+  // The file stores 4 rows of 6 samples, from 200 K in steps of 10 K.
+  const [place] = await onScreen(page, [5.5, 1.5])
+  await page.mouse.move(place?.x ?? 0, place?.y ?? 0)
+  await expect(page.getByTestId('pointer-readout')).toContainText('310 K')
+  const size = 'One pixel: 15′ across, 30′ down'
+  await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText(size)
+  await expect(info(page)).toContainText(`${size}from the file. Lengths stay in pixels.`)
+  await tab(page, 'Measure').click()
+  await expect(page.getByRole('region', { name: 'Pixel size' })).toContainText(
+    `${size}, from the file. Lengths are in pixels.`,
+  )
+})
+
 test('takes the pixel size of a person, and keeps a print resolution apart', async ({ page }) => {
   await openWorkbench(page)
   await openFiles(page, grayTiff(271, 2))
   const values = info(page).getByRole('region', { name: 'Values' })
   await expect(values).toContainText(
-    'Pixel sizenot in this filePrint resolution 271 dpi. That is the size on paper.',
+    'Pixel sizenot foundPrint resolution 271 dpi. That is the size on paper.',
   )
   await expect(info(page).getByRole('region', { name: 'Source' })).toHaveCount(0)
   await next(page).getByRole('button', { name: 'Set pixel size…' }).click()
@@ -94,4 +115,61 @@ test('takes the pixel size of a person, and keeps a print resolution apart', asy
   await tab(page, 'Info').click()
   await expect(values).toContainText('Pixel size20 nm per pixelset by you')
   await expect(next(page).getByRole('button')).toHaveText(['Measure a region'])
+})
+
+test('names the channels of a color picture, and none for a gray one', async ({ page }) => {
+  await openWorkbench(page)
+  const open = async (name: string): Promise<void> => {
+    await page
+      .getByLabel('Choose local scientific files')
+      .setInputFiles(`apps/science/public/examples/real/${name}`)
+    await expect(page.getByRole('banner')).toContainText(name)
+    await waitForWorkbenchSettled(page)
+  }
+  await open('e-coli-sem.jpg')
+  const row = page.getByRole('region', { name: 'Dataset navigation' })
+  const channel = row.getByRole('combobox', { name: 'Channel' })
+  await expect(row).toContainText('Channel')
+  await expect(channel.locator('option')).toHaveText(['Red', 'Green', 'Blue'])
+  // It is a small list and no bar across the whole image.
+  expect((await channel.boundingBox())?.width).toBeLessThan(120)
+  await tab(page, 'Display').click()
+  await expect(page.getByRole('region', { name: 'Inspector' }).getByLabel('Channel')).toBeVisible()
+  await draw(page, 'Rectangle', [100, 100], [200, 180])
+  await expect(page.getByTestId('roi-inspector')).toContainText('Channel: Red.')
+
+  // The library reads a gray JPEG as three equal channels. The file has only one.
+  await open('hhv6-em.jpg')
+  await expect(row).toHaveCount(0)
+  await tab(page, 'Display').click()
+  await expect(
+    page.getByRole('region', { name: 'Inspector' }).getByLabel('Display range'),
+  ).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Inspector' }).getByLabel('Channel')).toHaveCount(0)
+  await draw(page, 'Rectangle', [100, 100], [200, 180])
+  await expect(page.getByTestId('roi-inspector')).toContainText('Mean')
+  await expect(page.getByTestId('roi-inspector')).not.toContainText('Channel')
+})
+
+test('has a title in every panel, and no step left out between titles', async ({ page }) => {
+  await openWorkbench(page)
+  await openExample(page, 'Titan, seen by ALMA')
+  // Places and steps that a screen reader jumps to.
+  const check = async (): Promise<void> => {
+    const { violations } = await new AxeBuilder({ page })
+      .withRules(['heading-order', 'region', 'empty-heading'])
+      .analyze()
+    expect(violations.map(({ id, nodes }) => [id, nodes.map(({ target }) => target)])).toEqual([])
+  }
+  await panelButton(page, 'Results').click()
+  await check()
+  for (const name of ['Display', 'Measure', 'Analysis']) {
+    await tab(page, name).click()
+    await expect(
+      page.getByRole('region', { name: 'Inspector' }).getByRole('heading', { level: 2, name }),
+    ).toHaveCount(1)
+    await check()
+  }
+  await page.getByRole('tab', { name: 'Steps' }).click()
+  await check()
 })

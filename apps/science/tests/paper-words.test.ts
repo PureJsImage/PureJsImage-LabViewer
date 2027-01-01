@@ -1,5 +1,4 @@
 import type {
-  CitationCheck,
   CitationContent,
   OpenedPaper,
   PaperId,
@@ -18,7 +17,6 @@ import {
   pagesText,
   sizeText,
   textBelow,
-  verdictText,
   wordsIn,
 } from '../src/features/paper/paper-words.js'
 
@@ -132,37 +130,7 @@ describe('text of a citation', () => {
   })
 })
 
-describe('the answer about a citation', () => {
-  const check = (given: Partial<CitationCheck>): CitationCheck => ({
-    verdict: 'yes',
-    reason: 'why',
-    checks: { file: true },
-    placeFound: true,
-    content,
-    notes: [],
-    ...given,
-  })
-  it('never makes a bad answer softer', () => {
-    expect(verdictText(check({}), 'Page region')).toMatchObject({
-      mood: 'good',
-      text: 'Same file, same pixels, same page region.',
-    })
-    const other = { verdict: 'unclear', checks: { file: false, pixels: true } } as const
-    expect(verdictText(check(other), 'Page region')).toMatchObject({
-      mood: 'doubt',
-      text: 'Another file with the same place. Check that it is the document you mean.',
-    })
-    expect(verdictText(check({ verdict: 'unclear' }), 'Page region').text).toBe(
-      'It is the cited file.',
-    )
-    expect(
-      verdictText(check({ verdict: 'no', checks: { file: false } }), 'Page region'),
-    ).toMatchObject({ mood: 'bad', title: 'This file does not match the citation' })
-    expect(verdictText(check({ verdict: 'no', placeFound: false }), 'Page region').text).toContain(
-      'no such place',
-    )
-  })
-
+describe('the block of the Lab in a citation', () => {
   it('reads only short texts from the block that the Lab wrote', () => {
     expect(labBlock({ kind: 'Page region', name: 'x'.repeat(301), credit: 7 })).toEqual({
       kind: 'Page region',

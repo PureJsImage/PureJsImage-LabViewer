@@ -60,19 +60,22 @@ export function useSpectrumFile(
               <div className="plane-navigator">
                 {file.isOpen && spectra.length > 1 ? (
                   <div className="plane-sources">
-                    <select
-                      aria-label="Spectrum of the file"
-                      onChange={({ target }) =>
-                        setSelection({ kind: 'series', datasetId: target.value, sample: 0 })
-                      }
-                      value={dataset.id}
-                    >
-                      {spectra.map(({ id, name }) => (
-                        <option key={id} value={id}>
-                          {name ?? id}
-                        </option>
-                      ))}
-                    </select>
+                    <label>
+                      Spectrum
+                      <select
+                        aria-label="Spectrum of the file"
+                        onChange={({ target }) =>
+                          setSelection({ kind: 'series', datasetId: target.value, sample: 0 })
+                        }
+                        value={dataset.id}
+                      >
+                        {spectra.map(({ id, name }) => (
+                          <option key={id} value={id}>
+                            {name ?? id}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                   </div>
                 ) : null}
                 <FileSpectrum
@@ -127,6 +130,7 @@ function FileSpectrum({
   return (
     <SpectrumPanel
       {...panel}
+      fileName={file.source.source.name}
       first={isFirst ? { current: preview, ...(request ? { request } : {}) } : undefined}
       key={`${selection.datasetId} ${request?.start ?? 0}`}
       keys={false}

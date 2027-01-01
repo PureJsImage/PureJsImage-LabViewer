@@ -81,6 +81,8 @@ const styleOf = ({ x, y, width, height }: PageArea): CSSProperties => ({
 })
 
 const TAG_ROOM = 26
+/** As wide as the longest tag. */
+const TAG_WIDTH = 190
 
 /** The name of a mark, above or below it. It moves inside when there is no room. */
 function Tag({
@@ -94,12 +96,16 @@ function Tag({
   readonly box: PageArea
   readonly name: string
   readonly note?: string
-  readonly room: number
+  readonly room: { readonly height: number; readonly width: number }
 }) {
   const wanted = below ? box.y + box.height + 6 : box.y - TAG_ROOM
-  const top = Math.max(4, Math.min(room - TAG_ROOM, wanted))
+  const top = Math.max(4, Math.min(room.height - TAG_ROOM, wanted))
+  const side =
+    box.x + TAG_WIDTH > room.width
+      ? { right: Math.max(4, room.width - box.x - box.width) }
+      : { left: Math.max(4, box.x) }
   return (
-    <span className="paper-tag" style={{ left: Math.max(4, box.x), top }}>
+    <span className="paper-tag" style={{ ...side, top }}>
       <b>{name}</b>
       {note}
     </span>
@@ -127,7 +133,7 @@ export function figuresOn(
 }
 
 function Marks({ session }: { readonly session: PaperSession }) {
-  const { boxOf, height, stage } = useMarks(session)
+  const { boxOf, height, stage, width } = useMarks(session)
   const choice = usePaperState(session, (state) => state.choice)
   const contents = usePaperState(session, (state) => state.contents)
   const citation = usePaperState(session, (state) => state.citation)
@@ -178,7 +184,7 @@ function Marks({ session }: { readonly session: PaperSession }) {
           box={boxOf(chosenFigure.area)}
           name={STORED_PICTURE}
           note={pixelsText(chosenFigure.entry)}
-          room={height}
+          room={{ height, width }}
         />
       ) : null}
       {regionBox && region ? (
@@ -196,7 +202,7 @@ function Marks({ session }: { readonly session: PaperSession }) {
             box={regionBox}
             name={page === undefined ? STORED_PICTURE : PAGE_REGION}
             note={page === undefined ? pixelsText(region) : sizeText(region)}
-            room={height}
+            room={{ height, width }}
           />
         </>
       ) : null}
@@ -214,7 +220,7 @@ function Marks({ session }: { readonly session: PaperSession }) {
                   ? 'does not match'
                   : 'not sure'
             }
-            room={height}
+            room={{ height, width }}
           />
         </>
       ) : null}

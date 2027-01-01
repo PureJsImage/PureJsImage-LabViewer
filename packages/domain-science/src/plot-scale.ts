@@ -1,3 +1,5 @@
+import { type DisplayScale, displayScale } from '@pji-workbench/contracts'
+
 /** One point of a line. */
 export interface PlotPoint {
   readonly x: number
@@ -126,6 +128,25 @@ export function drawnPoints(points: readonly PlotPoint[], columns: number): read
   return drawn
 }
 
+/**
+ * The unit below a histogram. It is that of the mean, as in the Measure tab, and not of the largest
+ * value: 437 to 1020 nm stays in nm. Numbers with more than four digits take the next unit.
+ */
+export function barScale(bars: readonly PlotBar[], unit: string): DisplayScale {
+  let largest = 0
+  let sum = 0
+  let total = 0
+  for (const { count, from, to } of bars) {
+    largest = Math.max(largest, Math.abs(from), Math.abs(to))
+    sum += ((from + to) / 2) * count
+    total += count
+  }
+  const scale = displayScale(unit, total === 0 ? 0 : sum / total)
+  const highest = largest * scale.factor
+  // The mean of a leveled surface is about zero and says nothing about a unit.
+  return highest >= 1 && highest < 10_000 ? scale : displayScale(unit, largest)
+}
+
 /** Joins neighbors until there are at most `maximum` bars. No count is lost. */
 export function joinBars(bars: readonly PlotBar[], maximum: number): readonly PlotBar[] {
   const size = Math.ceil(bars.length / Math.max(1, maximum))
@@ -156,7 +177,13 @@ export function barsOf(values: readonly number[], bars: number): readonly PlotBa
   }))
 }
 
-/** The value below which a part of some sorted numbers lies. */
+/**
+ * The value below which a part of some sorted numbers lies, by linear interpolation between two
+ * neighbors. The median of an even count is the mean of the two in the middle.
+ */
 export function quantile(sorted: readonly number[], fraction: number): number {
-  return sorted[Math.round((sorted.length - 1) * fraction)] ?? Number.NaN
+  const place = (sorted.length - 1) * fraction
+  const below = sorted[Math.floor(place)] ?? Number.NaN
+  const above = sorted[Math.ceil(place)] ?? Number.NaN
+  return below + (above - below) * (place - Math.floor(place))
 }

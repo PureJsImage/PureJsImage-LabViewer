@@ -2210,13 +2210,15 @@ export class ImagingWorkerHost {
           result.axis.values.length,
           result.series.length + 1,
         )
+        // The library leaves out the unit of a way that is measured in pixels.
+        const axisUnit = result.axis.unit ?? (result.axis.name === 'distance' ? 'px' : undefined)
         return success(request.requestId, 'analysis.series-export', {
           rowCount,
           truncated: rowCount < result.axis.values.length,
           columns: [
             {
               name: result.axis.name,
-              ...(result.axis.unit === undefined ? {} : { unit: result.axis.unit }),
+              ...(axisUnit === undefined ? {} : { unit: axisUnit }),
               values: Array.from(result.axis.values.slice(0, rowCount), numeric),
             },
             ...result.series.map((series) => ({

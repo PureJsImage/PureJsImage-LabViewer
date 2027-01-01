@@ -132,6 +132,10 @@ export async function loadReadersForSource(
         const { createTiffReader } = await import('purejsimage/scientific/readers/tiff')
         return createTiffReader({ limits: tiffOpenLimits(source.size) })
       }
+      if (id === 'purejsimage/netcdf4') {
+        const { createNetcdf4Reader } = await import('purejsimage/scientific/readers/netcdf4')
+        return createNetcdf4Reader({ coordinates: true })
+      }
       return loadScientificBrowserReader(id)
     }),
   )

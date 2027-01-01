@@ -2,6 +2,7 @@ import {
   formatCount,
   formatSize,
   formatValue,
+  mapPixelSize,
   type OpenedDatasetDescriptor,
   type OpenedSourceDescriptor,
 } from '@pji-workbench/contracts'
@@ -18,7 +19,7 @@ export function fileKind(source: OpenedSourceDescriptor): FileKind {
   return PICTURE_READERS.has(source.reader.id) ? 'Picture file' : 'Data file'
 }
 
-const NO_PIXEL_SIZE_TEXT = 'No pixel size in this file'
+const NO_PIXEL_SIZE_TEXT = 'No pixel size found'
 
 /** The size of one pixel in the units of the two axes on the screen: "20.25 pm per pixel". */
 export function pixelSizeText(
@@ -42,6 +43,20 @@ export function pixelSizeText(
     : `One pixel: ${text(across)} across, ${text(down)} down`
 }
 
+/**
+ * "One pixel: 10′ × 10′ on the map". The Lab makes no length from it, because a degree is
+ * not the same length everywhere.
+ */
+export function mapText({
+  spatialReference,
+}: Pick<OpenedDatasetDescriptor['dataset'], 'spatialReference'>): string | undefined {
+  if (spatialReference === undefined) return undefined
+  const size = mapPixelSize(spatialReference)
+  if (size === undefined) return 'Map coordinates without a pixel size'
+  const { across, down, unit } = size
+  return `One pixel: ${formatSize(across, down, unit ?? 'map units')} on the map`
+}
+
 /** The size on paper, such as 271 dots per inch. It says nothing about the size of the object. */
 export function printResolutionText(dpi: readonly [horizontal: number, vertical: number]): string {
   const [across, down] = dpi.map((value) => formatCount(Math.round(value)))
@@ -53,8 +68,9 @@ export function scaleText(
   size: string | undefined,
   origin: 'file' | 'result',
   calibration: CalibrationOverride | undefined,
+  onMap?: string,
 ): string {
-  if (size === undefined) return NO_PIXEL_SIZE_TEXT
+  if (size === undefined) return onMap ?? NO_PIXEL_SIZE_TEXT
   if (origin === 'result') return size
   return `${size}, ${calibration === undefined ? 'from the file' : 'set by you'}`
 }

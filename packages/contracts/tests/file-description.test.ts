@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import {
   type AxisDescriptor,
   axisScaleOrigin,
+  axisSide,
+  channelNames,
   DATASET_FACTS_METADATA_KEY,
   type DatasetDescriptor,
   describeFile,
@@ -62,6 +64,33 @@ const frequency: Axis = {
   length: 131,
   ...scaled(-2, 'Hz', 1_000),
 }
+
+describe('channelNames', () => {
+  const color = [
+    { id: 'r', name: 'Red', kind: 'color' },
+    { id: 'g', name: 'Green', kind: 'color' },
+    { id: 'b', kind: 'color' },
+  ] as unknown as DatasetDescriptor['components']
+  const picture = (image: object) => ({ metadata: { codec: { format: 'jpeg' }, image } })
+
+  it('has a name for each channel, and none when there is nothing to choose', () => {
+    expect(channelNames(picture({ colorSpace: 'ycbcr' }), { components: color })).toEqual([
+      'Red',
+      'Green',
+      'b',
+    ])
+    expect(channelNames({ metadata: {} }, { components: color.slice(0, 1) })).toEqual([])
+  })
+
+  it('does not call a gray picture red', () => {
+    const gray = { colorSpace: 'gray', hasAlpha: false }
+    expect(channelNames(picture(gray), { components: color })).toEqual([])
+    // The fourth channel tells how transparent a pixel is, so there is a choice.
+    expect(channelNames(picture({ ...gray, hasAlpha: true }), { components: color })).toHaveLength(
+      3,
+    )
+  })
+})
 
 describe('spectrumAxes', () => {
   const ways = (descriptor: DatasetDescriptor) =>
@@ -291,4 +320,27 @@ it('finds the reason in the error of a failed open', () => {
   const openFailure = { code: 'companion-missing', names: ['scan.dat'] }
   expect(openFailureOf({ details: { openFailure } })).toEqual(openFailure)
   expect(openFailureOf({})).toBeUndefined()
+})
+
+describe('the side of an axis', () => {
+  it('comes from the names and the unit that the file gives', () => {
+    const side = (id: string, name?: string, unit?: string) =>
+      axisSide({
+        id,
+        ...(name === undefined ? {} : { name }),
+        ...(unit === undefined ? {} : { unit }),
+      })
+    expect(['x', 'X', 'lon', 'Longitude'].map((name) => side('axis1', name))).toEqual(
+      Array(4).fill('across'),
+    )
+    expect(['y', 'lat', 'Latitude'].map((name) => side('axis0', name))).toEqual(
+      Array(3).fill('down'),
+    )
+    expect(side('axis1', 'rlon', 'degrees_east')).toBe('across')
+    expect(side('axis0', 'rlat', 'degrees_north')).toBe('down')
+    expect(side('y')).toBe('down')
+    expect(['axis0', 'z', 'time', 'qx', 'latent'].map((name) => side(name))).toEqual(
+      Array(5).fill(undefined),
+    )
+  })
 })

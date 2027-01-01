@@ -1,11 +1,13 @@
 import { readFile } from 'node:fs/promises'
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
 import { expect, test } from '@playwright/test'
+import { draw } from './support/regions.js'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
 import {
   openAnalysisTask,
   openSample,
   openWorkbench,
+  panelButton,
   waitForWorkbenchSettled,
 } from './support/workbench.js'
 
@@ -101,6 +103,38 @@ test('searches, favorites, previews, cancels, and applies a toolbox operation', 
   }
 })
 
+test('puts operations that cannot run here last, and says where to find them', async ({ page }) => {
+  await openSample(page)
+  const task = await openAnalysisTask(page, 'All operations')
+  const detail = page.getByRole('region', { name: 'Selected operation' })
+  await expect(detail).toHaveCount(0)
+  const items = task.getByRole('list', { name: 'Operations' }).getByRole('listitem')
+  await expect(items.first()).toBeVisible()
+  const refused: number[] = []
+  const count = await items.count()
+  for (let index = 0; index < count; index += 1) {
+    await items.nth(index).getByRole('button').first().click()
+    const reason = detail.locator('.task-refused')
+    if ((await reason.count()) === 0) {
+      await expect(detail.getByRole('button', { name: 'Apply', exact: true })).toBeEnabled()
+      continue
+    }
+    refused.push(index)
+    const form = /“(.+)”/u.exec(await reason.innerText())?.[1]
+    if (form !== undefined)
+      await expect(
+        page
+          .getByRole('region', { name: 'Inspector' })
+          .getByRole('heading', { level: 3, name: form }),
+      ).toBeVisible()
+  }
+  expect(refused.length).toBeGreaterThan(0)
+  expect(refused[0]).toBe(count - refused.length)
+  await page.getByLabel('Search operations').fill('two images')
+  await items.first().getByRole('button').first().click()
+  await expect(detail).toContainText('This needs two images.')
+})
+
 test('chains crop and filtering into a line profile and bounded CSV export', async ({ page }) => {
   test.setTimeout(60_000)
   await openSample(page)
@@ -138,7 +172,7 @@ test('chains crop and filtering into a line profile and bounded CSV export', asy
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
   const download = await downloadPromise
-  expect(download.suggestedFilename()).toBe('purejsimage-analysis.csv')
+  expect(download.suggestedFilename()).toBe('sample-sem-results.csv')
   const path = await download.path()
   expect(path).not.toBeNull()
   if (path !== null) {
@@ -146,4 +180,22 @@ test('chains crop and filtering into a line profile and bounded CSV export', asy
     expect(csv).toContain('distance')
     expect(csv.trim().split('\n').length).toBeGreaterThan(2)
   }
+})
+
+test('gives the histogram of a region the unit of its mean', async ({ page }) => {
+  await panelButton(page, 'Examples').click()
+  await page
+    .getByRole('article', { name: 'Step height grid' })
+    .getByRole('button', { name: 'Open example', exact: true })
+    .click()
+  await waitForWorkbenchSettled(page)
+  // The heights go from about 760 nm to more than 1000 nm.
+  await draw(page, 'Rectangle', [66, 88], [169, 155])
+  await expect(page.getByTestId('roi-inspector')).toContainText(/Mean 82\d\.\d nm/u)
+  const task = await openAnalysisTask(page, 'Values of a region')
+  await task.getByRole('button', { name: 'Histogram', exact: true }).click()
+  const plot = page.getByTestId('analysis-results').getByRole('figure')
+  await expect(plot).toContainText('(nm)')
+  await expect(plot).toContainText('1000')
+  await expect(plot).not.toContainText('(µm)')
 })

@@ -7,15 +7,16 @@ import {
   formatAxisValue,
   formatBytes,
   formatCount,
+  formatExact,
   formatLength,
   formatNumber,
   formatPosition,
   formatRange,
   formatSize,
-  formatTick,
   formatTicks,
   formatValue,
   NO_UNIT_TEXT,
+  rangeDigits,
 } from '../src/index.js'
 
 // U+2009 between thousands.
@@ -106,6 +107,32 @@ describe('ranges and sizes', () => {
   })
 })
 
+describe('a number that must not be rounded away', () => {
+  it('has all its digits as a limit or a marker', () => {
+    const limits = [0.3, 0.1 * 3, -9999.9, 46_260, 1.35e-7, -3.4028234663852886e38, 0]
+    expect(limits.map(formatExact)).toEqual([
+      '0.3',
+      '0.30000000000000004',
+      '−9999.9',
+      `46${thin}260`,
+      '1.35 × 10⁻⁷',
+      '−3.4028234663852886 × 10³⁸',
+      '0',
+    ])
+  })
+
+  it('has the digits that tell both ends of a range apart, and at most 7', () => {
+    // Heights of the Moon.
+    expect(formatRange(1_737_280.5, 1_737_491, 'm')).toBe('1.7373 to 1.7375 Mm')
+    expect(formatValue(1_737_380, 'm', undefined, rangeDigits(1_737_280.5, 1_737_491))).toBe(
+      '1.7374 Mm',
+    )
+    expect(formatRange(0.95e-6, 1.36e-6, 'm')).toBe('0.9500 to 1.360 µm')
+    expect(formatRange(2.5, 2.5, 'nm')).toBe('2.500 to 2.500 nm')
+    expect(rangeDigits(1, 1 + 1e-9)).toBe(7)
+  })
+})
+
 describe('formatArea', () => {
   it.each<[number, string | undefined, string]>([
     [3.777e-18, 'm', '3.777 nm²'],
@@ -123,6 +150,10 @@ describe('formatArea', () => {
     [9216, 'px', '9216 px²'],
     [2, '1/nm', '2 (1/nm)²'],
     [2, undefined, '2'],
+    // Sides of 1.275 seconds of arc.
+    [(1.275 / 3600) ** 2, 'deg', '1.626 arcsec²'],
+    [0.25, 'deg', '900 arcmin²'],
+    [6, '°', '6 deg²'],
     [Number.NaN, 'm', 'not a number'],
   ])('%s %s', (value, unit, text) => {
     expect(formatArea(value, unit)).toBe(text)
@@ -199,6 +230,8 @@ describe('formatTicks', () => {
       `20${thin}000`,
       `40${thin}000`,
     ])
+    expect(formatTicks([0, 0.25, 0.5], 0.25).texts).toEqual(['0', '0.25', '0.50'])
+    expect(formatTicks([-0.05, 0], 0.05).texts).toEqual(['−0.05', '0'])
   })
 
   it('gives all numbers one prefix and tells steps apart that are not round', () => {
@@ -213,9 +246,31 @@ describe('formatTicks', () => {
   })
 
   it('keeps numbers short that are very small, very large or without a step', () => {
-    expect(formatTicks([0, 2e-9], 2e-9).texts).toEqual(['0', '2.000 × 10⁻⁹'])
-    expect(formatTicks([0, 5e9], 5e9).texts).toEqual(['0', '5.000 × 10⁹'])
+    expect(formatTicks([0, 2e-9], 2e-9).texts).toEqual(['0', '2 × 10⁻⁹'])
+    expect(formatTicks([0, 5e9], 5e9).texts).toEqual(['0', '5 × 10⁹'])
+    expect(formatTicks([1e6, 1.5e6], 5e5).texts).toEqual(['1 × 10⁶', '1.5 × 10⁶'])
     expect(formatTicks([7], 0, 'eV')).toEqual({ texts: ['7'], suffix: ' eV' })
+  })
+
+  it('never gives two marks the same text', () => {
+    expect(formatTicks([2_000_000, 2_000_050], 50).texts).toEqual([
+      `2${thin}000${thin}000`,
+      `2${thin}000${thin}050`,
+    ])
+    expect(formatTicks([0.5, 0.500_000_02], 2e-8).texts).toEqual(['5 × 10⁻¹', '5.0000002 × 10⁻¹'])
+    for (const [first, step] of [
+      [65_535, 0.25],
+      [1e9, 1],
+      [-3e-7, 1e-12],
+    ] as const)
+      expect(
+        new Set(
+          formatTicks(
+            [0, 1, 2].map((index) => first + index * step),
+            step,
+          ).texts,
+        ).size,
+      ).toBe(3)
   })
 })
 
@@ -248,14 +303,6 @@ describe('one unit for a column or an axis', () => {
     expect(displayScale('1/nm', 0.25)).toEqual({ factor: 1, unit: '1/nm' })
     expect(displayScale('m', 0)).toEqual({ factor: 1, unit: 'm' })
     expect(displayScale('m', Number.NaN)).toEqual({ factor: 1, unit: 'm' })
-  })
-
-  it('gives a mark of an axis the digits of its step', () => {
-    expect([0, 0.25, 0.5].map((value) => formatTick(value, 0.25))).toEqual(['0.00', '0.25', '0.50'])
-    expect([0, 20, 40].map((value) => formatTick(value, 20))).toEqual(['0', '20', '40'])
-    expect(formatTick(-0.05, 0.05)).toBe('−0.05')
-    expect(formatTick(25_000, 5000)).toBe(`25${thin}000`)
-    expect(formatTick(1_500_000, 500_000)).toBe('1.5 × 10⁶')
   })
 })
 

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  barScale,
   barsOf,
   decadeTicks,
   drawnPoints,
   extent,
   joinBars,
   niceTicks,
+  quantile,
   unbroken,
 } from '../src/plot-scale.js'
 
@@ -46,6 +48,28 @@ describe('the axes of a plot', () => {
   })
 })
 
+describe('the unit below a histogram', () => {
+  const bars = (...values: readonly (readonly [from: number, to: number, count: number])[]) =>
+    values.map(([from, to, count]) => ({ from, to, count }))
+
+  it('is that of most values, as in the numbers of the region', () => {
+    // Heights from 437 to 1020 nm with a mean near 800 nm.
+    const heights = bars([437e-9, 728e-9, 40], [728e-9, 1020e-9, 60])
+    expect(barScale(heights, 'm').unit).toBe('nm')
+    expect(barScale(bars([0.9e-6, 1.4e-6, 10]), 'm').unit).toBe('µm')
+    expect(barScale(bars([0, 1, 5], [1, 2, 3]), 'a.u.')).toEqual({ factor: 1, unit: 'a.u.' })
+  })
+
+  it('has no numbers with more than four digits', () => {
+    // Most values are small, and a few are far away.
+    expect(barScale(bars([0, 1e-7, 10_000], [1e-7, 4e-5, 2]), 'm').unit).toBe('µm')
+    // The mean of a leveled surface is zero, or what is left of it.
+    expect(barScale(bars([-3e-9, 0, 50], [0, 3e-9, 50]), 'm').unit).toBe('nm')
+    expect(barScale(bars([-3e-9, 1e-24, 50], [0, 3e-9, 50]), 'm').unit).toBe('nm')
+    expect(barScale([], 'm')).toEqual({ factor: 1, unit: 'm' })
+  })
+})
+
 describe('the marks of a plot', () => {
   const at = (x: number, y: number) => ({ x, y })
 
@@ -77,5 +101,22 @@ describe('the marks of a plot', () => {
     const bars = barsOf([1, 2, 3, 4, 5], 2)
     expect(bars.map(({ count }) => count)).toEqual([2, 3])
     expect([bars[0]?.from, bars[1]?.to]).toEqual([1, 5])
+  })
+})
+
+describe('the middle of some numbers', () => {
+  // The expected numbers are those of numpy.quantile.
+  it('lies between two neighbors when no number stands there', () => {
+    expect(quantile([105, 233.2], 0.5)).toBeCloseTo(169.1, 12)
+    const sizes = [1, 2, 4, 8, 16, 32]
+    expect([0, 0.25, 0.5, 0.75, 1].map((part) => quantile(sizes, part))).toEqual([
+      1, 2.5, 6, 14, 32,
+    ])
+  })
+
+  it('is a number of the list for an odd count', () => {
+    expect([0.25, 0.5, 0.75].map((part) => quantile([3, 5, 9, 20, 21], part))).toEqual([5, 9, 20])
+    expect(quantile([7], 0.5)).toBe(7)
+    expect(quantile([], 0.5)).toBeNaN()
   })
 })

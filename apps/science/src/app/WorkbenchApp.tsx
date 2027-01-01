@@ -20,6 +20,7 @@ import type { PublicEnvironment } from '../environment.js'
 import { useCitation } from '../features/citation/useCitation.js'
 import { ExampleTask } from '../features/examples/ExampleTask.js'
 import { useExamples } from '../features/examples/useExamples.js'
+import { exportName } from '../features/export.js'
 import { type ResizeConfig, startPanelResize } from '../features/layout/panel-resize.js'
 import { createProject } from '../features/project/project-actions.js'
 import { useWorkspaceHistory } from '../features/project/useWorkspaceHistory.js'
@@ -182,6 +183,7 @@ function WorkbenchRuntime({
   const advanced = useAdvancedAnalysis({ history, measurements, session, view })
   const results = useResults({ client, history, measurements, messages, session, view })
   const papers = usePapers({
+    hasImage: hasDataset,
     messages,
     onChooseFile: () => opening.fileInput.current?.click(),
     panels,
@@ -304,7 +306,7 @@ function WorkbenchRuntime({
     view: visible,
   })
 
-  const { planeRois, selectedOnPlane, selectRoi } = measurements
+  const { planeRois, selectedOnPlane, selectRoi, setRoiTool } = measurements
   const { problem, readerNotice, setError, setReaderNotice } = messages
   const {
     fileInput,
@@ -423,7 +425,11 @@ function WorkbenchRuntime({
       session.setAnalysisTask('eds')
       openInspector('analysis')
     },
-    draw: () => openInspector('roi'),
+    draw: () => {
+      setRoiTool('rectangle')
+      openInspector('roi')
+    },
+    exportName: (ending) => exportName(source?.source.name, ending),
     show: () => setBottomTab('results'),
   })
   const analysisSettled = !analysisState.busy && !eds.busy
@@ -490,8 +496,7 @@ function WorkbenchRuntime({
 
         <input
           aria-label="Rebind local source files"
-          className="visually-hidden"
-          tabIndex={-1}
+          hidden
           multiple
           onChange={(event) => {
             const files = [...(event.target.files ?? [])]
@@ -503,8 +508,7 @@ function WorkbenchRuntime({
         />
         <input
           aria-label="Rebind local source folder"
-          className="visually-hidden"
-          tabIndex={-1}
+          hidden
           multiple
           type="file"
           ref={rebindFolderInput}

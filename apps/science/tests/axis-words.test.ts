@@ -1,6 +1,7 @@
-import type { AxisDescriptor } from '@pji-workbench/contracts'
+import type { AxisDescriptor, OpenedDatasetDescriptor } from '@pji-workbench/contracts'
 import { expect, it } from 'vitest'
 import { axisName, planeText } from '../src/features/source/axis-words.js'
+import { axisPairOptions } from '../src/features/source/source-model.js'
 
 const axis = (input: Partial<AxisDescriptor>): AxisDescriptor => ({
   id: 'z',
@@ -53,4 +54,21 @@ it('counts planes from 1 and gives their place on the axis', () => {
       1,
     ),
   ).toBe('2 of 3, 503.0 cm⁻¹')
+})
+
+it('offers the pairs of axes as they lie on the screen, with the one that is shown', () => {
+  const pairs = (ids: readonly string[], shown: readonly [string, string]) =>
+    axisPairOptions(
+      {
+        dataset: {
+          axes: ids.map((id) => axis({ id })),
+          capabilities: { planeReads: { kind: 'any-axis-pair' } },
+        } as unknown as OpenedDatasetDescriptor['dataset'],
+      },
+      shown,
+    ).map((pair) => pair.join('/'))
+  expect(pairs(['z', 'y', 'x'], ['x', 'y'])).toEqual(['z/y', 'x/z', 'x/y'])
+  // A saved project can show a pair in the other order.
+  expect(pairs(['z', 'y', 'x'], ['y', 'x'])).toEqual(['z/y', 'x/z', 'y/x'])
+  expect(pairs(['axis0', 'axis1'], ['axis0', 'axis1'])).toEqual(['axis0/axis1'])
 })

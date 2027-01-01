@@ -47,7 +47,7 @@ test('opens a project from an older reader version and still refuses another fil
     await chooseFromMenu(page, 'Project', 'New')
     await expect(image).toHaveCount(0)
     await page.getByLabel('Import PureJsImage Lab project').setInputFiles(project)
-    await expect(page.getByRole('heading', { name: /must be rebound/u })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^This project needs /u })).toBeVisible()
     await page.getByLabel('Rebind local source files').setInputFiles(source)
   }
 
@@ -111,7 +111,7 @@ test('shows the limits of an older project in the values of the file', async ({ 
   await writeFile(project, inCounts(await exported()))
   await chooseFromMenu(page, 'Project', 'New')
   await page.getByLabel('Import PureJsImage Lab project').setInputFiles(project)
-  await expect(page.getByRole('heading', { name: /must be rebound/u })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^This project needs /u })).toBeVisible()
   await page.getByLabel('Rebind local source files').setInputFiles(file)
 
   await expect(page.getByTestId('reader-update')).toContainText(
@@ -134,4 +134,36 @@ test('shows the limits of an older project in the values of the file', async ({ 
   await waitForWorkbenchSettled(page)
   await expect(page.getByTestId('reader-update')).toHaveCount(0)
   expect(await limits()).toEqual(values)
+})
+
+test('says which file a project needs, and that another one is not it', async ({ page }, info) => {
+  const file = info.outputPath('heights.gsf')
+  await copyFile(HEIGHTS, file)
+  await openWorkbench(page)
+  await page.getByLabel('Choose local scientific files').setInputFiles(file)
+  await waitForWorkbenchSettled(page)
+  const downloading = page.waitForEvent('download')
+  await chooseFromMenu(page, 'Project', 'Export')
+  const project = info.outputPath('heights.pji-lab.json')
+  await copyFile(await (await downloading).path(), project)
+  await chooseFromMenu(page, 'Project', 'New')
+  await page.getByLabel('Import PureJsImage Lab project').setInputFiles(project)
+  await expect(page.getByRole('heading', { name: 'This project needs heights.gsf' })).toBeVisible()
+  const center = page.getByRole('region', { name: 'Image viewport' })
+  await expect(center).toContainText('The file has')
+  await expect(center).not.toContainText(/rebound|source|identity/iu)
+
+  // A file of another kind cannot be read as the file of the project at all.
+  const other = info.outputPath('notes.txt')
+  await writeFile(other, 'These are no heights.')
+  await page.getByLabel('Rebind local source files').setInputFiles(other)
+  const card = page.getByRole('alert')
+  await expect(card).toContainText('This is not the file of the project')
+  await expect(card).toContainText('You chose notes.txt, 21 bytes. The project did not change.')
+  await expect(card.getByRole('button', { name: 'Choose the file' })).toBeVisible()
+
+  // The right file still opens, and the message is gone.
+  await page.getByLabel('Rebind local source files').setInputFiles(file)
+  await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
+  await expect(card).toHaveCount(0)
 })

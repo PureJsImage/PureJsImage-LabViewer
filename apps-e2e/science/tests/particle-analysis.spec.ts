@@ -52,11 +52,16 @@ test('completes the keyboard-guided particle workflow with linked results and re
   await expect(run).toBeEnabled()
   await run.focus()
   await page.keyboard.press('Enter')
-  await expect(workflow.getByText(/Counted \d+ particles in|Analysis completed in/u)).toBeVisible({
+  await expect(workflow.getByText(/Found \d+ objects in/u)).toBeVisible({
     timeout: 60_000,
   })
 
   const results = page.getByTestId('analysis-results')
+  // What a threshold finds is not called a particle before a person looked at it.
+  await expect(results.locator('.result-count')).toHaveText(/^\d+ objects found$/u)
+  await expect(results).toContainText(
+    /Connected bright pixels above the threshold(?:, split where two seem to touch)?\. Look at the image to see if each one is a particle\./u,
+  )
   const particleTable = results
     .getByRole('region', { name: 'Object measurements' })
     .getByRole('table')

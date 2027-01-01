@@ -318,6 +318,8 @@ describe('workspace model and commands', () => {
       [withEdge, { kind: 'analysis.remove-edge', nodeId: secondNode.id, port: 'mask' }],
       [withSource, { kind: 'analysis.set-binding', input, binding }],
       [withBinding, { kind: 'analysis.remove-binding', input: input.name }],
+      // Steps without the input take its binding with them, and Undo brings both back.
+      [withBinding, { kind: 'analysis.set-graph', graph: withNode.analysis.graph }],
       [withNode, { kind: 'analysis.set-output', output }],
       [withOutput, { kind: 'analysis.remove-output', name: output.name }],
       [withSource, { kind: 'result.pin', result }],
@@ -366,11 +368,22 @@ describe('workspace model and commands', () => {
     expect(snapshot.project.title).toBe('Microscopy project')
   })
 
-  it('describes history in readable scientific terms', () => {
-    expect(describeWorkspaceCommand({ kind: 'roi.add', roi })).toBe('Added ROI Precipitates')
+  it('describes changes in plain words and without identifiers', () => {
+    expect(describeWorkspaceCommand({ kind: 'roi.add', roi })).toBe('Added Precipitates')
     expect(describeWorkspaceCommand({ kind: 'analysis.add-node', node })).toBe(
-      'Added analysis step Threshold',
+      'Added the analysis step Threshold',
     )
+    const graph = { ...empty().analysis.graph, nodes: [node] }
+    expect(describeWorkspaceCommand({ kind: 'analysis.set-graph', graph })).toBe(
+      'Changed the analysis, now 1 step',
+    )
+    for (const mutation of [
+      { kind: 'roi.remove', roiId: 'roi-7f3a' },
+      { kind: 'roi.select', roiId: 'roi-7f3a' },
+      { kind: 'analysis.remove-node', nodeId: 'roi-7f3a' },
+      { kind: 'result.unpin', resultId: 'roi-7f3a' },
+    ] as const)
+      expect(describeWorkspaceCommand(mutation)).not.toContain('7f3a')
   })
 })
 
@@ -591,9 +604,7 @@ describe('history, serialization, migration, and storage', () => {
         drawing,
       )
     expect(history.state.snapshot.workflow.selectedRoiId).toBe(roi.id)
-    expect(history.state.undo.map(({ description }) => description)).toEqual([
-      'Added ROI Precipitates',
-    ])
+    expect(history.state.undo.map(({ description }) => description)).toEqual(['Added Precipitates'])
     expect(history.undo().snapshot).toEqual(initial)
   })
 
@@ -780,7 +791,7 @@ describe('source identity and runtime reconciliation', () => {
     expect(result.identity).toMatchObject({ kind: 'reader-updated', expected: saved })
     expect(result.identity).toHaveProperty(
       'message',
-      'This project was saved with version 1.0.0 of the reader purejsimage/jpeg. Version 1.2.0 reads the file now. Results are calculated again. Regions keep their pixel positions, so check them against the image.',
+      'This project was saved with version 1.0.0 of the reader purejsimage/jpeg. Version 1.2.0 reads the file now.',
     )
 
     // Another reader, dataset or file is still refused.

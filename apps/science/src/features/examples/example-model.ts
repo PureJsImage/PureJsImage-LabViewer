@@ -1,4 +1,4 @@
-import type { ExampleScenarioV1, ExampleViewV1 } from '@pji-workbench/test-corpus'
+import type { CorpusFileV1, ExampleScenarioV1, ExampleViewV1 } from '@pji-workbench/test-corpus'
 
 export const RECENT_EXAMPLES_KEY = 'pji-workbench.recent-examples.v1'
 
@@ -113,12 +113,29 @@ const LICENSE_WORDS: Readonly<Record<string, string>> = {
   'PDM-1.0': 'public domain',
 }
 
+/** The words for a license that stand beside a name. */
+export const licenseWords = (id: string): string => LICENSE_WORDS[id] ?? id
+
+/**
+ * The example that a file belongs to. A record can also name the original that its image was made
+ * from. That original has a record of its own, so the record that opens the file comes first.
+ */
+export function exampleOfFile(
+  scenarios: readonly ExampleScenarioV1[],
+  isFile: (file: CorpusFileV1) => boolean,
+): ExampleScenarioV1 | undefined {
+  return (
+    scenarios.find(({ source: { files } }) => files[0] !== undefined && isFile(files[0])) ??
+    scenarios.find(({ source: { files } }) => files.some(isFile))
+  )
+}
+
 /** The credit of a card in three parts: the license in the middle can be a link. */
 export function splitCredit({
   card: { credit },
   license: { id },
 }: Pick<ExampleScenarioV1, 'card' | 'license'>): readonly [string, string, string] {
-  const words = LICENSE_WORDS[id] ?? id
+  const words = licenseWords(id)
   const at = credit.indexOf(words)
   return at < 0
     ? [`${credit}, `, words, '']
@@ -144,6 +161,6 @@ export function taskIsDone(view: ExampleViewV1 | undefined, now: TaskProgress): 
   if (view === undefined) return false
   if (view.point !== undefined)
     return now.point !== undefined && (now.point.x !== view.point.x || now.point.y !== view.point.y)
-  if (view.tool === 'rectangle') return now.regions > 0
+  if (view.tool === 'rectangle') return now.regions >= (view.regions ?? 1)
   return now.plane !== undefined && now.plane !== view.plane
 }

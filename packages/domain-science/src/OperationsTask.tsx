@@ -2,7 +2,12 @@ import type { AnalysisCatalog, RpcJsonObject, RpcJsonValue } from '@pji-workbenc
 import { Button, Icon } from '@pji-workbench/ui'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { AmountField, CheckField, ChoiceField, MoreSettings, RunTask } from './analysis-fields.js'
-import { operationCategory, operationTitle, parameterValue } from './operation-words.js'
+import {
+  operationCategory,
+  operationPlace,
+  operationTitle,
+  parameterValue,
+} from './operation-words.js'
 
 const FAVORITE_OPERATIONS_KEY = 'pji-workbench.analysis.favorite-operations.v1'
 const RECENT_OPERATIONS_KEY = 'pji-workbench.analysis.recent-operations.v1'
@@ -86,7 +91,7 @@ function defaultParameters(operation: BrowserOperation): RpcJsonObject {
 /** Why an operation cannot run here. Undefined when it can. */
 function refusal(operation: BrowserOperation, sampleType: string | undefined): string | undefined {
   if (operation.inputs.some((input) => asRecord(input['valueType'])?.['id'] === 'purejsimage.roi'))
-    return 'Draw a region. Its numbers are in the Measure tab, its histogram and line profile are in "Values of a region".'
+    return operationPlace(operation.id)
   if (operation.inputs.length > 1)
     return 'This needs two images. A project has one image at a time for now.'
   if (sampleType === 'uint64' && operation.id.startsWith('pji-workbench.materials.'))
@@ -201,10 +206,14 @@ export function OperationsTask({
       (Array.isArray(descriptors)
         ? descriptors.flatMap((value) => operationFrom(value) ?? [])
         : []
-      ).toSorted((a, b) =>
-        operationTitle(a.id, a.title).localeCompare(operationTitle(b.id, b.title), 'en'),
+      ).toSorted(
+        (a, b) =>
+          // What cannot run here comes last.
+          Number(refusal(a, sampleType) !== undefined) -
+            Number(refusal(b, sampleType) !== undefined) ||
+          operationTitle(a.id, a.title).localeCompare(operationTitle(b.id, b.title), 'en'),
       ),
-    [descriptors],
+    [descriptors, sampleType],
   )
   const categories = [...new Set(operations.map(({ category }) => operationCategory(category)))]
   const words = query.trim().toLocaleLowerCase('en')

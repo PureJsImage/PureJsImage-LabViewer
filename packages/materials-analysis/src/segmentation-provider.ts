@@ -30,6 +30,7 @@ import { MATERIALS_OPERATION_IDS, type MaterialsOperationId } from './catalog.js
 import type { DensePlane } from './kernels.js'
 import { missingSample } from './missing.js'
 import { analyzeParticles, type ParticleCalibration } from './particles.js'
+import { indicesOf, regionsFitSource } from './plane-axes.js'
 import { numericTileRasterBytes } from './provider.js'
 import {
   applyThreshold,
@@ -225,7 +226,9 @@ async function readLabelPlane(
   value: OperationJsonObject,
   signal: AbortSignal,
 ): Promise<{ readonly data: Uint32Array; readonly width: number; readonly height: number }> {
-  const plane = await readComponentPlane(dataset, { ...value, component: 0 }, signal)
+  // The regions of one plane of a stack have no axis for the other planes.
+  const fixedIndices = indicesOf(dataset.descriptor, selection(value).fixedIndices)
+  const plane = await readComponentPlane(dataset, { ...value, fixedIndices, component: 0 }, signal)
   return {
     width: plane.width,
     height: plane.height,
@@ -403,11 +406,7 @@ function particleInputsSupported(
     Number.isSafeInteger(sourceComponent) &&
     Number(sourceComponent) >= 0 &&
     Number(sourceComponent) < source.components.length &&
-    labels.axes.length === source.axes.length &&
-    labels.axes.every((axis, index) => {
-      const candidate = source.axes[index]
-      return candidate?.id === axis.id && candidate.length === axis.length
-    })
+    regionsFitSource(labels, source)
   )
 }
 

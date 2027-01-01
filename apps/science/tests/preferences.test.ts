@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   DEFAULT_PREFERENCES,
+  defaultBottomPanelHeight,
   defaultRightPanelWidth,
   LocalWorkbenchPreferenceStore,
   maximumBottomPanelHeight,
@@ -30,6 +31,13 @@ describe('workbench preferences', () => {
     expect(validatePreferences({ theme: 'light' })).not.toHaveProperty('rightPanelWidth')
     expect(defaultRightPanelWidth(false)).toBe(288)
     expect(defaultRightPanelWidth(true)).toBe(320)
+  })
+
+  it('gives the results more height in a tall window until a person changes it', () => {
+    expect(validatePreferences({ theme: 'light' })).not.toHaveProperty('bottomPanelHeight')
+    expect(defaultBottomPanelHeight(false, 768)).toBe(200)
+    expect(defaultBottomPanelHeight(true, 844)).toBe(338)
+    expect(defaultBottomPanelHeight(true, 480)).toBe(200)
   })
 
   it('keeps the theme of the layout before and drops its panel sizes', () => {

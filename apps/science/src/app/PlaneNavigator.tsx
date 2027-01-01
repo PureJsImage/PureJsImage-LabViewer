@@ -1,5 +1,6 @@
 import {
   type AxisDescriptor,
+  channelNames,
   type DatasetDescriptor,
   formatCount,
   type OpenedSourceDescriptor,
@@ -109,7 +110,8 @@ export function PlaneNavigator({
     drag.current = undefined
   }
   const readable = open?.kind === 'pixel' ? undefined : spectral[0]
-  const choices = images.length > 1 || image.components.length > 1 || companions.length > 0
+  const channels = channelNames(source, image)
+  const choices = images.length > 1 || channels.length > 0 || companions.length > 0
   const keysAxis = steppedAxis(image, plane, spectrum)
   const series =
     open?.kind === 'series' ? companions.find(({ id }) => id === open.datasetId) : undefined
@@ -122,54 +124,62 @@ export function PlaneNavigator({
       {choices ? (
         <div className="plane-sources">
           {images.length > 1 ? (
-            <select
-              aria-label="Image dataset"
-              value={image.id}
-              onChange={(event) => {
-                setPlay(undefined)
-                onDataset(event.target.value)
-              }}
-            >
-              {images.map((item, position) => (
-                <option key={item.id} value={item.id}>
-                  {position + 1} · {item.name ?? item.id}
-                </option>
-              ))}
-            </select>
+            <label>
+              Image
+              <select
+                aria-label="Image dataset"
+                value={image.id}
+                onChange={(event) => {
+                  setPlay(undefined)
+                  onDataset(event.target.value)
+                }}
+              >
+                {images.map((item, position) => (
+                  <option key={item.id} value={item.id}>
+                    {position + 1} · {item.name ?? item.id}
+                  </option>
+                ))}
+              </select>
+            </label>
           ) : null}
-          {image.components.length > 1 ? (
-            <select
-              aria-label="Image channel"
-              value={component}
-              onChange={(event) => onComponent(Number(event.target.value))}
-            >
-              {image.components.map((item, position) => (
-                <option key={item.id} value={position}>
-                  {item.name ?? item.id}
-                </option>
-              ))}
-            </select>
+          {channels.length > 0 ? (
+            <label>
+              Channel
+              <select
+                value={component}
+                onChange={(event) => onComponent(Number(event.target.value))}
+              >
+                {channels.map((name, position) => (
+                  <option key={image.components[position]?.id} value={position}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
           ) : null}
           {companions.length > 0 ? (
-            <select
-              aria-label="Companion spectrum"
-              value={spectrum?.kind === 'series' ? spectrum.datasetId : ''}
-              onChange={(event) =>
-                onSpectrum(
-                  event.target.value
-                    ? { kind: 'series', datasetId: event.target.value, sample: 0 }
-                    : undefined,
-                )
-              }
-            >
-              <option value="">Spectra in this file</option>
-              {companions.map((item, position) => (
-                <option key={item.id} value={item.id}>
-                  {position + 1} · {item.name ?? item.id} · {formatCount(item.axes[0]?.length ?? 0)}{' '}
-                  samples
-                </option>
-              ))}
-            </select>
+            <label>
+              Spectrum
+              <select
+                aria-label="Companion spectrum"
+                value={spectrum?.kind === 'series' ? spectrum.datasetId : ''}
+                onChange={(event) =>
+                  onSpectrum(
+                    event.target.value
+                      ? { kind: 'series', datasetId: event.target.value, sample: 0 }
+                      : undefined,
+                  )
+                }
+              >
+                <option value="">None, {formatCount(companions.length)} in this file</option>
+                {companions.map((item, position) => (
+                  <option key={item.id} value={item.id}>
+                    {position + 1} · {item.name ?? item.id} ·{' '}
+                    {formatCount(item.axes[0]?.length ?? 0)} samples
+                  </option>
+                ))}
+              </select>
+            </label>
           ) : null}
         </div>
       ) : null}
@@ -194,7 +204,7 @@ export function PlaneNavigator({
                   ))}
                 </select>
               ) : (
-                <h3>{axisName(axis)}</h3>
+                <h2>{axisName(axis)}</h2>
               )}
               <input
                 aria-label={axisName(axis)}
@@ -257,6 +267,7 @@ export function PlaneNavigator({
         <SpectrumPanel
           axis={openAxis}
           client={client}
+          fileName={source.source.name}
           key={JSON.stringify([pageRequest, pinnedRequest])}
           keys={openPlane !== undefined}
           name={series?.name ?? 'Spectrum'}

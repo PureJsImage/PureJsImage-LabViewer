@@ -34,6 +34,10 @@ describe('particle quality diagnostics', () => {
       calibration: { unit: 'nm', xSpacing: 1, ySpacing: 1 },
     })
     expect(report.objectCount).toBe(4)
+    // As numpy.quantile gives them.
+    expect(report.area.p50).toBeCloseTo(9.5, 12)
+    expect(report.area.p90).toBeCloseTo(31, 12)
+    expect(report.equivalentDiameter.p10).toBeCloseTo(3.06, 12)
     expect(report.likelyMergedObjectCount).toBeGreaterThan(0)
     expect(report.calibration.unit).toBe('nm')
     expect(report.minimumPeakDistance).toBe(20)

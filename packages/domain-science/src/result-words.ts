@@ -1,4 +1,4 @@
-import { formatValue } from '@pji-workbench/contracts'
+import { formatArea, formatValue } from '@pji-workbench/contracts'
 
 // Operations name their outputs and columns for programs: `heightHistogram`, `pixelArea`. Files that
 // a person saves keep these names. The screen shows words.
@@ -29,8 +29,8 @@ const WORDS: Readonly<Record<string, string>> = {
   intensityMean: 'Mean',
   intensityMinimum: 'Minimum',
   intensityStandardDeviation: 'Standard deviation',
-  invalidCount: 'Missing samples',
-  invalidInputSamples: 'Missing samples',
+  invalidCount: 'Missing or not finite',
+  invalidInputSamples: 'Missing or not finite',
   label: 'Number',
   majorAxisLength: 'Major axis',
   minorAxisLength: 'Minor axis',
@@ -52,7 +52,7 @@ const WORDS: Readonly<Record<string, string>> = {
   pixelMinorAxis: 'Minor axis',
   pixelOrientationRadians: 'Orientation',
   pixelPerimeter: 'Perimeter',
-  populationStandardDeviation: 'Standard deviation',
+  populationStandardDeviation: 'Standard deviation (divided by the number of samples)',
   profile: 'Line profile',
   radialMeanMagnitude: 'Mean magnitude',
   x: 'x',
@@ -82,7 +82,9 @@ export function resultTitle(name: string, unit: string | undefined): string {
   return shown === undefined ? resultWord(name) : `${resultWord(name)} (${shown})`
 }
 
-/** "6.23 nm" */
+/** "6.23 nm", or "70.95 nm²" for an area in m². */
 export function resultNumber(value: number, unit: string | undefined): string {
-  return formatValue(value, resultUnit(unit))
+  const shown = resultUnit(unit)
+  const side = /^([^\s·/]+)²$/u.exec(shown ?? '')?.[1]
+  return side === undefined ? formatValue(value, shown) : formatArea(value, side)
 }

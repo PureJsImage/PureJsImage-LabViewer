@@ -28,6 +28,7 @@ import {
 } from '@pji-workbench/viewport'
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
 import { type CitationView, citedMark } from './app/center-slots.js'
+import { tileProblem } from './app/open-problem.js'
 import { type ReadoutItem, writeReadout } from './app/pointer-readout.js'
 import { TILE_SIZE } from './display-range.js'
 import {
@@ -36,7 +37,14 @@ import {
   canRetryTile,
   displayedPlane,
 } from './displayed-plane.js'
-import { drawMark, drawScaleBar, type ImageMark } from './image-marks.js'
+import {
+  drawMark,
+  drawScaleBar,
+  type ImageMark,
+  pixelMark,
+  type TagBox,
+  zeroFrequency,
+} from './image-marks.js'
 import { PendingTiles } from './pending-tiles.js'
 import {
   corneredRegion,
@@ -53,6 +61,8 @@ import { measureUxNextPaint } from './ux-instrumentation.js'
 export type { AnalysisDatasetSelection, AnalysisOverlaySelection, RoiTool, ViewportRoi }
 
 const PREFETCH_TILES = 1
+/** Most images are there before. */
+const WAITING_NOTE_MS = 1000
 /** Screen pixels between the whole image and the edge of its area. */
 const FIT_MARGIN = 12
 /** Screen pixels. A shorter movement is a click. */
@@ -346,9 +356,10 @@ class CanvasScientificRenderer {
     context.lineWidth = 1
     context.strokeRect(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y)
 
+    const names: TagBox[] = []
     for (const mark of frame.overlays) {
       const points = mark.points.map((point) => worldToScreen(point, frame.camera, frame.viewport))
-      drawMark(context, mark, points, frame.viewport)
+      drawMark(context, mark, points, frame.viewport, names)
     }
 
     // Without a pixel size the bar counts pixels. The line at the bottom says why.
@@ -459,6 +470,7 @@ export function ScientificViewport({
   mappingRef.current = mapping
   const scheduleTilesRef = useRef<() => void>(() => undefined)
   const problemRef = useRef<HTMLParagraphElement>(null)
+  const waitingRef = useRef<HTMLParagraphElement>(null)
   const pointerAt = useRef<Point | undefined>(undefined)
   const placeOfRef = useRef(placeOf)
   placeOfRef.current = placeOf
@@ -501,6 +513,7 @@ export function ScientificViewport({
     let frameRequest = 0
     let firstTile = true
     let rescheduleTimer = 0
+    let waitingTimer: number | undefined
     let retryWhenIdle = false
     let panning = false
     let spacePressed = false
@@ -527,9 +540,7 @@ export function ScientificViewport({
     const frequencyWorkspace =
       analysisDataset?.output === 'magnitude' || analysisDataset?.output === 'power'
     const annotations = [
-      ...(frequencyWorkspace
-        ? [{ x: bounds.width / 2, y: bounds.height / 2, label: 'Beam center' }]
-        : []),
+      ...(frequencyWorkspace ? [{ ...zeroFrequency(bounds), label: 'Beam center' }] : []),
       ...analysisPoints,
     ]
     canvas.dataset['analysisAnnotationCount'] = String(annotations.length)
@@ -579,19 +590,7 @@ export function ScientificViewport({
         ...(draft !== undefined && draft.roiId === undefined
           ? [regionMark('drawing', draft.geometry, true, sizeWords(draft.geometry))]
           : []),
-        ...annotations.map(({ x, y, label }, index) => ({
-          id: `analysis-annotation-${index}`,
-          kind: 'rectangle' as const,
-          points: [
-            { x: x - 2, y: y - 2 },
-            { x: x + 2, y: y - 2 },
-            { x: x + 2, y: y + 2 },
-            { x: x - 2, y: y + 2 },
-          ],
-          selected: false,
-          style: 'result' as const,
-          label,
-        })),
+        ...annotations.map(pixelMark),
         ...(cited.current === undefined || analysisDataset !== undefined
           ? []
           : [citedOverlay(cited.current)]),
@@ -618,6 +617,9 @@ export function ScientificViewport({
       }
       const value = renderer.valueAt(world)
       if (value !== undefined) items.push(['Value', formatValue(value, valueUnit)])
+      // The numbers of a region come from the full image, so they can differ from these.
+      if (plane.selection.resolutionLevel > 0)
+        items.push(['from', 'a smaller version of the image'])
       return items
     }
     // The pointer can rest while the view or the plane below it changes.
@@ -643,6 +645,7 @@ export function ScientificViewport({
           zoomReadout.current.textContent = `${Math.round(camera.zoom * 100)}\u00a0%`
         window.__PJI_WORKBENCH_METRICS__.viewportFrames += 1
         if (!isComplete()) return
+        noteWaiting(false)
         onRenderSettled?.(true)
         for (const { resolve } of exportsWaiting) resolve()
         exportsWaiting = []
@@ -655,6 +658,19 @@ export function ScientificViewport({
         (id) => renderer.has(id) || renderer.hasOverlay(id) || failedIds.has(id),
       )
 
+    // A large file can take many seconds. Without a word its black image looks like a failure.
+    const noteWaiting = (isWaiting: boolean): void => {
+      if (!isWaiting) {
+        window.clearTimeout(waitingTimer)
+        waitingTimer = undefined
+        if (waitingRef.current !== null) waitingRef.current.textContent = ''
+        return
+      }
+      waitingTimer ??= window.setTimeout(() => {
+        if (waitingRef.current !== null) waitingRef.current.textContent = 'Drawing the image…'
+      }, WAITING_NOTE_MS)
+    }
+
     const finishRequest = (id: string, signal: AbortSignal): void => {
       pending.finish(id, signal)
       if (!retryWhenIdle || !pending.idle || scheduleTilesRef.current !== scheduleTiles) return
@@ -665,7 +681,12 @@ export function ScientificViewport({
       }, 0)
     }
 
-    const reportFailure = (id: string, signal: AbortSignal, error: unknown): void => {
+    const reportFailure = (
+      id: string,
+      signal: AbortSignal,
+      error: unknown,
+      what: 'image' | 'result' = 'image',
+    ): void => {
       if (signal.aborted) return
       if (canRetryTile(error)) {
         retryWhenIdle = true
@@ -673,8 +694,7 @@ export function ScientificViewport({
       }
       failedIds.add(id)
       if (problemRef.current !== null)
-        problemRef.current.textContent =
-          error instanceof Error ? error.message : 'A part of the image could not be read.'
+        problemRef.current.textContent = tileProblem(error, renderer.tileCount, what)
       draw()
     }
 
@@ -762,7 +782,9 @@ export function ScientificViewport({
                 renderer.uploadOverlay(tile)
                 draw()
               })
-              .catch((error: unknown) => reportFailure(overlayTileId, overlaySignal, error))
+              .catch((error: unknown) =>
+                reportFailure(overlayTileId, overlaySignal, error, 'result'),
+              )
               .finally(() => finishRequest(overlayTileId, overlaySignal))
           }
         }
@@ -772,6 +794,7 @@ export function ScientificViewport({
       visibleIds = visible
       renderer.retain(required)
       renderer.retainOverlays(requiredOverlays)
+      noteWaiting(rangeMissing || (visible.size > 0 && !isComplete()))
       draw()
     }
     scheduleTilesRef.current = scheduleTiles
@@ -1135,6 +1158,7 @@ export function ScientificViewport({
       for (const { reject } of exportsWaiting)
         reject(new Error('The image changed before the picture was ready. Save it again.'))
       window.clearTimeout(rescheduleTimer)
+      noteWaiting(false)
       onReady(null)
       onRenderSettled?.(false)
       // Another image must not keep the numbers of this one.
@@ -1217,7 +1241,13 @@ export function ScientificViewport({
         <span className="probe-marker probe-marker--pinned" aria-hidden="true" ref={pinnedMarker} />
       ) : null}
       {probe ? <span className="probe-marker" aria-hidden="true" ref={probeMarker} /> : null}
-      <p className="viewport-problem" ref={problemRef} role="status" />
+      <p
+        className="viewport-problem"
+        data-testid="viewport-problem"
+        ref={problemRef}
+        role="status"
+      />
+      <p className="viewport-problem viewport-waiting" ref={waitingRef} role="status" />
     </div>
   )
 }

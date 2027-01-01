@@ -7,7 +7,7 @@ import { convertCalibration } from '@pji-workbench/materials-analysis'
 import { Button } from '@pji-workbench/ui'
 import type { CalibrationOverride } from '@pji-workbench/workspace'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { printResolutionText, scaleText } from '../../app/open-file.js'
+import { mapText, printResolutionText, scaleText } from '../../app/open-file.js'
 import { NumberField } from './NumberField.js'
 import type { PixelSize } from './region-shape.js'
 
@@ -122,7 +122,13 @@ function PixelSizeEditor({
         <p className="measure-note">
           Or draw a line over a scale bar, select it, and type its length here.
         </p>
-      ) : null}
+      ) : (
+        <p className="measure-note">
+          {size !== undefined && size.across.step !== size.down.step
+            ? 'Pixels are not square now. The line gives them one size, the same across and down.'
+            : 'The line gives the same size across and down.'}
+        </p>
+      )}
     </form>
   )
 }
@@ -163,11 +169,12 @@ export function PixelSizePart({
   const from =
     sizeText === undefined && across !== undefined
       ? printResolutionText([across, down ?? across])
-      : scaleText(sizeText, 'file', calibration)
+      : scaleText(sizeText, 'file', calibration, mapText(opened.dataset))
+  const hasLengths = size !== undefined && size.across.unit === size.down.unit
   return (
     <section aria-label="Pixel size" className="measure-section measure-scale">
       <p>
-        {from}.{size === undefined ? ' Lengths are in pixels.' : ''}{' '}
+        {from}.{hasLengths ? '' : ' Lengths are in pixels.'}{' '}
         {isOpen ? null : (
           <button className="measure-link" onClick={() => onOpen(true)} type="button">
             {size === undefined ? 'Set pixel size…' : 'Change'}

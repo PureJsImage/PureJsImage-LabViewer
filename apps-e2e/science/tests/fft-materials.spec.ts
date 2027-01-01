@@ -91,3 +91,39 @@ test('runs a bounded FFT workspace with calibrated frequency cursor, peaks, expo
     'Spatial frequencies (FFT)',
   )
 })
+
+test('finds the waves that the lattice example promises, and does not count the center', async ({
+  page,
+}) => {
+  await panelButton(page, 'Examples').click()
+  const card = page
+    .getByRole('dialog', { name: 'Example library' })
+    .locator('.example-card')
+    .filter({ hasText: 'Periodic lattice and FFT' })
+  // At 0.08 nm per pixel the waves are 2.56, 3.84 and 5.43 nm apart. The peaks lie on the nearest
+  // steps of the transform.
+  await expect(card).toContainText('Waves of 32, 48 and 67.9 pixels')
+  await card.getByRole('button', { name: 'Open example', exact: true }).click()
+  await waitForWorkbenchSettled(page)
+
+  const task = await openAnalysisTask(page, 'Spatial frequencies (FFT)')
+  const headline = page.locator('.result-count')
+  const transform = async (): Promise<void> => {
+    await expect(task).toContainText(/Needs about/u, { timeout: 30_000 })
+    await task.getByRole('button', { name: 'Transform', exact: true }).click()
+  }
+  const spacings = async (): Promise<readonly string[]> =>
+    page
+      .getByRole('region', { name: 'Peaks', exact: true })
+      .locator('tbody td:first-child')
+      .allTextContents()
+  await transform()
+  await expect(headline).toHaveText('4 peaks', { timeout: 60_000 })
+  expect(await spacings()).toEqual(['center', '2.560', '2.560', '3.901', '3.901'])
+
+  await task.getByText('More settings').click()
+  await task.getByLabel('Higher than').fill('2000000')
+  await transform()
+  await expect(headline).toHaveText('6 peaks', { timeout: 60_000 })
+  expect((await spacings()).slice(5)).toEqual(['5.266', '5.266'])
+})

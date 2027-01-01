@@ -117,6 +117,7 @@ test('saves the page on the screen, and all rows', async ({ page }) => {
     await page.getByRole('menuitem', { name: 'Export this page as CSV' }).click()
   })
   expect(all).toHaveLength(153)
+  expect(all[0]).toContain(',pixelArea (pixel²),')
   expect(one).toEqual(all.slice(0, 51))
 })
 
@@ -172,14 +173,14 @@ test('leads from a result back to the settings that made it', async ({ page }) =
   await smallest.fill('321')
   await expect(task).toContainText(/Needs about/u)
   await task.getByRole('button', { name: 'Count particles', exact: true }).last().click()
-  await expect(headline(page)).toHaveText(/^\d+ particles? counted$/u, { timeout: 30_000 })
+  await expect(headline(page)).toHaveText(/^\d+ objects? found$/u, { timeout: 30_000 })
   await smallest.fill('4')
   await openAnalysisTask(page, 'Surface roughness')
   await page.getByRole('tab', { name: 'Display', exact: true }).click()
 
   await output(page).getByRole('button', { name: 'Settings', exact: true }).click()
   await expect(smallest).toHaveValue('321')
-  await expect(headline(page)).toHaveText(/^\d+ particles? counted$/u)
+  await expect(headline(page)).toHaveText(/^\d+ objects? found$/u)
 })
 
 test('says what to do before there is a result', async ({ page }) => {

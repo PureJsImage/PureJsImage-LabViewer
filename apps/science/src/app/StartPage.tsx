@@ -11,6 +11,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 
 import { ExampleTile } from '../features/examples/ExampleTile.js'
 import type { Examples } from '../features/examples/useExamples.js'
+import { neededFile } from './missing-file.js'
 
 /**
  * Before a file is open, files can be dropped anywhere in the window. Outside the image area the
@@ -181,7 +182,6 @@ export function SourceMissing({
   if (shown !== undefined && (shown.bound || !sourceLocatorRequiresRebind(shown.locator)))
     return (
       <section className="empty-start" aria-labelledby="empty-start-title">
-        <Icon name="open" size={30} />
         <h2 id="empty-start-title">{shown.label} is not open</h2>
         <p>Your project is unchanged.</p>
         <div className="empty-start__actions">
@@ -191,24 +191,16 @@ export function SourceMissing({
         </div>
       </section>
     )
+  const missing = sources.find((reference) => !reference.bound) ?? sources[0]
+  if (missing === undefined) return null
+  const { button, text, title } = neededFile(missing)
   return (
     <section className="empty-start" aria-labelledby="empty-start-title">
-      <Icon name="open" size={30} />
-      <p className="panel-kicker">Project open · source not bound</p>
-      <h2 id="empty-start-title">
-        {(sources.find((reference) => !reference.bound) ?? sources[0])?.label ?? 'This source'} must
-        be rebound
-      </h2>
-      <p>Select the original file. Its identity will be checked before analysis can replay.</p>
+      <h2 id="empty-start-title">{title}</h2>
+      <p>{text}</p>
       <div className="empty-start__actions">
-        <Button
-          onClick={() => {
-            const unbound = sources.find((reference) => !reference.bound) ?? sources[0]
-            if (unbound !== undefined) beginRebind(unbound.id)
-          }}
-          variant="primary"
-        >
-          <Icon name="open" size={16} /> Choose source files
+        <Button onClick={() => beginRebind(missing.id)} variant="primary">
+          <Icon name="open" size={16} /> {button}
         </Button>
       </div>
     </section>

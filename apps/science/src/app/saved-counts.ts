@@ -1,6 +1,8 @@
 import { type DatasetDescriptor, type DisplayMapping, isRecord } from '@pji-workbench/contracts'
 import { ANALYSIS_OPERATIONS } from '@pji-workbench/domain-science'
 import type { SourceIdentityDecision, WorkspaceSnapshot } from '@pji-workbench/workspace'
+import { projectWithTurnedRows } from './saved-rows.js'
+import type { SavedSteps } from './saved-steps.js'
 
 type AnalysisGraph = WorkspaceSnapshot['analysis']['graph']
 type Rule = Readonly<{ scale: number; offset: number }>
@@ -72,6 +74,9 @@ export function projectWithValues(
     facts.push(
       'The saved analysis has limits in counts, so it was taken out. Run it again. The saved project still has it until you save.',
     )
+  // The file gives its values with a negative scale, so what was bright as a count is dark now.
+  if (rule !== undefined && rule.scale < 0)
+    facts.push('Larger counts are smaller values here, so bright and dark have changed places.')
   return {
     text: facts.join(' '),
     snapshot: {
@@ -91,14 +96,60 @@ export function projectWithValues(
   }
 }
 
-/** What a person must know when a saved project is not read as it was saved. */
-export function openedAgainNote(
+/** A saved project that fits what the reader gives now, and what was changed for that. */
+export interface ProjectReadNow {
+  readonly snapshot: WorkspaceSnapshot
+  /** Sentences for the person. Empty when everything is as it was saved. */
+  readonly changes: readonly string[]
+}
+
+export function projectReadNow(
+  snapshot: WorkspaceSnapshot,
+  opened: DatasetDescriptor,
   identity: SourceIdentityDecision | undefined,
-  inValues: ReturnType<typeof projectWithValues>,
+): ProjectReadNow {
+  const turned = projectWithTurnedRows(snapshot, opened, identity)
+  // Both compare the saved description of the file with the new one, so both get the saved one.
+  const inValues = projectWithValues(snapshot, opened)
+  const read = inValues?.snapshot ?? snapshot
+  const isUpdated = identity?.kind === 'reader-updated'
+  return {
+    snapshot:
+      turned?.hasTurnedRegions !== true
+        ? read
+        : {
+            ...read,
+            datasets: turned.snapshot.datasets,
+            analysis: { ...read.analysis, roiSet: turned.snapshot.analysis.roiSet },
+          },
+    changes: [
+      ...(isUpdated ? [identity.message] : []),
+      ...(turned === undefined ? [] : [turned.text]),
+      ...(isUpdated && turned?.hasTurnedRegions !== true && snapshot.analysis.roiSet.rois.length > 0
+        ? ['Regions keep their pixel positions, so check them against the image.']
+        : []),
+      ...(inValues === undefined ? [] : [inValues.text]),
+    ],
+  }
+}
+
+/**
+ * What a person must know when a saved project is not read as it was saved. `steps` is missing while
+ * they run, and when the project has none.
+ */
+export function openedAgainNote(
+  changes: readonly string[],
+  steps?: SavedSteps,
 ): string | undefined {
   const notes = [
-    ...(identity?.kind === 'reader-updated' ? [identity.message] : []),
-    ...(inValues === undefined ? [] : [inValues.text]),
+    ...changes,
+    ...(steps === undefined
+      ? []
+      : !steps.ran
+        ? [steps.text]
+        : changes.length > 0
+          ? ['The saved steps ran again.']
+          : []),
   ]
   return notes.length === 0 ? undefined : notes.join(' ')
 }

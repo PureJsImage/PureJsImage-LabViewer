@@ -4,12 +4,14 @@ import type {
   PlaneSelection,
 } from '@pji-workbench/contracts'
 import type { PlaneSample } from '../../display-range.js'
+import { axisName } from '../source/axis-words.js'
 import { axisPairOptions } from '../source/source-model.js'
 import { RangeInputs } from './RangeInputs.js'
 import { contrastText, ValueHistogram } from './ValueHistogram.js'
 
-/** Component, plane axes, level and contrast. Nothing here changes a source pixel. */
+/** Channel, plane axes, level and contrast. Nothing here changes a source pixel. */
 export function DisplayTab({
+  channels,
   component,
   mapping,
   onComponent,
@@ -20,6 +22,8 @@ export function DisplayTab({
   selection,
   unit,
 }: {
+  /** Their names. Empty when there is only one. */
+  readonly channels: readonly string[]
   readonly component: number
   readonly mapping: DisplayMapping
   readonly onComponent: (component: number) => void
@@ -32,7 +36,9 @@ export function DisplayTab({
   /** The unit of the values on the screen. */
   readonly unit: string | undefined
 }) {
-  const pairs = axisPairOptions(opened)
+  const nameOf = (axisId: string) =>
+    axisName(opened.dataset.axes.find(({ id }) => id === axisId) ?? { id: axisId })
+  const pairs = axisPairOptions(opened, selection.displayAxes)
   return (
     <div className="inspector-content form-stack">
       {mapping.omeZarrChannels === undefined ? (
@@ -70,13 +76,13 @@ export function DisplayTab({
         <p className="panel-note">{contrastText(sample, unit)}</p>
       ) : null}
       <p className="panel-note">Contrast never changes the values of the image.</p>
-      {opened.dataset.components.length > 1 ? (
+      {channels.length > 0 ? (
         <label>
-          Component
+          Channel
           <select value={component} onChange={(event) => onComponent(Number(event.target.value))}>
-            {opened.dataset.components.map((candidate, index) => (
-              <option key={candidate.id} value={index}>
-                {candidate.name ?? candidate.id}
+            {channels.map((name, index) => (
+              <option key={opened.dataset.components[index]?.id} value={index}>
+                {name}
               </option>
             ))}
           </select>
@@ -101,7 +107,7 @@ export function DisplayTab({
           >
             {pairs.map((pair) => (
               <option key={pair.join('/')} value={pair.join('/')}>
-                {pair.join(' / ')}
+                {pair.map(nameOf).join(' / ')}
               </option>
             ))}
           </select>
@@ -245,14 +251,14 @@ export function DisplayTab({
                 </label>
                 {channel.window === undefined ? null : (
                   <p className="panel-note">
-                    Authored window {channel.window.start}–{channel.window.end}
+                    Window in the file: {channel.window.start} to {channel.window.end}
                   </p>
                 )}
               </fieldset>
             )
           })}
           <p className="panel-note">
-            Channel overrides stay in the display mapping. Source OMERO metadata is not mutated.
+            These settings change only the view. The file stays as it is.
           </p>
         </fieldset>
       )}

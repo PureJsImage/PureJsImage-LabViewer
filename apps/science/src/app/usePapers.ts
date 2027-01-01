@@ -1,11 +1,12 @@
 import type { CitationContent } from '@pji-workbench/contracts'
 import type { ExampleScenarioV1 } from '@pji-workbench/test-corpus'
 import { type RefObject, useCallback } from 'react'
-
 import { readLabBlock } from '../features/citation/lab-block.js'
+import { citationProblem } from '../features/evidence/citation-words.js'
 import { creditOf, loadExample, paperOf } from '../features/paper/example-paper.js'
 import type { PaperCitation } from '../features/paper/paper-view-types.js'
-import { usePaper } from '../features/paper/usePaper.js'
+import { PaperNotOpened, usePaper } from '../features/paper/usePaper.js'
+import { paperProblem } from './open-problem.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import { useEvidence } from './useEvidence.js'
 import type { Messages } from './useMessages.js'
@@ -24,6 +25,7 @@ const isOfPaper = ({ file, lab, page }: CitationContent): boolean =>
 
 /** Papers in the workbench. A paper lies over the image, and closing it shows the image again. */
 export function usePapers({
+  hasImage,
   messages,
   onChooseFile,
   panels,
@@ -32,6 +34,8 @@ export function usePapers({
   spectrumFile,
   workbenchRoot,
 }: {
+  /** An image is open, perhaps under the paper. */
+  readonly hasImage: boolean
   readonly messages: Messages
   readonly onChooseFile: () => void
   readonly panels: Panels
@@ -40,7 +44,7 @@ export function usePapers({
   readonly spectrumFile: SpectrumFiles
   readonly workbenchRoot: RefObject<HTMLDivElement | null>
 }) {
-  const { appendLog, setError, setReaderNotice } = messages
+  const { appendLog, setError, setProblem, setReaderNotice } = messages
   const { openInspector, setFilesOpen, setInspectorTab, setShowInspector } = panels
   const { activity } = session
   const { close: closeSpectrum } = spectrumFile
@@ -83,40 +87,47 @@ export function usePapers({
     ],
   )
 
+  /** Nothing when the file is no good citation. A message says why. */
   const read = useCallback(
-    async (file: File): Promise<PaperCitation> => {
-      const text = await file.text()
-      return { name: file.name, text, content: await evidence.readCitation(text) }
+    async (file: File): Promise<PaperCitation | undefined> => {
+      try {
+        const text = await file.text()
+        return { name: file.name, text, content: await evidence.readCitation(text) }
+      } catch (error) {
+        setError(citationProblem(error))
+        return undefined
+      }
     },
-    [evidence],
+    [evidence, setError],
   )
+
+  const before = view !== undefined ? 'paper' : hasImage ? 'image' : undefined
 
   /** Opens a PDF with its citation. False when it did not open. */
   const openPaper = useCallback(
     async (file: File, saved?: File): Promise<boolean> => {
       try {
         const citation = saved && (await read(saved))
+        if (saved && !citation) return false
         return await show({ name: file.name, blob: file }, citation ? { citation } : {})
       } catch (error) {
-        setError(error instanceof Error ? error.message : 'The paper could not be opened.')
+        if (error instanceof PaperNotOpened)
+          setProblem(paperProblem(error.file, error.reason, before))
+        else setError(error instanceof Error ? error.message : 'The paper could not be opened.')
         return false
       }
     },
-    [read, setError, show],
+    [before, read, setError, setProblem, show],
   )
 
   /** For the open paper. False when no paper is open, or when the citation is about other data. */
   const checkCitation = useCallback(
     async (file: File): Promise<boolean> => {
       if (view === undefined) return false
-      try {
-        setError(undefined)
-        const citation = await read(file)
-        return isOfPaper(citation.content) && check(citation)
-      } catch (error) {
-        setError(error instanceof Error ? error.message : 'The citation could not be read.')
-        return true
-      }
+      setError(undefined)
+      const citation = await read(file)
+      // A citation that cannot be read leaves the paper open.
+      return citation === undefined || (isOfPaper(citation.content) && check(citation))
     },
     [check, read, setError, view],
   )

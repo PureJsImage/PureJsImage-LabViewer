@@ -19,7 +19,7 @@ import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import { rpcObject } from '@pji-workbench/workbench-core'
 import type { WorkspaceSnapshot } from '@pji-workbench/workspace'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
-import { downloadBlob, MAX_EXPORT_BYTES, MAX_EXPORT_ROWS } from '../features/export.js'
+import { downloadBlob, exportName, MAX_EXPORT_BYTES, MAX_EXPORT_ROWS } from '../features/export.js'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import { abortSignal, json } from './action-values.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
@@ -29,6 +29,10 @@ import type { View } from './useView.js'
 
 /** The Worker sends at most this many rows at once. */
 const MOST_PAGE_ROWS = 200
+
+/** The name of a column in an exported file: "perimeter (nm)". */
+const nameWithUnit = ({ name, unit }: Readonly<{ name: string; unit?: string }>): string =>
+  unit === undefined ? name : `${name} (${unit})`
 
 /** The result table with its pages, sort order and filter, exports, pins and pipeline steps. */
 export function useResults({
@@ -60,7 +64,7 @@ export function useResults({
     tableFilter,
     tableSort,
   } = session
-  const { opened } = view
+  const { opened, source } = view
 
   const showTablePage = useCallback(
     async (
@@ -187,9 +191,7 @@ export function useResults({
             maxRows: MAX_EXPORT_ROWS,
           })
           if (series.truncated) throw new Error('The result has too many rows for one file.')
-          const headers = series.columns.map(({ name, unit }) =>
-            unit === undefined ? name : `${name} (${unit})`,
-          )
+          const headers = series.columns.map(nameWithUnit)
           const rows = Array.from({ length: series.rowCount }, (_value, row) =>
             Object.fromEntries(
               series.columns.map((column, columnIndex) => [
@@ -212,7 +214,7 @@ export function useResults({
         const collect = (page: AnalysisTablePage): void => {
           const pageRows = analysisPageRows(page)
           if (format === 'csv') {
-            if (parts.length === 0) appendPart(`${headers.join(',')}\n`)
+            if (parts.length === 0) appendPart(`${page.columns.map(nameWithUnit).join(',')}\n`)
             appendPart(
               `${pageRows
                 .map((row) => headers.map((header) => JSON.stringify(row[header] ?? '')).join(','))
@@ -262,7 +264,7 @@ export function useResults({
       const blob = new Blob(parts, {
         type: format === 'csv' ? 'text/csv;charset=utf-8' : 'application/json',
       })
-      downloadBlob(blob, `purejsimage-analysis.${format}`)
+      downloadBlob(blob, exportName(source?.source.name, `results.${format}`))
       appendLog(`Saved ${scope === 'all' ? 'all rows' : 'one page'} as ${format.toUpperCase()}`)
     },
     [
@@ -277,6 +279,7 @@ export function useResults({
       activeResult,
       previewResult,
       setError,
+      source?.source.name,
     ],
   )
 

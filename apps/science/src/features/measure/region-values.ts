@@ -54,16 +54,24 @@ export function regionValue({ outputs }: AnalysisExecutionResponse): RegionValue
   }
 }
 
+/** The Worker counts the samples that a file marks as missing together with infinite ones. */
+export const NO_NUMBER = 'missing or not finite'
+
+/** All pixels inside of a region, with and without a number. */
+export function countedPixels({ samples, missing }: RegionValue): number {
+  return samples + missing
+}
+
 export function samplesText({ samples, missing }: RegionValue): string {
   return missing === 0
     ? `${formatCount(samples)}, none missing`
-    : `${formatCount(samples)}, ${formatCount(missing)} missing`
+    : `${formatCount(samples)}, ${formatCount(missing)} ${NO_NUMBER}`
 }
 
 export function noNumberText({ missing }: RegionValue): string {
   return missing === 1
-    ? 'No valid number here. The sample is marked as missing.'
-    : `No valid number here. All ${formatCount(missing)} samples are marked as missing.`
+    ? `No valid number here. The sample is ${NO_NUMBER}.`
+    : `No valid number here. All ${formatCount(missing)} samples are ${NO_NUMBER}.`
 }
 
 /** The lines below the main number of an area. */
@@ -75,7 +83,13 @@ export function valueFacts(value: RegionValue, unit: string | undefined): readon
       : [{ label: 'Minimum to maximum', value: formatRange(minimum, maximum, unit) }]),
     ...(deviation === undefined
       ? []
-      : [{ label: 'Standard deviation', value: formatValue(deviation, unit) }]),
+      : [
+          {
+            label: 'Standard deviation',
+            value: formatValue(deviation, unit),
+            detail: 'divided by the number of samples',
+          },
+        ]),
     { label: 'Samples', value: samplesText(value) },
   ]
 }

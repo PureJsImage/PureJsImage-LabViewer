@@ -72,7 +72,9 @@ function placeAxis(
 
 function fromText(across: Zero, down: Zero): string {
   const zeros = [across, down]
-  if (zeros.includes('reference pixel')) return 'from the reference pixel'
+  // The reader gives the size of a step without its sign, so this is not the direction in the sky.
+  if (zeros.includes('reference pixel'))
+    return 'from the reference pixel, positive to the right and down'
   if (zeros.includes('elsewhere')) return 'from the zero point of the file'
   if (across === 'last edge')
     return `from the ${down === 'last edge' ? 'bottom' : 'top'} right corner`

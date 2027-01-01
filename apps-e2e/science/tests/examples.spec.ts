@@ -14,7 +14,7 @@ const prScenarios = scenarioTestArtifacts(['pr'])
 
 /** What the status bar says about the size of a pixel. Older records write "0.42 nm/px". */
 function scaleText(calibration: string): string {
-  if (/no machine-readable calibration/iu.test(calibration)) return 'No pixel size in this file'
+  if (/no machine-readable calibration/iu.test(calibration)) return 'No pixel size found'
   const first = calibration.split(' · ')[0] ?? calibration
   const size = /^([\d.]+) nm\/px$/u.exec(first)?.[1]
   if (size === undefined) return `${first}, from the file`
@@ -90,7 +90,7 @@ for (const artifact of imageScenarios) {
       )
       if (artifact.initialAnalysis !== undefined) {
         await expect(page.locator('.result-count')).toHaveText(
-          /^(?:\d+ connected regions|\d+ particles counted|Histogram)$/u,
+          /^(?:\d+ connected regions|\d+ objects found|Histogram)$/u,
         )
         await expect(page.getByRole('tab', { name: 'Results', exact: true })).toHaveAttribute(
           'aria-selected',
@@ -201,11 +201,11 @@ test('replays a bundled real source and its committed analysis after reload', as
   await expect(page.locator('.dataset-breadcrumb')).toContainText('e-coli-sem.gsf')
   await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
   await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText(
-    'No pixel size in this file',
+    'No pixel size found',
   )
   await openLegacyAnalysisControls(page)
   await expect(page.getByTestId('analysis-inspector')).toContainText(
-    'Replayed saved numerical analysis',
+    'The saved steps ran again in',
     { timeout: 15_000 },
   )
   // The numbers are back too, and not only the picture.

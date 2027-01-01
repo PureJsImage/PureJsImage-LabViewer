@@ -1,4 +1,9 @@
-import { isRecord, type PlaneSelection, type RpcJsonObject } from '@pji-workbench/contracts'
+import {
+  formatExact,
+  isRecord,
+  type PlaneSelection,
+  type RpcJsonObject,
+} from '@pji-workbench/contracts'
 import { MATERIALS_OPERATION_IDS } from '@pji-workbench/materials-analysis'
 import type { WorkspaceSnapshot } from '@pji-workbench/workspace'
 
@@ -367,7 +372,28 @@ export function connectedRegionRule(graph: AnalysisGraph): string | undefined {
   const comparison = COMPARISONS.get(String(parameters['mode']))
   if (regions === undefined || typeof threshold !== 'number' || comparison === undefined)
     return undefined
-  return `Threshold: ${comparison} ${threshold.toLocaleString('en-US', { maximumSignificantDigits: 15 })}.`
+  return `Threshold: ${comparison} ${formatExact(threshold)}.`
+}
+
+/**
+ * What the objects of a count are. A threshold finds them, and only a look at the image tells if
+ * each one is a particle. Undefined when the graph does not count.
+ */
+export function foundObjectsNote(graph: AnalysisGraph): string | undefined {
+  const has = (id: string) => graph.nodes.find(({ operation }) => operation.id === id)
+  const parameters: unknown = has(MATERIALS_OPERATION_IDS.thresholdReference)?.parameters
+  if (has(MATERIALS_OPERATION_IDS.particleAnalysis) === undefined || !isRecord(parameters))
+    return undefined
+  const isBright = parameters['polarity'] !== 'dark'
+  const pixels =
+    parameters['method'] === 'manual'
+      ? `Connected pixels ${isBright ? 'between' : 'outside of'} the two values`
+      : isBright
+        ? 'Connected bright pixels above the threshold'
+        : 'Connected dark pixels below the threshold'
+  const split =
+    has(MATERIALS_OPERATION_IDS.watershed) === undefined ? '' : ', split where two seem to touch'
+  return `${pixels}${split}. Look at the image to see if each one is a particle.`
 }
 
 function roiGraph(

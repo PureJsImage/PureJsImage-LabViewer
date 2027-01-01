@@ -1,15 +1,16 @@
 import {
   type CitationCheck,
   type CitationContent,
+  type EvidenceNumber,
   formatCount,
   formatSize,
   formatValue,
 } from '@pji-workbench/contracts'
 import { Button } from '@pji-workbench/ui'
 import { type ReactNode, useRef } from 'react'
+import { hasSameValue, numberName, numberText, verdictWords } from '../evidence/citation-words.js'
 import { Facts } from '../measure/Facts.js'
 import { Mark } from '../measure/marks.js'
-import { numberName, numberText, verdictWords } from './citation-words.js'
 import { shortHash } from './file-hash.js'
 import { type LabBlock, readLabBlock } from './lab-block.js'
 import type { CitationControls, OpenedCitation } from './useOpenedCitation.js'
@@ -72,6 +73,12 @@ function placeText({ page, place }: CitationContent): readonly string[] {
   ]
 }
 
+const samplesText = (number: EvidenceNumber | undefined): string => {
+  if (number?.samples === undefined) return 'none'
+  const { missing, valid } = number.samples
+  return `${formatCount(valid)}${missing === 0 ? '' : `, ${formatCount(missing)} missing`}`
+}
+
 function CompareTable({
   check,
   content,
@@ -84,10 +91,11 @@ function CompareTable({
   readonly sha256: string | undefined
 }) {
   const { cited, placeFound, present } = check
+  const isSame = check.checks.value === true || hasSameValue(check)
   const isSameText =
     cited !== undefined &&
     present !== undefined &&
-    check.checks.value !== true &&
+    !isSame &&
     numberText(cited) === numberText(present)
   const planes = Object.entries(content.at)
   return (
@@ -101,11 +109,18 @@ function CompareTable({
       </thead>
       <tbody>
         {cited === undefined ? null : (
-          <tr data-different={check.checks.value !== true} data-main="true">
+          <tr data-different={!isSame || cited.unit !== present?.unit} data-main="true">
             <th scope="row">{content.stored === true ? 'Stored count' : numberName(cited)}</th>
             {/* Two numbers that differ behind the fourth digit are shown with all digits. */}
             <td>{numberText(cited, isSameText)}</td>
             <td>{present === undefined ? 'none' : numberText(present, isSameText)}</td>
+          </tr>
+        )}
+        {samplesText(cited) === samplesText(present) || present === undefined ? null : (
+          <tr data-different="true">
+            <th scope="row">Samples</th>
+            <td>{samplesText(cited)}</td>
+            <td>{samplesText(present)}</td>
           </tr>
         )}
         <tr data-different={!check.checks.file}>
@@ -171,9 +186,14 @@ function LabFacts({ lab }: { readonly lab: LabBlock }) {
         facts={[
           { label: 'Kind', value: kind },
           ...(region === undefined ? [] : [{ label: 'Region', value: region }]),
-          ...(credit === undefined ? [] : [{ label: 'Credit', value: credit }]),
         ]}
       />
+      {/* A reference is a sentence and no value, so it is read from the left. */}
+      {credit === undefined ? null : (
+        <p>
+          <span className="measure-note">Credit</span> {credit}
+        </p>
+      )}
       <p className="measure-note">
         {size === undefined
           ? 'Written by the Lab, not checked.'
@@ -234,11 +254,7 @@ export function CitationPanel({
       case 'newer-format':
         return (
           <>
-            <p role="alert">
-              {citation.state === 'newer-format'
-                ? 'This citation was made with a newer version and cannot be checked here.'
-                : 'This is not a citation. Choose a file that was saved with Save citation.'}
-            </p>
+            <p role="alert">{citation.reason}</p>
             <div className="measure-buttons">
               <OpenCitationButton onOpen={(file) => void open(file)} />
               {closing}
@@ -250,7 +266,8 @@ export function CitationPanel({
         return (
           <>
             <p role="status">
-              This citation needs {name ?? 'a file without a name'}, {formatCount(bytes)} bytes.
+              This citation needs {name ?? 'a file without a name'},{' '}
+              <span className="measure-number">{formatCount(bytes)} bytes</span>.
             </p>
             <div className="measure-buttons">
               {citation.example === undefined || !controls.canOpen ? null : (
@@ -303,7 +320,7 @@ export function CitationPanel({
               file={checked.file}
               sha256={checked.sha256}
             />
-            {state === 'yes' ? null : (
+            {state === 'yes' && check.checks.pixels !== false ? null : (
               <p className="measure-note">The library says: {check.reason}</p>
             )}
             {check.notes.map((note) => (

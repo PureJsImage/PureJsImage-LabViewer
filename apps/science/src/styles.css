@@ -41,10 +41,6 @@ canvas:focus-visible,
 .workbench-theme[data-theme="light"] {
   color-scheme: light;
 }
-.panel-kicker {
-  color: var(--wb-text-muted);
-  font: var(--wb-type-label);
-}
 .inspector-scroll {
   min-height: 0;
   overflow: auto;

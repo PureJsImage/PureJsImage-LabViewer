@@ -2,7 +2,6 @@ import {
   type AxisDescriptor,
   type DatasetDescriptor,
   describeFile,
-  formatValue,
   type OpenedSourceDescriptor,
   type PlaneSelection,
 } from '@pji-workbench/contracts'
@@ -134,7 +133,7 @@ describe('the words of the Info tab', () => {
       ],
       axisNotes: [
         '349.45587 to 349.42413 GHz.',
-        'Offsets are distances from the reference pixel of the file. They are not sky coordinates.',
+        'Offsets are distances from the reference pixel of the file, positive to the right and down. They are not sky coordinates.',
         'First row at the top, as in the file.',
       ],
       values: [
@@ -171,7 +170,34 @@ describe('the words of the Info tab', () => {
       wordsOf(file([dataset]), { userAxes }).values.find(({ label }) => label === 'Pixel size')
     expect(size(image([axis('x', 8), axis('y', 8)]))).toEqual({
       label: 'Pixel size',
-      value: 'not in this file',
+      value: 'not found',
+    })
+    // A file with coordinates on a map has a scale, and the Lab says which.
+    const map = wordsOf(
+      file([
+        image([axis('x', 8), axis('y', 8)], {
+          spatialReference: {
+            crs: { kind: 'geographic', name: 'WGS 84' },
+            pixelInterpretation: 'pixel-is-area',
+            pixelToModel: [0.25, 0, -180, 0, -0.25, 90],
+          },
+        }),
+      ]),
+    ).values
+    expect(map).toContainEqual({
+      label: 'Map coordinates',
+      value: 'One pixel: 15′ × 15′ on the map',
+      detail: 'WGS 84. Lengths stay in pixels.',
+    })
+    expect(JSON.stringify(map)).not.toContain('not found')
+    const degrees = image([
+      axis('x', 8, { unit: 'degrees_east', step: 0.25 }),
+      axis('y', 8, { unit: 'degrees_north', step: -0.5 }),
+    ])
+    expect(size(degrees)).toEqual({
+      label: 'Pixel size',
+      value: 'One pixel: 15′ across, 30′ down',
+      detail: 'from the file. Lengths stay in pixels.',
     })
     const scaled = image([
       axis('x', 8, { unit: 'nm', step: 20 }),
@@ -219,8 +245,16 @@ describe('the words of the Info tab', () => {
         value: '16-bit whole numbers with a sign',
         detail: 'One count is 104.2 pm. Count 0 is 5 nm.',
       },
-      { label: 'Missing samples', value: `marked as ${formatValue(-32768)} and not a number` },
+      { label: 'Missing samples', value: 'marked as −32\u2009768 and not a number' },
     ])
+    // ENVI files write such markers. The rounded one would be another number.
+    const marked = image([axis('x', 8), axis('y', 8)], {
+      metadata: { 'pji-workbench:dataset-facts': { missing: { values: [-9999.9] } } },
+    })
+    expect(wordsOf(file([marked])).values).toContainEqual({
+      label: 'Missing samples',
+      value: 'marked as −9999.9',
+    })
   })
 })
 

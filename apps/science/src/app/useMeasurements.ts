@@ -11,11 +11,15 @@ import type {
   OpenedDatasetDescriptor,
   RpcJsonObject,
 } from '@pji-workbench/contracts'
+import { formatCount } from '@pji-workbench/contracts'
 import {
+  analysisPageRows,
   appendDatasetAnalysisGraph,
   connectedRegionRule,
   formatRoughnessHeadline,
+  foundObjectsNote,
   histogramGraph,
+  isCenterPeak,
   lineProfileGraph,
   type MaterialsPanelState,
   operationTitle,
@@ -41,6 +45,7 @@ import type { RoiTool, ViewportRoi } from '../ScientificViewport.js'
 import { beginUxTask, measureUxNextPaint } from '../ux-instrumentation.js'
 import { abortSignal, type ToolboxOperation } from './action-values.js'
 import { matchesRoiPlane, PARTICLE_WHOLE_PLANE_ID } from './plane-regions.js'
+import { stepsMutations } from './saved-steps.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import { useEvidence } from './useEvidence.js'
 import type { Messages } from './useMessages.js'
@@ -58,7 +63,7 @@ export interface AnalysisGraphOutcome {
 /** The parts of a result that the Results panel shows beside its summary. */
 type ResultParts = Pick<
   MaterialsPanelState,
-  'distribution' | 'seriesExports' | 'table' | 'tableOutput' | 'tableRows'
+  'distribution' | 'hasCenter' | 'seriesExports' | 'table' | 'tableOutput' | 'tableRows'
 >
 
 // The results that have a plot of their own.
@@ -259,6 +264,10 @@ export function useMeasurements({
       )?.data
       return {
         ...(table === undefined ? {} : { table, tableRows: table.totalRows }),
+        // The peaks come with the highest first, and that is the center when it is there.
+        ...(tableOutput === 'peaks' && table && analysisPageRows(table).some(isCenterPeak)
+          ? { hasCenter: true as const }
+          : {}),
         ...(tableOutput === undefined ? {} : { tableOutput }),
         ...(distribution === undefined ? {} : { distribution }),
         ...(seriesExports.length === 0 ? {} : { seriesExports }),
@@ -363,7 +372,12 @@ export function useMeasurements({
         uncommittedResult = undefined
         if (previous !== undefined) await releaseAnalysisHandle(previous, target, targetClient)
         controller.signal.throwIfAborted()
-        if (options.commit === true) applyProjectMutation({ kind: 'analysis.set-graph', graph })
+        if (options.commit === true) {
+          // One step of Undo.
+          const gesture = Symbol('steps')
+          for (const mutation of stepsMutations(graph, options.roi))
+            applyProjectMutation(mutation, gesture)
+        }
         const derivedDataset =
           options.overlay === undefined
             ? execution.outputs.find(({ kind }) => kind === 'dataset')
@@ -385,6 +399,7 @@ export function useMeasurements({
             ? table.totalRows
             : undefined
         const connectedRegions = connectedRegionRule(graph)
+        const objectsNote = counted === 0 ? undefined : foundObjectsNote(graph)
         const roughness = formatRoughnessHeadline(execution)
         const completionMessage =
           options.preview === true
@@ -395,9 +410,9 @@ export function useMeasurements({
                 : `Surface roughness · ${roughness} in ${runTime(execution.elapsedMilliseconds)}.`
               : counted === 0
                 ? connectedRegions === undefined
-                  ? 'No particles remained. When they touch the edge, set "Cut off by the edge" to "Count".'
+                  ? 'No objects were found. When they touch the edge, set "Cut off by the edge" to "Count".'
                   : 'No pixel passed the threshold, so there is no region.'
-                : `Counted ${counted.toLocaleString('en-US')} ${connectedRegions === undefined ? 'particle' : 'connected region'}${counted === 1 ? '' : 's'} in ${runTime(execution.elapsedMilliseconds)}.`
+                : `Found ${formatCount(counted)} ${connectedRegions === undefined ? 'object' : 'connected region'}${counted === 1 ? '' : 's'} in ${runTime(execution.elapsedMilliseconds)}.`
         // The next result can have other columns.
         setTableFilter(undefined)
         setTableSort(undefined)
@@ -413,6 +428,7 @@ export function useMeasurements({
               : (options.roi.name ?? 'Region'),
           ...(from === undefined ? {} : { from, task: from.task }),
           ...(options.preview === true ? { preview: true, beneath: current } : {}),
+          ...(objectsNote === undefined ? {} : { objectsNote }),
           ...(connectedRegions === undefined
             ? {}
             : {

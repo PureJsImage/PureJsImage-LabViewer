@@ -66,12 +66,8 @@ function pixelSizeOf({ calibratedOpened, opened, selection }: View): PixelSize |
     : { width: size.stepX, height: size.stepY, unit: size.unit }
 }
 
-function channelNames({ dataset }: OpenedDatasetDescriptor): readonly string[] {
-  return dataset.components.map(({ id, name }, index) => name ?? (id || `Channel ${index + 1}`))
-}
-
 function ParticlesForm(props: AnalysisTabProps) {
-  const { client, measurements, opened, particles, view } = props
+  const { client, measurements, particles, view } = props
   const { particleGraph, particleRoi, particleSettings } = particles
   const run = useRun('particles', props)
   const estimate = useEstimate({
@@ -85,7 +81,7 @@ function ParticlesForm(props: AnalysisTabProps) {
   return (
     <ParticleTask
       {...run}
-      channels={channelNames(opened)}
+      channels={view.channels}
       estimate={estimate}
       onChange={particles.setParticleSettings}
       onOpenScripts={() => void particles.openParticleRecipeInScripts()}
@@ -117,11 +113,10 @@ function ThresholdForm(props: AnalysisTabProps) {
     settings,
     view,
   })
-  const channels = channelNames(opened)
   return (
     <ThresholdTask
       {...run}
-      channel={channels.length < 2 ? undefined : channels[view.component]}
+      channel={view.channels[view.component]}
       estimate={estimate}
       onApply={() => commands.executeAction('analysis.threshold.commit')}
       onChange={(next) => {

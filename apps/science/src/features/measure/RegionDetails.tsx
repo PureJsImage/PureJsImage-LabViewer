@@ -1,6 +1,6 @@
-import { formatCount, formatValue } from '@pji-workbench/contracts'
+import { formatCount, formatValue, rangeDigits } from '@pji-workbench/contracts'
 import { Button, IconButton } from '@pji-workbench/ui'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { ViewportRoi } from '../../ScientificViewport.js'
 import { Facts } from './Facts.js'
 import { Mark } from './marks.js'
@@ -8,6 +8,7 @@ import { PositionEditor } from './PositionEditor.js'
 import type { PixelSize, ShapeFact } from './region-shape.js'
 import { shapeFacts } from './region-shape.js'
 import {
+  countedPixels,
   noNumberText,
   type RegionReading,
   type RegionValue,
@@ -27,9 +28,13 @@ export function mainNumber(
   if (geometry.kind === 'line-segment' || geometry.kind === 'polyline')
     return shapeFacts(geometry, size).find(({ label }) => label === 'Length')
   if (reading?.state !== 'ready' || reading.value.value === undefined) return undefined
+  const { maximum, minimum, value } = reading.value
+  // As many digits as the range below it, so that the mean lies inside of it.
+  const digits =
+    minimum === undefined || maximum === undefined ? undefined : rangeDigits(minimum, maximum)
   return {
     label: geometry.kind === 'point' ? 'Value' : 'Mean',
-    value: formatValue(reading.value.value, unit),
+    value: formatValue(value, unit, value, digits),
   }
 }
 
@@ -127,6 +132,15 @@ export function RegionDetails({
   readonly size: PixelSize | undefined
 }) {
   const [isEditing, setIsEditing] = useState(false)
+  const position = useRef<HTMLDivElement>(null)
+  const wasEditing = useRef(false)
+  // The button makes room for the form, and the form for the button. The focus goes along.
+  useEffect(() => {
+    const before = wasEditing.current
+    wasEditing.current = isEditing
+    if (isEditing) position.current?.querySelector('input')?.select()
+    else if (before) position.current?.querySelector('button')?.focus()
+  }, [isEditing])
   const { geometry } = region
   const name = region.name ?? region.id
   const isVisible = region.presentation?.style?.['visible'] !== false
@@ -179,20 +193,26 @@ export function RegionDetails({
       <Facts
         facts={[
           ...numberFacts(geometry, value, image),
-          ...shapeFacts(geometry, size).filter(({ label }) => label !== main?.label || hasSamples),
+          ...shapeFacts(geometry, size, value && countedPixels(value)).filter(
+            ({ label }) => label !== main?.label || hasSamples,
+          ),
         ]}
       />
-      {geometry.kind !== 'point' && geometry.kind !== 'rectangle' ? null : isEditing ? (
-        <PositionEditor
-          geometry={geometry}
-          onChange={onGeometry}
-          onClose={() => setIsEditing(false)}
-          plane={plane}
-        />
-      ) : (
-        <button className="measure-link" onClick={() => setIsEditing(true)} type="button">
-          Edit position
-        </button>
+      {geometry.kind !== 'point' && geometry.kind !== 'rectangle' ? null : (
+        <div ref={position}>
+          {isEditing ? (
+            <PositionEditor
+              geometry={geometry}
+              onChange={onGeometry}
+              onClose={() => setIsEditing(false)}
+              plane={plane}
+            />
+          ) : (
+            <button className="measure-link" onClick={() => setIsEditing(true)} type="button">
+              Edit position
+            </button>
+          )}
+        </div>
       )}
       {hasSamples && value?.value === undefined ? null : children}
     </section>

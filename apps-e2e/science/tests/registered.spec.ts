@@ -150,6 +150,43 @@ test('links native centers to the viewport and verifies the Node export', async 
   }
 })
 
+test('leads from one step of the counts to the next in a low window', async ({ page }) => {
+  // The height that is left in a browser on a small laptop.
+  await page.setViewportSize({ width: 1366, height: 640 })
+  const panel = page.getByRole('region', { name: 'Linked EDS counts', exact: true })
+  await panel.getByLabel('Region to count').scrollIntoViewIfNeeded()
+  await page.getByLabel('Choose EDAX files').setInputFiles(inputs('A'))
+  await panel.getByRole('button', { name: 'Check the files' }).click()
+  // What the files say stands above the next button, and pushes it down.
+  const count = panel.getByRole('button', { name: 'Count X-rays' })
+  await expect(count).toBeInViewport({ ratio: 1 })
+  await count.click()
+  await expect(panel).toContainText('748 counts. The Results panel shows them.')
+
+  // The tool is chosen with the same click. Without it a drag would only move the image.
+  await panel.getByRole('button', { name: 'Draw a region' }).click()
+  await expect(page.getByRole('button', { name: 'Rectangle', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+})
+
+test('names the saved counts after the image, and says where such a file opens', async ({
+  page,
+}, info) => {
+  await page.getByRole('button', { name: 'Count X-rays' }).click()
+  const pending = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save as ZIP' }).click()
+  const download = await pending
+  expect(download.suggestedFilename()).toBe('image-eds-counts.zip')
+  const file = info.outputPath('image-eds-counts.zip')
+  await download.saveAs(file)
+  await page.getByLabel('Choose local scientific files').setInputFiles(file)
+  await expect(page.getByRole('alert')).toContainText(
+    'If it has saved X-ray counts, open the image first. Then choose the ZIP file in Analysis, under Linked EDS counts.',
+  )
+})
+
 test('accepts a renamed IPR only with its exact archived identity', async ({ page }) => {
   const panel = page.getByRole('region', { name: 'Linked EDS counts', exact: true })
   const renamed = await upload('field.ipr', 'renamed.ipr')

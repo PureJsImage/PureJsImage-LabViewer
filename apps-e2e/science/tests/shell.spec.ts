@@ -1,7 +1,9 @@
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
 import { expect, type Page, test } from '@playwright/test'
+import { draw } from './support/regions.js'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
 import {
+  openAnalysisTask,
   openSample,
   openWorkbench,
   panelButton,
@@ -183,10 +185,20 @@ test('shows the results, and in one place the steps that led to them', async ({ 
   await expect(output.getByRole('region', { name: 'Analysis steps' })).toContainText(
     'No steps yet. They are saved with this project.',
   )
-  await expect(output.getByRole('region', { name: 'Changes of the project' })).toContainText(
-    'Added source',
+  const changes = output.getByRole('region', { name: 'Changes of the project' })
+  await expect(changes).toContainText('Opened sample-sem.gsf')
+  await draw(page, 'Rectangle', [40, 40], [90, 90])
+  const task = await openAnalysisTask(page, 'Find areas past a threshold')
+  await task.getByRole('button', { name: 'Find connected regions' }).click()
+  await expect(output.getByTestId('analysis-results')).toBeVisible()
+  await output.getByRole('tab', { name: 'Steps' }).click()
+  await expect(changes).toContainText(/Changed the analysis, now \d+ steps/u)
+  await expect(changes).toContainText('Added Rectangle 1')
+  await expect(output.getByRole('region', { name: 'Log' })).toContainText('The image was there')
+  // Nobody has to know how the Lab is built to read what happened.
+  await expect(output).not.toContainText(
+    /ROI|pipeline|graph|dataset|mapping|purejsimage|revision/iu,
   )
-  await expect(output.getByRole('region', { name: 'Log' })).toContainText('Opened')
 })
 
 test('gives the image more than half of the window', async ({ page }) => {
@@ -449,7 +461,7 @@ test('opens an original from the library, then replaces it without closing the s
   await expect(gallery).toBeHidden({ timeout: 30_000 })
   await expect(page.getByTestId('file-info')).toContainText('3260 px')
   await expect(page.getByTestId('file-info')).toContainText('2646 px')
-  await expect(page.getByTestId('file-info')).toContainText('Pixel sizenot in this file')
+  await expect(page.getByTestId('file-info')).toContainText('Pixel sizenot found')
   await panelButton(page, 'Examples').click()
   await expect(gallery.getByRole('searchbox')).toHaveValue('')
   const ecoli = gallery
@@ -519,4 +531,89 @@ test('shows all source actions and a dismissible inspector at phone width', asyn
   )
   await page.getByRole('button', { name: 'Close panel' }).click()
   await expect(inspector).toBeHidden()
+})
+
+test('shows rows of a result at phone width, and only they scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openSample(page)
+  const inspector = page.getByRole('region', { name: 'Inspector' })
+  await page.getByRole('button', { name: 'Open the panel' }).click()
+  const task = await openAnalysisTask(page, 'Find areas past a threshold')
+  await task.getByRole('button', { name: 'Find connected regions' }).click()
+  const output = page.getByRole('region', { name: 'Analysis output' })
+  await expect(output.getByRole('region', { name: 'Object measurements' })).toBeVisible()
+  await inspector.getByRole('button', { name: 'Close panel' }).click()
+
+  // The names of the columns and three rows. A row is wider than the screen.
+  const third = await output.getByRole('row').nth(3).boundingBox()
+  const panel = await output.boundingBox()
+  if (third === null || panel === null) throw new Error('The result has three rows.')
+  expect(third.y + third.height).toBeLessThanOrEqual(panel.y + panel.height)
+  const scrolled = await output.evaluate((part) =>
+    [...part.querySelectorAll('*')]
+      .filter((element) => {
+        const { overflowY } = getComputedStyle(element)
+        return overflowY === 'auto' && element.scrollHeight > element.clientHeight
+      })
+      .map(({ className }) => className),
+  )
+  expect(scrolled).toEqual(['result-table'])
+  // The image is still the largest part.
+  const image = await page.getByRole('img', { name: /Scientific image viewport/u }).boundingBox()
+  expect(image?.height).toBeGreaterThan(400)
+  await output.getByRole('button', { name: 'Make results larger' }).click()
+  await output.getByRole('button', { name: 'Make results smaller' }).click()
+  await expect.poll(async () => (await output.boundingBox())?.height).toBe(338)
+})
+
+test('keeps the rail free of the results with a page zoom of 200 percent', async ({ page }) => {
+  // A window of 1366 by 768 pixels has half of them then.
+  await page.setViewportSize({ width: 683, height: 384 })
+  await openSample(page)
+  const agent = panelButton(page, 'Agent')
+  const before = await agent.boundingBox()
+  await panelButton(page, 'Results').click()
+  const output = page.getByRole('region', { name: 'Analysis output' })
+  await expect(output).toBeVisible()
+  const panel = await output.boundingBox()
+  expect(await agent.boundingBox()).toEqual(before)
+  for (const button of await page
+    .getByRole('navigation', { name: 'Panels' })
+    .getByRole('button')
+    .all()) {
+    const box = await button.boundingBox()
+    if (box === null || panel === null) throw new Error('The rail and the results are there.')
+    expect(box.x + box.width).toBeLessThanOrEqual(panel.x)
+  }
+  await agent.click()
+  await expect(page.getByRole('heading', { name: 'Agent' })).toBeVisible()
+})
+
+test('ends a long status with three dots on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: /^Petal cells in a paper/u }).click()
+  const bar = page.getByRole('contentinfo')
+  await expect(bar).toContainText('PLOS ONE', { timeout: 20_000 })
+  await page.getByRole('img', { name: /^Page/u }).hover()
+  await expect(bar).toContainText('From the top')
+  const credit = bar.locator('.ui-status-item').filter({ hasText: 'PLOS ONE' })
+  const [text, room] = await credit.evaluate((item) => [item.scrollWidth, item.clientWidth])
+  expect(text).toBeGreaterThan(room ?? 0)
+  await expect(credit).toHaveCSS('text-overflow', 'ellipsis')
+  expect((await credit.boundingBox())?.width).toBeGreaterThan(20)
+})
+
+test('keeps the value under the pointer in sight on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: /^Titan, seen by ALMA/u }).click()
+  const image = page.getByRole('img', { name: /Scientific image viewport/u })
+  await waitForWorkbenchSettled(page)
+  await image.hover()
+  const value = page.getByTestId('pointer-readout').getByText(/^Value/u)
+  await expect(value).toContainText('Jy/beam')
+  const box = await value.boundingBox()
+  if (box === null) throw new Error('The value is on the screen.')
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(390)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 })
