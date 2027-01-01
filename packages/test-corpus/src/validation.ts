@@ -244,7 +244,17 @@ function validateInitialAnalysis(
   } else if (kind === 'connected-components') {
     rejectUnknownKeys(
       value,
-      ['kind', 'title', 'description', 'component', 'threshold', 'mode', 'connectivity', 'overlay'],
+      [
+        'kind',
+        'title',
+        'description',
+        'component',
+        'threshold',
+        'mode',
+        'connectivity',
+        'overlay',
+        'resultNote',
+      ],
       path,
       issues,
     )
@@ -260,6 +270,7 @@ function validateInitialAnalysis(
       issues.push({ path: `${path}/connectivity`, message: 'Connectivity must be 4 or 8.' })
     if (value['overlay'] !== 'mask' && value['overlay'] !== 'labels')
       issues.push({ path: `${path}/overlay`, message: 'Overlay must be mask or labels.' })
+    if (value['resultNote'] !== undefined) text(value['resultNote'], `${path}/resultNote`, issues)
   } else {
     issues.push({ path: `${path}/kind`, message: 'Initial analysis kind is unsupported.' })
     return
