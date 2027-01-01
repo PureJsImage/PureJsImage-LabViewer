@@ -97,6 +97,13 @@ export async function openScientificSource(
   return specialized
 }
 
+/** Starts to load the readers that list the ending of the name. The bytes still decide later. */
+export function loadReadersByExtension(name: string): void {
+  const extension = name.slice(name.lastIndexOf('.') + 1).toLowerCase()
+  for (const { id, extensions } of SUPPORTED_READERS)
+    if (extensions.includes(extension)) void loadScientificBrowserReader(id).catch(() => undefined)
+}
+
 export async function loadReadersForSource(
   name: string,
   source: ImageSource,

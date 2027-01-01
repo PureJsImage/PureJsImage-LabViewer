@@ -11,6 +11,7 @@ export {
   selectOmeZarrDirectoryRoot,
 } from './ome-zarr-directory.js'
 export { authoredOmeZarrDisplayMapping } from './ome-zarr-display.js'
+export type { OpenProgress } from './open-progress.js'
 export { PUREJSIMAGE_PACKAGE_VERSION } from './package-version.js'
 export type {
   RasterAssetPreflight,
