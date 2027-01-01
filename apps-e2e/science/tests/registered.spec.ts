@@ -57,7 +57,7 @@ for (const [what, file] of [
     await expect(page.locator('.open-file')).toContainText(opened.name)
     await inspectExample(page)
     await expect(page.locator('.open-file')).toContainText('image.gsf')
-    await page.getByRole('button', { name: 'Measure counts' }).click()
+    await page.getByRole('button', { name: 'Count X-rays' }).click()
     const results = page.getByRole('region', { name: 'Linked EDS results' })
     await expect(results.locator('dd')).toHaveText(['704', '44'])
   })

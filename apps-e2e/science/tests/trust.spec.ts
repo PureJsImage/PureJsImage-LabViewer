@@ -407,7 +407,7 @@ test('keeps a region while a person corrects text', async ({ page }) => {
   await expect(regionRows(page)).toHaveCount(1)
 
   await page.getByRole('button', { name: 'Search commands' }).click()
-  const search = page.getByRole('textbox', { name: 'Search commands' })
+  const search = page.getByRole('combobox', { name: 'Search commands' })
   await search.pressSequentially('fit')
   await search.press('Backspace')
   await expect(search).toHaveValue('fi')

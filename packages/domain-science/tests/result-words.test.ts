@@ -7,13 +7,7 @@ describe('words of results', () => {
       ['heightHistogram', 'surfaceProfile', 'boundingBoxWidth', 'invalidCount', 'Rq'].map(
         resultWord,
       ),
-    ).toEqual([
-      'Height histogram',
-      'Surface profile',
-      'Bounding box width',
-      'Missing samples',
-      'Rq',
-    ])
+    ).toEqual(['Height histogram', 'Surface profile', 'Box width', 'Missing samples', 'Rq'])
   })
 
   it('shows a number with a unit that a person can read', () => {
