@@ -12,6 +12,10 @@
 .measure-note {
   color: var(--wb-text-muted);
 }
+/* A line never ends inside of a number. */
+.measure-number {
+  white-space: nowrap;
+}
 .measure-list {
   display: grid;
   padding: 0;
@@ -192,14 +196,20 @@
   color: var(--wb-text-muted);
   font: var(--wb-type-label);
 }
+/* The app styles all tables as sheets of numbers. This one compares two files. */
 .measure-compare {
   width: 100%;
   border-collapse: collapse;
+  font: var(--wb-type-small);
   font-variant-numeric: tabular-nums;
 }
 .measure-compare :is(th, td) {
+  position: static;
   padding: var(--wb-space-1) 0 var(--wb-space-1) var(--wb-space-2);
-  font-weight: 400;
+  border: 0;
+  background: none;
+  font: inherit;
+  white-space: normal;
   overflow-wrap: anywhere;
   text-align: right;
   vertical-align: top;

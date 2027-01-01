@@ -18,6 +18,8 @@ import {
 } from '../citation/lab-block.js'
 import { RegionCitationPart } from '../citation/RegionCitationPart.js'
 import { planeText, regionText } from '../citation/region-text.js'
+import { exampleOfFile } from '../examples/example-model.js'
+import { exportName } from '../export.js'
 import { ShapeMark } from '../measure/marks.js'
 import { PixelSizePart } from '../measure/PixelSizeEditor.js'
 import { mainNumber, RegionDetails } from '../measure/RegionDetails.js'
@@ -53,10 +55,15 @@ export function MeasureGuide({ controls }: { readonly controls: Measurements['op
   return (
     <div className="measure inspector-content">
       <CitationPanel controls={controls} />
-      <p>Open an image to measure it, or open a citation to check its number.</p>
-      <div className="measure-buttons">
-        <OpenCitationButton onOpen={(file) => void controls.open(file)} />
-      </div>
+      {/* An open citation says itself what it needs. */}
+      {controls.citation !== undefined ? null : (
+        <>
+          <p>Open an image to measure it, or open a citation to check its number.</p>
+          <div className="measure-buttons">
+            <OpenCitationButton onOpen={(file) => void controls.open(file)} />
+          </div>
+        </>
+      )}
     </div>
   )
 }
@@ -118,7 +125,7 @@ export function MeasureTab({
       ? size
       : pixelSize(withoutPrintResolution(opened.dataset).axes, displayAxes)
   const length = (id: string) => opened.dataset.axes.find((axis) => axis.id === id)?.length ?? 1
-  const { components } = opened.dataset
+  const channel = image && view.channels[image.component]
 
   const selected = measuredRegions.find(({ id }) => id === selectedOnPlane?.id)
   const reading = selected && readingOf(selected)
@@ -141,9 +148,7 @@ export function MeasureTab({
       plane: [
         ...((source?.datasets.length ?? 0) > 1 ? [opened.dataset.name ?? opened.dataset.id] : []),
         ...(selection === undefined ? [] : planeText(opened.dataset.axes, selection)),
-        ...(components.length > 1 && image !== undefined
-          ? [components[image.component]?.name ?? `channel ${image.component + 1}`]
-          : []),
+        ...(channel === undefined ? [] : [channel]),
       ],
       file:
         file === undefined || source === undefined
@@ -164,9 +169,8 @@ export function MeasureTab({
     const state = citations.citationOf(region)
     if (state?.state !== 'checked' || source === undefined) return
     const { citation, file } = state.checked
-    const credit = enabledExampleScenarios().find(({ source: example }) =>
-      example.files.some(({ sha256 }) => sha256 === file.sha256),
-    )?.license.attribution
+    const credit = exampleOfFile(enabledExampleScenarios(), ({ sha256 }) => sha256 === file.sha256)
+      ?.license.attribution
     const name = region.name ?? region.id
     const lab: LabBlock = {
       kind: fileKind(source) === 'Picture file' ? 'Picture file' : 'Data file',
@@ -182,8 +186,11 @@ export function MeasureTab({
       const state = readingOf(region)
       return { region, value: state?.state === 'ready' ? state.value : undefined }
     })
-    const stem = (source?.source.name ?? 'image').replace(/\.[^.]+$/u, '')
-    saveText(`${stem}-regions.csv`, regionsCsv(rows, image?.unit), 'text/csv')
+    saveText(
+      exportName(source?.source.name, 'regions.csv'),
+      regionsCsv(rows, image?.unit),
+      'text/csv',
+    )
   }
 
   return (
@@ -247,11 +254,7 @@ export function MeasureTab({
       </VisuallyHidden>
       {selected === undefined ? null : (
         <RegionDetails
-          channel={
-            components.length > 1 && image !== undefined
-              ? (components[image.component]?.name ?? String(image.component + 1))
-              : undefined
-          }
+          channel={channel}
           image={image}
           key={selected.id}
           onCancel={() => values.cancel(selected)}

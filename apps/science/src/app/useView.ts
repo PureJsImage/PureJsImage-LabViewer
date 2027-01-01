@@ -1,4 +1,5 @@
 import {
+  channelNames,
   type DisplayMapping,
   type OpenedDatasetDescriptor,
   type OpenedSourceDescriptor,
@@ -6,9 +7,11 @@ import {
   type RenderTile,
   withoutPrintResolution,
 } from '@pji-workbench/contracts'
+import { runTime } from '@pji-workbench/domain-science'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import type { CalibrationOverride, WorkspaceSnapshot } from '@pji-workbench/workspace'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { exportName } from '../features/export.js'
 import { axesOfLevel, inFullImage, levelGrid } from '../features/measure/image-level.js'
 import { imagePlaces } from '../features/measure/image-places.js'
 import type {
@@ -105,6 +108,10 @@ export function useView({
   )
   openedRef.current = opened
   const hasDataset = opened !== undefined && selection !== undefined
+  const channels = useMemo(
+    () => (source && opened ? channelNames(source, opened.dataset) : []),
+    [opened, source],
+  )
   const datasetName = opened?.dataset.name ?? opened?.dataset.id
   const activeCalibration = workspace.calibrations.find(
     ({ datasetReferenceId: id }) => id === workspace.active?.datasetReferenceId,
@@ -157,7 +164,7 @@ export function useView({
       window.__PJI_WORKBENCH_METRICS__.firstTileMilliseconds = elapsed
       setLog((current) => [
         ...current.slice(-20),
-        `${new Date().toLocaleTimeString()} · First tile in ${elapsed.toFixed(1)} ms`,
+        `${new Date().toLocaleTimeString()} · The image was there after ${runTime(elapsed)}`,
       ])
     },
     [setLog],
@@ -180,13 +187,11 @@ export function useView({
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
-    anchor.download = 'purejsimage-rendered-view.png'
+    anchor.download = exportName(source?.source.name, 'view.png')
     anchor.click()
     URL.revokeObjectURL(url)
-    appendLog(
-      `Exported rendered PNG with ${mapping.mode} display mapping; source pixels were unchanged.`,
-    )
-  }, [appendLog, mapping.mode, setError])
+    appendLog('Saved the view as a picture')
+  }, [appendLog, setError, source])
 
   return {
     activeCalibration,
@@ -194,6 +199,7 @@ export function useView({
     analysisDataset,
     analysisOverlay,
     calibratedOpened,
+    channels,
     component,
     datasetName,
     displayMapping,

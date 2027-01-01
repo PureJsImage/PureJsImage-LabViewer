@@ -9,6 +9,7 @@ import type { EvidenceWorkerClient } from '@pji-workbench/imaging/evidence'
 import { type ExampleScenarioV1, enabledExampleScenarios } from '@pji-workbench/test-corpus'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { View } from '../../app/useView.js'
+import { exampleOfFile } from '../examples/example-model.js'
 import { placeAtLevel } from '../measure/image-level.js'
 import { paperOf } from '../paper/example-paper.js'
 import { isPaper } from '../paper/usePaper.js'
@@ -50,9 +51,7 @@ type OpenedCitationState =
 export type OpenedCitation = OpenedCitationState & Readonly<{ savedAs: string; json: string }>
 
 function exampleOf({ file }: CitationContent): ExampleScenarioV1 | undefined {
-  return enabledExampleScenarios().find(({ source }) =>
-    source.files.some(({ sha256 }) => sha256 === file.sha256),
-  )
+  return exampleOfFile(enabledExampleScenarios(), ({ sha256 }) => sha256 === file.sha256)
 }
 
 /**

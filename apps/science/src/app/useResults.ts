@@ -19,7 +19,7 @@ import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import { rpcObject } from '@pji-workbench/workbench-core'
 import type { WorkspaceSnapshot } from '@pji-workbench/workspace'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
-import { downloadBlob, MAX_EXPORT_BYTES, MAX_EXPORT_ROWS } from '../features/export.js'
+import { downloadBlob, exportName, MAX_EXPORT_BYTES, MAX_EXPORT_ROWS } from '../features/export.js'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import { abortSignal, json } from './action-values.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
@@ -60,7 +60,7 @@ export function useResults({
     tableFilter,
     tableSort,
   } = session
-  const { opened } = view
+  const { opened, source } = view
 
   const showTablePage = useCallback(
     async (
@@ -262,7 +262,7 @@ export function useResults({
       const blob = new Blob(parts, {
         type: format === 'csv' ? 'text/csv;charset=utf-8' : 'application/json',
       })
-      downloadBlob(blob, `purejsimage-analysis.${format}`)
+      downloadBlob(blob, exportName(source?.source.name, `results.${format}`))
       appendLog(`Saved ${scope === 'all' ? 'all rows' : 'one page'} as ${format.toUpperCase()}`)
     },
     [
@@ -277,6 +277,7 @@ export function useResults({
       activeResult,
       previewResult,
       setError,
+      source?.source.name,
     ],
   )
 

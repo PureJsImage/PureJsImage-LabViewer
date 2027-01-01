@@ -111,6 +111,8 @@ export interface ExampleViewV1 {
   readonly plane?: number | undefined
   readonly point?: Readonly<{ x: number; y: number }> | undefined
   readonly tool?: 'move' | 'point' | 'rectangle' | undefined
+  /** How many regions the first task needs. One when it is missing. */
+  readonly regions?: number | undefined
 }
 
 /** Where the file comes from in PureJsImage-corpus. The corpus stays the source of truth. */

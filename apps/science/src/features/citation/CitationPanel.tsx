@@ -171,9 +171,14 @@ function LabFacts({ lab }: { readonly lab: LabBlock }) {
         facts={[
           { label: 'Kind', value: kind },
           ...(region === undefined ? [] : [{ label: 'Region', value: region }]),
-          ...(credit === undefined ? [] : [{ label: 'Credit', value: credit }]),
         ]}
       />
+      {/* A reference is a sentence and no value, so it is read from the left. */}
+      {credit === undefined ? null : (
+        <p>
+          <span className="measure-note">Credit</span> {credit}
+        </p>
+      )}
       <p className="measure-note">
         {size === undefined
           ? 'Written by the Lab, not checked.'
@@ -250,7 +255,8 @@ export function CitationPanel({
         return (
           <>
             <p role="status">
-              This citation needs {name ?? 'a file without a name'}, {formatCount(bytes)} bytes.
+              This citation needs {name ?? 'a file without a name'},{' '}
+              <span className="measure-number">{formatCount(bytes)} bytes</span>.
             </p>
             <div className="measure-buttons">
               {citation.example === undefined || !controls.canOpen ? null : (

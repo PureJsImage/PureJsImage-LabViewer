@@ -1,5 +1,6 @@
 import {
   formatBytes,
+  formatCount,
   type OpenedDatasetDescriptor,
   type RegisteredCounts,
   type RegisteredOverview,
@@ -30,6 +31,8 @@ interface Context {
   ) => Promise<OpenedDatasetDescriptor | undefined>
   readonly inspect: () => void
   readonly draw: () => void
+  /** The name of a saved file, after the name of the image. */
+  readonly exportName: (ending: string) => string
   readonly show: () => void
 }
 
@@ -163,6 +166,7 @@ export function useRegisteredMeasurement(ctx: Context) {
   const [attachments, setAttachments] = useState<readonly File[]>([])
   const archive = useRef<Blob | undefined>(undefined)
   const controller = useRef<AbortController | undefined>(undefined)
+  const runArea = useRef<HTMLDivElement>(null)
   const mountedId = opened?.handleId
   const key = JSON.stringify([
     mountedId,
@@ -218,6 +222,10 @@ export function useRegisteredMeasurement(ctx: Context) {
   const current = outcome?.key === key ? outcome : undefined
   const { plan, counts } = current ?? {}
   const pixel = counts?.pixels.find((p) => p.index === index) ?? counts?.pixels[0]
+  useEffect(() => {
+    // What the files say stands above the next button, and would push it out of sight.
+    if (plan !== undefined) runArea.current?.scrollIntoView({ block: 'nearest' })
+  }, [plan])
   const canMeasure = ctx.ready && ctx.localGsf && ctx.originalPlane
   const eligible =
     !selected || selected.geometry.kind === 'rectangle' || selected.geometry.kind === 'polygon'
@@ -290,7 +298,7 @@ export function useRegisteredMeasurement(ctx: Context) {
         select={setIndex}
         hide={() => setShown(false)}
         download={() => {
-          if (archive.current) downloadBlob(archive.current, 'registered-result.zip')
+          if (archive.current) downloadBlob(archive.current, ctx.exportName('eds-counts.zip'))
         }}
       />
     ) : undefined
@@ -374,7 +382,7 @@ export function useRegisteredMeasurement(ctx: Context) {
       ) : null}
       {!eligible ? <p className="task-refused">Choose a rectangle or a polygon.</p> : null}
       {plan ? evidence(plan) : null}
-      <div className="task-run">
+      <div className="task-run" ref={runArea}>
         <TaskButtons busy={busy}>
           {busy ? (
             <Button onClick={cancel}>Cancel</Button>
@@ -406,7 +414,7 @@ export function useRegisteredMeasurement(ctx: Context) {
           {busy
             ? 'Reading the files on this computer…'
             : (notice ??
-              (counts ? `${counts.total.toLocaleString('en-US')} counts. Results has them.` : ''))}
+              (counts ? `${formatCount(counts.total)} counts. The Results panel shows them.` : ''))}
         </p>
       </div>
     </div>

@@ -5,7 +5,8 @@ export interface WorkbenchPreferences {
   readonly leftPanelWidth: number
   /** Missing until a person changes it. Then the window decides: `defaultRightPanelWidth`. */
   readonly rightPanelWidth?: number
-  readonly bottomPanelHeight: number
+  /** Missing until a person changes it. Then the window decides: `defaultBottomPanelHeight`. */
+  readonly bottomPanelHeight?: number
 }
 
 export interface WorkbenchPreferenceStore {
@@ -16,7 +17,6 @@ export interface WorkbenchPreferenceStore {
 export const DEFAULT_PREFERENCES: WorkbenchPreferences = {
   theme: 'dark',
   leftPanelWidth: 240,
-  bottomPanelHeight: 200,
 }
 
 export const PREFERENCE_BOUNDS = {
@@ -29,6 +29,14 @@ export const WIDE_WINDOW = '(min-width: 1600px)'
 
 export function defaultRightPanelWidth(wideWindow: boolean): number {
   return wideWindow ? 320 : 288
+}
+
+/** A narrow window that is higher than wide, such as that of a phone. */
+export const TALL_WINDOW = '(max-width: 1100px) and (orientation: portrait)'
+
+/** In a tall window the parts of a result stand below each other, and the image has room left. */
+export function defaultBottomPanelHeight(tallWindow: boolean, windowHeight: number): number {
+  return tallWindow ? Math.max(200, Math.round(windowHeight * 0.4)) : 200
 }
 
 /** The bottom panel takes at most half of the window. */
@@ -64,6 +72,11 @@ export function validatePreferences(value: unknown): WorkbenchPreferences {
     undefined,
     PREFERENCE_BOUNDS.rightPanelWidth,
   )
+  const bottomPanelHeight = boundedNumber(
+    candidate.bottomPanelHeight,
+    undefined,
+    PREFERENCE_BOUNDS.bottomPanelHeight,
+  )
   return {
     theme: isThemeName(candidate.theme) ? candidate.theme : DEFAULT_PREFERENCES.theme,
     leftPanelWidth: boundedNumber(
@@ -72,11 +85,7 @@ export function validatePreferences(value: unknown): WorkbenchPreferences {
       PREFERENCE_BOUNDS.leftPanelWidth,
     ),
     ...(rightPanelWidth === undefined ? {} : { rightPanelWidth }),
-    bottomPanelHeight: boundedNumber(
-      candidate.bottomPanelHeight,
-      DEFAULT_PREFERENCES.bottomPanelHeight,
-      PREFERENCE_BOUNDS.bottomPanelHeight,
-    ),
+    ...(bottomPanelHeight === undefined ? {} : { bottomPanelHeight }),
   }
 }
 

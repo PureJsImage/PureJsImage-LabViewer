@@ -1,6 +1,6 @@
 import { formatCount, formatValue } from '@pji-workbench/contracts'
 import { Button, IconButton } from '@pji-workbench/ui'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { ViewportRoi } from '../../ScientificViewport.js'
 import { Facts } from './Facts.js'
 import { Mark } from './marks.js'
@@ -127,6 +127,15 @@ export function RegionDetails({
   readonly size: PixelSize | undefined
 }) {
   const [isEditing, setIsEditing] = useState(false)
+  const position = useRef<HTMLDivElement>(null)
+  const wasEditing = useRef(false)
+  // The button makes room for the form, and the form for the button. The focus goes along.
+  useEffect(() => {
+    const before = wasEditing.current
+    wasEditing.current = isEditing
+    if (isEditing) position.current?.querySelector('input')?.select()
+    else if (before) position.current?.querySelector('button')?.focus()
+  }, [isEditing])
   const { geometry } = region
   const name = region.name ?? region.id
   const isVisible = region.presentation?.style?.['visible'] !== false
@@ -182,17 +191,21 @@ export function RegionDetails({
           ...shapeFacts(geometry, size).filter(({ label }) => label !== main?.label || hasSamples),
         ]}
       />
-      {geometry.kind !== 'point' && geometry.kind !== 'rectangle' ? null : isEditing ? (
-        <PositionEditor
-          geometry={geometry}
-          onChange={onGeometry}
-          onClose={() => setIsEditing(false)}
-          plane={plane}
-        />
-      ) : (
-        <button className="measure-link" onClick={() => setIsEditing(true)} type="button">
-          Edit position
-        </button>
+      {geometry.kind !== 'point' && geometry.kind !== 'rectangle' ? null : (
+        <div ref={position}>
+          {isEditing ? (
+            <PositionEditor
+              geometry={geometry}
+              onChange={onGeometry}
+              onClose={() => setIsEditing(false)}
+              plane={plane}
+            />
+          ) : (
+            <button className="measure-link" onClick={() => setIsEditing(true)} type="button">
+              Edit position
+            </button>
+          )}
+        </div>
       )}
       {hasSamples && value?.value === undefined ? null : children}
     </section>

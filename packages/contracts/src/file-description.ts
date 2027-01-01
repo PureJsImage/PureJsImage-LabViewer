@@ -451,6 +451,28 @@ export function describeFile(
   }
 }
 
+/** A gray picture is read as red, green and blue with the same values in all three. */
+function isGrayPicture({ metadata }: Pick<OpenedSourceDescriptor, 'metadata'>): boolean {
+  const image = metadata['image']
+  return (
+    typeof image === 'object' &&
+    image !== null &&
+    'colorSpace' in image &&
+    image.colorSpace === 'gray' &&
+    !('hasAlpha' in image && image.hasAlpha === true)
+  )
+}
+
+/** The names of the channels that a person can choose between. Empty when there is only one. */
+export function channelNames(
+  source: Pick<OpenedSourceDescriptor, 'metadata'>,
+  { components }: Pick<DatasetDescriptor, 'components'>,
+): readonly string[] {
+  return components.length < 2 || isGrayPicture(source)
+    ? []
+    : components.map(({ id, name }, index) => name ?? (id || `Channel ${index + 1}`))
+}
+
 /** Why a file did not open, with one code for each case that the page has words for. */
 export type OpenFailure =
   | Readonly<{ code: 'unknown-kind' }>

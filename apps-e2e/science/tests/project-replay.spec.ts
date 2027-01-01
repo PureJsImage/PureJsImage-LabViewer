@@ -51,6 +51,6 @@ test('saves and numerically replays a semantic project after a browser reload', 
   await expect(page.getByText('Saved on this device', { exact: true })).toBeVisible()
   await page.getByRole('tab', { name: 'Analysis' }).click()
   await expect(
-    page.getByTestId('analysis-inspector').getByText(/Replayed saved numerical analysis/),
+    page.getByTestId('analysis-inspector').getByText(/^The saved steps ran again in \d/u),
   ).toBeVisible({ timeout: 15_000 })
 })

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   type AxisDescriptor,
   axisScaleOrigin,
+  channelNames,
   DATASET_FACTS_METADATA_KEY,
   type DatasetDescriptor,
   describeFile,
@@ -62,6 +63,33 @@ const frequency: Axis = {
   length: 131,
   ...scaled(-2, 'Hz', 1_000),
 }
+
+describe('channelNames', () => {
+  const color = [
+    { id: 'r', name: 'Red', kind: 'color' },
+    { id: 'g', name: 'Green', kind: 'color' },
+    { id: 'b', kind: 'color' },
+  ] as unknown as DatasetDescriptor['components']
+  const picture = (image: object) => ({ metadata: { codec: { format: 'jpeg' }, image } })
+
+  it('has a name for each channel, and none when there is nothing to choose', () => {
+    expect(channelNames(picture({ colorSpace: 'ycbcr' }), { components: color })).toEqual([
+      'Red',
+      'Green',
+      'b',
+    ])
+    expect(channelNames({ metadata: {} }, { components: color.slice(0, 1) })).toEqual([])
+  })
+
+  it('does not call a gray picture red', () => {
+    const gray = { colorSpace: 'gray', hasAlpha: false }
+    expect(channelNames(picture(gray), { components: color })).toEqual([])
+    // The fourth channel tells how transparent a pixel is, so there is a choice.
+    expect(channelNames(picture({ ...gray, hasAlpha: true }), { components: color })).toHaveLength(
+      3,
+    )
+  })
+})
 
 describe('spectrumAxes', () => {
   const ways = (descriptor: DatasetDescriptor) =>

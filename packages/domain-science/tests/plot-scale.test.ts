@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  barScale,
   barsOf,
   decadeTicks,
   drawnPoints,
@@ -43,6 +44,28 @@ describe('the axes of a plot', () => {
     expect(extent([0])).toEqual([-1, 1])
     expect(extent([Number.NaN, 2, 1])).toEqual([1, 2])
     expect(extent([])).toEqual([0, 1])
+  })
+})
+
+describe('the unit below a histogram', () => {
+  const bars = (...values: readonly (readonly [from: number, to: number, count: number])[]) =>
+    values.map(([from, to, count]) => ({ from, to, count }))
+
+  it('is that of most values, as in the numbers of the region', () => {
+    // Heights from 437 to 1020 nm with a mean near 800 nm.
+    const heights = bars([437e-9, 728e-9, 40], [728e-9, 1020e-9, 60])
+    expect(barScale(heights, 'm').unit).toBe('nm')
+    expect(barScale(bars([0.9e-6, 1.4e-6, 10]), 'm').unit).toBe('µm')
+    expect(barScale(bars([0, 1, 5], [1, 2, 3]), 'a.u.')).toEqual({ factor: 1, unit: 'a.u.' })
+  })
+
+  it('has no numbers with more than four digits', () => {
+    // Most values are small, and a few are far away.
+    expect(barScale(bars([0, 1e-7, 10_000], [1e-7, 4e-5, 2]), 'm').unit).toBe('µm')
+    // The mean of a leveled surface is zero, or what is left of it.
+    expect(barScale(bars([-3e-9, 0, 50], [0, 3e-9, 50]), 'm').unit).toBe('nm')
+    expect(barScale(bars([-3e-9, 1e-24, 50], [0, 3e-9, 50]), 'm').unit).toBe('nm')
+    expect(barScale([], 'm')).toEqual({ factor: 1, unit: 'm' })
   })
 })
 

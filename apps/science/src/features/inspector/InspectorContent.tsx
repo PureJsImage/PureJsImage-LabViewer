@@ -81,6 +81,7 @@ export function InspectorContent({
   if (tab === 'display')
     return (
       <DisplayTab
+        channels={view.channels}
         component={component}
         mapping={displayMapping}
         onComponent={viewChanges.changeComponent}

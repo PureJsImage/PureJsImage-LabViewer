@@ -11,6 +11,7 @@ import { Button, Icon } from '@pji-workbench/ui'
 import type { CalibrationOverride, SourceLocator } from '@pji-workbench/workspace'
 import { useMemo } from 'react'
 import { pixelSizeText, printResolutionText } from '../../app/open-file.js'
+import { exampleOfFile } from '../examples/example-model.js'
 import { Facts } from '../measure/Facts.js'
 import { creditOf } from '../paper/example-paper.js'
 import { Details } from './Details.js'
@@ -26,11 +27,13 @@ export interface InfoAction {
 
 /** Who made an example of the Lab, its license and a link to its record. */
 function ExampleSource({ locator }: { readonly locator: SourceLocator }) {
-  const example = enabledExampleScenarios().find(({ id, source }) =>
+  const examples = enabledExampleScenarios()
+  const example =
     locator.kind === 'sample'
-      ? id === locator.sampleId
-      : locator.kind === 'bundled' && source.files.some(({ path }) => path === locator.path),
-  )
+      ? examples.find(({ id }) => id === locator.sampleId)
+      : locator.kind === 'bundled'
+        ? exampleOfFile(examples, ({ path }) => path === locator.path)
+        : undefined
   if (example === undefined) return null
   const { attribution, citation, name, url } = example.license
   return (

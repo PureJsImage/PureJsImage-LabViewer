@@ -33,6 +33,19 @@ export async function isPaper(file: Blob): Promise<boolean> {
   return new TextDecoder('latin1').decode(head).includes('%PDF-')
 }
 
+/** The name of the file and the reason stand apart, for the card of a failed open. */
+export class PaperNotOpened extends Error {
+  readonly file: string
+  readonly reason: string
+
+  constructor(file: string, reason: string) {
+    super(`Could not open ${file}. ${reason}`)
+    this.name = 'PaperNotOpened'
+    this.file = file
+    this.reason = reason
+  }
+}
+
 export interface PaperOpening {
   readonly name: string
   readonly bytes: number
@@ -155,7 +168,7 @@ export function usePaper({
           () => 'A part of the Lab did not load. Check the connection and reload the page.',
         )
         if (signal.aborted) return false
-        throw new Error(`Could not open ${file.name}. ${reason}`)
+        throw new PaperNotOpened(file.name, reason)
       } finally {
         if (attempt.current === control) {
           attempt.current = undefined

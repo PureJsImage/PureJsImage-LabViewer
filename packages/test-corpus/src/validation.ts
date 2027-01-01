@@ -290,9 +290,11 @@ function validateView(value: unknown, path: string, issues: CorpusValidationIssu
     issues.push({ path, message: 'Expected a view object.' })
     return
   }
-  rejectUnknownKeys(value, ['plane', 'point', 'tool'], path, issues)
+  rejectUnknownKeys(value, ['plane', 'point', 'regions', 'tool'], path, issues)
   if (value['plane'] !== undefined && !isIndex(value['plane']))
     issues.push({ path: `${path}/plane`, message: 'Plane must be a non-negative integer.' })
+  if (value['regions'] !== undefined && (!isIndex(value['regions']) || value['regions'] === 0))
+    issues.push({ path: `${path}/regions`, message: 'Regions must be a positive integer.' })
   const point = value['point']
   if (point !== undefined) {
     if (!record(point) || !isIndex(point['x']) || !isIndex(point['y']))

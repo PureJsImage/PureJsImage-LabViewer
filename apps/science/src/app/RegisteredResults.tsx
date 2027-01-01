@@ -1,7 +1,8 @@
-import type {
-  RegisteredCounts,
-  RegisteredOverview,
-  RegisteredPixel,
+import {
+  formatCount,
+  type RegisteredCounts,
+  type RegisteredOverview,
+  type RegisteredPixel,
 } from '@pji-workbench/contracts'
 import { Button } from '@pji-workbench/ui'
 import { useMemo, useState } from 'react'
@@ -80,7 +81,7 @@ export function RegisteredResults({
     <section className="eds-results" aria-label="Linked EDS results">
       <div className="eds-totals">
         <strong className="eds-total">
-          {counts.total.toLocaleString('en-US')} counts · {plan.selected}{' '}
+          {formatCount(counts.total)} counts · {plan.selected}{' '}
           {plan.selected === 1 ? 'pixel' : 'pixels'}
         </strong>
         <h3>
@@ -95,7 +96,7 @@ export function RegisteredResults({
                 {w.name}, {w.from}
                 {w.from === w.to ? '' : ` to ${w.to}`} {w.unit}
               </dt>
-              <dd>{counts.sums[i]?.toLocaleString('en-US')}</dd>
+              <dd>{formatCount(counts.sums[i] ?? 0)}</dd>
             </div>
           ))}
         </dl>

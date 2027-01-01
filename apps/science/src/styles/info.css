@@ -140,7 +140,7 @@
   color: var(--wb-text);
   font: var(--wb-type-body);
 }
-.plane-navigator h3 {
+.plane-navigator h2 {
   margin: 0;
   overflow: hidden;
   font: var(--wb-type-strong);
@@ -157,6 +157,9 @@
   gap: 2px var(--wb-space-2);
   padding: 2px 6px 2px 12px;
 }
+.plane-sources {
+  column-gap: var(--wb-space-4);
+}
 .plane-sources,
 .plane-track,
 .spectrum-panel {
@@ -170,8 +173,17 @@
   gap: 6px;
   padding-inline: var(--wb-space-2);
 }
+/* Each list says what it is, and is only as wide as its text. */
+.plane-sources label {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--wb-text-muted);
+}
 .plane-sources select {
-  flex: 1;
+  max-width: 320px;
+  flex: 0 1 auto;
 }
 /* Two classes more than the rule for all fields in shell.css. */
 .workbench-theme .viewer-controls .plane-navigator select {
@@ -184,6 +196,9 @@
   border-radius: var(--wb-radius-sm);
   font: inherit;
 }
+.workbench-theme .viewer-controls .plane-sources select {
+  color: var(--wb-text);
+}
 /* The text of the speed is never cut off. */
 .plane-track select:not(:first-child) {
   flex: none;
@@ -191,7 +206,7 @@
 .plane-track select:first-child {
   max-width: 35%;
 }
-.plane-track h3 {
+.plane-track h2 {
   max-width: 30%;
 }
 .plane-track input[type="range"] {
@@ -210,7 +225,7 @@
   font-weight: 600;
 }
 
-.spectrum-head h3 {
+.spectrum-head h2 {
   font: var(--wb-type-title);
 }
 .spectrum-head__value {
@@ -408,7 +423,7 @@
   .spectrum-head {
     flex-wrap: wrap;
   }
-  .plane-track h3,
+  .plane-track h2,
   .plane-track select:first-child {
     max-width: 100%;
   }
@@ -416,7 +431,7 @@
     display: none;
   }
   /* The name, the value and the close button come first, and the tools in the next line. */
-  .spectrum-head :is(h3, .spectrum-head__value) {
+  .spectrum-head :is(h2, .spectrum-head__value) {
     order: -3;
   }
   .spectrum-head > .ui-icon-button:last-child {

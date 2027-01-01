@@ -806,11 +806,11 @@ const scenarios: readonly ExampleScenarioV1[] = [
     card: {
       facts: 'Atomic force microscope, height map',
       task: 'Read heights with their unit',
-      how: 'Drag a rectangle over a bright dot.',
+      how: 'Drag a rectangle on a bright dot, then one beside it. The difference is the height of the dot.',
       credit: 'Rankl 2016, CC BY 4.0',
     },
     previewCredit: 'Thumbnail: part of the height map, not leveled, as gray levels.',
-    view: { tool: 'rectangle' },
+    view: { tool: 'rectangle', regions: 2 },
     tags: ['real-data', 'AFM', 'height', 'calibration-grid', 'measurement'],
     learningGoals: ['Read heights with their unit', 'See what a file without a pixel size allows'],
     workflow: describeWorkflow(

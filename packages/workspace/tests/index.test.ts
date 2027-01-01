@@ -366,11 +366,22 @@ describe('workspace model and commands', () => {
     expect(snapshot.project.title).toBe('Microscopy project')
   })
 
-  it('describes history in readable scientific terms', () => {
-    expect(describeWorkspaceCommand({ kind: 'roi.add', roi })).toBe('Added ROI Precipitates')
+  it('describes changes in plain words and without identifiers', () => {
+    expect(describeWorkspaceCommand({ kind: 'roi.add', roi })).toBe('Added Precipitates')
     expect(describeWorkspaceCommand({ kind: 'analysis.add-node', node })).toBe(
-      'Added analysis step Threshold',
+      'Added the analysis step Threshold',
     )
+    const graph = { ...empty().analysis.graph, nodes: [node] }
+    expect(describeWorkspaceCommand({ kind: 'analysis.set-graph', graph })).toBe(
+      'Changed the analysis, now 1 step',
+    )
+    for (const mutation of [
+      { kind: 'roi.remove', roiId: 'roi-7f3a' },
+      { kind: 'roi.select', roiId: 'roi-7f3a' },
+      { kind: 'analysis.remove-node', nodeId: 'roi-7f3a' },
+      { kind: 'result.unpin', resultId: 'roi-7f3a' },
+    ] as const)
+      expect(describeWorkspaceCommand(mutation)).not.toContain('7f3a')
   })
 })
 
@@ -591,9 +602,7 @@ describe('history, serialization, migration, and storage', () => {
         drawing,
       )
     expect(history.state.snapshot.workflow.selectedRoiId).toBe(roi.id)
-    expect(history.state.undo.map(({ description }) => description)).toEqual([
-      'Added ROI Precipitates',
-    ])
+    expect(history.state.undo.map(({ description }) => description)).toEqual(['Added Precipitates'])
     expect(history.undo().snapshot).toEqual(initial)
   })
 

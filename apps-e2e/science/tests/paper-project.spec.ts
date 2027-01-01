@@ -106,7 +106,7 @@ for (const { close, file } of views) {
     const project = await (await downloading).path()
     await chooseFromMenu(page, 'Project', 'New')
     await page.getByLabel('Import PureJsImage Lab project').setInputFiles(project)
-    const missing = page.getByRole('heading', { name: 'image.gsf must be rebound' })
+    const missing = page.getByRole('heading', { name: 'This project needs image.gsf' })
     await expect(missing).toBeVisible()
 
     await cover(page, file())

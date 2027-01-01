@@ -4,44 +4,8 @@
   color: var(--wb-text);
   font: var(--wb-type-body);
 }
-.analysis-tab > .task-message {
-  padding: var(--wb-space-3);
-}
 .analysis-task {
   border-bottom: 1px solid var(--wb-border);
-}
-.analysis-tab h3 {
-  margin: 0;
-}
-.analysis-tab h3 button {
-  display: grid;
-  width: 100%;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--wb-space-2);
-  padding: var(--wb-space-2) var(--wb-space-3);
-  border: 0;
-  background: transparent;
-  color: var(--wb-text);
-  font: var(--wb-type-title);
-  text-align: left;
-  cursor: pointer;
-}
-.analysis-tab h3 button:hover {
-  background: var(--wb-surface-hover);
-}
-.analysis-tab h3 button:focus-visible {
-  outline-offset: -2px;
-}
-.analysis-tab h3 button > span {
-  display: grid;
-}
-.analysis-tab h3 small {
-  color: var(--wb-text-muted);
-  font: var(--wb-type-small);
-}
-.analysis-tab h3 svg {
-  color: var(--wb-text-muted);
 }
 
 /* A form: names at the left, controls at the right, in one column each. */
@@ -286,9 +250,6 @@
   color: var(--wb-accent-strong);
   opacity: 1;
 }
-.task-star[aria-pressed="true"] svg {
-  fill: currentColor;
-}
 @media (hover: none) {
   .task-operations .task-star {
     opacity: 1;
@@ -326,4 +287,47 @@
   padding-bottom: var(--wb-space-1);
   grid-column: 1 / -1;
   overflow-wrap: anywhere;
+}
+
+/* The questions, and what a run without a form says. */
+.analysis-tab > .task-message {
+  padding: var(--wb-space-3);
+}
+.analysis-tab h3 {
+  margin: 0;
+}
+.analysis-tab h3 button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--wb-space-2);
+  padding: var(--wb-space-2) var(--wb-space-3);
+  border: 0;
+  background: transparent;
+  color: var(--wb-text);
+  font: var(--wb-type-title);
+  text-align: left;
+  cursor: pointer;
+}
+.analysis-tab h3 button:hover {
+  background: var(--wb-surface-hover);
+}
+.analysis-tab h3 button:focus-visible {
+  outline-offset: -2px;
+}
+.analysis-tab h3 button > span {
+  display: grid;
+}
+.analysis-tab h3 small {
+  color: var(--wb-text-muted);
+  font: var(--wb-type-small);
+}
+.analysis-tab h3 svg {
+  color: var(--wb-text-muted);
+}
+
+/* A chosen star is full. */
+.task-star[aria-pressed="true"] svg {
+  fill: currentColor;
 }

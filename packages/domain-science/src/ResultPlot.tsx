@@ -1,6 +1,7 @@
-import { displayScale, formatCount, formatTick, formatValue } from '@pji-workbench/contracts'
+import { displayScale, formatCount, formatTicks, formatValue } from '@pji-workbench/contracts'
 import { type PointerEvent, useLayoutEffect, useRef, useState } from 'react'
 import {
+  barScale,
   decadeTicks,
   drawnPoints,
   extent,
@@ -8,6 +9,7 @@ import {
   niceTicks,
   type PlotBar,
   type PlotPoint,
+  type PlotTicks,
   unbroken,
 } from './plot-scale.js'
 
@@ -85,7 +87,9 @@ export function ResultPlot({
     ? [0, Math.max(1, ...data.bars.map(({ count }) => count))]
     : extent(data.points.map((point) => point.y))
   const isShare = y.unit === '%'
-  const scaleX = displayScale(x.unit ?? '', Math.max(Math.abs(rawLeft), Math.abs(rawRight)))
+  const scaleX = isBars
+    ? barScale(data.bars, x.unit ?? '')
+    : displayScale(x.unit ?? '', Math.max(Math.abs(rawLeft), Math.abs(rawRight)))
   const scaleY = isBars
     ? { factor: 1, unit: '' }
     : displayScale(y.unit ?? '', Math.max(Math.abs(rawLow), Math.abs(rawHigh)))
@@ -111,9 +115,11 @@ export function ResultPlot({
   const ticksY = logarithm
     ? decadeTicks(bottom, top, countY)
     : niceTicks(bottom, top, countY, isBars)
-  const tickText = (value: number, step: number): string =>
-    logarithm ? formatTick(10 ** value, 10 ** value) : formatTick(value, step)
-  const labelsY = ticksY.values.map((value) => tickText(value, ticksY.step))
+  const tickTexts = ({ step, values }: PlotTicks): readonly string[] =>
+    logarithm
+      ? values.flatMap((value) => formatTicks([10 ** value], 10 ** value).texts)
+      : formatTicks(values, step).texts
+  const labelsY = tickTexts(ticksY)
   const gutter = Math.ceil(Math.max(0, ...labelsY.map(({ length }) => length)) * DIGIT) + 8
   const plotWidth = Math.max(20, width - gutter - RIGHT)
   if (data.kind === 'path') {
@@ -125,7 +131,9 @@ export function ResultPlot({
     right = (reach * plotWidth) / plotHeight
   }
   const ticks = data.kind === 'path' ? niceTicks(bottom, top, countY) : ticksY
+  const labels = data.kind === 'path' ? tickTexts(ticks) : labelsY
   const ticksX = niceTicks(left, right, Math.max(3, plotWidth / 64))
+  const labelsX = formatTicks(ticksX.values, ticksX.step).texts
   const placeX = (value: number): number =>
     gutter + ((value * scaleX.factor - left) / (right - left)) * plotWidth
   // The first row of an image is at the top, so a way down goes down.
@@ -190,20 +198,20 @@ export function ResultPlot({
             role="img"
             width={width}
           >
-            {ticks.values.map((value) => {
+            {ticks.values.map((value, index) => {
               const at = placeLevel(value)
               return (
                 <g key={value}>
                   <line className="plot__grid" x1={gutter} x2={width - RIGHT} y1={at} y2={at} />
                   <text textAnchor="end" x={gutter - 5} y={at + 4}>
-                    {tickText(value, ticks.step)}
+                    {labels[index]}
                   </text>
                 </g>
               )
             })}
-            {ticksX.values.map((value) => {
+            {ticksX.values.map((value, index) => {
               const at = placeX(value / scaleX.factor)
-              const text = formatTick(value, ticksX.step)
+              const text = labelsX[index] ?? ''
               const half = (text.length * DIGIT) / 2
               return (
                 <g key={value}>

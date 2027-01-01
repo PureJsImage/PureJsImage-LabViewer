@@ -55,6 +55,10 @@ export function InspectorPanel({
         </div>
       )}
       <div className="inspector-scroll">
+        {/* The other tabs begin with a title of their own. */}
+        {tab === 'info' || tab === 'agent' ? null : (
+          <h2 className="visually-hidden">{inspectorTabs.find(({ id }) => id === tab)?.label}</h2>
+        )}
         <InspectorContent {...content} panels={panels} tab={tab} />
       </div>
     </Panel>
