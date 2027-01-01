@@ -76,7 +76,7 @@ export function useProject({
   const { setBatchRows } = advanced
   const { currentSnapshot, historyState, replaceWorkspace, stepHistory } = history
   const workspace = historyState.snapshot
-  const { appendLog, setError } = messages
+  const { appendLog, setError, setReaderNotice } = messages
   const { setStatus } = opening
   const { bottomTab, inspectorTab, setBottomTab, setInspectorTab } = panels
   const {
@@ -116,6 +116,7 @@ export function useProject({
       viewNumber.raise()
       setStatus('opening')
       setError(undefined)
+      setReaderNotice(undefined)
       activity.current.analysis?.abort(new DOMException('Workspace replayed', 'AbortError'))
       activity.current.analysis = undefined
       measuredRegion.current = undefined
@@ -176,6 +177,9 @@ export function useProject({
           activity.current.syncGeneration(materialized.source.generation)
           appendLog(
             `Replayed ${materialized.source.source.name} from project revision ${snapshot.revision}`,
+          )
+          setReaderNotice(
+            result.identity?.kind === 'reader-updated' ? result.identity.message : undefined,
           )
           if (snapshot.analysis.graph.nodes.length > 0) {
             const calibration = snapshot.calibrations.find(
@@ -259,6 +263,7 @@ export function useProject({
       setTableFilter,
       setTableSort,
       viewNumber,
+      setReaderNotice,
     ],
   )
 
@@ -344,6 +349,7 @@ export function useProject({
     setMapping({ mode: 'linear', range: 'auto' })
     setComponent(0)
     setError(undefined)
+    setReaderNotice(undefined)
     setAnalysisDataset(undefined)
     setAnalysisOverlay(undefined)
     setAnalysisState({ busy: false, tableOffset: 0 })
@@ -372,6 +378,7 @@ export function useProject({
     setSelection,
     setSource,
     viewNumber,
+    setReaderNotice,
   ])
 
   const performHistory = useCallback(

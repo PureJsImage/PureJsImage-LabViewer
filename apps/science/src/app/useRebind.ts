@@ -10,7 +10,7 @@ import {
 import { localSourceLocator, sourceRebindMutation } from '@pji-workbench/workbench-core'
 import {
   type SemanticSourceId,
-  semanticIdentityEqual,
+  sourceIdentityDecision,
   validateSemanticIdentity,
   type WorkspaceSourceReference,
 } from '@pji-workbench/workspace'
@@ -55,7 +55,7 @@ export function useRebind({
 }) {
   const { applyProjectMutation, currentSnapshot, historyState } = history
   const workspace = historyState.snapshot
-  const { appendLog, setError } = messages
+  const { appendLog, setError, setReaderNotice } = messages
   const { omeZarrDirectoryInput, omeZarrZipInput, setStatus } = opening
   const { setShowInspector } = panels
   const { rebindSourceId, setRebindSourceId } = project
@@ -206,7 +206,8 @@ export function useRebind({
           nextGeneration,
         )
         const actual = validateSemanticIdentity(nextSource.identity)
-        if (!semanticIdentityEqual(sourceReference.identity, actual)) {
+        const identity = sourceIdentityDecision(sourceReference.identity, actual)
+        if (identity.kind === 'mismatch') {
           setIdentityMismatch({
             sourceId: sourceReference.id,
             expected: sourceReference.identity,
@@ -234,6 +235,7 @@ export function useRebind({
           ...nextDataset,
           selection: saved.plane,
         })
+        setReaderNotice(identity.kind === 'reader-updated' ? identity.message : undefined)
       } catch (rebindError) {
         setStatus('ready')
         setError(
@@ -256,6 +258,7 @@ export function useRebind({
       activity,
       setError,
       setStatus,
+      setReaderNotice,
     ],
   )
 

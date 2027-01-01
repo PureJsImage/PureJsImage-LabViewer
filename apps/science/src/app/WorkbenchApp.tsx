@@ -264,7 +264,7 @@ function WorkbenchRuntime({
   })
 
   const { planeRois, selectedOnPlane, selectRoi } = measurements
-  const { error, setError } = messages
+  const { error, readerNotice, setError, setReaderNotice } = messages
   const {
     inventoryFile,
     openExample,
@@ -415,6 +415,13 @@ function WorkbenchRuntime({
                 Choose source files
               </Button>
             )}
+          </div>
+        )}
+
+        {error !== undefined || readerNotice === undefined ? null : (
+          <div className="source-error" data-testid="reader-update" role="status">
+            <span>{readerNotice}</span>
+            <Button onClick={() => setReaderNotice(undefined)}>Dismiss</Button>
           </div>
         )}
 

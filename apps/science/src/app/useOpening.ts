@@ -105,7 +105,7 @@ export function useOpening({
   const { setBatchRows } = advanced
   const { applyProjectMutation, currentSnapshot } = history
   const { executeAnalysisGraph } = measurements
-  const { appendLog, setError } = messages
+  const { appendLog, setError, setReaderNotice } = messages
   const { setInspectorTab, setShowInspector } = panels
   const { setParticleSettings } = particles
   const { setScriptArtifactId, setScriptRecipe, setScriptStudioOpen } = scripts
@@ -212,6 +212,7 @@ export function useOpening({
       // The science client's replace-one policy has already released the prior handle.
       runtime.adopt(sourceMutation.source.id, nextSource, nextDataset)
       viewNumber.raise()
+      setReaderNotice(undefined)
       setShowInspector(false)
       setSource(nextSource)
       setOpened(nextDataset)
@@ -263,6 +264,7 @@ export function useOpening({
       setShowInspector,
       setSource,
       viewNumber,
+      setReaderNotice,
     ],
   )
 
