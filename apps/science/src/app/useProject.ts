@@ -105,7 +105,7 @@ export function useProject({
   const { currentSnapshot, historyState, replaceWorkspace, stepHistory } = history
   const workspace = historyState.snapshot
   const { appendLog, setError, setReaderNotice } = messages
-  const { endOpening, lastOpen, setStatus } = opening
+  const { endOpening, forgetChosen, lastOpen, setStatus } = opening
   const { bottomTab, inspectorTab, chooseBottomTab, setInspectorTab } = panels
   const {
     activeResult,
@@ -271,6 +271,7 @@ export function useProject({
   const replayWorkspace = useCallback(
     async (snapshot: WorkspaceSnapshot, previous: WorkspaceSnapshot | undefined): Promise<void> => {
       viewNumber.raise()
+      forgetChosen()
       // Opening a file, Esc and another project stop this.
       const turn = ++lastOpen.current
       const { signal } = activity.current.startOpen()
@@ -362,6 +363,7 @@ export function useProject({
       appendLog,
       client,
       endOpening,
+      forgetChosen,
       reconciler,
       replaceWorkspace,
       openAgain,
@@ -463,6 +465,7 @@ export function useProject({
   const newProject = useCallback((): void => {
     // A file that still opens and an analysis that still runs belong to the project before.
     activity.current.cancelOpen()
+    forgetChosen()
     uncover()
     discardPlaneResults()
     const previous = currentSnapshot()
@@ -488,6 +491,7 @@ export function useProject({
   }, [
     activity,
     currentSnapshot,
+    forgetChosen,
     reconciler,
     replaceWorkspace,
     setBatchRows,

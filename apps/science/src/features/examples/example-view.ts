@@ -7,12 +7,15 @@ interface OpenedExample {
   readonly dataset: OpenedDatasetDescriptor
 }
 
-/** A stack opens at the plane that its card is about, so its first plane is never shown. */
-export async function atPlane(
+/**
+ * A stack opens at the plane that its card is about, so its first plane is never shown. The image
+ * before is closed by now. Waiting here would let an older example take the place of a newer file.
+ */
+export function atPlane(
   client: Pick<ImagingWorkerClient, 'setPlane'>,
   opened: OpenedExample,
   view: ExampleViewV1 | undefined,
-): Promise<OpenedExample> {
+): OpenedExample {
   const { dataset, source } = opened
   const [fixed, ...others] = dataset.selection.fixedIndices
   const length = dataset.dataset.axes.find(({ id }) => id === fixed?.axisId)?.length ?? 0
@@ -21,6 +24,7 @@ export async function atPlane(
     ...dataset.selection,
     fixedIndices: [{ ...fixed, index: view.plane }, ...others],
   }
-  await client.setPlane(dataset.handleId, dataset.generation, selection)
+  // The plane exists, so this fails only when the next file has closed the example already.
+  client.setPlane(dataset.handleId, dataset.generation, selection).catch(() => undefined)
   return { source, dataset: { ...dataset, selection } }
 }

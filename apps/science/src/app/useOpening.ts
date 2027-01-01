@@ -595,15 +595,22 @@ export function useOpening({
     [client, runOpen, setError],
   )
 
+  /** Another project comes. It takes no file that was chosen before and is still being checked. */
+  const forgetChosen = useCallback((): void => {
+    asked.current += 1
+    leaveCitation([])
+  }, [leaveCitation])
+
   /** The open paper checks a citation about a paper. All others need the image area. */
   const openCitation = useCallback(
     async (citation: File, cited?: File): Promise<void> => {
       if (cited === undefined && (await checkPaperCitation(citation))) return
+      cancelPaper()
       closePaper()
       closeSpectrum()
       await readCitation(citation, cited)
     },
-    [checkPaperCitation, closePaper, closeSpectrum, readCitation],
+    [cancelPaper, checkPaperCitation, closePaper, closeSpectrum, readCitation],
   )
 
   /** Every file that a person chooses or drops comes here. Its content decides, not its name. */
@@ -626,6 +633,8 @@ export function useOpening({
           await openPaper(chosen.paper, chosen.citation)
         } else if (chosen.citation === undefined) openImages(chosen.files)
         else {
+          // An image that is still opening would come in the meantime and take the citation away.
+          activity.current.cancelOpen()
           // Only one file can be cited. It is checked first, and then it opens as the checked one.
           await openCitation(
             chosen.citation,
@@ -636,7 +645,7 @@ export function useOpening({
       }
       void open()
     },
-    [leaveCitation, openCitation, openImages, openPaper],
+    [activity, leaveCitation, openCitation, openImages, openPaper],
   )
   useEffect(
     () =>
@@ -706,6 +715,7 @@ export function useOpening({
     /** The number of the newest opening. An older one no longer changes the status. */
     lastOpen,
     endOpening,
+    forgetChosen,
     openExample,
     openFiles,
     openOmeZarrDirectoryFiles,
@@ -719,7 +729,6 @@ export function useOpening({
     runOpen,
     setInventoryFile,
     setStatus,
-
     status,
     workerReady,
   } as const
