@@ -18,7 +18,6 @@ import {
   type ProjectId,
   type ProjectSummary,
   type SemanticSourceId,
-  type SourceIdentityDecision,
   serializeWorkspaceProject,
   type WorkspaceSnapshot,
 } from '@pji-workbench/workspace'
@@ -32,7 +31,7 @@ import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceH
 import type { ViewportRoi } from '../ScientificViewport.js'
 import type { ProjectDialogState } from './ProjectDialog.js'
 import { PARTICLE_WHOLE_PLANE_ID } from './plane-regions.js'
-import { openedAgainNote, projectWithValues } from './saved-counts.js'
+import { openedAgainNote, projectReadNow } from './saved-counts.js'
 import {
   overlayOfSteps,
   planProblem,
@@ -257,11 +256,10 @@ export function useProject({
     async (
       snapshot: WorkspaceSnapshot,
       dataset: OpenedDatasetDescriptor,
-      identity: SourceIdentityDecision | undefined,
-      inValues: ReturnType<typeof projectWithValues>,
+      changes: readonly string[],
     ): Promise<void> => {
       const tell = viewNumber.only((steps?: SavedSteps): void =>
-        setReaderNotice(openedAgainNote(identity, inValues, snapshot, steps)),
+        setReaderNotice(openedAgainNote(changes, steps)),
       )
       tell()
       if (snapshot.analysis.graph.nodes.length > 0) tell(await replaySteps(snapshot, dataset))
@@ -336,9 +334,12 @@ export function useProject({
             throw new Error('The imaging runtime was not materialized.')
           setSource(materialized.source)
           setOpened(materialized.dataset)
-          const inValues = projectWithValues(snapshot, materialized.dataset.dataset)
-          const shown = inValues?.snapshot ?? snapshot
-          if (inValues !== undefined) replaceWorkspace(shown)
+          const { changes, snapshot: shown } = projectReadNow(
+            snapshot,
+            materialized.dataset.dataset,
+            result.identity,
+          )
+          if (shown !== snapshot) replaceWorkspace(shown)
           setSelection(shown.active?.plane)
           setComponent(shown.active?.component ?? 0)
           const layer = shown.layers.find(
@@ -349,7 +350,7 @@ export function useProject({
           appendLog(
             `Replayed ${materialized.source.source.name} from project revision ${snapshot.revision}`,
           )
-          await openAgain(shown, materialized.dataset, result.identity, inValues)
+          await openAgain(shown, materialized.dataset, changes)
         } else showNothing()
       } catch (replayError) {
         if (signal.aborted) showNothing()

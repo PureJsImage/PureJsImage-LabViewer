@@ -87,6 +87,9 @@ describe('a project that was saved with the counts of a file', () => {
     const mapping = result.snapshot.layers[0]?.mapping
     expect(mapping?.minimum).toBeCloseTo(1.8)
     expect(mapping?.maximum).toBeCloseTo(2.8)
+    expect(result.text).toContain(
+      'Larger counts are smaller values here, so bright and dark have changed places.',
+    )
   })
 
   it('takes an analysis out when its limits have no exact form in values', () => {

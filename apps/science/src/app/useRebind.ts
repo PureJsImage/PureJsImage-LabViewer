@@ -24,7 +24,7 @@ import {
   pickOmeZarrDirectoryFiles,
   withOmeZarrOpenError,
 } from '../features/source/ome-zarr-open.js'
-import { projectWithValues } from './saved-counts.js'
+import { projectReadNow } from './saved-counts.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import type { Messages } from './useMessages.js'
 import type { Opening } from './useOpening.js'
@@ -90,8 +90,9 @@ export function useRebind({
         ? locatorForOpenedOmeZarr(nextSource, files)
         : localSourceLocator(files)
       // The next change replaces the saved description of the file, which shows what has to change.
-      const inValues = projectWithValues(currentSnapshot(), nextDataset.dataset)
-      if (inValues !== undefined) replaceWorkspace(inValues.snapshot)
+      const project = currentSnapshot()
+      const read = projectReadNow(project, nextDataset.dataset, identity)
+      if (read.snapshot !== project) replaceWorkspace(read.snapshot)
       applyProjectMutation(sourceRebindMutation(sourceId, files, nextSource, reboundLocator))
       runtime.bindLocalFiles(sourceId, files)
       runtime.adopt(sourceId, nextSource, nextDataset)
@@ -119,7 +120,7 @@ export function useRebind({
       setError(undefined)
       setStatus('ready')
       appendLog(`Rebound ${primary.name} after identity approval`)
-      void openAgain(snapshot, nextDataset, identity, inValues)
+      void openAgain(snapshot, nextDataset, read.changes)
     },
     [
       appendLog,
