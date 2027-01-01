@@ -1,0 +1,39 @@
+apps-e2e/science/tests/analysis-results.spec.ts
+  s_8ccd3553d86d61::t_2c9fa873fe48cc 175,182
+apps-e2e/science/tests/saved-steps.spec.ts
+  s_8ccd3553d86d61::t_26a9e57bd204d6 1-163
+apps/science/src/app/saved-counts.ts
+  s_8ccd3553d86d61::t_4c416616447bf4 4,95-98,102-103,105,107-110,112-118
+apps/science/src/app/saved-steps.ts
+  s_8ccd3553d86d61::t_bb726b896e4aca 1-94
+apps/science/src/app/useMeasurements.ts
+  s_8ccd3553d86d61::t_515e6b5dc78c24 46,369-374
+apps/science/src/app/useProject.ts
+  s_8ccd3553d86d61::t_46db3fd2910583 8-13,21,32,34,36-42,62-70,117,120-121,143-146,150-161,163-175,179,181,186-187,192-198,203,206-267,269,352,366,562
+apps/science/src/app/useRebind.ts
+  s_8ccd3553d86d61::t_e5980bef8bb87f 27,62,65,122,128
+apps/science/tests/saved-steps.test.ts
+  s_8ccd3553d86d61::t_1ec7859c3eac59 1-124
+packages/workspace/src/commands.ts
+  s_8ccd3553d86d61::t_9fdb839efcac0f 522-533,828-839
+packages/workspace/src/runtime.ts
+  s_8ccd3553d86d61::t_ea1caf3730c03b 45
+packages/workspace/tests/index.test.ts
+  s_8ccd3553d86d61::t_8ec41716dabbd3 321-322,785
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2aa74133d39e8a247d7dc1099561fb9ee50b6cf7",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
