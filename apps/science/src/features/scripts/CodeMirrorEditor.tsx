@@ -73,7 +73,8 @@ export function CodeMirrorEditor({
           '.cm-content': { caretColor: 'var(--wb-text)' },
           '&.cm-focused': { outline: '2px solid var(--wb-accent)', outlineOffset: '-2px' },
           '& .cm-cursor': { borderLeftColor: 'var(--wb-text)' },
-          // The colors of the words are made for a light page. A dark page turns them around.
+          // The colors of the words are made for a white page. This one is a little darker, and a
+          // dark page turns the colors around. Each has a contrast of 4.8 or more to its line.
           '.cm-line > span': { filter: 'var(--code-words)' },
           '& .cm-gutters': {
             color: 'var(--wb-text-muted)',

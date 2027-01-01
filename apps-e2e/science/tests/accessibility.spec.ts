@@ -2,7 +2,13 @@ import AxeBuilder from '@axe-core/playwright'
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
 import { expect, test } from '@playwright/test'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
-import { chooseFromMenu, openSample, openWorkbench, panelButton } from './support/workbench.js'
+import {
+  chooseFromMenu,
+  openAnalysisTask,
+  openSample,
+  openWorkbench,
+  panelButton,
+} from './support/workbench.js'
 
 test.beforeEach(async ({ page }) => {
   await openWorkbench(page)
@@ -121,4 +127,53 @@ test('@a11y agent setup and chat have no serious violations', async ({ page }) =
   await settingsTrigger.click()
   await page.keyboard.press('Escape')
   await expect(settingsTrigger).toBeFocused()
+})
+
+/** The serious problems of one panel, in words that say where they are. */
+async function seriousProblems(builder: AxeBuilder): Promise<readonly string[]> {
+  const { violations } = await builder.analyze()
+  return violations
+    .filter(({ impact }) => impact === 'critical' || impact === 'serious')
+    .map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target).join(', ')}`)
+}
+
+test('@a11y results, steps and files have no serious violations in both themes', async ({
+  page,
+}) => {
+  const check = async (panel: string): Promise<void> =>
+    expect(await seriousProblems(new AxeBuilder({ page }).include(panel)), panel).toEqual([])
+  await openSample(page)
+  await openAnalysisTask(page, 'Count particles')
+  await page.getByRole('button', { name: 'Count particles', exact: true }).last().click()
+  await expect(page.locator('.result-count')).toHaveText('10 particles counted', {
+    timeout: 30_000,
+  })
+  await panelButton(page, 'Files').click()
+  for (const theme of ['Light theme', 'Dark theme']) {
+    await page.getByRole('button', { name: theme, exact: true }).click()
+    await check('.inspector-panel')
+    await check('.navigator-panel')
+    for (const tab of ['Steps', 'Results']) {
+      await page.getByRole('tab', { name: tab }).click()
+      await check('.bottom-panel')
+    }
+  }
+})
+
+test('@a11y the script studio has no serious violations in both themes', async ({ page }) => {
+  for (const theme of ['Light theme', 'Dark theme']) {
+    await page.getByRole('button', { name: theme, exact: true }).click()
+    await panelButton(page, 'Scripts').click()
+    const studio = page.getByRole('dialog', { name: 'Script Studio' })
+    await expect(studio.locator('.cm-line').first()).toBeVisible()
+    for (const tab of ['Problems', 'Tests', 'Changes', 'Functions', 'Result']) {
+      await studio.getByRole('tab', { name: tab }).click()
+      // A filter of the page changes the colors of the code, and this check does not see filters.
+      const builder = new AxeBuilder({ page })
+        .include('.script-studio')
+        .exclude({ fromShadowDom: ['.script-studio__editor', '.cm-line > span'] })
+      expect(await seriousProblems(builder), `${tab}, ${theme}`).toEqual([])
+    }
+    await page.keyboard.press('Escape')
+  }
 })
