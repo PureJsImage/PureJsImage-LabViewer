@@ -17,6 +17,7 @@ import {
 } from 'purejsimage/scientific'
 
 import { MATERIALS_OPERATION_IDS, type MaterialsOperationId } from './catalog.js'
+import { withoutMissingMarkers } from './missing.js'
 
 const datasetPort = (name: string) => ({
   name,
@@ -231,14 +232,23 @@ function convertedDescriptor(
   const sampleType = parameters['sampleType']
   if (!['uint8', 'uint16', 'int16', 'float32', 'float64'].includes(String(sampleType)))
     throw new Error('Unsupported conversion sample type.')
-  return normalizeScientificDatasetDescriptor({ ...descriptor, sampleType })
+  // Limits and lists of markers do not hold for converted samples.
+  const {
+    noDataRange: _range,
+    otherNoDataValues: _others,
+    validRange: _valid,
+    ...rest
+  } = descriptor
+  return normalizeScientificDatasetDescriptor({ ...rest, sampleType })
 }
 
 function floatingDescriptor(
   descriptor: NormalizedScientificDatasetDescriptor,
 ): NormalizedScientificDatasetDescriptor {
-  const { noDataValue: _noDataValue, ...withoutNoData } = descriptor
-  return normalizeScientificDatasetDescriptor({ ...withoutNoData, sampleType: 'float32' })
+  return normalizeScientificDatasetDescriptor({
+    ...withoutMissingMarkers(descriptor),
+    sampleType: 'float32',
+  })
 }
 
 const specs: readonly DefinitionSpec[] = [
