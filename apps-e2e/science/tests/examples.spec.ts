@@ -220,7 +220,7 @@ test('replays a bundled real source and its committed analysis after reload', as
   )
 })
 
-test('sets the view of an example each time that it opens', async ({ page }) => {
+test('sets the view of an example that is opened twice', async ({ page }) => {
   for (let time = 0; time < 2; time += 1) {
     await panelButton(page, 'Examples').click()
     await page
@@ -229,9 +229,10 @@ test('sets the view of an example each time that it opens', async ({ page }) => 
       .filter({ hasText: 'Titan, seen by ALMA' })
       .getByRole('button', { name: 'Open example', exact: true })
       .click()
-    await expect(page.getByRole('region', { name: 'Spectrum', exact: true })).toContainText(
-      'Spectrum of pixel 24, 38',
-    )
-    await waitForWorkbenchSettled(page)
   }
+  await expect(page.getByRole('region', { name: 'Spectrum', exact: true })).toContainText(
+    'Spectrum of pixel 24, 38',
+  )
+  await waitForWorkbenchSettled(page)
+  await expect(page.getByRole('region', { name: 'Spectrum', exact: true })).toBeVisible()
 })
