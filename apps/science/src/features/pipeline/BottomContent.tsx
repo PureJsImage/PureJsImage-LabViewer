@@ -112,15 +112,15 @@ export function BottomContent({
   if (tab === 'histogram') {
     const maximum = Math.max(1, ...histogram)
     return (
-      <div
-        className="mock-histogram"
-        aria-label="Histogram of the first visible tile"
-        title="First visible tile"
-        role="img"
-      >
-        {HISTOGRAM_BIN_IDS.map((id, index) => (
-          <span key={id} style={{ height: `${((histogram[index] ?? 0) / maximum) * 72}px` }} />
-        ))}
+      <div style={{ height: '100%', position: 'relative' }}>
+        <p className="bottom-placeholder" style={{ position: 'absolute' }}>
+          From one part of the image
+        </p>
+        <div className="mock-histogram" aria-label="Histogram of one part of the image" role="img">
+          {HISTOGRAM_BIN_IDS.map((id, index) => (
+            <span key={id} style={{ height: `${((histogram[index] ?? 0) / maximum) * 72}px` }} />
+          ))}
+        </div>
       </div>
     )
   }

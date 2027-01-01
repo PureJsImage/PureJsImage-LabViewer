@@ -30,6 +30,7 @@ import {
   type CommandContext,
   type CommandId,
   connectedComponentsGraph,
+  connectedRegionRule,
   createScienceAgentGateway,
   createScienceAgentPolicy,
   DEFAULT_FFT_WORKSPACE,
@@ -220,8 +221,6 @@ import {
 import {
   type AnalysisDatasetSelection,
   type AnalysisOverlaySelection,
-  displayRangeFromTile,
-  quantitativeRangeFromValues,
   type RoiTool,
   ScientificViewport,
   type ScientificViewportApi,
@@ -238,12 +237,27 @@ import { PlaneNavigator } from './PlaneNavigator.js'
 import { ReaderPicker } from './ReaderPicker.js'
 import { SeriesPreviewDialog } from './SeriesPreviewDialog.js'
 import { SpectrumPanel } from './SpectrumPanel.js'
+import { useDisplayRange } from './useDisplayRange.js'
 import { useRegisteredMeasurement } from './useRegisteredMeasurement.js'
 import { WorkbenchProviders, type WorkbenchServices } from './WorkbenchProviders.js'
 import { WorkbenchShell } from './WorkbenchShell.js'
 
 type OpenStatus = 'ready' | 'opening' | 'crashed'
 const PARTICLE_WHOLE_PLANE_ID = 'particle-whole-plane'
+
+/** True when two states differ only in regions, names or notes, so nothing has to be read again. */
+function sameView(a: WorkspaceSnapshot, b: WorkspaceSnapshot): boolean {
+  const view = ({
+    active,
+    analysis,
+    calibrations,
+    datasets,
+    layers,
+    sources,
+  }: WorkspaceSnapshot): string =>
+    JSON.stringify([active, analysis.graph, calibrations, datasets, layers, sources])
+  return view(a) === view(b)
+}
 
 function matchesRoiPlane(roi: ViewportRoi, plane: PlaneSelection) {
   return (
@@ -722,6 +736,7 @@ function WorkbenchRuntime({
     'greater-than' | 'greater-than-or-equal' | 'less-than' | 'less-than-or-equal'
   >('greater-than')
   const [connectivity, setConnectivity] = useState<4 | 8>(8)
+  const [thresholdControlsOpen, setThresholdControlsOpen] = useState(false)
   const [connectedPlanReady, setConnectedPlanReady] = useState(false)
   const [particleSettings, setParticleSettings] =
     useState<ParticleWorkflowSettings>(DEFAULT_PARTICLE_WORKFLOW)
@@ -771,7 +786,8 @@ function WorkbenchRuntime({
   const rebindInput = useRef<HTMLInputElement>(null)
   const rebindFolderInput = useRef<HTMLInputElement>(null)
   const openedAt = useRef(0)
-  const autoRangeLocked = useRef(false)
+  // The drawn region behind the results on the screen. Its numbers are wrong once it changes.
+  const measuredRegion = useRef<ViewportRoi | undefined>(undefined)
   const readers = useMemo(() => readersForProfile(profile), [profile])
   const fileAccept = useMemo(() => fileAcceptForProfile(profile), [profile])
   const enabledExamples = useMemo(() => exampleScenariosForProfile(profile), [profile])
@@ -789,10 +805,18 @@ function WorkbenchRuntime({
     analysisDataset === undefined
       ? 'source'
       : `analysis:${analysisDataset.resultHandleId}:${analysisDataset.output}`
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another image needs its own contrast.
   useEffect(() => {
-    autoRangeLocked.current = displayedRasterKey.length === 0
     setMapping({ mode: 'linear', range: 'auto' })
   }, [displayedRasterKey])
+  const displayMapping = useDisplayRange(
+    client,
+    opened,
+    selection,
+    analysisDataset,
+    component,
+    mapping,
+  )
   const openUrlDialog = useCallback((): void => {
     setUrlDialogKind('remote')
     if (!urlDialogReturnFocus.current?.isConnected)
@@ -920,6 +944,7 @@ function WorkbenchRuntime({
   const discardPlaneResults = useCallback(() => {
     activity.current.cancelAnalysis('The active plane changed.')
     activity.current.clearAnalysis()
+    measuredRegion.current = undefined
     const handles = new Set([previewResult.current, activeResult.current])
     previewResult.current = undefined
     activeResult.current = undefined
@@ -1144,6 +1169,8 @@ function WorkbenchRuntime({
         readonly dataset?: OpenedDatasetDescriptor
         readonly workerClient?: ImagingWorkerClient
         readonly signal?: ActionAbortSignal
+        /** What a person must know about the result of a prepared example. */
+        readonly note?: string
       } = {},
     ): Promise<AnalysisGraphOutcome | undefined> => {
       const target = options.dataset ?? opened
@@ -1168,6 +1195,9 @@ function WorkbenchRuntime({
       }
       reportParticleMessage('Planning analysis…')
       if (options.preview !== true) {
+        measuredRegion.current = currentSnapshot().analysis.roiSet.rois.find(
+          ({ id }) => id === options.roi?.id,
+        )
         setAnalysisOverlay(undefined)
         setAnalysisDataset(undefined)
         setAnalysisState(planningAnalysisState)
@@ -1261,12 +1291,11 @@ function WorkbenchRuntime({
               }
             : undefined,
         )
-        autoRangeLocked.current = false
-        setMapping({ mode: 'linear', range: 'auto' })
         const counted =
           table !== undefined && (tableOutput === undefined || tableOutput === 'objects')
             ? table.totalRows
             : undefined
+        const connectedRegions = connectedRegionRule(graph)
         const roughness = formatRoughnessHeadline(execution)
         const completionMessage =
           options.preview === true
@@ -1276,8 +1305,10 @@ function WorkbenchRuntime({
                 ? `Analysis completed in ${execution.elapsedMilliseconds.toFixed(1)} ms.`
                 : `Surface roughness · ${roughness} in ${execution.elapsedMilliseconds.toFixed(1)} ms.`
               : counted === 0
-                ? 'No particles remained. If objects touch the ROI edge, set Edge objects to Include.'
-                : `Counted ${counted.toLocaleString()} particles in ${(execution.elapsedMilliseconds / 1_000).toFixed(1)} s.`
+                ? connectedRegions === undefined
+                  ? 'No particles remained. If objects touch the ROI edge, set Edge objects to Include.'
+                  : 'No pixel passed the threshold, so there is no region.'
+                : `Counted ${counted.toLocaleString()} ${connectedRegions === undefined ? 'particles' : 'connected regions'} in ${(execution.elapsedMilliseconds / 1_000).toFixed(1)} s.`
         reportParticleMessage(completionMessage)
         setAnalysisState({
           busy: false,
@@ -1288,6 +1319,14 @@ function WorkbenchRuntime({
           ...(tableOutput === undefined ? {} : { tableOutput }),
           ...(distribution === undefined ? {} : { distribution }),
           ...(seriesExports.length === 0 ? {} : { seriesExports }),
+          ...(connectedRegions === undefined
+            ? {}
+            : {
+                connectedRegions: {
+                  rule: connectedRegions,
+                  ...(options.note === undefined ? {} : { note: options.note }),
+                },
+              }),
           message: completionMessage,
         })
         setAnalysisOverlay(
@@ -1342,6 +1381,7 @@ function WorkbenchRuntime({
       applyProjectMutation,
       cancelPreview,
       client,
+      currentSnapshot,
       loadTablePage,
       opened,
       releaseAnalysisHandle,
@@ -1411,8 +1451,10 @@ function WorkbenchRuntime({
         return undefined
       }
       const roi = normalized.roi as unknown as ViewportRoi
-      applyProjectMutation({ kind: 'roi.add', roi })
-      applyProjectMutation({ kind: 'roi.select', roiId: roi.id })
+      // One region is one step to undo.
+      const step = Symbol('new region')
+      applyProjectMutation({ kind: 'roi.add', roi }, step)
+      applyProjectMutation({ kind: 'roi.select', roiId: roi.id }, step)
       setRoiTool('select')
       return roi
     },
@@ -1420,7 +1462,11 @@ function WorkbenchRuntime({
   )
 
   const updateRoi = useCallback(
-    async (roi: ViewportRoi, signal?: AbortSignal): Promise<ViewportRoi | undefined> => {
+    async (
+      roi: ViewportRoi,
+      signal?: AbortSignal,
+      select = false,
+    ): Promise<ViewportRoi | undefined> => {
       if (opened === undefined) return undefined
       const normalized = await client.normalizeRoi(
         {
@@ -1432,23 +1478,28 @@ function WorkbenchRuntime({
       )
       if (normalized.valid && normalized.roi !== undefined) {
         const nextRoi = normalized.roi as unknown as ViewportRoi
-        applyProjectMutation({
-          kind: 'roi.update',
-          roiId: roi.id,
-          roi: nextRoi,
-        })
+        const { analysis, workflow } = currentSnapshot()
+        const current = analysis.roiSet.rois.find(({ id }) => id === roi.id)
+        if (current === undefined) return undefined
+        // Leaving a name field without a change is not a step to undo.
+        if (JSON.stringify(current) === JSON.stringify(nextRoi)) return current
+        const step = Symbol('changed region')
+        if (select && workflow.selectedRoiId !== roi.id)
+          applyProjectMutation({ kind: 'roi.select', roiId: roi.id }, step)
+        applyProjectMutation({ kind: 'roi.update', roiId: roi.id, roi: nextRoi }, step)
         return nextRoi
       }
       return undefined
     },
-    [applyProjectMutation, client, opened],
+    [applyProjectMutation, client, currentSnapshot, opened],
   )
 
   const selectRoi = useCallback(
     (roiId?: string): void => {
+      if (currentSnapshot().workflow.selectedRoiId === roiId) return
       applyProjectMutation({ kind: 'roi.select', ...(roiId === undefined ? {} : { roiId }) })
     },
-    [applyProjectMutation],
+    [applyProjectMutation, currentSnapshot],
   )
 
   const deleteRoi = useCallback(
@@ -1459,13 +1510,41 @@ function WorkbenchRuntime({
   )
 
   const handleCreateRoi = useCallback(
-    (geometry: ViewportRoi['geometry']): void => {
+    async (geometry: ViewportRoi['geometry']): Promise<void> => {
       measureUxNextPaint('roi.create')
       const finish = beginUxTask('roi.create')
-      void createRoi(geometry).finally(finish)
+      try {
+        await createRoi(geometry)
+      } catch (error) {
+        setError(error instanceof Error ? error.message : 'The region could not be saved.')
+      } finally {
+        finish()
+      }
     },
     [createRoi],
   )
+
+  const reshapeRoi = useCallback(
+    async (roiId: string, geometry: ViewportRoi['geometry']): Promise<void> => {
+      const roi = currentSnapshot().analysis.roiSet.rois.find(({ id }) => id === roiId)
+      if (roi === undefined) return
+      try {
+        if ((await updateRoi({ ...roi, geometry }, undefined, true)) === undefined)
+          setError('The region could not be changed.')
+      } catch (error) {
+        setError(error instanceof Error ? error.message : 'The region could not be changed.')
+      }
+    },
+    [currentSnapshot, updateRoi],
+  )
+
+  useEffect(() => {
+    const measured = measuredRegion.current
+    if (measured === undefined) return
+    const current = workspace.analysis.roiSet.rois.find(({ id }) => id === measured.id)
+    if (JSON.stringify(current?.geometry) !== JSON.stringify(measured.geometry))
+      discardPlaneResults()
+  }, [discardPlaneResults, workspace.analysis.roiSet.rois])
 
   const applyThreshold = useCallback(async (): Promise<void> => {
     if (opened === undefined) return
@@ -2775,7 +2854,6 @@ function WorkbenchRuntime({
           range: 'auto',
         },
       )
-      autoRangeLocked.current = false
       setHistogram([])
       setInspectorTab('info')
       window.__PJI_WORKBENCH_METRICS__.sourceBytes = nextSource.source.size
@@ -2961,6 +3039,14 @@ function WorkbenchRuntime({
           await waitForOpenedDatasetEffects(signal)
           signal.throwIfAborted()
           setInspectorTab('analysis')
+          if (preset.kind === 'connected-components') {
+            // The controls show what ran, so a person can change it and run it again.
+            setThreshold(preset.threshold)
+            setThresholdMode(preset.mode)
+            setConnectivity(preset.connectivity)
+            setConnectedPlanReady(false)
+            setThresholdControlsOpen(true)
+          }
           const runPreset = (
             dataset: OpenedDatasetDescriptor,
           ): Promise<AnalysisGraphOutcome | undefined> =>
@@ -2986,6 +3072,7 @@ function WorkbenchRuntime({
                     throwOnError: true,
                     dataset,
                     workerClient: client,
+                    ...(preset.resultNote === undefined ? {} : { note: preset.resultNote }),
                   },
                 )
           const liveDataset = (): OpenedDatasetDescriptor =>
@@ -3125,6 +3212,7 @@ function WorkbenchRuntime({
       setError(undefined)
       activity.current.analysis?.abort(new DOMException('Workspace replayed', 'AbortError'))
       activity.current.analysis = undefined
+      measuredRegion.current = undefined
       const handles = [...new Set([previewResult.current, activeResult.current])].filter(
         (handle): handle is AnalysisResultHandleId => handle !== undefined,
       )
@@ -3217,11 +3305,11 @@ function WorkbenchRuntime({
                   }
                 : undefined,
             )
-            autoRangeLocked.current = false
-            setMapping({ mode: 'linear', range: 'auto' })
+            const rule = connectedRegionRule(snapshot.analysis.graph)
             setAnalysisState({
               busy: false,
               dryRun,
+              ...(rule === undefined ? {} : { connectedRegions: { rule } }),
               execution,
               tableOffset: 0,
               message: `Replayed saved numerical analysis in ${execution.elapsedMilliseconds.toFixed(1)} ms.`,
@@ -3335,7 +3423,7 @@ function WorkbenchRuntime({
     (direction: 'undo' | 'redo'): void => {
       const previous = currentSnapshot()
       const next = stepHistory(direction)
-      if (next.snapshot === previous) return
+      if (next.snapshot === previous || sameView(next.snapshot, previous)) return
       void replayWorkspace(next.snapshot, previous)
     },
     [currentSnapshot, replayWorkspace, stepHistory],
@@ -3379,7 +3467,6 @@ function WorkbenchRuntime({
       const layer = snapshot.layers.find(
         (item) => item.datasetReferenceId === saved?.datasetReferenceId,
       )
-      autoRangeLocked.current = layer?.mapping.range === 'manual'
       setShowInspector(false)
       setSource(nextSource)
       setOpened(nextDataset)
@@ -3661,8 +3748,8 @@ function WorkbenchRuntime({
         setConnectedPlanReady(false)
         setHistogram([])
         setError(undefined)
-        autoRangeLocked.current = false
         openedAt.current = performance.now()
+        window.__PJI_WORKBENCH_METRICS__.firstTileMilliseconds = null
         applyProjectMutation(
           datasetSelectMutation(sourceReference.id, datasetReference.id, next.selection),
         )
@@ -3730,13 +3817,6 @@ function WorkbenchRuntime({
           )
           runtime.adopt(active.sourceId, materialized.source, { ...opened, selection: next })
           if (!fromSlider) setSelection(next)
-          autoRangeLocked.current = mapping.range === 'manual'
-          if (mapping.range !== 'manual')
-            setMapping((current) =>
-              current.omeZarrChannels === undefined
-                ? { mode: 'linear', range: 'auto' }
-                : { ...current, range: 'auto' },
-            )
         })
         .catch((error: unknown) => {
           if (sequence !== planeSequence.current || openedRef.current?.handleId !== opened.handleId)
@@ -3750,7 +3830,6 @@ function WorkbenchRuntime({
       client,
       currentSnapshot,
       discardPlaneResults,
-      mapping.range,
       opened,
       runtime,
       setRenderSettled,
@@ -3777,29 +3856,13 @@ function WorkbenchRuntime({
   const onTile = useCallback((tile: RenderTile, first: boolean): void => {
     if (!first) return
     setHistogram(tile.histogram)
-    if (!autoRangeLocked.current) {
-      autoRangeLocked.current = true
-      const displayRange = displayRangeFromTile(
-        quantitativeRangeFromValues(tile.values),
-        tile.histogram,
-      )
-      setMapping((current) =>
-        current.omeZarrChannels === undefined
-          ? {
-              mode: 'linear',
-              range: 'auto',
-              minimum: displayRange.minimum,
-              maximum: displayRange.maximum,
-            }
-          : current,
-      )
-      const elapsed = performance.now() - openedAt.current
-      window.__PJI_WORKBENCH_METRICS__.firstTileMilliseconds = elapsed
-      setLog((current) => [
-        ...current.slice(-20),
-        `${new Date().toLocaleTimeString()} · First tile in ${elapsed.toFixed(1)} ms`,
-      ])
-    }
+    if (window.__PJI_WORKBENCH_METRICS__.firstTileMilliseconds !== null) return
+    const elapsed = performance.now() - openedAt.current
+    window.__PJI_WORKBENCH_METRICS__.firstTileMilliseconds = elapsed
+    setLog((current) => [
+      ...current.slice(-20),
+      `${new Date().toLocaleTimeString()} · First tile in ${elapsed.toFixed(1)} ms`,
+    ])
   }, [])
 
   const changeComponent = useCallback(
@@ -3812,27 +3875,23 @@ function WorkbenchRuntime({
           selection: { ...workspace.active, component: next },
         })
       }
-      autoRangeLocked.current = mapping.range === 'manual'
-      setMapping((current) =>
-        current.omeZarrChannels === undefined && current.range === 'auto'
-          ? { mode: 'linear', range: 'auto' }
-          : current,
-      )
       setComponent(next)
       setConnectedPlanReady(false)
     },
-    [applyProjectMutation, workspace.active, mapping.range, discardPlaneResults],
+    [applyProjectMutation, workspace.active, discardPlaneResults],
   )
 
   const changeMapping = useCallback(
-    (next: DisplayMapping): void => {
+    (input: DisplayMapping): void => {
+      // The project keeps "automatic", not the numbers that it gives for one plane.
+      const { minimum: _minimum, maximum: _maximum, ...automatic } = input
+      const next = input.range === 'auto' && input.omeZarrChannels === undefined ? automatic : input
       const layer = workspace.layers.find(
         ({ datasetReferenceId }) => datasetReferenceId === workspace.active?.datasetReferenceId,
       )
       if (layer !== undefined) {
         applyProjectMutation({ kind: 'display.set-layer', layer: { ...layer, mapping: next } })
       }
-      autoRangeLocked.current = next.range === 'manual'
       setMapping(next)
     },
     [applyProjectMutation, workspace.active?.datasetReferenceId, workspace.layers],
@@ -3868,7 +3927,13 @@ function WorkbenchRuntime({
   const exportViewportPng = useCallback(async (): Promise<void> => {
     const api = viewportApi.current
     if (api === null) return
-    const blob = await api.exportPng()
+    let blob: Blob
+    try {
+      blob = await api.exportPng()
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'The picture could not be saved.')
+      return
+    }
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
@@ -3909,7 +3974,7 @@ function WorkbenchRuntime({
             : [`Rendered from ${source.source.name}`]
       return {
         scope,
-        mapping: json(mapping),
+        mapping: json(displayMapping),
         overlay: analysisOverlay?.output ?? null,
         agentArtifact: {
           kind: 'image',
@@ -3923,7 +3988,7 @@ function WorkbenchRuntime({
         },
       }
     },
-    [analysisOverlay?.output, mapping, source, workspace.revision],
+    [analysisOverlay?.output, displayMapping, source, workspace.revision],
   )
 
   const readResultPage = useCallback(
@@ -3981,8 +4046,8 @@ function WorkbenchRuntime({
     [analysisState.execution, hasDataset, historyState.redo.length, historyState.undo.length],
   )
   const actionHostRef = useRef<WorkbenchActionHost<CommandContext> | undefined>(undefined)
-  const mappingRef = useRef(mapping)
-  mappingRef.current = mapping
+  const mappingRef = useRef(displayMapping)
+  mappingRef.current = displayMapping
   const actionHost = useMemo(
     () =>
       createWorkbenchActionHost(
@@ -4499,7 +4564,7 @@ function WorkbenchRuntime({
         viewport: {
           mounted: viewportApi.current !== null,
           component,
-          mapping,
+          mapping: displayMapping,
           overlay: analysisOverlay?.output ?? null,
         },
         particleAnalysis: {
@@ -4521,7 +4586,7 @@ function WorkbenchRuntime({
       analysisOverlay?.output,
       analysisState,
       component,
-      mapping,
+      displayMapping,
       particleSettings,
       planeRois,
       workspace,
@@ -4932,7 +4997,11 @@ function WorkbenchRuntime({
           selection={selection}
         />
       )}
-      <details className="analysis-surfaces__toolbox">
+      <details
+        className="analysis-surfaces__toolbox"
+        onToggle={(event) => setThresholdControlsOpen(event.currentTarget.open)}
+        open={thresholdControlsOpen}
+      >
         <summary>Operation browser and legacy threshold controls</summary>
         <AnalysisInspector
           catalog={analysisCatalog}
@@ -5599,10 +5668,11 @@ function WorkbenchRuntime({
                     analysisOverlay={analysisOverlay}
                     client={client}
                     component={component}
-                    mapping={mapping}
+                    mapping={displayMapping}
                     onReady={setViewportApi}
                     onRenderSettled={setRenderSettled}
                     onCreateRoi={handleCreateRoi}
+                    onUpdateRoi={reshapeRoi}
                     onDeleteRoi={deleteRoi}
                     onSelectRoi={selectRoi}
                     onSelectLabel={selectAnalysisLabel}
@@ -5787,7 +5857,7 @@ function WorkbenchRuntime({
                   analysisContent={analysisContent}
                   component={component}
                   history={historyState.undo}
-                  mapping={mapping}
+                  mapping={displayMapping}
                   onComponent={changeComponent}
                   onMapping={changeMapping}
                   onSelection={changeSelection}
