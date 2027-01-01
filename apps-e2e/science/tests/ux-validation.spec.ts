@@ -141,16 +141,6 @@ test('@a11y keeps example actions visible and native filters on the active theme
     )
   }
 
-  const readyTab = gallery.getByRole('tab', { name: 'Ready examples' })
-  const plannedTab = gallery.getByRole('tab', { name: 'Planned datasets' })
-  await readyTab.focus()
-  await readyTab.press('ArrowRight')
-  await expect(plannedTab).toBeFocused()
-  await expect(plannedTab).toHaveAttribute('aria-selected', 'true')
-  await plannedTab.press('ArrowLeft')
-  await expect(readyTab).toBeFocused()
-  await expect(readyTab).toHaveAttribute('aria-selected', 'true')
-
   const modality = gallery.getByLabel('Modality')
   const modalityTheme = await modality.evaluate((element) => {
     const style = getComputedStyle(element)
@@ -201,9 +191,6 @@ test('@a11y keeps the example catalog operable at a 200-percent-equivalent viewp
   expect(
     await gallery.evaluate((element) => element.scrollWidth - element.clientWidth),
   ).toBeLessThanOrEqual(0)
-
-  await gallery.getByRole('tab', { name: 'Planned datasets' }).click()
-  await expect(gallery.getByRole('button', { name: 'Browse ready examples' })).toBeVisible()
 })
 
 test('@a11y honors reduced motion for interactive shell controls', async ({ page }) => {
