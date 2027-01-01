@@ -92,7 +92,16 @@ The application is not yet versioned for release (`0.0.0`).
   the agent and the example library load after it. The code for papers and citations loads with the
   first paper or citation.
 - The generated sample and two generated examples open about a second sooner.
-- A file or an example that takes longer than half a second to open shows how much has arrived.
+- A file or an example that takes longer than half a second to open shows how much has arrived. A
+  large image says that it is still being drawn.
+- A count says "objects found" and explains what they are. Lab does not call them particles or cells.
+- The heads of an exported result table name the unit, such as `perimeter (nm)`. Scripts that look for
+  the old heads need this change. The CSV of regions has 16 more columns at its end, and the old
+  columns keep their name and place.
+- The name of each saved file begins with the name of the image.
+- Maps open with longitude across, also when the file stores latitude first.
+- The limits of the contrast are shown with six digits. Lab keeps all digits of a limit that nobody
+  changed.
 - Updated the library and project provenance to `purejsimage@0.34.0`. Lab now opens DNG and
   OpenEXR files and compact Keysight MI scans. Scans of probe microscopes (JPK, NanoScope, Nanosurf NID, Nanonis
   and Igor) start with the top line, so their picture is turned upside down compared with
@@ -123,6 +132,15 @@ The application is not yet versioned for release (`0.0.0`).
 - Safari shows the colors of the other theme at once, also for people who asked for less motion. Before,
   the text kept its old color for up to a second and could not be read.
 - A citation that is opened with its file stays when a file chosen before finishes opening.
+- The title of a citation check says "same" only when the file, the place and the pixels are the same.
+- Median and quartiles are interpolated between samples. Before, Lab took the next sample.
+- A region whose outline crosses itself is measured from its counted pixels.
+- Particles and roughness work on one plane of a stack, and on maps with latitude first.
+- The saved steps of a project run again after its file is chosen, and a note says when one cannot run.
+- Regions of older projects are turned with the rows of JPK, Nanosurf NID, Nanonis 3DS and Igor scans.
+- The middle of an FFT is marked at the middle of its pixel. It was half a pixel away for even sizes.
+- The standard deviation of large values with a small spread is right in projections.
+- A file that cannot be opened or drawn says why in plain words. A project names the file it needs.
 - Clearing a filter of the object table brings back the count of the whole result.
 - The code in Script Studio is visible again. Typed text is no longer lost when another script opens.
 - **Save** and **Close** of a paper stay inside a narrow window.

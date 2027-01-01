@@ -51,7 +51,7 @@ start, by mouse in the dark theme and by keyboard alone in the light theme.
 | Files | 200 to 360 px | closed, opens by itself for a file with several images |
 | Pages of a paper | the room of Files | open for a paper |
 | Right panel | 240 to 480 px. 288 px, or 320 px in a window of 1600 px and more | open |
-| Results and Steps | 120 px to half of the window | closed, opens with a result |
+| Results and Steps | 120 px to half of the window. 40 percent of the height at first in a tall window below 1100 px | closed, opens with a result |
 | Planes and spectrum | as high as its content | only for files with several planes or spectra |
 
 Below 1100 px the right panel lies over the image and a button opens it. Below 700 px the view bar

@@ -44,7 +44,9 @@ has the other half of this work.
 - Lab opens one file at a time. The project remembers the files before.
 - An expected number in a test comes from another reader of the same file, or from the corpus.
 - A count of connected regions is not a count of cells or particles until a person has looked at them.
-- The standard deviation divides by the number of samples.
+- The standard deviation is divided by the number of samples. Median and quartiles are interpolated.
+- A project saved with a file whose rows are turned now gets its regions turned too, but only when this
+  is certain for the format. Otherwise Lab says so and leaves them.
 
 ## Left out
 
@@ -56,4 +58,7 @@ has the other half of this work.
 | Directions on the sky for FITS files | Lab shows the distances from the reference pixel of the file |
 | Text of scanned papers | It needs text recognition. Lab reads the text that is stored in the file |
 | Exact text of formulas | Raised and lowered characters are written on the line |
+| Color pictures in color | The image shows one channel, and the numbers are of that channel |
+| The map scale of PDS3 files | The library does not report it yet |
+| Results of a run over several files | Lab only checks if the steps fit |
 | Tests with users of screen readers | Only automatic checks so far |

@@ -89,7 +89,7 @@ Open **Drifting calibrated stack** in the example library to try playback. Use t
 - Switch images or channels with the menus under the image. The slider counts from 1 and shows physical coordinates when the file provides them.
 - Draw a rectangle with the **Rectangle** tool and read its numbers in **Measure**. To measure the same area on another plane, select the rectangle, move to that plane and choose **Copy region to this plane**. The original stays on its plane.
 - The histogram in **Display** covers the whole plane. For a large plane Lab reads a part of it and says how many samples that were.
-- In a DM3 or DM4 file with images and spectra, choose one under **Spectra in this file**. Its graph stays open under the image. Click the curve or use the arrow keys to inspect the original values.
+- In a DM3 or DM4 file with images and spectra, choose one in the menu **Spectrum**. Its graph stays open under the image. Click the curve or use the arrow keys to inspect the original values.
 - For a spectral map, choose **Move** and click a pixel, or use **Read a spectrum** for the pixel in the middle. If the spectrum runs along the planes, the line in the curve marks the plane on the screen. Click the curve or use the arrow keys to go to another plane. A separate companion spectrum describes its own dataset.
 - Choose **Keep to compare**, then select a second pixel to compare their spectra. With the image focused, Shift with an arrow key moves one pixel at a time. The dashed curve is the kept pixel. The difference is the current value minus the kept value.
 - Use **Peak** to go to the highest finite value. For long spectra, **Page peak** searches the current page. **CSV** includes calibrated coordinates and both curves when a pixel is kept. **Cite** marks the pixel with a point, and its value can be cited in **Measure**. For spectra longer than 100,000 samples, **Page CSV** exports the visible page. CSV exports have a 16 MiB limit.
@@ -187,20 +187,41 @@ services                   Documented future backend boundary only
 
 ## What is checked and what is not
 
-| Part | State |
+### Verified
+
+| Part | How |
 | --- | --- |
 | Opening files | 525 cases of the [public corpus](https://github.com/PureJsImage/PureJsImage-corpus) in Chrome, Firefox and WebKit. In 493 of them the values are compared with references. [Nine known gaps](docs/IMAGING_WORKER.md#offline-numerical-check) are listed |
-| Numbers and citations | Compared with other readers of the same files, and read a second time before a citation is saved |
+| Numbers of regions, roughness, shapes, projections and FFT profiles | Compared with separate calculations on the same values |
+| Citations | Lab reads the file a second time before it saves one. Values of the cited places are compared with other readers |
 | The three journeys above | Tested as a whole in the three browsers, by mouse and by keyboard alone |
-| Particle counts | Compared with published masks of [cell nuclei](docs/PARTICLE_ANALYSIS_BBBC039_EVAL.md). For [lipid particles](docs/PARTICLE_ANALYSIS_NIST_LNP_EVAL.md) only the covered area is compared. Other images are not checked. Look at the overlay before you use a count |
-| AI assistant | Experimental. Tested with prepared answers of a model. Look at **Steps** and **Results** to see what it did |
-| Linked EDS files | Experimental. Two kinds of files, see [the guide](docs/registered-scientific-measurements.md) |
+| Saved projects | The steps run again when the original file is chosen, and give the same tables |
+
+The standard deviation is divided by the number of samples. Median and quartiles are interpolated between samples.
+
+### Experimental
+
+| Part | What to look out for |
+| --- | --- |
+| Particle counts | Compared with published masks of [cell nuclei](docs/PARTICLE_ANALYSIS_BBBC039_EVAL.md). For [lipid particles](docs/PARTICLE_ANALYSIS_NIST_LNP_EVAL.md) only the covered area is compared. Other images are not checked. The result says "objects found". Look at the overlay before you call them cells or particles |
+| AI assistant | Tested with prepared answers of a model. Look at **Steps** and **Results** to see what it did |
+| Linked EDS files | Two kinds of files, see [the guide](docs/registered-scientific-measurements.md) |
+| Regions in older projects of Nanonis SXM and NanoScope files | Newer readers turn some of these scans upside down. Lab says so and does not move the regions. Check where they lie |
 | Screen readers | Automatic checks only. Nobody has tested Lab with its users yet |
-| Phones | Lab opens, shows and measures. Some tools need a larger window |
+| Phones, and a page zoom of 200 percent | Lab opens, shows and measures, but the image is small and some tools need a larger window |
 
-Missing: citations of lines and of web addresses, papers inside saved projects, sky directions of FITS files, and text recognition in scanned papers. The page on [numbers that others can check](docs/milestones/checked-numbers.md) has the decisions and the open points.
+### Missing
 
-The standard deviation of a region divides by the number of samples. In the text of a paper, raised and lowered characters are written on the line, so compare a formula with the picture of the page.
+- Citations of lines, ellipses, polygons and web addresses
+- Papers inside saved projects
+- Color pictures in color. Lab shows one channel at a time
+- Directions on the sky for FITS files. Lab shows distances from the reference pixel
+- The map scale of PDS3 files
+- Results of a run over several files. Lab says for each file if the steps fit, and keeps no numbers
+- Text recognition in scanned papers
+- Raised and lowered characters in the text of a paper. They are written on the line, so compare a formula with the picture of the page
+
+The page on [numbers that others can check](docs/milestones/checked-numbers.md) has the decisions and the open points.
 
 ## Architecture and deployment
 

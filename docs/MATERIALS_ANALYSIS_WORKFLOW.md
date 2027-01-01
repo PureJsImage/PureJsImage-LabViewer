@@ -14,8 +14,8 @@ Every number comes from the values in the file. The contrast of the picture neve
    one step to undo. Press **Escape** to end a shape that is not finished. Press **Delete** to remove
    the selected region when the image or the row of the region has the focus.
 3. The **Measure** tab shows the numbers of the region. Results disappear when their region changes,
-   because they describe the old one. The standard deviation divides by the number of samples, and
-   not by one less.
+   because they describe the old one. The standard deviation is divided by the number of samples,
+   and not by one less. An outline that crosses itself is measured from its counted pixels.
 4. The **Files** panel lists the regions of this plane. Hidden regions stay in the project.
 
 Without a pixel size in the file, lengths stay in pixels. The Lab never invents a unit.

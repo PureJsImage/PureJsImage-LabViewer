@@ -50,9 +50,10 @@ by 1 µm. The viewport displays micrometers. The saved request keeps meters.
 3. The linked mask shows 16 positive image pixels from 12 overlapping
    patches. The threshold is 128 on the original GSF samples. The stitched
    labels and native detector counts are separate quantities.
-4. Choose **Draw a region**, draw a rectangle or polygon, then return to
-   **Analysis**. Choose it under **Region to count**, check the files and
-   count again. Undo, redo and selection changes discard outdated results.
+4. Choose **Draw a region**. The **Rectangle** tool is chosen with it. Draw,
+   then return to **Analysis**. The new region stands under **Region to
+   count**. Check the files and count again. A polygon works too. Undo, redo
+   and selection changes discard outdated results.
    **From the files** restores the original selection.
    **Cancel** stops the work. **Hide counts** restores
    the normal Results panel.
