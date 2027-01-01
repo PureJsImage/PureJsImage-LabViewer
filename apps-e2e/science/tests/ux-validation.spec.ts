@@ -78,6 +78,39 @@ test('opens the contrast from the line above the image', async ({ page }) => {
   await contrast.click()
   await expect(contrast).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('tab', { name: 'Display' })).toHaveAttribute('aria-selected', 'true')
+
+  // People type one digit after the other, and the first ones alone can make no sense.
+  const errors: string[] = []
+  page.on('pageerror', ({ message }) => errors.push(message))
+  await page.getByLabel('Display range').selectOption('manual')
+  const minimum = page.getByLabel('Minimum', { exact: true })
+  const maximum = page.getByLabel('Maximum', { exact: true })
+  const image = page.getByRole('img', { name: /Scientific image viewport/u })
+  const pictures = [await image.screenshot()]
+  for (const [low, high] of [
+    ['-5', '20.50'],
+    ['5000', '60000'],
+  ] as const) {
+    await minimum.press('ControlOrMeta+a')
+    await minimum.pressSequentially(low)
+    await maximum.press('ControlOrMeta+a')
+    await maximum.pressSequentially(high)
+    await expect(minimum).toHaveValue(low)
+    await expect(maximum).toHaveValue(high)
+    await waitForWorkbenchSettled(page)
+    pictures.push(await image.screenshot())
+  }
+  expect(new Set(pictures.map((picture) => picture.toString('base64'))).size).toBe(3)
+  await maximum.press('Backspace')
+  await maximum.press('Backspace')
+  await maximum.press('Backspace')
+  await expect(page.getByText('The maximum must be larger than the minimum.')).toBeVisible()
+  // The picture keeps the last range that made sense.
+  await waitForWorkbenchSettled(page)
+  expect((await image.screenshot()).equals(pictures[2] ?? Buffer.alloc(0))).toBe(true)
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(maximum).not.toHaveValue('60')
+  expect(errors).toEqual([])
 })
 
 test('@a11y themes modal surfaces, contains keyboard focus, and restores the trigger', async ({
