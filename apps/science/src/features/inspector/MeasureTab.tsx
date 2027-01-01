@@ -128,6 +128,16 @@ export function MeasureTab({
     if (stored !== undefined) void updateRoi({ ...stored, ...next })
   }
 
+  // Which image of the file the numbers come from.
+  const planes = [
+    ...((source?.datasets.length ?? 0) > 1 ? [opened.dataset.name ?? opened.dataset.id] : []),
+    ...(selection === undefined ? [] : planeText(opened.dataset.axes, selection)),
+  ]
+  const channel =
+    components.length > 1 && image !== undefined
+      ? (components[image.component]?.name ?? `channel ${image.component + 1}`)
+      : undefined
+
   const textOf = async (region: ViewportRoi): Promise<string> => {
     const state = readingOf(region)
     const value = state?.state === 'ready' ? state.value : undefined
@@ -139,13 +149,7 @@ export function MeasureTab({
       unit: image?.unit,
       pixelSize:
         sizeText && `${sizeText}, ${from === 'file' ? 'from the file' : 'set by a person'}`,
-      plane: [
-        ...((source?.datasets.length ?? 0) > 1 ? [opened.dataset.name ?? opened.dataset.id] : []),
-        ...(selection === undefined ? [] : planeText(opened.dataset.axes, selection)),
-        ...(components.length > 1 && image !== undefined
-          ? [components[image.component]?.name ?? `channel ${image.component + 1}`]
-          : []),
-      ],
+      plane: [...planes, ...(channel === undefined ? [] : [channel])],
       file:
         file === undefined || source === undefined
           ? undefined
@@ -184,7 +188,14 @@ export function MeasureTab({
       return { region, value: state?.state === 'ready' ? state.value : undefined }
     })
     const stem = (source?.source.name ?? 'image').replace(/\.[^.]+$/u, '')
-    saveText(`${stem}-regions.csv`, regionsCsv(rows, image?.unit), 'text/csv')
+    const text = regionsCsv(rows, {
+      file: source?.source.name ?? '',
+      plane: planes.join(', '),
+      channel,
+      unit: image?.unit,
+      size,
+    })
+    saveText(`${stem}-regions.csv`, text, 'text/csv')
   }
 
   return (

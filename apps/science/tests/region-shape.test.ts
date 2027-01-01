@@ -101,7 +101,7 @@ describe('regions in the words of the screen', () => {
     const counted = 'from the counted pixels, as the outline crosses itself'
     expect(facts(bowTie, undefined, 200)).toEqual({
       Area: `200 px² / ${counted}`,
-      Perimeter: '96.57 px',
+      Perimeter: '96.6 px',
     })
     expect(facts(bowTie, size, 200)['Area']).toBe(`1200 nm² / ${counted}`)
     // The pixels are not counted yet, so nobody knows the area.
@@ -129,7 +129,11 @@ describe('regions in the words of the screen', () => {
   it('gives a length in pixels without zeros that nobody measured', () => {
     const line = (x: number, y: number) =>
       facts({ kind: 'line-segment', start: { x: 0, y: 0 }, end: { x, y } }, undefined)['Length']
-    expect([line(8.793, 0), line(20, 30), line(30, 40)]).toEqual(['8.793 px', '36.06 px', '50 px'])
+    expect([line(8.793, 0), line(20, 30), line(20.0003, 0)]).toEqual([
+      '8.8 px',
+      '36.1 px',
+      '20 px',
+    ])
   })
 
   it('uses positive lengths on a reflected grid, and finds the pixels of an imported region', () => {
@@ -161,15 +165,21 @@ describe('regions in the words of the screen', () => {
 
   it('counts samples and says when none is valid', () => {
     expect(samplesText({ samples: 9_216, missing: 0 })).toBe('9216, none missing')
-    expect(samplesText({ samples: 12_000, missing: 400 })).toBe('12\u2009000, 400 missing')
+    expect(samplesText({ samples: 12_000, missing: 400 })).toBe(
+      '12\u2009000, 400 missing or not finite',
+    )
     expect(noNumberText({ samples: 0, missing: 400 })).toBe(
-      'No valid number here. All 400 samples are marked as missing.',
+      'No valid number here. All 400 samples are missing or not finite.',
     )
     expect(
       valueFacts({ samples: 2, missing: 0, value: 2, minimum: 1, maximum: 3, deviation: 1 }, 'nm'),
     ).toEqual([
       { label: 'Minimum to maximum', value: '1 to 3 nm' },
-      { label: 'Standard deviation', value: '1 nm' },
+      {
+        label: 'Standard deviation',
+        value: '1 nm',
+        detail: 'divided by the number of samples',
+      },
       { label: 'Samples', value: '2, none missing' },
     ])
   })

@@ -1,7 +1,7 @@
 import { formatCount, type PlaneSelection } from '@pji-workbench/contracts'
 import type { RegionGeometry } from '../../region-editing.js'
 import { pixelOf, regionBounds, type ShapeFact } from '../measure/region-shape.js'
-import { noNumberText, type RegionValue } from '../measure/region-values.js'
+import { NO_NUMBER, noNumberText, type RegionValue } from '../measure/region-values.js'
 
 interface CopiedFile {
   readonly kind: string
@@ -60,7 +60,7 @@ function numberText(
   const name = geometry.kind === 'point' ? 'Value' : 'Mean'
   const amount = `${name} ${value.value}${unit === undefined ? ' (no unit in the file)' : ` ${unit}`}`
   if (geometry.kind === 'point') return `${amount}.`
-  const missing = value.missing === 0 ? 'none missing' : `${value.missing} missing`
+  const missing = value.missing === 0 ? 'none missing' : `${value.missing} ${NO_NUMBER}`
   return `${amount}, ${value.samples} samples, ${missing}.`
 }
 

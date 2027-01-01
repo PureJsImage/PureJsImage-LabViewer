@@ -2,8 +2,13 @@ import { readFile } from 'node:fs/promises'
 import { expect, type Page, test } from '@playwright/test'
 import { gsfFile, scaledCube } from '../../../packages/imaging/tests/evidence-files.js'
 import { grayTiff } from '../../../packages/imaging/tests/open-files.js'
-import { chooseFiles, draw, openFiles, openMeasureTab } from './support/regions.js'
-import { openSample, openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
+import { chooseFiles, draw, onScreen, openFiles, openMeasureTab } from './support/regions.js'
+import {
+  chooseImageTool,
+  openSample,
+  openWorkbench,
+  waitForWorkbenchSettled,
+} from './support/workbench.js'
 
 test.beforeEach(({ page }) => openWorkbench(page))
 
@@ -49,8 +54,10 @@ test('reads the numbers of every shape right after drawing', async ({ page }) =>
   expect(saved.suggestedFilename()).toBe('ramp-regions.csv')
   const [names, first, second] = (await readFile(await saved.path(), 'utf8')).split('\n')
   expect(names).toContain('Region,Shape,Mean or value,Minimum,Maximum,Standard deviation,Samples')
-  expect(first).toMatch(/^Rectangle 1,Rectangle,9\.9375,5,14\.875,\d\.\d+,80,0,,,4,8,10,8$/u)
-  expect(second).toBe('Point 1,Point,21,,,,1,0,,,20,8,1,1')
+  expect(first).toMatch(
+    /^Rectangle 1,Rectangle,9\.9375,5,14\.875,\d\.\d+,80,0,,,4,8,10,8,80,outline,number of samples,ramp\.gsf,/u,
+  )
+  expect(second).toMatch(/^Point 1,Point,21,,,,1,0,,,20,8,1,1,,,,ramp\.gsf,/u)
 })
 
 test('moves a region to an exact place, hides it, renames it and deletes it', async ({ page }) => {
@@ -91,12 +98,35 @@ test('shows the value of a file with a scale, and its stored count beside it', a
   const row = details(page, 'Rectangle 1')
   await expect(row).toContainText('Mean 11.75')
   await expect(row).toContainText('Mean of the stored counts3.5')
-  await expect(row).toContainText('Samples4, 2 missing')
+  await expect(row).toContainText('Samples4, 2 missing or not finite')
   await draw(page, 'Rectangle', [0, 0], [2, 1])
   await expect(details(page, 'Rectangle 2')).toContainText(
-    'No valid number here. All 2 samples are marked as missing.',
+    'No valid number here. All 2 samples are missing or not finite.',
   )
   await expect(details(page, 'Rectangle 2').getByRole('button', { name: 'Cite' })).toHaveCount(0)
+})
+
+test('counts the pixels of an outline that crosses itself', async ({ page }) => {
+  await openFiles(page, new File([gsfFile()], 'ramp.gsf'))
+  await chooseImageTool(page, 'Polygon')
+  const corners = [
+    [10, 5],
+    [30, 25],
+    [30, 5],
+    [10, 25],
+  ] as const
+  // A second click that comes too soon is a double click, and that closes the outline.
+  for (const { x, y } of await onScreen(page, ...corners)) {
+    await page.mouse.click(x, y)
+    await page.waitForTimeout(350)
+  }
+  await page.keyboard.press('Enter')
+  const outline = details(page, 'Polygon 1')
+  await expect(outline).toContainText('Samples200, none missing')
+  await expect(outline).toContainText('Area200 px²from the counted pixels')
+  const saving = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Save numbers as CSV' }).click()
+  expect(await readFile(await (await saving).path(), 'utf8')).toContain(',200,counted pixels,')
 })
 
 test('asks before it measures a very large region, and can stop', async ({ page }) => {

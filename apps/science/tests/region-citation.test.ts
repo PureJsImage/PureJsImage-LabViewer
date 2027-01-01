@@ -234,7 +234,7 @@ describe('Copy as text', () => {
       file,
       ...end,
     })
-    expect(text).toContain('No valid number here. All 400 samples are marked as missing.')
+    expect(text).toContain('No valid number here. All 400 samples are missing or not finite.')
     expect(text).not.toMatch(/nm|µm|per pixel/u)
   })
 })

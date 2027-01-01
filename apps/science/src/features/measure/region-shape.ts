@@ -137,10 +137,13 @@ function distance(points: readonly Point[], stepX = 1, stepY = 1): number {
   }, 0)
 }
 
-/** The length of a line in pixels. An area has none. */
-export function regionLength(geometry: RegionGeometry): number | undefined {
-  if (geometry.kind === 'line-segment') return distance([geometry.start, geometry.end])
-  return geometry.kind === 'polyline' ? distance(geometry.points) : undefined
+/** The length of a line, in pixels or in the unit of `size`. An area has none. */
+export function regionLength(
+  geometry: RegionGeometry,
+  { x, y }: Readonly<{ x: number; y: number }> = { x: 1, y: 1 },
+): number | undefined {
+  if (geometry.kind === 'line-segment') return distance([geometry.start, geometry.end], x, y)
+  return geometry.kind === 'polyline' ? distance(geometry.points, x, y) : undefined
 }
 
 /** Twice the area, with the sign of the direction of the corners. */
@@ -238,7 +241,7 @@ function ellipseOutline(a: number, b: number): number {
 }
 
 /** Lengths and areas need the same unit on both axes. */
-function commonUnit(size: PixelSize | undefined) {
+export function commonUnit(size: PixelSize | undefined) {
   return size !== undefined && size.across.unit === size.down.unit
     ? { unit: size.across.unit, x: size.across.step, y: size.down.step }
     : undefined
@@ -250,7 +253,8 @@ function lengthFact(
   physical: number | undefined,
   unit: string | undefined,
 ): ShapeFact {
-  const plain = formatLength(pixels, 'px')
+  // A hand gives no more than a tenth of a pixel, and zeros behind it would say more.
+  const plain = `${pixelText(pixels)} px`
   return physical === undefined || unit === undefined
     ? { label, value: plain }
     : { label, value: formatLength(physical, unit), detail: plain }
