@@ -1,0 +1,23 @@
+apps-e2e/science/tests/examples.spec.ts
+  s_8ccd3553d86d61::t_49a7b7bb5e9eb5 214-216
+apps-e2e/science/tests/project-replay.spec.ts
+  s_8ccd3553d86d61::t_70a9b78696be88 55-57
+apps/science/src/app/useMeasurements.ts
+  s_8ccd3553d86d61::t_25bce704a05dfa 520-521,524
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ccbcb721e35d94c0e42c333ee7a05f6e0dbc9a65",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
