@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_8ccd3553d86d61::t_a8b08dce15cd7e 62-70,94-97
+README.md
+  s_8ccd3553d86d61::t_683242e66171dc 28-29,56,63
+docs/MATERIALS_ANALYSIS_WORKFLOW.md
+  s_8ccd3553d86d61::t_382f0c28337960 1,3-76
+docs/SCRIPTING_PLUGIN_V2.md
+  s_8ccd3553d86d61::t_6b8fc6fc524cab 152-153,200-201
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d65b31dc3fd971f29e0a01b0a47976dc069b87f4",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
