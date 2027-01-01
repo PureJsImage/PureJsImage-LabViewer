@@ -112,13 +112,16 @@ function isWhole(value: number): boolean {
   return Math.abs(value - Math.round(value)) <= Math.abs(value) * 1e-12
 }
 
-/** A finite or non-finite number without a unit, with 4 significant digits. */
+/**
+ * A finite or non-finite number without a unit, with 4 significant digits.
+ * Digits before the decimal point are never rounded away, so 65 535 stays 65 535.
+ */
 function plainNumber(value: number): string {
   if (!Number.isFinite(value)) return nonFinite(value)
   if (value === 0) return '0'
-  if (isWhole(value) && Math.abs(value) < 10_000) return typeset(String(Math.round(value)))
   const exponent = decimalExponent(value)
   if (exponent < -4 || exponent >= 7) return scientific(value)
+  if (isWhole(value) || exponent >= SIGNIFICANT_DIGITS) return typeset(value.toFixed(0))
   const rounded = Number(value.toExponential(SIGNIFICANT_DIGITS - 1))
   return typeset(rounded.toFixed(Math.max(0, SIGNIFICANT_DIGITS - 1 - exponent)))
 }
@@ -272,8 +275,8 @@ function fixedToStep(
 
 /**
  * A value on an axis, with at least 4 significant digits and enough digits to tell
- * two steps apart. `value` and `step` have the same unit. A descending axis has a negative step. Give the largest value
- * of the axis as `reference` so that all its values use one prefix.
+ * two steps apart. `value` and `step` have the same unit. A descending axis has a negative step.
+ * Give the largest value of the axis as `reference` so that all its values use one prefix.
  */
 export function formatAxisValue(
   value: number,
@@ -284,14 +287,14 @@ export function formatAxisValue(
   return fixedToStep(value, step, unit ?? '', 1, reference, SIGNIFICANT_DIGITS)
 }
 
-/** A place, with one digit more than a tenth of a pixel. `pixelStep` is the size of one pixel. */
+/** A place, exact to a tenth of a pixel. `pixelStep` is the size of one pixel. */
 export function formatPosition(
   value: number,
   pixelStep: number,
   unit: string,
   reference = value,
 ): string {
-  return fixedToStep(value, pixelStep, unit, 2, reference)
+  return fixedToStep(value, pixelStep, unit, 1, reference)
 }
 
 /** An exact number of things. All digits are kept. */

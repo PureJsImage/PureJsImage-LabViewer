@@ -25,8 +25,8 @@ describe('formatValue', () => {
     [512, undefined, '512'],
     [9999, undefined, '9999'],
     [9999.6, undefined, `10${thin}000`],
-    [65535, undefined, `65${thin}540`],
-    [1234567, undefined, `1${thin}235${thin}000`],
+    [65535, undefined, `65${thin}535`],
+    [1234567, undefined, `1${thin}234${thin}567`],
     // Prefixes.
     [9.65058e-7, 'm', '965.1 nm'],
     [1.35962e-6, 'm', '1.360 µm'],
@@ -109,7 +109,7 @@ describe('formatArea', () => {
     [0.5, 'nm', '0.5000 nm²'],
     [999999, 'nm', '1.000 µm²'],
     [2.5e-12, 'm', '2.500 µm²'],
-    [12342e-12, 'm', `12${thin}340 µm²`],
+    [12342e-12, 'm', `12${thin}342 µm²`],
     [4e-6, 'm', '4 mm²'],
     [2, 'm', '2 m²'],
     [3e6, 'm', '3 km²'],
@@ -183,10 +183,10 @@ describe('formatAxisValue', () => {
 })
 
 describe('formatPosition', () => {
-  it('shows one digit more than a tenth of a pixel', () => {
-    expect(formatPosition(12, 1, 'px')).toBe('12.00 px')
-    expect(formatPosition(1.944e-9, 20.25e-12, 'm')).toBe('1.9440 nm')
-    expect(formatPosition(-3.5e-6, -1e-6, 'm')).toBe('−3.50 µm')
+  it('is exact to a tenth of a pixel', () => {
+    expect(formatPosition(12, 1, 'px')).toBe('12.0 px')
+    expect(formatPosition(1.944e-9, 20.25e-12, 'm')).toBe('1.944 nm')
+    expect(formatPosition(-3.5e-6, -1e-6, 'm')).toBe('−3.5 µm')
   })
 })
 
