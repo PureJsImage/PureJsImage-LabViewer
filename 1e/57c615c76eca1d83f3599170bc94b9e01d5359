@@ -1,0 +1,23 @@
+apps-e2e/science/tests/support/late-answers.ts
+  s_8ccd3553d86d61::t_5c544ddc4e9154 13-14,57-59
+apps-e2e/science/tests/view-number.spec.ts
+  s_8ccd3553d86d61::t_d9b2e18f584df9 3-4,7,152-170
+apps/science/src/app/useOpening.ts
+  s_8ccd3553d86d61::t_9c00a9c1f3e2fa 612-613,623
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1e57c615c76eca1d83f3599170bc94b9e01d5359",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
