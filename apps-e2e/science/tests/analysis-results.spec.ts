@@ -69,6 +69,8 @@ test('shows the row of a region that is clicked in the image, on any page', asyn
   })
   const widest = sizes.indexOf(Math.max(...sizes))
   const label = labels[widest] ?? Number.NaN
+  // The image is drawn again after each change of the panel, and the regions come after it.
+  await expect(viewport(page)).toHaveAttribute('data-overlay-tile-count', '6')
   const [place] = await onScreen(page, [(x[widest] ?? 0) + 0.5, (y[widest] ?? 0) + 0.5])
   if (place === undefined) throw new Error('The image has no place')
   await page.mouse.click(place.x, place.y)
