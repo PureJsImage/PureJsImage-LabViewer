@@ -39,13 +39,18 @@ function refusal(read: number | string | undefined, shown: number, unit?: string
     return read === undefined
       ? 'No citation was made. The second reading gave no number here.'
       : `No citation was made. The second reading gave ${read}, the Lab shows ${shown}.`
-  const [first, second] = [read, shown].map((value) => formatValue(value, unit))
-  return first === second
-    ? `No citation was made. The second reading gave ${read}, the Lab shows ${shown}.`
-    : `No citation was made. The second reading gave ${first}, the Lab shows ${second}.`
+  const pair = (text: (value: number) => string): string =>
+    `No citation was made. The second reading gave ${text(read)}, the Lab shows ${text(shown)}.`
+  const short = (value: number) => formatValue(value, unit)
+  return pair(
+    short(read) === short(shown)
+      ? (value) => (unit === undefined ? String(value) : `${value} ${unit}`)
+      : short,
+  )
 }
 
-function answerOf(
+/** What a person sees of an answer. Only "yes" gives a citation. */
+export function answerOf(
   { citation, check }: CiteAnswer,
   shown: number,
   unit: string | undefined,
