@@ -45,6 +45,20 @@ describe('examples taken from PureJsImage-corpus', () => {
     expect(total).toBeLessThan(120_000)
   })
 
+  it('shows each example by a small picture of 400 x 300 made from it', async () => {
+    for (const { id, preview, status } of corpusManifest.scenarios) {
+      if (status !== 'enabled') continue
+      expect(preview.kind, id).toBe('bundled-image')
+      expect(preview.value, id).toMatch(/^\/examples\/thumbnails\/[a-z\d_-]+\.jpg$/u)
+      expect(preview.credit, id).toMatch(/^Thumbnail: /u)
+      const jpeg = await readFile(publicFile(preview.value.slice(1)))
+      expect(jpeg.byteLength, id).toBeLessThan(32_000)
+      // The frame header holds the height, then the width.
+      const frame = jpeg.indexOf(Buffer.from([0xff, 0xc0]))
+      expect([jpeg.readUInt16BE(frame + 7), jpeg.readUInt16BE(frame + 5)], id).toEqual([400, 300])
+    }
+  })
+
   it('offers the paper with steps for a person instead of a script', () => {
     expect(resolveExampleFixture('takehara.plos-0232992').locator).toMatchObject({
       kind: 'bundled',

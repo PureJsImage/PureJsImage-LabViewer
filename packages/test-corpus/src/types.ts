@@ -95,7 +95,16 @@ export interface ExamplePreviewV1 {
   readonly credit?: string | undefined
 }
 
-/** How the example should open. Plane and pixel count from 0. The app reads it in a later step. */
+/** The few words on a card. Each has to fit one line of a small card. */
+export interface ExampleCardV1 {
+  readonly facts: string
+  /** The one thing to do first. */
+  readonly task: string
+  /** Who made the data, and the license in short. The full credit is in the license. */
+  readonly credit: string
+}
+
+/** How the example should open. Plane and pixel count from 0. */
 export interface ExampleViewV1 {
   readonly plane?: number | undefined
   readonly point?: Readonly<{ x: number; y: number }> | undefined
@@ -199,6 +208,7 @@ export interface ExampleScenarioV1 {
   readonly source: ExampleSourceV1
   readonly license: CorpusLicenseV1
   readonly preview: ExamplePreviewV1
+  readonly card: ExampleCardV1
   readonly view?: ExampleViewV1 | undefined
   readonly corpus?: ExampleCorpusReferenceV1 | undefined
   readonly initialAnalysis?: ExampleInitialAnalysisV1 | undefined
