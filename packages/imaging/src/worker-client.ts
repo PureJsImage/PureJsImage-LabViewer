@@ -76,6 +76,18 @@ export function isStaleIdError(error: unknown): boolean {
   return error instanceof Error && /^Unknown or stale /u.test(error.message)
 }
 
+/** What every call says after an error that nothing in the Worker caught. */
+export class ImagingWorkerStoppedError extends Error {
+  constructor(reason: string) {
+    super(`The imaging Worker stopped. ${reason}`.trim())
+    this.name = 'ImagingWorkerStoppedError'
+  }
+}
+
+/** Requests that need nothing from before. They start a stopped Worker again. */
+const startsAgain = (kind: WorkerRequest['kind']): boolean =>
+  kind.startsWith('source.open-') || kind === 'source.review-inventory'
+
 type CrashListener = (error: Error) => void
 type SuccessfulResponse = Extract<WorkerResponse, { ok: true }>
 type ResponseKind = SuccessfulResponse['kind']
@@ -132,6 +144,8 @@ export class ImagingWorkerClient {
   /** Open sources that are one file. A source has no entry when it is made or has several files. */
   readonly #files = new WeakMap<OpenedSourceDescriptor, () => Promise<File>>()
   #nextRequest = 1
+  /** Set from an uncaught error to the next start. */
+  #stopped: ImagingWorkerStoppedError | undefined
   #crashListeners = new Set<CrashListener>()
   readonly #progressListeners = new Set<(progress: OpenProgress) => void>()
 
@@ -144,6 +158,11 @@ export class ImagingWorkerClient {
     this.#sourcePolicy = options.sourcePolicy ?? 'retain'
     this.#worker = this.#workerFactory()
     this.#bindWorker()
+  }
+
+  /** The Worker ended by itself. All handles are gone, and the next file gets a new Worker. */
+  get hasStopped(): boolean {
+    return this.#stopped !== undefined
   }
 
   onCrash(listener: CrashListener): () => void {
@@ -726,6 +745,7 @@ export class ImagingWorkerClient {
     )
     this.#retained = undefined
     this.#candidate = undefined
+    this.#stopped = undefined
     this.#worker.terminate()
     this.#rejectPending(error)
     this.#worker = this.#workerFactory()
@@ -744,6 +764,11 @@ export class ImagingWorkerClient {
     signal?: AbortSignal,
   ): Promise<WorkerResponse> {
     signal?.throwIfAborted()
+    if (this.#stopped) {
+      if (!startsAgain(kind)) throw this.#stopped
+      await this.restart()
+      signal?.throwIfAborted()
+    }
     const requestId = `rpc-${this.#nextRequest}`
     this.#nextRequest += 1
     const response = new Promise<WorkerResponse>((resolve, reject) => {
@@ -855,9 +880,14 @@ export class ImagingWorkerClient {
         else pending.reject(new ImagingRpcError(event.data.error))
       },
     )
-    this.#worker.addEventListener('error', (event) => {
+    const worker = this.#worker
+    worker.addEventListener('error', (event) => {
       event.preventDefault()
-      const error = new Error(event.message || 'The imaging Worker crashed.')
+      if (this.#worker !== worker) return
+      // It may still run, but nobody knows with what. It may also never have started.
+      const error = new ImagingWorkerStoppedError(event.message ?? '')
+      this.#stopped = error
+      worker.terminate()
       this.#rejectPending(error)
       for (const listener of this.#crashListeners) listener(error)
     })

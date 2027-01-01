@@ -1,5 +1,5 @@
 import { formatBytes, formatCount, type OpenFailure, openFailureOf } from '@pji-workbench/contracts'
-import { ImagingRpcError } from '@pji-workbench/imaging'
+import { ImagingRpcError, ImagingWorkerStoppedError } from '@pji-workbench/imaging'
 import { formatOpenSourceError } from '@pji-workbench/workbench-core'
 import type { WorkspaceSourceReference } from '@pji-workbench/workspace'
 import type { Problem, ProblemAction } from './useMessages.js'
@@ -108,6 +108,8 @@ export function openProblem(
     files === undefined ? undefined : { kind: 'add-file', files }
   const needsSecond = 'This file needs a second file'
   if (files?.[0]?.size === 0) return problem('This file is empty.')
+  if (error instanceof ImagingWorkerStoppedError)
+    return problem('The part of the Lab that reads images stopped while it read this file.')
   switch (failure?.code) {
     case 'companion-missing': {
       const names = likelyNames(failure.names)

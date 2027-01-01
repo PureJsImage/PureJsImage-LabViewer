@@ -32,6 +32,7 @@ export {
   ImagingRpcError,
   ImagingWorkerClient,
   type ImagingWorkerClientOptions,
+  ImagingWorkerStoppedError,
   isStaleIdError,
   NoImagePlaneError,
 } from './worker-client.js'

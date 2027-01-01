@@ -62,7 +62,7 @@ export function useRebind({
   const { applyProjectMutation, currentSnapshot, historyState, replaceWorkspace } = history
   const workspace = historyState.snapshot
   const { appendLog, setError, setProblem } = messages
-  const { lastOpen, omeZarrDirectoryInput, omeZarrZipInput, setStatus } = opening
+  const { endOpening, lastOpen, omeZarrDirectoryInput, omeZarrZipInput, setStatus } = opening
   const { setShowInspector } = panels
   const { openAgain, rebindSourceId, setRebindSourceId } = project
   const { activity } = session
@@ -120,7 +120,7 @@ export function useRebind({
       setRebindSourceId(undefined)
       setIdentityMismatch(undefined)
       setError(undefined)
-      setStatus('ready')
+      endOpening(lastOpen.current)
       appendLog(`Opened ${primary.name} again for this project`)
       void openAgain(snapshot, nextDataset, read.changes)
     },
@@ -128,6 +128,8 @@ export function useRebind({
       appendLog,
       applyProjectMutation,
       currentSnapshot,
+      endOpening,
+      lastOpen,
       openAgain,
       replaceWorkspace,
       runtime,
@@ -139,7 +141,6 @@ export function useRebind({
       setSelection,
       setShowInspector,
       setSource,
-      setStatus,
       uncover,
       viewNumber,
     ],
@@ -201,7 +202,7 @@ export function useRebind({
                 openedDataset: nextDataset,
               })
               setProblem(wrongFile(files, sourceReference))
-              setStatus('ready')
+              endOpening(turn)
               return undefined
             }
             return client.openOmeZarrDirectory(files, selected.root, nextGeneration, signal)
@@ -241,7 +242,7 @@ export function useRebind({
             openedDataset: nextDataset,
           })
           setProblem(wrongFile(files, sourceReference))
-          setStatus('ready')
+          endOpening(turn)
           return
         }
         const saved = workspace.active
@@ -262,7 +263,7 @@ export function useRebind({
           identity,
         )
       } catch (rebindError) {
-        if (turn === lastOpen.current) setStatus('ready')
+        endOpening(turn)
         if (signal.aborted) return
         // A file of another size is another file, whatever the reader says about it.
         setProblem(
@@ -280,6 +281,7 @@ export function useRebind({
     [
       applyRebind,
       client,
+      endOpening,
       rebindSourceId,
       workspace.active,
       workspace.datasets,

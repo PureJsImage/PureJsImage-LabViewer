@@ -105,7 +105,7 @@ export function useProject({
   const { currentSnapshot, historyState, replaceWorkspace, stepHistory } = history
   const workspace = historyState.snapshot
   const { appendLog, setError, setReaderNotice } = messages
-  const { lastOpen, setStatus } = opening
+  const { endOpening, lastOpen, setStatus } = opening
   const { bottomTab, inspectorTab, chooseBottomTab, setInspectorTab } = panels
   const {
     activeResult,
@@ -355,12 +355,13 @@ export function useProject({
         if (signal.aborted) showNothing()
         else fail(replayError)
       } finally {
-        if (turn === lastOpen.current) setStatus('ready')
+        endOpening(turn, client.hasStopped)
       }
     },
     [
       appendLog,
       client,
+      endOpening,
       reconciler,
       replaceWorkspace,
       openAgain,
