@@ -1,0 +1,21 @@
+apps-e2e/science/tests/source-viewer.spec.ts
+  s_8ccd3553d86d61::t_9e9510c90f341c 4-10,60-90
+apps/science/src/ScientificViewport.tsx
+  s_8ccd3553d86d61::t_ff2c551667afaf 819-820
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "50a649ac9502b814603329a66add23ab7d09cf5d",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
