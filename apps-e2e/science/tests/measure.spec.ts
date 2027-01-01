@@ -53,6 +53,29 @@ test('reads the numbers of every shape right after drawing', async ({ page }) =>
   expect(second).toBe('Point 1,Point,21,,,,1,0,,,20,8,1,1')
 })
 
+test('gives a region its place with the keyboard alone', async ({ page }) => {
+  await openFiles(page, new File([gsfFile()], 'ramp.gsf'))
+  await draw(page, 'Rectangle', [4, 8], [14, 16])
+  const rectangle = details(page, 'Rectangle 1')
+  const edit = rectangle.getByRole('button', { name: 'Edit position' })
+  await edit.press('Enter')
+  const x = rectangle.getByLabel('x', { exact: true })
+  await expect(x).toBeFocused()
+  // The old number is chosen, so the first key takes its place.
+  for (const text of ['0', '0', '3', '1']) {
+    await page.keyboard.type(text)
+    await page.keyboard.press('Tab')
+  }
+  await page.keyboard.press('Enter')
+  await expect(rectangle).toContainText('Mean 1')
+  await expect(rectangle).toContainText('Size3 × 1 px')
+  await expect(edit).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(x).toBeFocused()
+  await rectangle.getByRole('button', { name: 'Cancel' }).press('Enter')
+  await expect(edit).toBeFocused()
+})
+
 test('moves a region to an exact place, hides it, renames it and deletes it', async ({ page }) => {
   await openFiles(page, new File([gsfFile()], 'ramp.gsf'))
   await draw(page, 'Rectangle', [4, 8], [14, 16])
