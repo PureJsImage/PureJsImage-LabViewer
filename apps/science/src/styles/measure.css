@@ -679,7 +679,7 @@
   align-items: center;
   gap: var(--wb-space-1);
 }
-.measure-title input {
+.workbench-theme .measure .measure-title input {
   min-width: 0;
   height: var(--wb-height-button);
   flex: 1;
@@ -691,8 +691,8 @@
   color: inherit;
   font: var(--wb-type-title);
 }
-.measure-title input:hover,
-.measure-title input:focus {
+.workbench-theme .measure .measure-title input:hover,
+.workbench-theme .measure .measure-title input:focus {
   border-color: var(--wb-border-strong);
   background: var(--wb-surface-raised);
 }
@@ -761,7 +761,7 @@
   font-size: 11px;
   line-height: 16px;
 }
-.measure-fields input {
+.workbench-theme .measure .measure-fields input {
   width: 100%;
   min-width: 0;
   height: var(--wb-height-row);
