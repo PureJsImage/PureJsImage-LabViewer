@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_8ccd3553d86d61::t_6332c2bb2b9129 144-146
+apps-e2e/science/tests/analysis-results.spec.ts
+  s_8ccd3553d86d61::t_f94cf3527211f0 49-60,63-64,78
+apps/science/src/app/useResults.ts
+  s_8ccd3553d86d61::t_3119de2fde677d 33-35,163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8faf30ed42efdfee0177d196a5a654b65373caa6",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
