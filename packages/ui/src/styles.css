@@ -341,49 +341,68 @@ textarea::placeholder {
   width: min(560px, calc(100vw - 32px));
   overflow: hidden;
   border: 1px solid var(--wb-border-strong);
-  border-radius: 7px;
+  border-radius: 10px;
   background: var(--wb-surface);
-  box-shadow: 0 24px 80px rgb(0 0 0 / 48%);
+  box-shadow: var(--wb-elevation-dialog);
+  color: var(--wb-text);
+  font: 400 12px / 18px var(--wb-font-ui);
 }
 .ui-command-palette input {
-  width: 100%;
-  padding: 14px;
+  display: block;
+  width: calc(100% - 16px);
+  height: 32px;
+  margin: 8px;
+  padding: 0 8px;
   border: 0;
-  border-bottom: 1px solid var(--wb-border);
   outline: 0;
   background: transparent;
   color: var(--wb-text);
-  font: 14px / 1.2 var(--wb-font-ui);
+  font: 400 13px / 20px var(--wb-font-ui);
 }
 .ui-command-palette__list {
-  max-height: 320px;
+  border-top: 1px solid var(--wb-border);
+  max-height: min(384px, 56vh);
   overflow: auto;
-  padding: 6px;
+  padding: 4px;
+}
+.ui-command-palette__list:empty {
+  display: none;
+}
+.ui-command-palette p {
+  margin: 0;
+  padding: 16px;
+  border-top: 1px solid var(--wb-border);
+  color: var(--wb-text-muted);
 }
 .ui-command-palette__command {
   display: flex;
   width: 100%;
+  min-height: 32px;
   align-items: center;
-  justify-content: space-between;
-  padding: 10px;
+  gap: 12px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 3px;
+  border-radius: 6px;
   background: transparent;
   color: var(--wb-text);
-  font: 12px / 1 var(--wb-font-ui);
+  font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.ui-command-palette__command:hover,
-.ui-command-palette__command:focus-visible {
+.ui-command-palette__command > span {
+  flex: 1;
+}
+.ui-command-palette__command[aria-selected="true"] {
   background: var(--wb-accent-surface);
 }
 .ui-command-palette__command[aria-disabled="true"] {
   color: var(--wb-text-muted);
+  cursor: default;
 }
-.ui-command-palette kbd {
+.ui-command-palette :is(small, kbd) {
+  flex: none;
   color: var(--wb-text-muted);
-  font: 10px / 1 var(--wb-font-mono);
+  font: 400 11px / 16px var(--wb-font-ui);
 }
 .workbench-badge {
   display: inline-flex;

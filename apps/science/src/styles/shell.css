@@ -876,14 +876,6 @@
 .workbench-theme .ui-menu__item {
   min-height: var(--wb-height-button);
 }
-.workbench-theme .ui-command-palette__command {
-  height: var(--wb-height-main);
-  padding: 0 8px;
-  border-radius: var(--wb-radius-sm);
-}
-.workbench-theme .ui-command-palette kbd {
-  font: var(--wb-type-readout);
-}
 
 .viewport-stage--has-data {
   box-shadow: inset 0 0 28px rgb(0 0 0 / 32%);

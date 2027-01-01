@@ -59,7 +59,6 @@ import {
   type RefObject,
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -801,88 +800,6 @@ export function ProgressRow({
   )
 }
 
-export interface PaletteCommand {
-  readonly id: string
-  readonly label: string
-  readonly shortcut?: string
-  readonly disabled?: boolean
-}
-
-export interface CommandPaletteProps {
-  readonly open: boolean
-  readonly commands: readonly PaletteCommand[]
-  readonly onClose: () => void
-  readonly onRun: (id: string) => void
-}
-
-export function restoreFocus(target: Pick<HTMLElement, 'focus'> | null): void {
-  target?.focus()
-}
-
-export function CommandPalette({ open, commands, onClose, onRun }: CommandPaletteProps) {
-  const [query, setQuery] = useState('')
-  const inputRef = useRef<HTMLInputElement>(null)
-  const restoreRef = useRef<HTMLElement | null>(null)
-  const filtered = useMemo(
-    () => commands.filter(({ label }) => label.toLowerCase().includes(query.trim().toLowerCase())),
-    [commands, query],
-  )
-
-  useEffect(() => {
-    if (!open) return
-    restoreRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null
-    inputRef.current?.focus()
-    return () => restoreFocus(restoreRef.current)
-  }, [open])
-
-  if (!open) return null
-  return (
-    <div
-      aria-label="Command palette"
-      aria-modal="true"
-      className="ui-command-palette"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') onClose()
-      }}
-      role="dialog"
-    >
-      <div className="ui-command-palette__surface">
-        <label className="visually-hidden" htmlFor="command-search">
-          Search commands
-        </label>
-        <input
-          autoComplete="off"
-          id="command-search"
-          onChange={(event) => setQuery(event.currentTarget.value)}
-          placeholder="Type a command…"
-          ref={inputRef}
-          value={query}
-        />
-        <div className="ui-command-palette__list" role="listbox">
-          {filtered.map((command) => (
-            <button
-              aria-disabled={command.disabled}
-              className="ui-command-palette__command"
-              key={command.id}
-              onClick={() => {
-                if (command.disabled) return
-                onRun(command.id)
-                onClose()
-              }}
-              role="option"
-              type="button"
-            >
-              <span>{command.label}</span>
-              {command.shortcut === undefined ? null : <kbd>{command.shortcut}</kbd>}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export interface WorkbenchBadgeProps {
   readonly children: ReactNode
 }
@@ -904,6 +821,13 @@ export function useFocusReturn(): RefObject<HTMLElement | null> {
   return reference
 }
 
+export {
+  CommandPalette,
+  type CommandPaletteProps,
+  findCommands,
+  type PaletteCommand,
+  restoreFocus,
+} from './command-palette.js'
 export { CopyButton } from './copy-button.js'
 export {
   parseRestrictedMarkdown,
