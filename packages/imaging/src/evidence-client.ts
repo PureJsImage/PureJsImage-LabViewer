@@ -302,8 +302,11 @@ export class EvidenceWorkerClient {
       event.preventDefault()
       if (this.#worker !== worker) return
       const reason = 'message' in event && typeof event.message === 'string' ? event.message : ''
+      const error = this.#ready
+        ? new EvidenceError('WORKER_CRASHED', reason || 'The Worker stopped.')
+        : new EvidenceError('CODE_UNAVAILABLE', 'The code for papers and citations did not load.')
       this.#stop()
-      this.#rejectAll(new EvidenceError('WORKER_CRASHED', reason || 'The Worker stopped.'))
+      this.#rejectAll(error)
       this.#tell('crashed')
     }
     worker.addEventListener('error', failed)

@@ -52,7 +52,7 @@ const clients: EvidenceWorkerClient[] = []
 function start({
   ready = true,
   answerTimeoutMilliseconds = 60,
-  hangs = (_number: number) => false,
+  hangs = (_number: number): boolean => false,
 } = {}) {
   const workers: TestWorker[] = []
   const client = new EvidenceWorkerClient({
@@ -233,6 +233,14 @@ describe('EvidenceWorkerClient', () => {
     expect(restarts).toEqual(['crashed'])
     expect((await client.drawPage(page(paper.paperId))).page).toBe(1)
     expect(workers[1]?.kinds).toEqual(['paper.open', 'paper.draw'])
+  })
+
+  it('names a Worker that never started', async () => {
+    const { client, workers } = start({ ready: false })
+    const call = codeOf(client.readCitation('{}'))
+    workers[0]?.crash('')
+    expect(await call).toBe('CODE_UNAVAILABLE')
+    expect(await codeOf(client.readCitation('{}'))).toBe('NOT_A_CITATION')
   })
 
   it('opens a paper once for several calls after a restart, and names a file that is gone', async () => {

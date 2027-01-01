@@ -50,6 +50,7 @@ const JOSS = 'dbdf85883eb3a456f3f40e82efa84c6cdb3008773f2ca9ab92f3a1d504f16e49'
 const JOSS_REPEATED = 'f2080641bc99919ee1d5fe516d1f9e6e5fb374b740ccf64691c5be2e77c2fe10'
 const SCAN = '47ce0a13a22749b353751dd21018881fdb125c0bd3239afcd2d056748963f251'
 const GOLD = '010d70fb17074c401fe8e5b6e9ffb39d564c9564d3317bded5057c9ff1534b19'
+const LARGE_SCAN = '34bd7046e314b2d808a0842ab2451f774310690ed4e1d41c13d08807431c92ac'
 const TITAN = 'c3d29acfe44e102d2b6a938dc0e1e676569ad0fa8a2d9547c6204c4613bd40da'
 
 describe.skipIf(!corpus)('papers and data of the corpus', () => {
@@ -100,6 +101,23 @@ describe.skipIf(!corpus)('papers and data of the corpus', () => {
     expect(check.content.size.width).toBeGreaterThan(2_000)
     for (const key of ['x', 'y', 'width', 'height'] as const)
       expect(Math.abs((check.area?.[key] ?? 0) - area[key])).toBeLessThan(1)
+  }, 30_000)
+
+  it('keeps the doubt of the library about a whole page of a large scan', async () => {
+    const call = start()
+    const paper = await call('paper.open', { paperId, file: fileOf('scan.pdf', read(LARGE_SCAN)) })
+    const { width, height } = paper.pages[2] ?? { width: 0, height: 0 }
+    const { citation, check } = await call('cite', {
+      kind: 'page-region',
+      paperId,
+      page: 3,
+      area: { x: 0, y: 0, width, height },
+    })
+    expect(citation).toBeDefined()
+    expect(check).toMatchObject({ verdict: 'unclear', checks: { file: true } })
+    // The library compares 2 ** 24 pixels at most.
+    expect(check.content.size.width * check.content.size.height).toBeGreaterThan(2 ** 24)
+    expect(check.checks.pixels).toBeUndefined()
   }, 30_000)
 
   it('confirms the mean of a region, and tells which changed copy still has it', async () => {

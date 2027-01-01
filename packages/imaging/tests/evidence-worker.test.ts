@@ -38,13 +38,10 @@ function start() {
   const events: EvidenceEvent[] = []
   const host = new EvidenceWorkerHost((event) => events.push(event))
   hosts.push(host)
-  const send = async <Kind extends EvidenceKind>(
-    kind: Kind,
-    payload: Extract<EvidenceRequest, { kind: Kind }>['payload'],
-    requestId = `test-${next++}`,
-  ) =>
-    (await host.handle({ schemaVersion: EVIDENCE_SCHEMA_VERSION, requestId, kind, payload }))
-      .response
+  const send = async (kind: EvidenceKind, payload: unknown, requestId = `test-${next++}`) => {
+    const message = { schemaVersion: EVIDENCE_SCHEMA_VERSION, requestId, kind, payload }
+    return (await host.handle(message)).response
+  }
   const call = async <Kind extends EvidenceKind>(
     kind: Kind,
     payload: Extract<EvidenceRequest, { kind: Kind }>['payload'],

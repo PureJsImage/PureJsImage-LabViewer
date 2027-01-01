@@ -6,9 +6,11 @@ import { compareBundleInventory, logicalAssetName } from './bundle-sizes.mjs'
 
 const ROUTE_BUDGET = 300 * 1024
 const LANGUAGE_BUDGET = 1_000 * 1024
+const EVIDENCE_BUDGET = 12 * 1024
 const BUDGETS = {
   routeChunkGzipBytes: ROUTE_BUDGET,
   languageWorkerGzipBytes: LANGUAGE_BUDGET,
+  evidenceWorkerEntryGzipBytes: EVIDENCE_BUDGET,
 }
 
 describe('science workbench bundle inventory', () => {
@@ -41,6 +43,7 @@ describe('science workbench bundle inventory', () => {
       budgets: {
         routeChunkGzipBytes: ROUTE_BUDGET,
         languageWorkerGzipBytes: LANGUAGE_BUDGET,
+        evidenceWorkerEntryGzipBytes: EVIDENCE_BUDGET,
         warmShellInteractiveMilliseconds: 1_000,
         largestTilePixels: 256 * 256,
       },
@@ -130,6 +133,11 @@ describe('science workbench bundle inventory', () => {
               source: 'apps/science/dist/assets/language.worker-cccc.js',
               gzipBytes: LANGUAGE_BUDGET + 1,
             },
+            {
+              logicalName: 'evidence-worker-entry.js',
+              source: 'apps/science/dist/assets/evidence-worker-entry-dddd.js',
+              gzipBytes: EVIDENCE_BUDGET + 1,
+            },
           ],
         },
         BUDGETS,
@@ -137,6 +145,7 @@ describe('science workbench bundle inventory', () => {
     ).toEqual([
       `index.js is ${ROUTE_BUDGET + 1} bytes gzip and exceeds the ${ROUTE_BUDGET}-byte route chunk budget`,
       `language.worker.js is ${LANGUAGE_BUDGET + 1} bytes gzip and exceeds the ${LANGUAGE_BUDGET}-byte lazy language Worker budget`,
+      `evidence-worker-entry.js is ${EVIDENCE_BUDGET + 1} bytes gzip and exceeds the ${EVIDENCE_BUDGET}-byte evidence Worker entry budget`,
     ])
   })
 })

@@ -334,6 +334,8 @@ export type EvidenceErrorCode =
   /** The file could not be read, so nothing was checked. */
   | 'FILE_UNREADABLE'
   | 'UNSUPPORTED'
+  /** A script did not load, for example without a network or after a new version was published. */
+  | 'CODE_UNAVAILABLE'
   /** The client stopped the Worker, or the Worker failed. */
   | 'WORKER_RESTARTED'
   | 'WORKER_CRASHED'

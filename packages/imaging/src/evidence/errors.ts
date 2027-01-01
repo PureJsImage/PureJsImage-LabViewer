@@ -78,8 +78,8 @@ export async function load<Module>(
   } catch (error) {
     signal.throwIfAborted()
     throw new EvidenceError(
-      'INTERNAL_ERROR',
-      `The code for papers and citations did not load. Reload the page. ${error instanceof Error ? error.message : ''}`.trim(),
+      'CODE_UNAVAILABLE',
+      `The code for papers and citations did not load. ${error instanceof Error ? error.message : ''}`.trim(),
     )
   } finally {
     if (stop) signal.removeEventListener('abort', stop)

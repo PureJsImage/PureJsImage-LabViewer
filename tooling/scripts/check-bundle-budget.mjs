@@ -6,8 +6,13 @@ import { collectBundleInventory, compareBundleInventory } from './bundle-sizes.m
 
 const root = process.cwd()
 const HEAVY_RUNTIME_ASSETS = ['worker-entry.js', 'language.worker.js', 'sandbox.worker.js']
-const GALLERY_FORBIDDEN_RUNTIME = [...HEAVY_RUNTIME_ASSETS, 'imaging-worker-entry.js']
-const GEO_FORBIDDEN_RUNTIME = HEAVY_RUNTIME_ASSETS
+const EVIDENCE_WORKER = 'evidence-worker-entry.js'
+const GALLERY_FORBIDDEN_RUNTIME = [
+  ...HEAVY_RUNTIME_ASSETS,
+  EVIDENCE_WORKER,
+  'imaging-worker-entry.js',
+]
+const GEO_FORBIDDEN_RUNTIME = [...HEAVY_RUNTIME_ASSETS, EVIDENCE_WORKER]
 const GALLERY_TOTAL_GZIP_BYTES = 200 * 1024
 const GEO_TOTAL_GZIP_BYTES = 2 * 1024 * 1024
 const SCIENCE_REQUIRED_CHUNKS = [
