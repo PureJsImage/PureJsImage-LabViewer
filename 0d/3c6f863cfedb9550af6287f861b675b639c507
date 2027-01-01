@@ -1,0 +1,27 @@
+apps/science/src/app/BottomPanel.tsx
+  s_8ccd3553d86d61::t_1d43b28ef8e6d0 52-53,55-59
+apps/science/src/styles/analysis.css
+  s_8ccd3553d86d61::t_4ad5a2f3b96b22 122,126-128
+apps/science/src/styles/results.css
+  s_8ccd3553d86d61::t_04da44c5869e27 11-14,111,114,118,141-145,351-360
+packages/domain-science/src/ResultPlot.tsx
+  s_8ccd3553d86d61::t_bf6d2e423e8ccd 29,308-320
+packages/domain-science/src/plot-scale.ts
+  s_8ccd3553d86d61::t_b767ae2c9d7963 43-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0d3c6f863cfedb9550af6287f861b675b639c507",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
