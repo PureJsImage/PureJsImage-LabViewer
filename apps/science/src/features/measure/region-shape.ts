@@ -189,7 +189,7 @@ function areaFact(pixels: number, size: PixelSize | undefined): ShapeFact {
     : { label: 'Area', value: formatArea(pixels * common.x * common.y, common.unit) }
 }
 
-export function sizeFact(width: number, height: number, size: PixelSize | undefined): ShapeFact {
+function sizeFact(width: number, height: number, size: PixelSize | undefined): ShapeFact {
   const plain = formatSize(width, height, 'px')
   if (size === undefined) return { label: 'Size', value: plain }
   const { across, down } = size

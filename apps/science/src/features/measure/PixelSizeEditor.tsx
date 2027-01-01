@@ -13,7 +13,7 @@ import type { PixelSize } from './region-shape.js'
 
 const UNITS = ['pm', 'nm', 'µm', 'mm', 'cm', 'm', 'Å'] as const
 
-export type PixelSizeChange = Omit<CalibrationOverride, 'datasetReferenceId'>
+type PixelSizeChange = Omit<CalibrationOverride, 'datasetReferenceId'>
 
 /** The same size in another unit, when both units are lengths. */
 function converted(size: { x: number; y: number; unit: string }, unit: string) {

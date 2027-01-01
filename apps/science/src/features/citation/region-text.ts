@@ -3,7 +3,7 @@ import type { RegionGeometry } from '../../region-editing.js'
 import { pixelOf, regionBounds, type ShapeFact } from '../measure/region-shape.js'
 import { noNumberText, type RegionValue } from '../measure/region-values.js'
 
-export interface CopiedFile {
+interface CopiedFile {
   readonly kind: string
   readonly name: string
   readonly bytes: number
@@ -11,7 +11,7 @@ export interface CopiedFile {
 }
 
 /** Everything that the text of one region names. */
-export interface CopiedRegion {
+interface CopiedRegion {
   readonly geometry: RegionGeometry
   readonly facts: readonly ShapeFact[]
   readonly value?: RegionValue | undefined

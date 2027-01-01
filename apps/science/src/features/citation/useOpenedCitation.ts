@@ -30,7 +30,7 @@ interface CheckedFile {
 }
 
 /** The seven answers of DESIGN.md, and the time while one is made. */
-export type OpenedCitationState =
+type OpenedCitationState =
   | Readonly<{ state: 'reading' }>
   | Readonly<{ state: 'not-a-citation'; reason?: string }>
   | Readonly<{ state: 'newer-format' }>

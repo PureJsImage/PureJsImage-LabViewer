@@ -6,7 +6,7 @@ import type {
 } from '@pji-workbench/contracts'
 
 /** The cited plane in the words of the open image. */
-export type PlaneTarget =
+type PlaneTarget =
   /** Another image of the file, which has to be opened first. */
   | Readonly<{ kind: 'dataset'; datasetId: string }>
   | Readonly<{

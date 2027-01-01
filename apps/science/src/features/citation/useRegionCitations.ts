@@ -13,7 +13,7 @@ import type { ViewportRoi } from '../../ScientificViewport.js'
 import { regionBounds } from '../measure/region-shape.js'
 import type { RegionValues } from '../measure/useRegionValues.js'
 
-export interface CheckedCitation {
+interface CheckedCitation {
   readonly citation: CitationJson
   readonly file: Readonly<{ name: string; bytes: number; sha256: string }>
   /** The number of the library, with all digits. */
@@ -29,8 +29,8 @@ export type RegionCitation =
   | Readonly<{ state: 'checked'; checked: CheckedCitation }>
   | Readonly<{ state: 'refused'; message: string }>
 
-export const ONE_FILE_TEXT = 'Only a single file can be cited.'
-export const SHAPE_TEXT =
+const ONE_FILE_TEXT = 'Only a single file can be cited.'
+const SHAPE_TEXT =
   'Only points and rectangles can be cited. Copy as text keeps this number with its file and place.'
 
 /** Both numbers so that a person sees the difference, with all digits when four are not enough. */
@@ -218,5 +218,3 @@ export function useRegionCitations({
 
   return { cancel, citationOf, cite, obstacle, openFile } as const
 }
-
-export type RegionCitations = ReturnType<typeof useRegionCitations>

@@ -2,8 +2,8 @@ import { type CitationJson, isRecord } from '@pji-workbench/contracts'
 import type { PixelSize } from '../measure/region-shape.js'
 
 /** What a citation points into. The same four names stand on the screen and in every saved text. */
-export const CITED_KINDS = ['Data file', 'Stored picture', 'Page region', 'Picture file'] as const
-export type CitedKind = (typeof CITED_KINDS)[number]
+const CITED_KINDS = ['Data file', 'Stored picture', 'Page region', 'Picture file'] as const
+type CitedKind = (typeof CITED_KINDS)[number]
 
 /**
  * What the Lab adds to a saved citation. The library does not read or check it, so the Lab shows it
