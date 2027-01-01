@@ -216,6 +216,22 @@ test('@a11y honors reduced motion for interactive shell controls', async ({ page
   expect(timing.transitionSeconds).toBeLessThanOrEqual(0.000_001)
 })
 
+test('@a11y gives every text its new color at once with reduced motion', async ({ page }) => {
+  await openSample(page)
+  const colors = await page.getByTestId('zoom').evaluate(async (deep) => {
+    const light = document.querySelector<HTMLElement>('button[aria-label="Light theme"]')
+    const root = deep.closest('.workbench-theme')
+    if (light === null || root === null) throw new Error('The page has a theme.')
+    light.click()
+    // React changes the theme, and the next frame is the first one with it.
+    for (let frame = 0; frame < 2; frame += 1)
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    return [getComputedStyle(root).color, getComputedStyle(deep).color]
+  })
+  expect(colors[1]).toBe(colors[0])
+  expect(colors[0]).toBe('rgb(21, 28, 52)')
+})
+
 test('@performance records local task, interaction, and layout-stability evidence', async ({
   browserName,
   page,
