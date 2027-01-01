@@ -1,8 +1,9 @@
-import type {
-  OpenedDatasetDescriptor,
-  RegisteredCounts,
-  RegisteredOverview,
-  RpcJsonObject,
+import {
+  formatBytes,
+  type OpenedDatasetDescriptor,
+  type RegisteredCounts,
+  type RegisteredOverview,
+  type RpcJsonObject,
 } from '@pji-workbench/contracts'
 import type { ViewportRoi } from '@pji-workbench/domain-science'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
@@ -37,6 +38,11 @@ interface Outcome {
   readonly counts?: RegisteredCounts
 }
 
+function pixels(value: number): string {
+  return `${Number(value.toPrecision(5))} px`
+}
+
+/** What the files say about the region before anything is counted. */
 function evidence(plan: RegisteredOverview) {
   const { image, detector } = plan
   return (
@@ -47,56 +53,87 @@ function evidence(plan: RegisteredOverview) {
           <strong>
             {plan.selected} map {plan.selected === 1 ? 'pixel' : 'pixels'}
           </strong>
-          <span>{plan.clipped ? 'Partial image overlap' : 'Inside map bounds'}</span>
-          <span>
-            {plan.calls} map {plan.calls === 1 ? 'read' : 'reads'} · {plan.bins} bins
-          </span>
-          <span>{plan.patchCount} image patches</span>
+          <p>
+            {plan.clipped
+              ? 'A part of the region is outside the map. Only the rest is counted.'
+              : 'The whole region is on the map.'}
+          </p>
         </div>
       </div>
-      <strong>{plan.model}</strong>
-      {plan.fitRms !== null ? (
-        <span>
-          Fit RMS {Number(plan.fitRms.toPrecision(5))} px · Held out{' '}
-          {plan.checkpointRms === null ? 'none' : `${Number(plan.checkpointRms.toPrecision(5))} px`}
-        </span>
-      ) : null}
-      <span>Image → detector · physical alignment unverified</span>
-      <details>
-        <summary>Calibration and transform</summary>
-        <dl>
-          <dt>
-            GSF · {image.width} × {image.height}
-          </dt>
-          <dd>
-            X {image.x}
-            <br />Y {image.y}
-          </dd>
-          <dt>
-            EDAX · {detector.width} × {detector.height}
-          </dt>
-          <dd>
-            X {detector.x}
-            <br />Y {detector.y}
-            <br />
-            Energy {plan.energy}
-          </dd>
-          <dt>Forward matrix in pixels</dt>
-          <dd>
-            {plan.matrix.slice(0, 3).join(' ')}
-            <br />
-            {plan.matrix.slice(3).join(' ')}
-          </dd>
-          <dt>Region · {plan.region}</dt>
-          <dd>{plan.windows.map((w) => `${w.name} [${w.from}, ${w.to}] ${w.unit}`).join(' · ')}</dd>
-          <dt>Pair ID</dt>
-          <dd>{plan.pair}</dd>
+      <p>
+        The files say where the map lies on the image. Nobody has checked this place on the sample.
+      </p>
+      <p className="task-note">
+        Counting reads {formatBytes(plan.identityBytes)} twice, to be sure that the files stay the
+        same.
+      </p>
+      <details className="task-more">
+        <summary>How the image and the map fit</summary>
+        <dl className="task-terms task-terms--long task-more__body">
+          <div>
+            <dt>Model</dt>
+            <dd>{plan.model}</dd>
+          </div>
+          {plan.fitRms === null ? null : (
+            <div>
+              <dt>Fit error (RMS)</dt>
+              <dd>
+                {pixels(plan.fitRms)}, at points that were held out{' '}
+                {plan.checkpointRms === null ? 'not known' : pixels(plan.checkpointRms)}
+              </dd>
+            </div>
+          )}
+          <div>
+            <dt>
+              Image (GSF), {image.width} × {image.height} px
+            </dt>
+            <dd>
+              X {image.x}
+              <br />Y {image.y}
+            </dd>
+          </div>
+          <div>
+            <dt>
+              Map (EDAX), {detector.width} × {detector.height} px
+            </dt>
+            <dd>
+              X {detector.x}
+              <br />Y {detector.y}
+              <br />
+              Energy {plan.energy}, {plan.bins} bins
+            </dd>
+          </div>
+          <div>
+            <dt>From image pixels to map pixels</dt>
+            <dd className="task-code">
+              {plan.matrix.slice(0, 3).join(' ')}
+              <br />
+              {plan.matrix.slice(3).join(' ')}
+            </dd>
+          </div>
+          <div>
+            <dt>Region</dt>
+            <dd>{plan.region}</dd>
+          </div>
+          <div>
+            <dt>Energy windows</dt>
+            <dd>
+              {plan.windows.map((w) => `${w.name} ${w.from} to ${w.to} ${w.unit}`).join(', ')}
+            </dd>
+          </div>
+          <div>
+            <dt>Work</dt>
+            <dd>
+              {plan.calls} {plan.calls === 1 ? 'read' : 'reads'} of the map, {plan.patchCount} image
+              patches
+            </dd>
+          </div>
+          <div>
+            <dt>Pair ID</dt>
+            <dd className="task-code">{plan.pair}</dd>
+          </div>
         </dl>
       </details>
-      <span>
-        Measurement scans {plan.identityBytes.toLocaleString('en-US')} bytes twice to confirm the
-        files. New ZIPs include the counts of the file.
-      </span>
     </>
   )
 }
@@ -126,7 +163,6 @@ export function useRegisteredMeasurement(ctx: Context) {
   const [index, setIndex] = useState<number>()
   const [outcome, setOutcome] = useState<Outcome>()
   const [attachments, setAttachments] = useState<readonly File[]>([])
-  const names = attachments.map((file) => file.name).join(' · ')
   const archive = useRef<Blob | undefined>(undefined)
   const controller = useRef<AbortController | undefined>(undefined)
   const mountedId = opened?.handleId
@@ -162,7 +198,8 @@ export function useRegisteredMeasurement(ctx: Context) {
     setNotice(undefined)
     setAttachments(files.length <= 4 ? files : [])
     setHandle(id)
-    if (files.length > 4) setNotice('Choose one SPD map, its request and at most two sidecars.')
+    if (files.length > 4)
+      setNotice('Choose at most four files: the SPD, its request, the SPC and the IPR.')
   }
 
   async function example() {
@@ -179,7 +216,7 @@ export function useRegisteredMeasurement(ctx: Context) {
     }
   }
 
-  const attached = !!opened && handle === mountedId && names.length > 0
+  const attached = !!opened && handle === mountedId && attachments.length > 0
   const current = outcome?.key === key ? outcome : undefined
   const { plan, counts } = current ?? {}
   const pixel = counts?.pixels.find((p) => p.index === index) ?? counts?.pixels[0]
@@ -235,7 +272,7 @@ export function useRegisteredMeasurement(ctx: Context) {
       } else setOutcome({ key, plan: reply.plan })
     } catch (error) {
       if (!request.signal.aborted)
-        setNotice(error instanceof Error ? error.message : 'Unable to measure these files.')
+        setNotice(error instanceof Error ? error.message : 'These files could not be counted.')
     } finally {
       if (controller.current === request) setBusy(false)
     }
@@ -244,7 +281,7 @@ export function useRegisteredMeasurement(ctx: Context) {
   function cancel() {
     controller.current?.abort()
     setBusy(false)
-    setNotice('Cancelled. No result saved.')
+    setNotice('Cancelled. Nothing was counted.')
   }
   const results =
     shown && plan && counts && pixel ? (
@@ -262,13 +299,21 @@ export function useRegisteredMeasurement(ctx: Context) {
 
   // Only a GSF image of this computer can have EDAX files. The example is in the library.
   const inspector = !(ctx.localGsf && opened) ? null : (
-    <section aria-label="Linked EDS" className="eds-inspector">
-      <header>
-        <h3>Linked EDS</h3>
-        <span>On device</span>
-      </header>
-      <div className="button-row">
-        <label className="eds-files">
+    <div className="task-form">
+      {attachments.length === 0 ? (
+        <p className="task-note">
+          Choose the map (SPD) and its request (JSON or a saved ZIP). Add the SPC and the IPR when
+          the calibration used them.
+        </p>
+      ) : (
+        <ul aria-label="EDAX files" className="eds-names">
+          {attachments.map(({ name }) => (
+            <li key={name}>{name}</li>
+          ))}
+        </ul>
+      )}
+      <div className="task-buttons">
+        <label className="eds-files" data-main={attached ? undefined : 'true'}>
           Choose EDAX files
           <input
             type="file"
@@ -284,7 +329,7 @@ export function useRegisteredMeasurement(ctx: Context) {
         </label>
         {attached ? (
           <label className="eds-files">
-            Reopen job
+            Open saved ZIP
             <input
               type="file"
               accept=".zip"
@@ -304,62 +349,69 @@ export function useRegisteredMeasurement(ctx: Context) {
           </label>
         ) : null}
       </div>
-      <small>
-        {names ||
-          'Select the SPD, its request JSON or saved ZIP, and any SPC and IPR used for calibration.'}
-      </small>
-      <label>
-        Region to count
+      <div className="task-field">
+        <label htmlFor="eds-region">Region to count</label>
         <select
+          id="eds-region"
           value={selected?.id ?? ''}
           disabled={busy}
           onChange={(event) => ctx.select(event.target.value || undefined)}
         >
-          <option value="">Region in saved request</option>
+          <option value="">From the files</option>
           {ctx.rois.map((roi) => (
             <option key={roi.id} value={roi.id}>
               {roi.name ?? roi.id}
             </option>
           ))}
         </select>
-      </label>
-      {!ctx.originalPlane ? (
-        <p>Restore the original XY plane and remove calibration overrides before counting.</p>
-      ) : null}
-      {!eligible ? <p>Choose a rectangle or a polygon.</p> : null}
-      {plan ? evidence(plan) : null}
-      <div className="button-row">
-        {busy ? (
-          <Button onClick={cancel}>Cancel EDS</Button>
-        ) : (
-          <>
-            <Button
-              variant="primary"
-              disabled={!eligible || !canMeasure || !attached}
-              onClick={() => void run(plan ? 'measure' : 'plan')}
-            >
-              {!plan ? 'Inspect pair' : replay ? 'Verify originals' : 'Measure counts'}
-            </Button>
-            <Button onClick={ctx.draw}>Draw a region</Button>
-            {counts ? (
-              <Button
-                onClick={() => {
-                  setShown(true)
-                  ctx.show()
-                }}
-              >
-                Show counts
-              </Button>
-            ) : null}
-          </>
-        )}
       </div>
-      <span role="status">
-        {busy
-          ? 'Reading local files…'
-          : (notice ?? (counts ? `${counts.total} counts · See Results` : ''))}
-      </span>
-    </section>
+      <button className="task-link" disabled={busy} onClick={ctx.draw} type="button">
+        Draw a region
+      </button>
+      {!ctx.originalPlane ? (
+        <p className="task-refused">
+          Counting needs the image as it is in the file. Go back to the full image, and remove a
+          pixel size that you set yourself.
+        </p>
+      ) : null}
+      {!eligible ? <p className="task-refused">Choose a rectangle or a polygon.</p> : null}
+      {plan ? evidence(plan) : null}
+      <div className="task-run">
+        <div className="task-buttons">
+          {busy ? (
+            <Button onClick={cancel}>Cancel</Button>
+          ) : (
+            <>
+              <Button
+                className="task-main"
+                variant={attached ? 'primary' : 'secondary'}
+                disabled={!eligible || !canMeasure || !attached}
+                onClick={() => void run(plan ? 'measure' : 'plan')}
+              >
+                {!plan ? 'Check the files' : replay ? 'Compare with the files' : 'Count X-rays'}
+              </Button>
+              {counts ? (
+                <Button
+                  onClick={() => {
+                    setShown(true)
+                    ctx.show()
+                  }}
+                >
+                  Show counts
+                </Button>
+              ) : null}
+            </>
+          )}
+        </div>
+        {busy ? <progress aria-label="Working" className="task-progress" /> : null}
+        <p className="task-message" role="status">
+          {busy
+            ? 'Reading the files on this computer…'
+            : (notice ??
+              (counts ? `${counts.total.toLocaleString('en-US')} counts. Results has them.` : ''))}
+        </p>
+      </div>
+    </div>
   )
   return {
     inspector,

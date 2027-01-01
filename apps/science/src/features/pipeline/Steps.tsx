@@ -1,17 +1,6 @@
-import { readablePipeline } from '@pji-workbench/domain-science'
-import { Button } from '@pji-workbench/ui'
+import { operationTitle, parameterRows } from '@pji-workbench/domain-science'
+import { Button, VisuallyHidden } from '@pji-workbench/ui'
 import type { WorkspaceHistoryEntry, WorkspaceSnapshot } from '@pji-workbench/workspace'
-
-/** The settings of a step, such as "threshold 128, mode above". */
-export function parameterText(parameters: unknown): string {
-  if (typeof parameters !== 'object' || parameters === null) return ''
-  return Object.entries(parameters)
-    .map(([name, value]) => {
-      const words = name.replace(/[A-Z]/gu, (letter) => ` ${letter.toLowerCase()}`)
-      return `${words} ${typeof value === 'string' ? value : JSON.stringify(value)}`
-    })
-    .join(', ')
-}
 
 /** How the results were made: the analysis, the changes of the project, and what happened. */
 export function Steps({
@@ -36,27 +25,46 @@ export function Steps({
   return (
     <div className="steps">
       <section aria-label="Analysis steps">
-        <h3>Analysis</h3>
+        <header>
+          <h3>Analysis</h3>
+          {graph.nodes.length === 0 ? null : (
+            <Button onClick={onShowAnalysis}>Show in Analysis</Button>
+          )}
+        </header>
         {graph.nodes.length === 0 ? (
           <p className="panel-note">No steps yet. They are saved with this project.</p>
         ) : (
-          <ol>
-            {readablePipeline(graph).map(({ id, label, parameters, version }) => (
-              <li key={id}>
-                <strong>{label}</strong> <small>version {version}</small>
-                <p>{parameterText(parameters)}</p>
-                <div className="button-row">
-                  <Button onClick={onShowAnalysis}>Show in Analysis</Button>
-                  <Button
-                    disabled={used.has(id)}
-                    onClick={() => onDeleteNode(id)}
-                    title={used.has(id) ? 'A later step needs this one.' : undefined}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </li>
-            ))}
+          <ol className="steps__list">
+            {graph.nodes.map(({ id, label, operation, parameters }) => {
+              const title = operationTitle(operation.id, label)
+              const rows = parameterRows(parameters)
+              return (
+                <li key={id}>
+                  <div className="steps__head">
+                    <strong>{title}</strong>
+                    <small>version {operation.version}</small>
+                    <Button
+                      disabled={used.has(id)}
+                      onClick={() => onDeleteNode(id)}
+                      title={used.has(id) ? 'A later step needs this one.' : undefined}
+                      variant="ghost"
+                    >
+                      Delete <VisuallyHidden>{title}</VisuallyHidden>
+                    </Button>
+                  </div>
+                  {rows.length === 0 ? null : (
+                    <dl>
+                      {rows.map(({ label: name, name: key, value }) => (
+                        <div key={key}>
+                          <dt>{name}</dt>
+                          <dd>{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                </li>
+              )
+            })}
           </ol>
         )}
       </section>

@@ -1,7 +1,7 @@
 import type { RpcJsonObject } from '@pji-workbench/contracts'
 import { connectedComponentsGraph, thresholdGraph } from '@pji-workbench/domain-science'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import { beginUxTask, measureUxNextPaint } from '../ux-instrumentation.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
@@ -28,14 +28,7 @@ export function useThreshold({
   const { applyProjectMutation } = history
   const { executeAnalysisGraph } = measurements
   const { setBottomTab } = panels
-  const {
-    cancelPreview,
-    connectivity,
-    setAnalysisState,
-    setConnectedPlanReady,
-    threshold,
-    thresholdMode,
-  } = session
+  const { cancelPreview, connectivity, setAnalysisState, threshold, thresholdMode } = session
   const { analysisCalibration, component, opened, selection } = view
 
   const applyThreshold = useCallback(async (): Promise<void> => {
@@ -53,18 +46,18 @@ export function useThreshold({
         graph: graph as unknown as RpcJsonObject,
         ...(analysisCalibration === undefined ? {} : { calibration: analysisCalibration }),
       })
-      setAnalysisState((current) => ({ ...current, dryRun }))
+      setAnalysisState((current) => ({ ...current, dryRun, task: 'regions' }))
       if (!dryRun.valid) {
         setAnalysisState((current) => ({
           ...current,
-          message: 'Threshold was not applied because validation failed.',
+          message: 'This threshold does not fit the image. Nothing was changed.',
         }))
         return
       }
       applyProjectMutation({ kind: 'analysis.set-graph', graph })
       setAnalysisState((current) => ({
         ...current,
-        message: 'Threshold committed as one semantic project revision.',
+        message: 'The threshold is a step of this project now.',
       }))
       setBottomTab('pipeline')
     } finally {
@@ -83,37 +76,38 @@ export function useThreshold({
     setBottomTab,
   ])
 
+  const regionsGraph = useMemo(
+    () =>
+      selection === undefined || !Number.isFinite(threshold)
+        ? undefined
+        : connectedComponentsGraph({
+            component,
+            threshold,
+            mode: thresholdMode,
+            selection,
+            connectivity,
+          }),
+    [component, connectivity, selection, threshold, thresholdMode],
+  )
+
   const runConnectedComponents = useCallback((): void => {
-    if (selection === undefined) return
-    const graph = connectedComponentsGraph({
-      component,
-      threshold,
-      mode: thresholdMode,
-      selection,
-      connectivity,
-    })
-    void executeAnalysisGraph(graph, { overlay: 'labels', commit: true })
-  }, [component, connectivity, executeAnalysisGraph, selection, threshold, thresholdMode])
+    if (regionsGraph !== undefined)
+      void executeAnalysisGraph(regionsGraph, { overlay: 'labels', commit: true })
+  }, [executeAnalysisGraph, regionsGraph])
 
   const planConnectedComponents = useCallback(async (): Promise<void> => {
-    if (opened === undefined || selection === undefined) return
-    const graph = connectedComponentsGraph({
-      component,
-      threshold,
-      mode: thresholdMode,
-      selection,
-      connectivity,
-    })
+    if (opened === undefined || regionsGraph === undefined) return
     setAnalysisState((current) => ({
       ...current,
       busy: true,
-      message: 'Planning connected components…',
+      task: 'regions',
+      message: 'Checking these settings…',
     }))
     try {
       const dryRun = await client.dryRunAnalysis({
         datasetHandleId: opened.handleId,
         generation: opened.generation,
-        graph: graph as unknown as RpcJsonObject,
+        graph: regionsGraph as unknown as RpcJsonObject,
         ...(analysisCalibration === undefined ? {} : { calibration: analysisCalibration }),
       })
       setAnalysisState((current) => ({
@@ -121,32 +115,20 @@ export function useThreshold({
         busy: false,
         dryRun,
         message: dryRun.valid
-          ? 'Connected-components plan ready. Review the resource estimate before running.'
-          : 'Connected-components plan is invalid.',
+          ? 'These settings fit the image.'
+          : 'These settings do not fit this image.',
       }))
-      setConnectedPlanReady(dryRun.valid)
     } catch (planError) {
-      setConnectedPlanReady(false)
       setAnalysisState((current) => ({
         ...current,
         busy: false,
-        message: planError instanceof Error ? planError.message : 'Planning failed.',
+        message:
+          planError instanceof Error ? planError.message : 'The settings could not be checked.',
       }))
     }
-  }, [
-    analysisCalibration,
-    client,
-    component,
-    connectivity,
-    opened,
-    selection,
-    threshold,
-    thresholdMode,
-    setAnalysisState,
-    setConnectedPlanReady,
-  ])
+  }, [analysisCalibration, client, opened, regionsGraph, setAnalysisState])
 
-  return { applyThreshold, planConnectedComponents, runConnectedComponents } as const
+  return { applyThreshold, planConnectedComponents, regionsGraph, runConnectedComponents } as const
 }
 
 export type Threshold = ReturnType<typeof useThreshold>

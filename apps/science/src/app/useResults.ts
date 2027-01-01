@@ -1,15 +1,23 @@
 import type { ActionAbortSignal, JsonValue } from '@pji-workbench/actions'
-import type {
-  AnalysisExecutionResponse,
-  AnalysisTableFilter,
-  AnalysisTablePage,
-  AnalysisTableSort,
+import {
+  type AnalysisExecutionResponse,
+  type AnalysisTableFilter,
+  type AnalysisTablePage,
+  type AnalysisTableSort,
+  formatCount,
 } from '@pji-workbench/contracts'
-import { frequencyPeakAnnotations } from '@pji-workbench/domain-science'
+import {
+  analysisPageRows,
+  analysisResultHeadline,
+  analysisTableCopyText,
+  frequencyPeakAnnotations,
+  settingsOfGraph,
+  TABLE_PAGE_ROWS,
+} from '@pji-workbench/domain-science'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import { rpcObject } from '@pji-workbench/workbench-core'
 import type { WorkspaceSnapshot } from '@pji-workbench/workspace'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { downloadBlob, MAX_EXPORT_BYTES, MAX_EXPORT_ROWS } from '../features/export.js'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import { abortSignal, json } from './action-values.js'
@@ -17,6 +25,9 @@ import type { AnalysisSession } from './useAnalysisSession.js'
 import type { Measurements } from './useMeasurements.js'
 import type { Messages } from './useMessages.js'
 import type { View } from './useView.js'
+
+/** The Worker sends at most this many rows at once. */
+const MOST_PAGE_ROWS = 200
 
 /** The result table with its pages, sort order and filter, exports, pins and pipeline steps. */
 export function useResults({
@@ -36,7 +47,7 @@ export function useResults({
 }) {
   const { applyProjectMutation, historyState } = history
   const workspace = historyState.snapshot
-  const { loadTablePage } = measurements
+  const { loadResultParts, loadTablePage } = measurements
   const { appendLog, setError } = messages
   const {
     activeResult,
@@ -54,8 +65,8 @@ export function useResults({
     async (
       execution: AnalysisExecutionResponse,
       offset: number,
-      filter?: AnalysisTableFilter,
-      sort?: AnalysisTableSort,
+      filter: AnalysisTableFilter | undefined,
+      sort: AnalysisTableSort | undefined,
     ) => {
       const id = execution.resultHandleId
       try {
@@ -68,19 +79,51 @@ export function useResults({
         )
       } catch (error: unknown) {
         if (activeResult.current === id || previewResult.current === id)
-          setError(error instanceof Error ? error.message : 'Failed to load the result table.')
+          setError(error instanceof Error ? error.message : 'The table could not be read.')
       }
     },
     [loadTablePage, activeResult, previewResult, setAnalysisState, setError],
   )
 
+  // A project that is opened again brings its result without the table and the plots.
+  const completedResult = useRef<string>(undefined)
+  useEffect(() => {
+    const { busy, execution, seriesExports, table } = analysisState
+    if (execution === undefined || busy || opened === undefined) return
+    const id = execution.resultHandleId
+    if (completedResult.current === id) return
+    completedResult.current = id
+    if (table !== undefined || seriesExports !== undefined) return
+    const from = analysisState.from ?? settingsOfGraph(workspace.analysis.graph)
+    loadResultParts(execution).then(
+      (parts) =>
+        setAnalysisState((current) =>
+          current.execution?.resultHandleId === id
+            ? { ...current, ...parts, ...(from === undefined ? {} : { from }) }
+            : current,
+        ),
+      (error: unknown) => {
+        if (activeResult.current === id)
+          setError(error instanceof Error ? error.message : 'The table could not be read.')
+      },
+    )
+  }, [
+    activeResult,
+    analysisState,
+    loadResultParts,
+    opened,
+    setAnalysisState,
+    setError,
+    workspace.analysis.graph,
+  ])
+
   const changeTablePage = useCallback(
     (offset: number): void => {
       const execution = analysisState.execution
       if (execution === undefined) return
-      void showTablePage(execution, offset)
+      void showTablePage(execution, offset, tableFilter, tableSort)
     },
-    [analysisState.execution, showTablePage],
+    [analysisState.execution, showTablePage, tableFilter, tableSort],
   )
 
   const changeTableSort = useCallback(
@@ -108,12 +151,6 @@ export function useResults({
     [analysisState.execution, showTablePage, tableSort, setTableFilter],
   )
 
-  const analysisPageRows = useCallback((page: AnalysisTablePage) => {
-    return Array.from({ length: page.rowCount }, (_value, row) =>
-      Object.fromEntries(page.columns.map((column) => [column.name, column.values[row] ?? null])),
-    )
-  }, [])
-
   const frequencyAnnotations = useMemo(() => {
     if (analysisState.tableOutput !== 'peaks' || analysisState.table === undefined) return []
     return frequencyPeakAnnotations(analysisState.table)
@@ -125,7 +162,7 @@ export function useResults({
       if (execution === undefined) return
       if (scope === 'all' && (analysisState.table?.totalRows ?? 0) > MAX_EXPORT_ROWS) {
         setError(
-          `Export is limited to ${MAX_EXPORT_ROWS.toLocaleString()} rows. Apply a result filter or export the current page.`,
+          `An export can have ${formatCount(MAX_EXPORT_ROWS)} rows. Leave out small objects with the filter, or save this page only.`,
         )
         return
       }
@@ -148,7 +185,7 @@ export function useResults({
             output: resultOutput.name,
             maxRows: MAX_EXPORT_ROWS,
           })
-          if (series.truncated) throw new Error('The result exceeds the series export limit.')
+          if (series.truncated) throw new Error('The result has too many rows for one file.')
           const headers = series.columns.map(({ name, unit }) =>
             unit === undefined ? name : `${name} (${unit})`,
           )
@@ -212,7 +249,7 @@ export function useResults({
       }
       if (exportBytes > MAX_EXPORT_BYTES) {
         setError(
-          'Export exceeded the 16 MiB byte limit. Apply a result filter or export the current page.',
+          'The export is larger than 16 MiB. Leave out small objects with the filter, or save this page only.',
         )
         return
       }
@@ -225,10 +262,9 @@ export function useResults({
         type: format === 'csv' ? 'text/csv;charset=utf-8' : 'application/json',
       })
       downloadBlob(blob, `purejsimage-analysis.${format}`)
-      appendLog(`Exported ${scope} analysis rows as ${format.toUpperCase()}`)
+      appendLog(`Saved ${scope === 'all' ? 'all rows' : 'one page'} as ${format.toUpperCase()}`)
     },
     [
-      analysisPageRows,
       analysisState.execution,
       analysisState.table,
       analysisState.tableOutput,
@@ -252,7 +288,7 @@ export function useResults({
       result: {
         id: `result-${crypto.randomUUID()}` as WorkspaceSnapshot['pinnedResults'][number]['id'],
         graphOutput: first.name,
-        label: `${first.name} result`,
+        label: analysisResultHeadline(analysisState),
         kind: first.kind,
         summary: {
           outputCount: execution.outputs.length,
@@ -262,7 +298,16 @@ export function useResults({
         createdAt: new Date().toISOString(),
       },
     })
-  }, [analysisState.execution, applyProjectMutation])
+    appendLog('Kept the result in the project')
+  }, [analysisState, appendLog, applyProjectMutation])
+
+  const copyTablePage = useCallback((): void => {
+    if (analysisState.table === undefined) return
+    navigator.clipboard.writeText(analysisTableCopyText(analysisState.table)).then(
+      () => appendLog('Copied this page of the table'),
+      () => setError('The browser did not allow the copy.'),
+    )
+  }, [analysisState.table, appendLog, setError])
 
   const selectAnalysisLabel = useCallback(
     (selectedLabel?: number): void => {
@@ -272,6 +317,63 @@ export function useResults({
       }))
     },
     [setAnalysisState],
+  )
+
+  /** An object that was clicked in the image. Its row can be on another page of the table. */
+  const pickInImage = useCallback(
+    (label?: number): void => {
+      selectAnalysisLabel(label)
+      const { execution, table, tableOutput } = analysisState
+      if (
+        label === undefined ||
+        execution === undefined ||
+        table === undefined ||
+        opened === undefined ||
+        tableOutput === undefined ||
+        // The Worker takes one filter at a time. The table says that the row is not here.
+        tableFilter !== undefined ||
+        table.columns.find(({ name }) => name === 'label')?.values.includes(label) !== false
+      )
+        return
+      const request = {
+        datasetHandleId: opened.handleId,
+        generation: opened.generation,
+        resultHandleId: execution.resultHandleId,
+        output: tableOutput,
+        offset: 0,
+        limit: 1,
+      }
+      const { column, direction } = tableSort ?? { column: 'label', direction: 'ascending' }
+      const find = async (): Promise<void> => {
+        const own = await client.requestAnalysisTablePage({
+          ...request,
+          filter: { column: 'label', minimum: label, maximum: label },
+        })
+        const value = own.columns.find(({ name }) => name === column)?.values[0]
+        if (typeof value !== 'number') return
+        // Rows with the same value are in the order of their labels.
+        const upTo = await client.requestAnalysisTablePage({
+          ...request,
+          filter: {
+            column,
+            ...(direction === 'ascending' ? { maximum: value } : { minimum: value }),
+          },
+        })
+        const same = await client.requestAnalysisTablePage({
+          ...request,
+          filter: { column, minimum: value, maximum: value },
+          limit: MOST_PAGE_ROWS,
+          columns: ['label'],
+        })
+        const place = same.columns[0]?.values.indexOf(label) ?? -1
+        if (place < 0) return
+        const row = upTo.totalRows - same.totalRows + place
+        await showTablePage(execution, row - (row % TABLE_PAGE_ROWS), undefined, tableSort)
+      }
+      // The object is marked in the image in any case.
+      find().catch(() => undefined)
+    },
+    [analysisState, client, opened, selectAnalysisLabel, showTablePage, tableFilter, tableSort],
   )
 
   const deletePipelineNode = useCallback(
@@ -284,9 +386,7 @@ export function useResults({
           ),
         )
       ) {
-        setError(
-          'Delete downstream analysis steps before deleting this step. The graph is unchanged.',
-        )
+        setError('A later step needs this one. Delete the later step first.')
         return
       }
       applyProjectMutation({
@@ -352,9 +452,11 @@ export function useResults({
     changeTableFilter,
     changeTablePage,
     changeTableSort,
+    copyTablePage,
     deletePipelineNode,
     downloadAnalysis,
     frequencyAnnotations,
+    pickInImage,
     pinAnalysisResult,
     readResultPage,
     selectAnalysisLabel,

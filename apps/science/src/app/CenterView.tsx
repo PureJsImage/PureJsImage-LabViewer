@@ -90,7 +90,7 @@ export function CenterView({
   const { openFiles, openingName, status } = opening
   const { bottomOpen, bottomTab } = panels
   const { beginRebind } = rebind
-  const { frequencyAnnotations, selectAnalysisLabel } = results
+  const { frequencyAnnotations, pickInImage } = results
   const { activity, analysisState } = session
   const {
     analysisDataset,
@@ -174,7 +174,7 @@ export function CenterView({
               onUpdateRoi={reshapeRoi}
               onDeleteRoi={deleteRoi}
               onSelectRoi={selectRoi}
-              onSelectLabel={selectAnalysisLabel}
+              onSelectLabel={pickInImage}
               onTile={onTile}
               opened={calibratedOpened ?? opened}
               pointerReadout={pointerReadout}

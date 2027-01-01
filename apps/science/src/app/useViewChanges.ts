@@ -35,7 +35,7 @@ export function useViewChanges({
   const { applyProjectMutation, currentSnapshot, historyState } = history
   const workspace = historyState.snapshot
   const { setError } = messages
-  const { discardPlaneResults, setConnectedPlanReady } = session
+  const { discardPlaneResults } = session
   const {
     analysisDataset,
     component,
@@ -278,15 +278,8 @@ export function useViewChanges({
         })
       }
       setComponent(next)
-      setConnectedPlanReady(false)
     },
-    [
-      applyProjectMutation,
-      workspace.active,
-      discardPlaneResults,
-      setComponent,
-      setConnectedPlanReady,
-    ],
+    [applyProjectMutation, workspace.active, discardPlaneResults, setComponent],
   )
 
   const changeMapping = useCallback(

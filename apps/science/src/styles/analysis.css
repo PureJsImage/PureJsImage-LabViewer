@@ -1,0 +1,327 @@
+/* The Analysis tab: one question below the other, and the form of the open one. */
+.analysis-tab {
+  display: grid;
+  color: var(--wb-text);
+  font: var(--wb-type-body);
+}
+.analysis-tab > .task-message {
+  padding: var(--wb-space-3);
+}
+.analysis-task {
+  border-bottom: 1px solid var(--wb-border);
+}
+.analysis-tab h3 {
+  margin: 0;
+}
+.analysis-tab h3 button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--wb-space-2);
+  padding: var(--wb-space-2) var(--wb-space-3);
+  border: 0;
+  background: transparent;
+  color: var(--wb-text);
+  font: var(--wb-type-title);
+  text-align: left;
+  cursor: pointer;
+}
+.analysis-tab h3 button:hover {
+  background: var(--wb-surface-hover);
+}
+.analysis-tab h3 button:focus-visible {
+  outline-offset: -2px;
+}
+.analysis-tab h3 button > span {
+  display: grid;
+}
+.analysis-tab h3 small {
+  color: var(--wb-text-muted);
+  font: var(--wb-type-small);
+}
+.analysis-tab h3 svg {
+  color: var(--wb-text-muted);
+}
+
+/* A form: names at the left, controls at the right, in one column each. */
+.task-form {
+  display: grid;
+  gap: var(--wb-space-2);
+  padding: var(--wb-space-1) var(--wb-space-3) var(--wb-space-4);
+}
+.task-form > * {
+  min-width: 0;
+}
+.task-form :is(p, h4, ol, ul, dl, dd) {
+  margin: 0;
+}
+.task-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 136px);
+  align-items: center;
+  column-gap: var(--wb-space-2);
+}
+.task-field--wide {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 2px;
+}
+.task-field > small {
+  grid-column: 2;
+  color: var(--wb-text-muted);
+  font: var(--wb-type-small);
+}
+.task-field--wide > small {
+  grid-column: 1;
+}
+.task-field--sentence > small {
+  padding-top: 2px;
+  grid-column: 1 / -1;
+}
+.workbench-theme .task-form :is(input[type="number"], input[type="search"], select) {
+  width: 100%;
+  min-width: 0;
+  height: var(--wb-height-row);
+  min-height: 0;
+  padding: 0 6px;
+  font: var(--wb-type-body);
+  font-variant-numeric: tabular-nums;
+}
+.workbench-theme .task-form input[type="search"] {
+  height: var(--wb-height-button);
+}
+.workbench-theme .task-form input[aria-invalid] {
+  border-color: var(--wb-danger);
+}
+.task-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+.task-amount {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.task-amount > span {
+  min-width: 18px;
+  color: var(--wb-text-muted);
+}
+.task-check {
+  display: flex;
+  min-height: var(--wb-height-row);
+  align-items: center;
+  gap: var(--wb-space-2);
+}
+.task-check input {
+  flex: none;
+  margin: 0;
+}
+
+.task-more > summary {
+  min-height: var(--wb-height-row);
+  color: var(--wb-accent-strong);
+  line-height: var(--wb-height-row);
+  cursor: pointer;
+}
+.task-more > summary span {
+  color: var(--wb-text-muted);
+}
+.task-more__body {
+  display: grid;
+  gap: var(--wb-space-3);
+  padding: var(--wb-space-2) 0 var(--wb-space-2) var(--wb-space-3);
+  border-left: 1px solid var(--wb-border);
+}
+.task-group {
+  display: grid;
+  gap: var(--wb-space-2);
+}
+.task-group h4 {
+  color: var(--wb-text-muted);
+  font: var(--wb-type-label);
+}
+.task-form > .task-group {
+  padding-top: var(--wb-space-3);
+  border-top: 1px solid var(--wb-border);
+}
+.task-form > .task-group h4 {
+  color: var(--wb-text);
+  font: var(--wb-type-title);
+}
+.task-link {
+  min-height: var(--wb-height-row);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--wb-accent-strong);
+  font: inherit;
+  text-decoration: underline;
+  justify-self: start;
+  cursor: pointer;
+}
+
+/* The one main action, what it needs, and how it ended. */
+.task-run {
+  display: grid;
+  gap: var(--wb-space-2);
+}
+.task-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wb-space-2);
+}
+.task-buttons .ui-button {
+  height: var(--wb-height-button);
+  min-height: 0;
+  font: var(--wb-type-strong);
+}
+.task-run .task-buttons .ui-button {
+  height: var(--wb-height-main);
+}
+.task-run .task-main {
+  min-width: 136px;
+}
+.task-progress {
+  width: 100%;
+  height: 4px;
+}
+.task-note,
+.task-form small {
+  color: var(--wb-text-muted);
+}
+.task-message:empty {
+  display: none;
+}
+.task-message {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.task-refused {
+  display: grid;
+  gap: var(--wb-space-1);
+  color: var(--wb-danger);
+  overflow-wrap: anywhere;
+}
+
+.task-steps {
+  display: grid;
+  gap: 2px;
+  padding: 0 0 0 20px;
+}
+.task-terms {
+  display: grid;
+  gap: var(--wb-space-1);
+}
+.task-terms > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--wb-space-2);
+}
+.task-terms--long > div {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.task-terms dt {
+  color: var(--wb-text-muted);
+}
+.task-terms dd {
+  overflow-wrap: anywhere;
+}
+.task-code {
+  font: var(--wb-type-readout);
+}
+
+/* Every operation of the Lab. About eight of them fit, and the rest scrolls. */
+.task-operations {
+  max-height: 196px;
+  overflow: auto;
+  padding: 2px;
+  border: 1px solid var(--wb-border);
+  border-radius: var(--wb-radius-sm);
+  list-style: none;
+}
+.task-operations:empty {
+  display: none;
+}
+.task-operations li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--wb-height-row);
+}
+.task-operations button {
+  min-height: var(--wb-height-row);
+  padding: 0 var(--wb-space-2);
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--wb-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.task-operations button:hover {
+  background: var(--wb-surface-hover);
+}
+.task-operations button:focus-visible {
+  outline-offset: -2px;
+}
+.task-operations button[aria-pressed="true"]:first-child {
+  background: var(--wb-accent-surface);
+  color: var(--wb-accent-strong);
+}
+.task-operations .task-star {
+  display: grid;
+  padding: 0;
+  color: var(--wb-text-muted);
+  opacity: 0;
+  place-items: center;
+}
+.task-operations li:hover .task-star,
+.task-operations .task-star:focus-visible {
+  opacity: 1;
+}
+.task-operations .task-star[aria-pressed="true"] {
+  color: var(--wb-accent-strong);
+  opacity: 1;
+}
+.task-star[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+@media (hover: none) {
+  .task-operations .task-star {
+    opacity: 1;
+  }
+}
+
+.task-files {
+  display: grid;
+  padding: 0;
+  list-style: none;
+}
+.task-files li {
+  display: grid;
+  min-height: var(--wb-height-row);
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: var(--wb-space-2);
+  border-top: 1px solid var(--wb-border);
+}
+.task-files__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-files__state {
+  color: var(--wb-text-muted);
+}
+.task-files [data-status="succeeded"] .task-files__state {
+  color: var(--wb-success);
+}
+.task-files [data-status="failed"] :is(.task-files__state, p) {
+  color: var(--wb-danger);
+}
+.task-files p {
+  padding-bottom: var(--wb-space-1);
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}

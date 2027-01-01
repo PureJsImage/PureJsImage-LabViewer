@@ -59,17 +59,7 @@ export function useParticleAnalysis({
   const { executeAnalysisGraph, planeRois } = measurements
   const { appendLog, setError } = messages
   const { setScriptArtifactId, setScriptRecipe, setScriptStudioOpen } = scripts
-  const {
-    activity,
-    analysisState,
-    particleDryRun,
-    particleDryRunIdentity,
-    priorParticleRun,
-    setAnalysisState,
-    setParticleDryRun,
-    setParticleDryRunIdentity,
-    setParticleMessage,
-  } = session
+  const { analysisState, priorParticleRun } = session
   const { analysisCalibration, calibratedOpened, opened, selection, setAnalysisOverlay } = view
   const [particleSettings, setParticleSettings] =
     useState<ParticleWorkflowSettings>(DEFAULT_PARTICLE_WORKFLOW)
@@ -111,36 +101,13 @@ export function useParticleAnalysis({
       roiId: selectedId,
       edgePolicy: 'include',
     }))
-    setParticleDryRun(undefined)
-    setParticleDryRunIdentity(undefined)
-  }, [
-    particleSettings.roiId,
-    planeRois,
-    workspace.workflow.selectedRoiId,
-    setParticleDryRun,
-    setParticleDryRunIdentity,
-  ])
+  }, [particleSettings.roiId, planeRois, workspace.workflow.selectedRoiId])
 
   const particleGraph = useMemo(() => {
     if (selection === undefined) return undefined
     const { roiId: _roiId, overlayView: _overlayView, ...settings } = particleSettings
     return particleAnalysisGraph({ ...settings, selection })
   }, [particleSettings, selection])
-  const particlePlanIdentity = useMemo(
-    () =>
-      opened === undefined || particleGraph === undefined || particleRoi === undefined
-        ? undefined
-        : JSON.stringify({
-            datasetHandleId: opened.handleId,
-            generation: opened.generation,
-            graph: particleGraph,
-            roi: particleRoi,
-          }),
-    [opened, particleGraph, particleRoi],
-  )
-  const currentParticleDryRun =
-    particleDryRunIdentity === particlePlanIdentity ? particleDryRun : undefined
-
   const particleSettingsForAction = useCallback(
     (input: JsonValue): ParticleWorkflowSettings => {
       const latestWorkspace = currentSnapshot()
@@ -331,7 +298,7 @@ export function useParticleAnalysis({
         overlayView: settings.overlayView,
         overlayTableOutput: 'objects',
         commit: true,
-        surface: 'particle',
+        from: { task: 'particles', settings },
         throwOnError: true,
         signal: actionSignal,
       })
@@ -344,8 +311,6 @@ export function useParticleAnalysis({
         }
       particleAgentPlan.consume()
       setParticleSettings(settings)
-      setParticleDryRun(outcome.dryRun)
-      setParticleDryRunIdentity(undefined)
       return boundedOutcomeSummary(outcome)
     },
     [
@@ -357,8 +322,6 @@ export function useParticleAnalysis({
       particleAgentPlan.assertCurrent,
       particleAgentPlan.consume,
       priorParticleRun,
-      setParticleDryRun,
-      setParticleDryRunIdentity,
     ],
   )
 
@@ -407,99 +370,21 @@ export function useParticleAnalysis({
       roi: particleRoi,
       overlay: 'mask',
       preview: true,
-      surface: 'particle',
+      from: { task: 'particles', settings: particleSettings },
     })
   }, [executeAnalysisGraph, particleRoi, particleSettings, selection])
 
-  const planParticleAnalysis = useCallback(async (): Promise<void> => {
-    if (
-      opened === undefined ||
-      particleGraph === undefined ||
-      particleRoi === undefined ||
-      particlePlanIdentity === undefined
-    )
-      return
-    const controller = new AbortController()
-    activity.current.analysis?.abort(new DOMException('Superseded particle plan', 'AbortError'))
-    activity.current.analysis = controller
-    const planningMessage = 'Planning the complete particle workflow with hard memory admission…'
-    setParticleMessage(planningMessage)
-    setAnalysisState((current) => ({
-      ...current,
-      busy: true,
-      message: planningMessage,
-    }))
-    try {
-      const dryRun = await client.dryRunAnalysis(
-        {
-          datasetHandleId: opened.handleId,
-          generation: opened.generation,
-          graph: particleGraph as unknown as RpcJsonObject,
-          roi: particleRoi as unknown as RpcJsonObject,
-          ...(analysisCalibration === undefined ? {} : { calibration: analysisCalibration }),
-        },
-        controller.signal,
-      )
-      const planMessage = dryRun.valid
-        ? 'Particle workflow plan is ready. Review the visible graph and memory estimate before running.'
-        : 'Particle workflow was refused by validation or resource admission.'
-      setParticleMessage(planMessage)
-      setParticleDryRun(dryRun)
-      setParticleDryRunIdentity(particlePlanIdentity)
-      setAnalysisState((current) => ({
-        ...current,
-        busy: false,
-        dryRun,
-        message: planMessage,
-      }))
-    } catch (planError) {
-      if (!controller.signal.aborted) {
-        const failureMessage =
-          planError instanceof Error ? planError.message : 'Particle planning failed.'
-        setParticleMessage(failureMessage)
-        setAnalysisState((current) => ({
-          ...current,
-          busy: false,
-          message: failureMessage,
-        }))
-      }
-    }
-  }, [
-    analysisCalibration,
-    client,
-    opened,
-    particleGraph,
-    particlePlanIdentity,
-    particleRoi,
-    activity,
-    setAnalysisState,
-    setParticleDryRun,
-    setParticleDryRunIdentity,
-    setParticleMessage,
-  ])
-
   const runParticleAnalysis = useCallback((): void => {
-    if (
-      particleGraph === undefined ||
-      particleRoi === undefined ||
-      currentParticleDryRun?.valid !== true
-    )
-      return
+    if (particleGraph === undefined || particleRoi === undefined) return
     void executeAnalysisGraph(particleGraph, {
       roi: particleRoi,
       overlay: 'labels',
       overlayView: particleSettings.overlayView,
       overlayTableOutput: 'objects',
       commit: true,
-      surface: 'particle',
+      from: { task: 'particles', settings: particleSettings },
     })
-  }, [
-    executeAnalysisGraph,
-    currentParticleDryRun?.valid,
-    particleGraph,
-    particleRoi,
-    particleSettings.overlayView,
-  ])
+  }, [executeAnalysisGraph, particleGraph, particleRoi, particleSettings])
 
   useEffect(() => {
     setAnalysisOverlay((current) =>
@@ -570,13 +455,12 @@ export function useParticleAnalysis({
   }, [createParticleRecipe, setScriptArtifactId, setScriptRecipe, setScriptStudioOpen])
 
   return {
-    currentParticleDryRun,
     executeParticleAnalysisForAction,
     openParticleRecipeInScripts,
     particleGraph,
     particleQualityForAction,
+    particleRoi,
     particleSettings,
-    planParticleAnalysis,
     planParticleAnalysisForAction,
     previewParticleThreshold,
     runParticleAnalysis,

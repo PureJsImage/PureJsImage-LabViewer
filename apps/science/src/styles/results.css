@@ -1,0 +1,387 @@
+/* The panel under the image: the numbers, the plots and the table of a result side by side. */
+.workbench .bottom-content {
+  container: results / inline-size;
+}
+.result-actions {
+  display: flex;
+  flex: none;
+  gap: var(--wb-space-1);
+  margin-right: var(--wb-space-1);
+}
+.bottom-content .results {
+  display: grid;
+  height: 100%;
+  grid-auto-columns: minmax(0, 1.25fr);
+  grid-auto-flow: column;
+  grid-template-columns: 232px;
+  color: var(--wb-text);
+  font: var(--wb-type-body);
+}
+.results > * {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--wb-space-2) var(--wb-space-3) var(--wb-space-3);
+}
+.results > * + * {
+  border-left: 1px solid var(--wb-border);
+}
+.results :is(p, h3, dl, dd, figure) {
+  margin: 0;
+}
+
+.results-summary {
+  display: grid;
+  align-content: start;
+  gap: var(--wb-space-1);
+}
+.bottom-panel .results .result-count {
+  color: var(--wb-text);
+  font: var(--wb-type-value);
+  overflow-wrap: anywhere;
+}
+.results-line {
+  color: var(--wb-text-muted);
+}
+.result-facts {
+  padding-top: var(--wb-space-1);
+}
+.result-facts + .result-facts {
+  border-top: 1px solid var(--wb-border);
+}
+.result-facts dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--wb-space-2);
+}
+.result-facts dt {
+  color: var(--wb-text-muted);
+}
+.result-facts dd {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.results-summary .ui-button {
+  justify-self: start;
+}
+
+.results-plots {
+  display: grid;
+  grid-auto-rows: minmax(128px, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr));
+  gap: var(--wb-space-2) var(--wb-space-4);
+}
+.plot {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.plot figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--wb-space-2);
+  font: var(--wb-type-strong);
+}
+.plot figcaption > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plot__readout {
+  flex: none;
+  color: var(--wb-text-muted);
+  font: var(--wb-type-small);
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+.plot__box {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.plot svg {
+  display: block;
+  cursor: crosshair;
+}
+.plot text {
+  fill: var(--wb-text-muted);
+  font: var(--wb-type-small);
+  font-variant-numeric: tabular-nums;
+}
+.plot .plot__name {
+  fill: var(--wb-text);
+}
+.plot__grid {
+  stroke: var(--wb-border);
+}
+.plot :is(.plot__axis, .plot__tick) {
+  stroke: var(--wb-border-strong);
+}
+.plot__bars {
+  fill: var(--wb-accent);
+}
+.plot__line {
+  fill: none;
+  stroke: var(--wb-accent);
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+.plot__point {
+  fill: var(--wb-accent);
+  stroke: var(--wb-surface);
+}
+.plot__cursor {
+  stroke: var(--wb-text-muted);
+}
+.plot__pointed {
+  fill: var(--wb-text);
+  opacity: 0.14;
+}
+.plot > p {
+  color: var(--wb-text-muted);
+  font: var(--wb-type-small);
+}
+
+.results .results-table {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.results-table__head {
+  display: flex;
+  min-height: calc(var(--wb-height-row) + var(--wb-space-3));
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--wb-space-3);
+  padding: 0 var(--wb-space-3);
+}
+.results-table__head h3 {
+  flex: 1;
+  font: var(--wb-type-strong);
+}
+.results-table__head > span {
+  color: var(--wb-text-muted);
+}
+.results-table > .results-line {
+  flex: none;
+  padding: 2px var(--wb-space-3);
+}
+.result-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--wb-text-muted);
+}
+.workbench-theme .bottom-panel .result-filter input {
+  width: 72px;
+  height: var(--wb-height-row);
+  min-height: 0;
+  padding: 0 6px;
+  font: var(--wb-type-body);
+}
+.result-table {
+  min-height: 96px;
+  flex: 1;
+  overflow: auto;
+  border-top: 1px solid var(--wb-border);
+}
+.result-table table {
+  font: var(--wb-type-body);
+  font-variant-numeric: tabular-nums;
+}
+.result-table :is(th, td) {
+  height: var(--wb-height-row);
+  padding: 0 var(--wb-space-2);
+  border-right: 0;
+  text-align: right;
+}
+.result-table th {
+  z-index: 1;
+  padding: 0;
+  background: var(--wb-surface-raised);
+}
+/* The number of the object stays while the other columns move. */
+.result-table :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  text-align: right;
+}
+.result-table td:first-child {
+  background: var(--wb-surface);
+}
+.result-table th:first-child {
+  z-index: 2;
+}
+.result-table th button {
+  display: inline-flex;
+  height: 100%;
+  min-height: var(--wb-height-row);
+  align-items: center;
+  gap: 2px;
+  padding: 0 var(--wb-space-2) 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--wb-text-muted);
+  font: var(--wb-type-label);
+  white-space: pre;
+  cursor: pointer;
+}
+.result-table th button:hover {
+  color: var(--wb-text);
+}
+.result-table th button:focus-visible {
+  outline-offset: -2px;
+}
+.result-table th small {
+  font-weight: 400;
+}
+/* At the left of the name, so that the name ends where the numbers end. */
+.result-table__sort {
+  display: inline-flex;
+  opacity: 0;
+  order: -1;
+}
+.result-table th button:is(:hover, :focus-visible) .result-table__sort {
+  opacity: 0.5;
+}
+.result-table .result-table__sort[data-direction] {
+  color: var(--wb-accent-strong);
+  opacity: 1;
+}
+.result-table__sort[data-direction="ascending"] {
+  transform: rotate(180deg);
+}
+.result-table tr[data-linked] {
+  cursor: pointer;
+}
+.result-table tr[data-linked]:hover td {
+  background: var(--wb-surface-hover);
+}
+.result-table tr[data-selected] td {
+  background: var(--wb-accent-surface);
+}
+.result-table td button {
+  min-width: 24px;
+  height: 20px;
+  padding: 0 var(--wb-space-1);
+  border: 0;
+  background: transparent;
+  color: var(--wb-accent-strong);
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+.result-table tr[data-selected] td button {
+  font-weight: 700;
+}
+.result-table > p {
+  padding: var(--wb-space-3);
+  color: var(--wb-text-muted);
+}
+.result-pages {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--wb-space-2);
+  padding: var(--wb-space-1) var(--wb-space-3);
+  border-top: 1px solid var(--wb-border);
+  color: var(--wb-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.result-pages .ui-button {
+  height: var(--wb-height-row);
+  min-height: 0;
+  padding-block: 0;
+}
+
+/* Before there is a result, while one is made, and when a run ended without one. */
+.result-state {
+  display: grid;
+  max-width: 440px;
+  align-content: start;
+  gap: var(--wb-space-2);
+  padding: var(--wb-space-3);
+  color: var(--wb-text-muted);
+  font: var(--wb-type-body);
+}
+.result-state strong {
+  color: var(--wb-text);
+  font: var(--wb-type-title);
+}
+.result-state p {
+  margin: 0;
+}
+
+/* Two areas side by side need about 460 px, and three of them 900 px. */
+@container results (max-width: 900px) {
+  .bottom-content .results {
+    height: auto;
+    min-height: 100%;
+    grid-auto-columns: auto;
+    grid-auto-flow: row;
+    grid-template-columns: 232px minmax(0, 1fr);
+  }
+  .results > * {
+    overflow: visible;
+  }
+  .results .results-table {
+    max-height: 420px;
+  }
+  .results-plots + .results-table {
+    border-top: 1px solid var(--wb-border);
+    border-left: 0;
+    grid-column: 1 / -1;
+  }
+  .results-plots {
+    grid-auto-rows: 148px;
+  }
+}
+@container results (max-width: 560px) {
+  .bottom-content .results {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .results > * + * {
+    border-top: 1px solid var(--wb-border);
+    border-left: 0;
+  }
+}
+
+/* The steps behind the results. */
+.steps header,
+.steps__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wb-space-2);
+}
+.steps header h3 {
+  margin: 0;
+}
+.steps .ui-button {
+  height: var(--wb-height-row);
+  min-height: 0;
+  padding-block: 0;
+}
+.steps__head small {
+  flex: 1;
+  color: var(--wb-text-muted);
+}
+.steps__list dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--wb-space-3);
+  margin: 0;
+}
+.steps__list dl > div {
+  display: flex;
+  gap: var(--wb-space-1);
+}
+.steps__list dt {
+  color: var(--wb-text-muted);
+}
+.steps__list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

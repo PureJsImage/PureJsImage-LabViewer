@@ -1,17 +1,17 @@
 import type { JsonValue } from '@pji-workbench/actions'
 import type {
   AnalysisCatalog,
-  AnalysisDryRunResponse,
   AnalysisResultHandleId,
   AnalysisTableFilter,
   AnalysisTableSort,
   RpcJsonObject,
 } from '@pji-workbench/contracts'
 import {
-  type AdvancedPlanState,
   ANALYSIS_OPERATIONS,
+  type AnalysisTaskId,
   type MaterialsPanelState,
   type ParticleWorkflowSettings,
+  type ThresholdSettings,
   thresholdGraph,
 } from '@pji-workbench/domain-science'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
@@ -39,22 +39,18 @@ export function useAnalysisSession({
   const { appendLog } = messages
   const { analysisCalibration, component, opened, setAnalysisDataset, setAnalysisOverlay } = view
   const [threshold, setThreshold] = useState(128)
-  const [thresholdMode, setThresholdMode] = useState<
-    'greater-than' | 'greater-than-or-equal' | 'less-than' | 'less-than-or-equal'
-  >('greater-than')
+  const [thresholdMode, setThresholdMode] = useState<ThresholdSettings['mode']>('greater-than')
   const [connectivity, setConnectivity] = useState<4 | 8>(8)
-  const [thresholdControlsOpen, setThresholdControlsOpen] = useState(false)
-  const [connectedPlanReady, setConnectedPlanReady] = useState(false)
+  /** The open question of the Analysis tab. */
+  const [analysisTask, setAnalysisTask] = useState<AnalysisTaskId | undefined>('values')
+  const setThresholdControlsOpen = useCallback((open: boolean) => {
+    if (open) setAnalysisTask('regions')
+  }, [])
   const [analysisCatalog, setAnalysisCatalog] = useState<AnalysisCatalog>()
   const [analysisState, setAnalysisState] = useState<MaterialsPanelState>({
     busy: false,
     tableOffset: 0,
   })
-  const [particleMessage, setParticleMessage] = useState<string>()
-  const [particleDryRun, setParticleDryRun] = useState<AnalysisDryRunResponse>()
-  const [particleDryRunIdentity, setParticleDryRunIdentity] = useState<string>()
-  const [advancedPlan, setAdvancedPlan] = useState<AdvancedPlanState>()
-  const [advancedMessage, setAdvancedMessage] = useState<string>()
   const [previewEnabled, setPreviewEnabled] = useState(false)
   const [tableFilter, setTableFilter] = useState<AnalysisTableFilter>()
   const [tableSort, setTableSort] = useState<AnalysisTableSort>()
@@ -108,12 +104,6 @@ export function useAnalysisSession({
     setAnalysisState({ busy: false, tableOffset: 0 })
     setTableFilter(undefined)
     setTableSort(undefined)
-    setConnectedPlanReady(false)
-    setAdvancedPlan(undefined)
-    setAdvancedMessage(undefined)
-    setParticleMessage(undefined)
-    setParticleDryRun(undefined)
-    setParticleDryRunIdentity(undefined)
     priorParticleRun.current = undefined
   }, [releaseAnalysisHandle, setAnalysisDataset, setAnalysisOverlay])
 
@@ -128,7 +118,7 @@ export function useAnalysisSession({
     setAnalysisState((current) => ({
       ...current,
       busy: false,
-      message: 'Preview cancelled. The committed project is unchanged.',
+      message: 'Preview closed. Nothing was changed.',
     }))
     await releaseAnalysisHandle(handle)
   }, [releaseAnalysisHandle, setAnalysisDataset, setAnalysisOverlay])
@@ -146,7 +136,8 @@ export function useAnalysisSession({
     setAnalysisState((current) => ({
       ...current,
       busy: true,
-      message: 'Validating a bounded threshold preview…',
+      task: 'regions',
+      message: 'Looking for the values past the threshold…',
     }))
     try {
       if (previous !== undefined) await releaseAnalysisHandle(previous)
@@ -165,7 +156,9 @@ export function useAnalysisSession({
         setAnalysisState((current) => ({
           ...current,
           busy: false,
-          message: String(normalized.issues[0]?.['message'] ?? 'Threshold parameters are invalid.'),
+          message: String(
+            normalized.issues[0]?.['message'] ?? 'This threshold does not fit the image.',
+          ),
         }))
         return
       }
@@ -184,7 +177,9 @@ export function useAnalysisSession({
         setAnalysisState((current) => ({
           ...current,
           busy: false,
-          message: 'Preview plan is invalid.',
+          message: String(
+            dryRun.issues[0]?.['message'] ?? 'This threshold does not fit the image.',
+          ),
         }))
         return
       }
@@ -206,14 +201,14 @@ export function useAnalysisSession({
       setAnalysisState((current) => ({
         ...current,
         busy: false,
-        message: `Preview ready in ${execution.elapsedMilliseconds.toFixed(1)} ms. No history entry was created.`,
+        message: `Preview ready in ${execution.elapsedMilliseconds.toFixed(1)} ms. It is not saved.`,
       }))
     } catch (previewError) {
       if (!controller.signal.aborted) {
         setAnalysisState((current) => ({
           ...current,
           busy: false,
-          message: `${previewError instanceof Error ? previewError.message : 'Preview failed.'} The committed project is unchanged.`,
+          message: `${previewError instanceof Error ? previewError.message : 'The preview did not work.'} Nothing was changed.`,
         }))
       }
     } finally {
@@ -263,8 +258,10 @@ export function useAnalysisSession({
       const active = activeResult.current
       previewResult.current = undefined
       activeResult.current = undefined
-      if (trackedAbort !== undefined && activity.current.analysis === trackedAbort)
+      if (trackedAbort !== undefined && activity.current.analysis === trackedAbort) {
         trackedAbort.abort(new DOMException('Dataset changed', 'AbortError'))
+        activity.current.clearAnalysis()
+      }
       if (trackedOpened !== undefined) {
         for (const handle of [preview, active]) {
           if (handle !== undefined) {
@@ -281,32 +278,26 @@ export function useAnalysisSession({
     }
   }, [client, opened])
 
+  // Opening an image or a project still calls this. The forms check their settings themselves now.
+  const setConnectedPlanReady = useCallback((_ready: boolean) => undefined, [])
+
   return {
     activeResult,
     activity,
-    advancedMessage,
-    advancedPlan,
     analysisCatalog,
     analysisState,
+    analysisTask,
     cancelPreview,
-    connectedPlanReady,
     connectivity,
     discardPlaneResults,
     measuredRegion,
-    particleDryRun,
-    particleDryRunIdentity,
-    particleMessage,
     previewResult,
     priorParticleRun,
     releaseAnalysisHandle,
-    setAdvancedMessage,
-    setAdvancedPlan,
     setAnalysisState,
+    setAnalysisTask,
     setConnectedPlanReady,
     setConnectivity,
-    setParticleDryRun,
-    setParticleDryRunIdentity,
-    setParticleMessage,
     setPreviewEnabled,
     setTableFilter,
     setTableSort,
@@ -316,7 +307,6 @@ export function useAnalysisSession({
     tableFilter,
     tableSort,
     threshold,
-    thresholdControlsOpen,
     thresholdMode,
   } as const
 }

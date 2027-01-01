@@ -1,9 +1,19 @@
+import type { OpenedDatasetDescriptor } from '@pji-workbench/contracts'
 import {
-  AdvancedMaterialsWorkflows,
-  AnalysisInspector,
-  ParticleAnalysisWorkflow,
+  type AnalysisTaskId,
+  BatchTask,
+  displayCalibration,
+  FrequencyTask,
+  OperationsTask,
+  operationTitle,
+  ParticleTask,
+  type PixelSize,
+  StackTask,
+  SurfaceTask,
+  ThresholdTask,
 } from '@pji-workbench/domain-science'
-import { Button } from '@pji-workbench/ui'
+import type { ImagingWorkerClient } from '@pji-workbench/imaging'
+import type { ReactNode } from 'react'
 import type { AdvancedAnalysis } from '../../app/useAdvancedAnalysis.js'
 import type { AnalysisSession } from '../../app/useAnalysisSession.js'
 import type { Commands } from '../../app/useCommands.js'
@@ -11,258 +21,325 @@ import type { Measurements } from '../../app/useMeasurements.js'
 import type { Panels } from '../../app/usePanels.js'
 import type { ParticleAnalysis } from '../../app/useParticleAnalysis.js'
 import type { RegisteredMeasurement } from '../../app/useRegisteredMeasurement.js'
+import type { Threshold } from '../../app/useThreshold.js'
 import type { View } from '../../app/useView.js'
+import '../../styles/analysis.css'
+import { AnalysisTask } from '../analysis/AnalysisTask.js'
+import { useEstimate } from '../analysis/useEstimate.js'
+import { ValuesTask } from '../analysis/ValuesTask.js'
+import type { WorkspaceHistoryControls } from '../project/useWorkspaceHistory.js'
 
-/** The guided workflows, the linked EDS panel, and the operation browser. */
-export function AnalysisTab({
-  advanced,
-  commands,
-  eds,
-  measurements,
-  panels,
-  particles,
-  session,
-  view,
-}: {
+export interface AnalysisTabProps {
   readonly advanced: AdvancedAnalysis
+  readonly client: ImagingWorkerClient
   readonly commands: Commands
   readonly eds: RegisteredMeasurement
+  readonly history: WorkspaceHistoryControls
   readonly measurements: Measurements
+  readonly opened: OpenedDatasetDescriptor
   readonly panels: Panels
   readonly particles: ParticleAnalysis
   readonly session: AnalysisSession
+  readonly threshold: Threshold
   readonly view: View
-}) {
-  const {
-    advancedContextIdentity,
-    advancedPlanIdentity,
-    batchCancel,
-    batchCancelItem,
-    batchRows,
-    fftGraphFor,
-    planAdvanced,
-    runBatchFiles,
-    stackGraphFor,
-    surfaceGraphFor,
-  } = advanced
-  const { executeAction, requestToolboxOperation } = commands
-  const { executeAnalysisGraph, measureSelectedRoi, planeRois, selectedOnPlane } = measurements
-  const { paletteOperationId } = panels
-  const {
-    currentParticleDryRun,
-    openParticleRecipeInScripts,
-    particleGraph,
-    particleSettings,
-    planParticleAnalysis,
-    previewParticleThreshold,
-    runParticleAnalysis,
-    saveParticleRecipe,
-    setParticleSettings,
-  } = particles
-  const {
-    activity,
-    advancedMessage,
-    advancedPlan,
-    analysisCatalog,
-    analysisState,
-    cancelPreview,
-    connectedPlanReady,
-    connectivity,
-    particleMessage,
-    setAdvancedMessage,
-    setAnalysisState,
-    setConnectedPlanReady,
-    setConnectivity,
-    setParticleDryRun,
-    setParticleDryRunIdentity,
-    setParticleMessage,
-    setThreshold,
-    setThresholdControlsOpen,
-    setThresholdMode,
-    threshold,
-    thresholdControlsOpen,
-    thresholdMode,
-  } = session
-  const { component, opened, selection } = view
-  const canMeasure = selectedOnPlane !== undefined && !analysisState.busy
-  const shape = selectedOnPlane?.geometry.kind
-  const isLine = shape === 'line-segment' || shape === 'polyline'
+}
+
+/** What every form needs: whether the Worker is busy, the last message, and how to stop. */
+function useRun(task: AnalysisTaskId, { session }: AnalysisTabProps) {
+  const { activity, analysisState } = session
+  return {
+    busy: analysisState.busy,
+    message: analysisState.task === task ? analysisState.message : undefined,
+    onCancel: () => activity.current.cancelAnalysis('Cancelled'),
+  }
+}
+
+/** The size of a pixel, when both sides have the same unit of length. */
+function pixelSizeOf({ calibratedOpened, opened, selection }: View): PixelSize | undefined {
+  const [x, y] = (selection?.displayAxes ?? []).map((id) =>
+    (calibratedOpened ?? opened)?.dataset.axes.find((axis) => axis.id === id),
+  )
+  const size = displayCalibration(x, y)
+  return size === undefined || size.unit === 'pixel' || size.unit === 'px'
+    ? undefined
+    : { width: size.stepX, height: size.stepY, unit: size.unit }
+}
+
+function channelNames({ dataset }: OpenedDatasetDescriptor): readonly string[] {
+  return dataset.components.map(({ id, name }, index) => name ?? (id || `Channel ${index + 1}`))
+}
+
+function ParticlesForm(props: AnalysisTabProps) {
+  const { client, measurements, opened, particles, view } = props
+  const { particleGraph, particleRoi, particleSettings } = particles
+  const run = useRun('particles', props)
+  const estimate = useEstimate({
+    busy: run.busy,
+    client,
+    graph: particleGraph,
+    roi: particleRoi,
+    settings: particleSettings,
+    view,
+  })
   return (
-    <div className="analysis-surfaces">
-      {eds.inspector}
-      <section aria-label="Selected region" className="measure-section measure">
-        <h3>Selected region</h3>
-        <p className="measure-note">
-          {selectedOnPlane === undefined
-            ? 'Draw or select a region to see how its values are spread.'
-            : (selectedOnPlane.name ?? selectedOnPlane.id)}
+    <ParticleTask
+      {...run}
+      channels={channelNames(opened)}
+      estimate={estimate}
+      onChange={particles.setParticleSettings}
+      onOpenScripts={() => void particles.openParticleRecipeInScripts()}
+      onPreview={particles.previewParticleThreshold}
+      onRun={particles.runParticleAnalysis}
+      onSaveRecipe={() => void particles.saveParticleRecipe()}
+      pixel={pixelSizeOf(view)}
+      regions={measurements.planeRois}
+      settings={particleSettings}
+      steps={(particleGraph?.nodes ?? []).map(({ label, operation }) =>
+        operationTitle(operation.id, label),
+      )}
+    />
+  )
+}
+
+function ThresholdForm(props: AnalysisTabProps) {
+  const { client, commands, opened, session, threshold, view } = props
+  const run = useRun('regions', props)
+  const settings = {
+    connectivity: session.connectivity,
+    mode: session.thresholdMode,
+    threshold: session.threshold,
+  }
+  const estimate = useEstimate({
+    busy: run.busy,
+    client,
+    graph: threshold.regionsGraph,
+    settings,
+    view,
+  })
+  const channels = channelNames(opened)
+  return (
+    <ThresholdTask
+      {...run}
+      channel={channels.length < 2 ? undefined : channels[view.component]}
+      estimate={estimate}
+      onApply={() => commands.executeAction('analysis.threshold.commit')}
+      onChange={(next) => {
+        session.setConnectivity(next.connectivity)
+        session.setThreshold(next.threshold)
+        session.setThresholdMode(next.mode)
+      }}
+      onPreview={() => commands.executeAction('analysis.threshold.preview')}
+      onRun={() => commands.executeAction('analysis.connected-components.execute')}
+      settings={settings}
+      unit={opened.dataset.components[view.component]?.unit}
+    />
+  )
+}
+
+function SurfaceForm(props: AnalysisTabProps) {
+  const { advanced, client, measurements, opened, view } = props
+  const { surface } = advanced
+  const run = useRun('surface', props)
+  const workflow = advanced.surfaceGraphFor(surface)
+  const estimate = useEstimate({
+    busy: run.busy,
+    client,
+    graph: workflow?.graph,
+    roi: workflow?.roi,
+    settings: surface,
+    view,
+  })
+  return (
+    <SurfaceTask
+      {...run}
+      estimate={estimate}
+      onChange={advanced.setSurfaceSettings}
+      onRun={() => advanced.runSurface(surface)}
+      plane={advanced.plane}
+      regions={measurements.planeRois}
+      settings={surface}
+      unit={opened.dataset.components[view.component]?.unit}
+    />
+  )
+}
+
+function FrequencyForm(props: AnalysisTabProps) {
+  const { advanced, client, measurements, view } = props
+  const { fft } = advanced
+  const run = useRun('frequencies', props)
+  const workflow = advanced.fftGraphFor(fft)
+  const estimate = useEstimate({
+    busy: run.busy,
+    client,
+    graph: workflow?.graph,
+    missing: 'The spatial frequencies need a rectangle.',
+    roi: workflow?.roi,
+    settings: fft,
+    view,
+  })
+  return (
+    <FrequencyTask
+      {...run}
+      estimate={estimate}
+      onChange={advanced.setFftSettings}
+      onRun={() => advanced.runFft(fft)}
+      regions={measurements.planeRois}
+      settings={fft}
+    />
+  )
+}
+
+function StackForm(props: AnalysisTabProps) {
+  const { advanced, client, view } = props
+  const { stack } = advanced
+  const run = useRun('stack', props)
+  const estimate = useEstimate({
+    busy: run.busy,
+    client,
+    graph: advanced.stackGraphFor(stack),
+    settings: stack,
+    view,
+  })
+  return (
+    <StackTask
+      {...run}
+      axes={advanced.stackAxes}
+      estimate={estimate}
+      onChange={advanced.setStackSettings}
+      onRun={() => advanced.runStack(stack)}
+      settings={stack}
+    />
+  )
+}
+
+function BatchForm({ advanced, history, session }: AnalysisTabProps) {
+  return (
+    <BatchTask
+      busy={session.analysisState.busy}
+      message={advanced.batchMessage}
+      onCancel={() => {
+        session.activity.current.cancelAnalysis('Cancelled')
+        advanced.batchCancel.current?.()
+      }}
+      onCancelItem={(itemId) => advanced.batchCancelItem.current?.(itemId)}
+      onFiles={(files, concurrency) => void advanced.runBatchFiles(files, concurrency)}
+      rows={advanced.batchRows}
+      steps={history.historyState.snapshot.analysis.graph.nodes.map(({ label, operation }) =>
+        operationTitle(operation.id, label),
+      )}
+    />
+  )
+}
+
+function OperationsForm(props: AnalysisTabProps) {
+  const { commands, opened, panels, session } = props
+  return (
+    <OperationsTask
+      {...useRun('operations', props)}
+      catalog={session.analysisCatalog}
+      focusOperationId={panels.paletteOperationId}
+      onRun={commands.requestToolboxOperation}
+      sampleType={opened.dataset.sampleType}
+    />
+  )
+}
+
+interface Task {
+  readonly id: AnalysisTaskId
+  readonly title: string
+  readonly summary: string
+  readonly form: () => ReactNode
+}
+
+/** The questions that a person can ask about an image. One of them is open at a time. */
+export function AnalysisTab(props: AnalysisTabProps) {
+  const { advanced, eds, session } = props
+  const { analysisState, analysisTask, setAnalysisTask } = session
+  const tasks: readonly Task[] = [
+    {
+      id: 'values',
+      title: 'Values of a region',
+      summary: 'Histogram or line profile',
+      form: () => <ValuesTask {...valuesRun} measurements={props.measurements} />,
+    },
+    {
+      id: 'particles',
+      title: 'Count particles',
+      summary: 'Number, size and shape of separate things',
+      form: () => <ParticlesForm {...props} />,
+    },
+    {
+      id: 'regions',
+      title: 'Find areas past a threshold',
+      summary: 'Connected pixels above or below a value',
+      form: () => <ThresholdForm {...props} />,
+    },
+    {
+      id: 'surface',
+      title: 'Surface roughness',
+      summary: 'Ra, Rq and Rz of a height map',
+      form: () => <SurfaceForm {...props} />,
+    },
+    {
+      id: 'frequencies',
+      title: 'Spatial frequencies (FFT)',
+      summary: 'Distances that repeat, such as lattice planes',
+      form: () => <FrequencyForm {...props} />,
+    },
+    ...(advanced.stackAxes.length === 0
+      ? []
+      : [
+          {
+            id: 'stack',
+            title: 'Combine planes',
+            summary: 'Mean, maximum, side by side, or aligned',
+            form: () => <StackForm {...props} />,
+          } as const,
+        ]),
+    ...(eds.inspector === null
+      ? []
+      : [
+          {
+            id: 'eds',
+            title: 'Linked EDS counts',
+            summary: 'X-ray counts of a region from an EDAX map',
+            form: () => eds.inspector,
+          } as const,
+        ]),
+    {
+      id: 'batch',
+      title: 'Same steps, more files',
+      summary: 'Run the steps of this project again',
+      form: () => <BatchForm {...props} />,
+    },
+    {
+      id: 'operations',
+      title: 'All operations',
+      summary: 'Filters, arithmetic, masks and more',
+      form: () => <OperationsForm {...props} />,
+    },
+  ]
+  const valuesRun = useRun('values', props)
+  return (
+    <div className="analysis-tab" data-testid="analysis-inspector">
+      {/* A project that is opened again says so here. Each form shows its own messages. */}
+      {analysisState.message === undefined ||
+      (analysisState.task !== undefined && analysisState.task === analysisTask) ? null : (
+        <p aria-live="polite" className="task-message">
+          {analysisState.message}
         </p>
-        <div className="measure-buttons">
-          <Button disabled={!canMeasure || isLine} onClick={() => measureSelectedRoi('histogram')}>
-            Histogram
-          </Button>
-          <Button disabled={!canMeasure || !isLine} onClick={() => measureSelectedRoi('profile')}>
-            Line profile
-          </Button>
-        </div>
-        {/* The open controls below show the same message. */}
-        {analysisState.message === undefined || thresholdControlsOpen ? null : (
-          <p aria-live="polite" className="analysis-message">
-            {analysisState.message}
-          </p>
-        )}
-      </section>
-      {opened === undefined || particleGraph === undefined ? null : (
-        <ParticleAnalysisWorkflow
-          busy={analysisState.busy}
-          componentCount={opened.dataset.components.length}
-          {...(currentParticleDryRun === undefined ? {} : { dryRun: currentParticleDryRun })}
-          graphSteps={particleGraph.nodes.map(({ label, operation }) => label ?? operation.id)}
-          {...(particleMessage === undefined ? {} : { message: particleMessage })}
-          onCancel={() => {
-            void cancelPreview()
-            setParticleMessage('Preview cancelled. The committed project is unchanged.')
-          }}
-          onCancelRun={() => {
-            activity.current.analysis?.abort(
-              new DOMException('Particle analysis cancelled', 'AbortError'),
-            )
-            setParticleMessage('Particle analysis cancelled. The committed project is unchanged.')
-            setAnalysisState((current) => ({ ...current, busy: false }))
-          }}
-          onChange={(settings) => {
-            setParticleSettings(settings)
-            setParticleMessage(undefined)
-            setParticleDryRun(undefined)
-            setParticleDryRunIdentity(undefined)
-            setAnalysisState((current) => {
-              const { dryRun: _dryRun, ...rest } = current
-              return rest
-            })
-          }}
-          onOpenScripts={() => void openParticleRecipeInScripts()}
-          onPlan={() => void planParticleAnalysis()}
-          onPreview={previewParticleThreshold}
-          onRun={runParticleAnalysis}
-          onSaveRecipe={() => void saveParticleRecipe()}
-          rois={planeRois}
-          settings={particleSettings}
-        />
       )}
-      {opened === undefined || selection === undefined ? null : (
-        <AdvancedMaterialsWorkflows
-          axes={opened.dataset.axes}
-          batchRows={batchRows}
-          busy={analysisState.busy}
-          contextIdentity={advancedContextIdentity}
-          {...(advancedMessage === undefined ? {} : { message: advancedMessage })}
-          onBatchFiles={(files, concurrency) => void runBatchFiles(files, concurrency)}
-          onCancelBatchItem={(itemId) => {
-            if (batchCancelItem.current?.(itemId) === true)
-              setAdvancedMessage(`Cancelled batch item ${itemId}. Other items continue.`)
-          }}
-          onCancel={() => {
-            activity.current.analysis?.abort(
-              new DOMException('Advanced work cancelled', 'AbortError'),
-            )
-            batchCancel.current?.()
-            setAdvancedMessage('Advanced work cancelled. The committed project is unchanged.')
-            setAnalysisState((current) => ({ ...current, busy: false }))
-          }}
-          onPlanFft={(settings) => {
-            const workflow = fftGraphFor(settings)
-            if (workflow === undefined) {
-              setAdvancedMessage('The spatial frequencies need a rectangle.')
-              return
-            }
-            void planAdvanced('fft', advancedPlanIdentity(settings), workflow.graph, workflow.roi)
-          }}
-          onPlanStack={(settings) => {
-            const graph = stackGraphFor(settings)
-            if (graph !== undefined)
-              void planAdvanced('stack', advancedPlanIdentity(settings), graph)
-          }}
-          onPlanSurface={(settings) => {
-            const workflow = surfaceGraphFor(settings)
-            if (workflow !== undefined)
-              void planAdvanced(
-                'surface',
-                advancedPlanIdentity(settings),
-                workflow.graph,
-                workflow.roi,
-              )
-          }}
-          onRunFft={(settings) => {
-            const workflow = fftGraphFor(settings)
-            if (workflow !== undefined)
-              void executeAnalysisGraph(workflow.graph, {
-                roi: workflow.roi,
-                commit: true,
-                surface: 'advanced',
-              })
-          }}
-          onRunStack={(settings) => {
-            const graph = stackGraphFor(settings)
-            if (graph !== undefined)
-              void executeAnalysisGraph(graph, { commit: true, surface: 'advanced' })
-          }}
-          onRunSurface={(settings) => {
-            const workflow = surfaceGraphFor(settings)
-            if (workflow !== undefined)
-              void executeAnalysisGraph(workflow.graph, {
-                roi: workflow.roi,
-                commit: true,
-                surface: 'advanced',
-              })
-          }}
-          {...(advancedPlan === undefined ? {} : { plan: advancedPlan })}
-          planeHeight={
-            opened.dataset.axes.find(({ id }) => id === selection.displayAxes[1])?.length ?? 1
-          }
-          planeWidth={
-            opened.dataset.axes.find(({ id }) => id === selection.displayAxes[0])?.length ?? 1
-          }
-          rois={planeRois}
-          selection={selection}
-        />
-      )}
-      <details
-        className="analysis-surfaces__toolbox"
-        onToggle={(event) => setThresholdControlsOpen(event.currentTarget.open)}
-        open={thresholdControlsOpen}
-      >
-        <summary>Operation browser and legacy threshold controls</summary>
-        <AnalysisInspector
-          catalog={analysisCatalog}
-          {...(paletteOperationId === undefined ? {} : { focusOperationId: paletteOperationId })}
-          component={component}
-          planeLabel={selection?.displayAxes.join(' × ') ?? 'unavailable'}
-          connectedPlanReady={connectedPlanReady}
-          connectivity={connectivity}
-          mode={thresholdMode}
-          onApply={() => executeAction('analysis.threshold.commit')}
-          onCancelPreview={cancelPreview}
-          onConnectivity={(value) => {
-            setConnectivity(value)
-            setConnectedPlanReady(false)
-          }}
-          onMode={(value) => {
-            setThresholdMode(value)
-            setConnectedPlanReady(false)
-          }}
-          onPreview={() => executeAction('analysis.threshold.preview')}
-          onPlanObjects={() => executeAction('analysis.connected-components.plan')}
-          onRunObjects={() => executeAction('analysis.connected-components.execute')}
-          onRunOperation={requestToolboxOperation}
-          sampleType={opened?.dataset.sampleType}
-          onThreshold={(value) => {
-            setThreshold(value)
-            setConnectedPlanReady(false)
-          }}
-          state={analysisState}
-          threshold={threshold}
-        />
-      </details>
+      {tasks.map(({ form, id, summary, title }) => (
+        <AnalysisTask
+          key={id}
+          onToggle={() => setAnalysisTask(analysisTask === id ? undefined : id)}
+          open={analysisTask === id}
+          summary={summary}
+          title={title}
+        >
+          {analysisTask === id ? form() : null}
+        </AnalysisTask>
+      ))}
     </div>
   )
 }

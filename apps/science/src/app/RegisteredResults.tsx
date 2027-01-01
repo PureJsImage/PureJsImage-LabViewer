@@ -26,10 +26,10 @@ export function DetectorGrid({
       className="eds-map"
       viewBox={`0 0 ${width} ${height}`}
       role="img"
-      aria-label="Detector grid and mapped selection"
+      aria-label="The region on the map"
     >
       <title>
-        Outline of the region. Filled cells give counts. A ring marks the active center.
+        The line is the region. Filled map pixels are counted. The ring is the chosen map pixel.
       </title>
       {width <= 32 && height <= 32 ? (
         <path
@@ -75,26 +75,29 @@ export function RegisteredResults({
   return (
     <section className="eds-results" aria-label="Linked EDS results">
       <div className="eds-totals">
-        <h3>{counts.checkedOriginals ? 'Verified with originals' : 'Counts of the map'}</h3>
-        <strong>
-          {counts.total.toLocaleString('en-US')} counts · {plan.selected} pixels
+        <strong className="eds-total">
+          {counts.total.toLocaleString('en-US')} counts · {plan.selected}{' '}
+          {plan.selected === 1 ? 'pixel' : 'pixels'}
         </strong>
+        <h3>
+          {counts.checkedOriginals
+            ? 'The saved counts are the same as in the files.'
+            : 'Counts of the map in the region'}
+        </h3>
         <dl>
           {plan.windows.map((w, i) => (
             <div key={w.name}>
               <dt>
-                {w.name} · {w.from}
+                {w.name}, {w.from}
                 {w.from === w.to ? '' : ` to ${w.to}`} {w.unit}
               </dt>
               <dd>{counts.sums[i]?.toLocaleString('en-US')}</dd>
             </div>
           ))}
         </dl>
-        <div className="button-row">
-          <Button variant="primary" onClick={download}>
-            Save job ZIP
-          </Button>
-          <Button onClick={hide}>Hide EDS</Button>
+        <div className="task-buttons">
+          <Button onClick={download}>Save as ZIP</Button>
+          <Button onClick={hide}>Hide counts</Button>
         </div>
       </div>
       <div className="eds-spectrum">
@@ -102,7 +105,7 @@ export function RegisteredResults({
       </div>
       <div className="eds-centers">
         <label>
-          Detector pixel
+          Map pixel
           <select value={active.index} onChange={(event) => select(Number(event.target.value))}>
             {pixels.map((p) => (
               <option key={p.index} value={p.index}>
@@ -112,12 +115,12 @@ export function RegisteredResults({
           </select>
         </label>
         <span>
-          Image ({number(active.x)}, {number(active.y)}) px
+          On the image: {number(active.x)}, {number(active.y)} px
         </span>
         <div className="eds-views">
           <figure>
             <DetectorGrid plan={plan} counts={counts} active={active} />
-            <figcaption>Detector</figcaption>
+            <figcaption>On the map</figcaption>
           </figure>
           {stitch ? (
             <figure>
@@ -125,11 +128,11 @@ export function RegisteredResults({
                 className="eds-map"
                 viewBox={`0 0 ${plan.image.width} ${plan.image.height}`}
                 role="img"
-                aria-label="Stitched threshold mask"
+                aria-label="Threshold mask on the image"
               >
                 <title>
-                  {stitch.positive.length} positive labels from {plan.patchCount} patches in image
-                  coordinates
+                  {stitch.positive.length} pixels of the mask, from {plan.patchCount} patches of the
+                  image
                 </title>
                 <g
                   transform={`matrix(${[stitch.transform[0], stitch.transform[3], stitch.transform[1], stitch.transform[4], stitch.transform[2], stitch.transform[5]].join(' ')})`}
@@ -146,9 +149,7 @@ export function RegisteredResults({
                 </g>
                 <circle cx={active.x} cy={active.y} r=".42" vectorEffect="non-scaling-stroke" />
               </svg>
-              <figcaption>
-                {stitch.positive.length} labels · {plan.patchCount} patches
-              </figcaption>
+              <figcaption>Mask, {stitch.positive.length} px</figcaption>
             </figure>
           ) : null}
         </div>
