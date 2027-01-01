@@ -1,0 +1,49 @@
+packages/contracts/src/file-description.ts
+  s_8ccd3553d86d61::t_62f22354e21212 1-428
+packages/contracts/src/index.ts
+  s_8ccd3553d86d61::t_b5b243eb3140c3 88
+packages/contracts/tests/file-description.test.ts
+  s_8ccd3553d86d61::t_fbce106547ba32 1-271
+packages/imaging/src/descriptor.ts
+  s_8ccd3553d86d61::t_e0d5411a5f07fd 3,5,27-28,202-224,227-231,256
+packages/imaging/src/worker-client.ts
+  s_8ccd3553d86d61::t_33a9044c225259 44,93-100,105-108,227,282,424-426,436-460,463-490,686,726-728,753-759,763-766,768-775,777,783-794
+packages/imaging/src/worker-host.ts
+  s_8ccd3553d86d61::t_a25bc0c38e74a5 89,102,707-708,710,795-804,817-818,824,939-943,2590-2600
+packages/imaging/src/worker-host/file-source.ts
+  s_8ccd3553d86d61::t_9eaa2c27f00522 21-27,31,35,38,46,85-88,92,95-99,110,114,121-124,126
+packages/imaging/src/worker-host/missing-samples.ts
+  s_8ccd3553d86d61::t_0102bc43ea7647 1-58
+packages/imaging/src/worker-host/open-failure.ts
+  s_8ccd3553d86d61::t_986a4e27719c27 1-86
+packages/imaging/src/worker-host/protocol.ts
+  s_8ccd3553d86d61::t_9803ceb5c44ce0 2,68-76
+packages/imaging/src/worker-host/series-preview.ts
+  s_8ccd3553d86d61::t_029f8c3bd1fe9d 5-6,9-10,14-15,18-21,32,43-52,55,57,59,64,67-68,70-75,85-96,98-114,116,124,127-129,135-196,198-199
+packages/imaging/tests/describe-file.test.ts
+  s_8ccd3553d86d61::t_3086453608df98 1-135
+packages/imaging/tests/keep-open-document.test.ts
+  s_8ccd3553d86d61::t_5a6e376bcc2d3a 1-172
+packages/imaging/tests/open-failure.test.ts
+  s_8ccd3553d86d61::t_14dd72b0744286 1-98
+packages/imaging/tests/open-files.ts
+  s_8ccd3553d86d61::t_fce7073def84ab 1-70
+packages/imaging/tests/plane-spectrum.test.ts
+  s_8ccd3553d86d61::t_e3077656f7c883 1-267
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "02d9935b040af698573f26d606907a3b5c73867b",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
