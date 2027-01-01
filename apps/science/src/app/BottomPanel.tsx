@@ -1,17 +1,21 @@
 import { AnalysisResults } from '@pji-workbench/domain-science'
-import { Icon, IconButton, Panel, Tabs } from '@pji-workbench/ui'
-import { BottomContent, bottomTabs } from '../features/pipeline/BottomContent.js'
+import { Icon, IconButton, Panel, type TabItem, Tabs } from '@pji-workbench/ui'
+import { Steps } from '../features/pipeline/Steps.js'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import type { WorkbenchSettings } from '../features/settings/useWorkbenchPreferences.js'
 import { DEFAULT_PREFERENCES, maximumBottomPanelHeight } from '../preferences.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import type { Messages } from './useMessages.js'
-import type { Panels } from './usePanels.js'
+import { type BottomTab, type Panels, shownBottomTab } from './usePanels.js'
 import type { RegisteredMeasurement } from './useRegisteredMeasurement.js'
 import type { Results } from './useResults.js'
-import type { View } from './useView.js'
 
-/** The panel under the image with results, charts and the log. */
+const tabs = [
+  { id: 'results', label: 'Results' },
+  { id: 'pipeline', label: 'Steps' },
+] as const satisfies readonly TabItem<BottomTab>[]
+
+/** The panel under the image: the results, and the steps that led to them. */
 export function BottomPanel({
   eds,
   history,
@@ -20,7 +24,6 @@ export function BottomPanel({
   results,
   session,
   settings,
-  view,
 }: {
   readonly eds: RegisteredMeasurement
   readonly history: WorkspaceHistoryControls
@@ -29,14 +32,12 @@ export function BottomPanel({
   readonly results: Results
   readonly session: AnalysisSession
   readonly settings: WorkbenchSettings
-  readonly view: View
 }) {
   const { historyState } = history
   const workspace = historyState.snapshot
   const { log, setError } = messages
-  // A saved project can still name the histogram, which is in the Display tab now.
   const { setBottomOpen, setBottomTab, setInspectorTab } = panels
-  const bottomTab = panels.bottomTab === 'histogram' ? 'results' : panels.bottomTab
+  const shownTab = shownBottomTab(panels.bottomTab)
   const {
     changeTableFilter,
     changeTablePage,
@@ -48,7 +49,6 @@ export function BottomPanel({
   } = results
   const { analysisState } = session
   const { preferences, updatePreferences } = settings
-  const { calibratedOpened, opened } = view
   const highest = maximumBottomPanelHeight(window.innerHeight)
   const tall = preferences.bottomPanelHeight >= highest
   const analysisResults = (
@@ -72,10 +72,10 @@ export function BottomPanel({
     <Panel className="bottom-panel" label="Analysis output">
       <div className="bottom-panel__header">
         <Tabs
-          items={bottomTabs}
+          items={tabs}
           label="Analysis output sections"
           onSelect={setBottomTab}
-          selectedId={bottomTab}
+          selectedId={shownTab}
         />
         <IconButton
           label={tall ? 'Make results smaller' : 'Make results larger'}
@@ -92,17 +92,17 @@ export function BottomPanel({
         </IconButton>
       </div>
       <div className="bottom-content">
-        <BottomContent
-          analysisResults={bottomTab === 'results' && eds.results ? eds.results : analysisResults}
-          analysisState={analysisState}
-          history={historyState.undo}
-          log={log}
-          opened={calibratedOpened ?? opened}
-          onDeleteNode={deletePipelineNode}
-          onEditNode={() => setInspectorTab('analysis')}
-          tab={bottomTab}
-          workspace={workspace}
-        />
+        {shownTab === 'pipeline' ? (
+          <Steps
+            history={historyState.undo}
+            log={log}
+            onDeleteNode={deletePipelineNode}
+            onShowAnalysis={() => setInspectorTab('analysis')}
+            workspace={workspace}
+          />
+        ) : (
+          (eds.results ?? analysisResults)
+        )}
       </div>
     </Panel>
   )

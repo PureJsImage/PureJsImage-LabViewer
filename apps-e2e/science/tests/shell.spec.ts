@@ -1,5 +1,5 @@
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
 import {
   openSample,
@@ -76,6 +76,75 @@ test.afterEach(async ({ page }, testInfo) => {
   })
 })
 
+/** Text below 11 px, and controls with one line that have none of the three heights. */
+async function offTheScale(page: Page): Promise<readonly string[]> {
+  return page.evaluate(() => {
+    const found: string[] = []
+    // These parts belong to other pages of the program and have cards instead of controls.
+    const others = '.analysis-surfaces, .viewport-stage:not(.viewport-stage--has-data)'
+    for (const element of document.querySelectorAll<HTMLElement>('.workbench-theme *')) {
+      const box = element.getBoundingClientRect()
+      if (box.width === 0 || box.height === 0 || element.closest('.visually-hidden')) continue
+      const style = getComputedStyle(element)
+      if (style.visibility === 'hidden') continue
+      const name = `${element.tagName} ${element.getAttribute('aria-label') ?? element.textContent?.trim().slice(0, 30)}`
+      const text = [...element.childNodes].filter(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+      )
+      if (text.length > 0 && Number.parseFloat(style.fontSize) < 11)
+        found.push(`${style.fontSize} ${name}`)
+      if (element.closest(others) || element.matches('[role="tab"]')) continue
+      const field = 'input:not([type="checkbox"], [type="radio"], [type="range"]), select'
+      if (!element.matches(`button, ${field}`)) continue
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      const lines = new Set(
+        [...range.getClientRects()].map(({ top, height }) => Math.round((top + height / 2) / 8)),
+      )
+      if (!element.matches(field) && lines.size > 1) continue
+      if (![24, 30, 32].includes(Math.round(box.height * 10) / 10))
+        found.push(`${box.height} ${name}`)
+    }
+    return [...new Set(found)]
+  })
+}
+
+test('has three heights for controls and no small text', async ({ page }) => {
+  await openSample(page)
+  const tabs = page.getByRole('region', { name: 'Inspector' }).getByRole('tab')
+  for (const tab of await tabs.all()) {
+    await tab.click()
+    expect(await offTheScale(page), (await tab.textContent()) ?? '').toEqual([])
+  }
+  await panelButton(page, 'Files').click()
+  await panelButton(page, 'Results').click()
+  for (const tab of ['Results', 'Steps']) {
+    await page.getByRole('tab', { name: tab, exact: true }).click()
+    expect(await offTheScale(page), tab).toEqual([])
+  }
+  for (const [menu, item] of [
+    ['Open', 'Web address'],
+    ['Project', 'Open project'],
+  ] as const) {
+    await page.getByRole('banner').getByRole('button', { name: menu, exact: true }).click()
+    expect(await offTheScale(page), menu).toEqual([])
+    await page.getByRole('menuitem', { name: item, exact: true }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    expect(await offTheScale(page), item).toEqual([])
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+  // The dialog gives the focus back before the next one opens.
+  await expect(page.getByRole('button', { name: 'Project', exact: true })).toBeFocused()
+  await page.keyboard.press('Control+k')
+  await expect(page.getByRole('textbox', { name: 'Search commands' })).toBeFocused()
+  expect(await offTheScale(page), 'Search commands').toEqual([])
+  await page.keyboard.press('Escape')
+  await panelButton(page, 'Agent').click()
+  await expect(page.getByRole('dialog', { name: 'Agent settings' })).toBeVisible()
+  expect(await offTheScale(page), 'Agent').toEqual([])
+})
+
 test('exposes the workbench landmarks and local-first source controls', async ({ page }) => {
   await expect(page).toHaveTitle('PureJsImage Lab · Scientific image analysis')
   await expect(page.getByRole('banner')).toBeVisible()
@@ -103,6 +172,21 @@ test('exposes the workbench landmarks and local-first source controls', async ({
   await expect(items.first()).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeFocused()
+})
+
+test('shows the results, and in one place the steps that led to them', async ({ page }) => {
+  await openSample(page)
+  await panelButton(page, 'Results').click()
+  const output = page.getByRole('region', { name: 'Analysis output' })
+  await expect(output.getByRole('tab')).toHaveText(['Results', 'Steps'])
+  await output.getByRole('tab', { name: 'Steps' }).click()
+  await expect(output.getByRole('region', { name: 'Analysis steps' })).toContainText(
+    'No steps yet. They are saved with this project.',
+  )
+  await expect(output.getByRole('region', { name: 'Changes of the project' })).toContainText(
+    'Added source',
+  )
+  await expect(output.getByRole('region', { name: 'Log' })).toContainText('Opened')
 })
 
 test('gives the image more than half of the window', async ({ page }) => {
@@ -248,14 +332,37 @@ test('persists theme, panel preferences, and source names without file contents'
   await expect(page.getByRole('button', { name: 'sample-sem.gsf recent' })).toBeVisible()
 })
 
+test('closes a hint when a panel opens', async ({ page }) => {
+  await openSample(page)
+  const files = panelButton(page, 'Files')
+  const hint = page.getByRole('tooltip').getByText('Files', { exact: true })
+  await files.hover()
+  await expect(hint).toHaveCSS('opacity', '1')
+  await page.keyboard.press('Control+k')
+  await page.keyboard.press('Escape')
+  await expect(hint).toHaveCSS('opacity', '0')
+  // The pointer has to leave the button and come back.
+  await page.mouse.move(600, 400)
+  await files.hover()
+  await expect(hint).toHaveCSS('opacity', '1')
+  await files.click()
+  await expect(page.getByRole('region', { name: 'Files' })).toBeVisible()
+  await files.click()
+  await expect(page.getByRole('region', { name: 'Files' })).toHaveCount(0)
+  await expect(hint).toHaveCSS('opacity', '0')
+})
+
 test('lays the files over the image in a narrow window', async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 720 })
   await openSample(page)
   const image = page.getByRole('img', { name: /Scientific image viewport/u })
   const before = await image.boundingBox()
   await panelButton(page, 'Files').click()
-  await expect(page.getByRole('region', { name: 'Files', exact: true })).toBeVisible()
+  const files = page.getByRole('region', { name: 'Files', exact: true })
+  await expect(files).toBeVisible()
+  await page.getByRole('button', { name: 'Open the panel' }).click()
   await expect(page.getByRole('region', { name: 'Inspector' })).toBeVisible()
+  await expect(files).toBeVisible()
   expect(await image.boundingBox()).toEqual(before)
 })
 

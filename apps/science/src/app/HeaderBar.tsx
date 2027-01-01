@@ -255,8 +255,14 @@ export function HeaderBar({
           accept=".json,.pji-lab.json"
           aria-label="Import PureJsImage Lab project"
           className="visually-hidden"
-          onChange={(event) => void importProjectFile(event.target.files?.[0])}
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            // Without this the browser tells nothing when the same file is chosen again.
+            event.target.value = ''
+            void importProjectFile(file)
+          }}
           ref={projectImportInput}
+          tabIndex={-1}
           type="file"
         />
         <input
@@ -269,6 +275,7 @@ export function HeaderBar({
             event.target.value = ''
           }}
           ref={fileInput}
+          tabIndex={-1}
           type="file"
         />
         <input
@@ -282,6 +289,7 @@ export function HeaderBar({
             else openOmeZarrZipFile(file)
           }}
           ref={omeZarrZipInput}
+          tabIndex={-1}
           type="file"
         />
         <input
@@ -295,11 +303,17 @@ export function HeaderBar({
             else openOmeZarrDirectoryFiles(files)
           }}
           ref={omeZarrDirectoryInput}
+          tabIndex={-1}
           type="file"
           {...{ webkitdirectory: '', directory: '' }}
         />
       </Toolbar>
       <Toolbar label="Application actions">
+        <span className="app-bar__wide">
+          <IconButton label="Keys" onClick={() => panels.setKeysOpen(true)} tooltip="All keys, ?">
+            <Icon name="help" size={16} />
+          </IconButton>
+        </span>
         <IconButton
           label="Search commands"
           onClick={() => executeCommand('palette.open')}

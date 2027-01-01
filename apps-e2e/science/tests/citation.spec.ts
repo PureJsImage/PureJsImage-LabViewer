@@ -89,6 +89,9 @@ test('cites the gold example with the same number under every contrast, and Node
   await expect(region).toContainText('Mean 663.2')
   // Some browsers give the mouse in whole pixels of the window, and one is more than one of the image.
   const moveToPlace = async () => {
+    // The panel lies over the image in a narrow window, and a button opens it.
+    const panel = page.getByRole('button', { name: 'Open the panel', exact: true })
+    if (await panel.isVisible()) await panel.click()
     await region.getByRole('button', { name: 'Edit position' }).click()
     for (const [label, value] of Object.entries({ x: 340, y: 560, width: 96, height: 96 }))
       await region.getByLabel(label, { exact: true }).fill(String(value))

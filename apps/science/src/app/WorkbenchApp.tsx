@@ -7,7 +7,7 @@ import {
   scienceUiContributions,
 } from '@pji-workbench/domain-science'
 import { prepareInventoryFiles } from '@pji-workbench/imaging'
-import { Button, CommandPalette, Splitter, ThemeRoot } from '@pji-workbench/ui'
+import { CommandPalette, Splitter, ThemeRoot } from '@pji-workbench/ui'
 import {
   type DomainUiContributions,
   exampleScenariosForProfile,
@@ -27,11 +27,14 @@ import { useScriptStudio } from '../features/scripts/useScriptStudio.js'
 import { useWorkbenchPreferences } from '../features/settings/useWorkbenchPreferences.js'
 import { maximumBottomPanelHeight, PREFERENCE_BOUNDS } from '../preferences.js'
 import { initializeUxInstrumentation } from '../ux-instrumentation.js'
+import { focusImage } from './areas.js'
 import { BottomPanel } from './BottomPanel.js'
 import { CenterView } from './CenterView.js'
+import { handleDialogKeyDown } from './dialog-keyboard.js'
 import { HeaderBar } from './HeaderBar.js'
 import { IdentityMismatchDialog } from './IdentityMismatchDialog.js'
 import { InspectorPanel } from './InspectorPanel.js'
+import { CrashCard, NoticeCard, ProblemCard } from './MessageCard.js'
 import { ModeRail } from './ModeRail.js'
 import { NavigatorPanel } from './NavigatorPanel.js'
 import { ProjectDialog, useProjectDialog } from './ProjectDialog.js'
@@ -43,6 +46,7 @@ import { useActionHost } from './useActionHost.js'
 import { useAdvancedAnalysis } from './useAdvancedAnalysis.js'
 import { useAnalysisSession } from './useAnalysisSession.js'
 import { useCommands } from './useCommands.js'
+import { useKeyboard } from './useKeyboard.js'
 import { useMeasurements } from './useMeasurements.js'
 import { useMessages } from './useMessages.js'
 import { useOpening, useSeriesPreview } from './useOpening.js'
@@ -60,6 +64,9 @@ import { useViewChanges } from './useViewChanges.js'
 import { WorkbenchProviders, type WorkbenchServices } from './WorkbenchProviders.js'
 import { WorkbenchShell } from './WorkbenchShell.js'
 
+const KeysDialog = lazy(() =>
+  import('./KeysDialog.js').then(({ KeysDialog }) => ({ default: KeysDialog })),
+)
 const InventoryDialog = lazy(() => import('./InventoryDialog.js'))
 
 const ScriptStudioSurface = lazy(() =>
@@ -280,10 +287,12 @@ function WorkbenchRuntime({
   })
 
   const { planeRois, selectedOnPlane, selectRoi } = measurements
-  const { error, readerNotice, setError, setReaderNotice } = messages
+  const { problem, readerNotice, setError, setReaderNotice } = messages
   const {
+    fileInput,
     inventoryFile,
     openExample,
+    openFiles,
     runExampleWorkflow,
     runOpen,
     setInventoryFile,
@@ -297,14 +306,17 @@ function WorkbenchRuntime({
     filesOpen,
     galleryQuery,
     inspectorTab,
+    keysOpen,
     openGallery,
     openInspector,
     paletteOpen,
     setBottomTab,
     setGalleryQuery,
     setInspectorTab,
+    setKeysOpen,
     setPaletteOpen,
     setPaletteOperationId,
+    showFormats,
   } = panels
   const { rebindSourceId, replayWorkspace } = project
   const { beginRebind, rebindFiles, rebindFolderInput, rebindInput } = rebind
@@ -329,6 +341,16 @@ function WorkbenchRuntime({
   ]
 
   const citation = useCitation()
+  useKeyboard({
+    hasPaper: paper !== undefined,
+    measurements,
+    opening,
+    panels,
+    root: workbenchRoot,
+    session,
+    view,
+    viewChanges,
+  })
   const hasView = hasDataset || paper !== undefined
   const hasProject = hasView || workspace.sources.length > 0
   const bottomShown = bottomOpen && hasProject
@@ -382,6 +404,32 @@ function WorkbenchRuntime({
   })
   const analysisSettled = !analysisState.busy && !eds.busy
 
+  const message =
+    status === 'crashed' ? (
+      <CrashCard
+        onRestart={() =>
+          void client.restart().then(async () => {
+            setWorkerReady(true)
+            runtime.clearRuntime()
+            await replayWorkspace(workspace, undefined)
+          })
+        }
+      />
+    ) : problem !== undefined ? (
+      <ProblemCard
+        onChooseAgain={() => fileInput.current?.click()}
+        onClose={() => setError(undefined)}
+        onFiles={openFiles}
+        onRebind={
+          hasView || rebindSourceId === undefined ? undefined : () => beginRebind(rebindSourceId)
+        }
+        onShowFormats={showFormats}
+        problem={problem}
+      />
+    ) : readerNotice !== undefined ? (
+      <NoticeCard onClose={() => setReaderNotice(undefined)} text={readerNotice} />
+    ) : null
+
   return (
     <ThemeRoot className="workbench-theme" theme={preferences.theme}>
       <WorkbenchShell
@@ -391,6 +439,15 @@ function WorkbenchRuntime({
         style={preferenceStyle}
         workbenchReady={workbenchReady}
       >
+        {hasView ? (
+          <button className="skip-link" onClick={() => focusImage(document)} type="button">
+            Skip to the image
+          </button>
+        ) : null}
+        {/* The results stand in a panel. This says them aloud when another one is open. */}
+        <p aria-live="polite" className="visually-hidden">
+          {panels.shownTab === 'analysis' || analysisState.busy ? '' : analysisState.message}
+        </p>
         <HeaderBar
           commands={commands}
           fileAccept={fileAccept}
@@ -407,60 +464,31 @@ function WorkbenchRuntime({
           view={view}
         />
 
-        {error === undefined ? null : (
-          <div className="source-error" role="alert">
-            <span>{error}</span>
-            {status === 'crashed' ? (
-              <Button
-                onClick={() =>
-                  void client.restart().then(async () => {
-                    setWorkerReady(true)
-                    runtime.clearRuntime()
-                    await replayWorkspace(workspace, undefined)
-                  })
-                }
-              >
-                Restart imaging Worker
-              </Button>
-            ) : rebindSourceId === undefined ? (
-              <Button onClick={() => setError(undefined)}>Dismiss</Button>
-            ) : (
-              <Button
-                onClick={() =>
-                  rebindSourceId === undefined ? undefined : beginRebind(rebindSourceId)
-                }
-              >
-                Choose source files
-              </Button>
-            )}
-          </div>
-        )}
-
-        {error !== undefined || readerNotice === undefined ? null : (
-          <div className="source-error" data-testid="reader-update" role="status">
-            <span>{readerNotice}</span>
-            <Button onClick={() => setReaderNotice(undefined)}>Dismiss</Button>
-          </div>
-        )}
-
         <input
           aria-label="Rebind local source files"
           className="visually-hidden"
+          tabIndex={-1}
           multiple
-          onChange={(event) => void rebindFiles([...(event.target.files ?? [])])}
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])]
+            event.target.value = ''
+            void rebindFiles(files)
+          }}
           ref={rebindInput}
           type="file"
         />
         <input
           aria-label="Rebind local source folder"
           className="visually-hidden"
+          tabIndex={-1}
           multiple
           type="file"
           ref={rebindFolderInput}
           {...{ webkitdirectory: '', directory: '' }}
           onChange={(event) => {
-            void rebindFiles([...(event.target.files ?? [])])
+            const files = [...(event.target.files ?? [])]
             event.target.value = ''
+            void rebindFiles(files)
           }}
         />
 
@@ -503,6 +531,7 @@ function WorkbenchRuntime({
               eds={eds}
               history={history}
               measurements={measurements}
+              message={message}
               navigatorReady={navigatorReady}
               onRenderSettled={setRenderSettled}
               opening={opening}
@@ -576,7 +605,6 @@ function WorkbenchRuntime({
                 results={results}
                 session={session}
                 settings={settings}
-                view={view}
               />
             </>
           ) : null}
@@ -585,6 +613,11 @@ function WorkbenchRuntime({
         <StatusBar paper={paper} status={status} view={view} />
       </WorkbenchShell>
 
+      {keysOpen ? (
+        <Suspense fallback={null}>
+          <KeysDialog onClose={() => setKeysOpen(false)} onKeyDown={handleDialogKeyDown} />
+        </Suspense>
+      ) : null}
       {inventoryFile ? (
         <Suspense fallback={<span role="status">Loading inventory…</span>}>
           <InventoryDialog

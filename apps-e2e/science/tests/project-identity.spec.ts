@@ -39,11 +39,10 @@ test('opens a project from an older reader version and still refuses another fil
 
   const note = page.getByTestId('reader-update')
   const mismatch = page.getByRole('alertdialog', { name: 'Source identity mismatch' })
-  let count = 0
+  // The same project file each time, as a person would choose it.
+  const project = info.outputPath('older.pji-lab.json')
+  await writeFile(project, older)
   const openProjectWith = async (source: string): Promise<void> => {
-    // The browser reports no change when the same file is chosen twice, so each turn has its own.
-    const project = info.outputPath(`older-${++count}.pji-lab.json`)
-    await writeFile(project, older)
     await chooseFromMenu(page, 'Project', 'New')
     await expect(image).toHaveCount(0)
     await page.getByLabel('Import PureJsImage Lab project').setInputFiles(project)

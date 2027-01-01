@@ -10,7 +10,7 @@
   --wb-type-page: 700 20px / 28px var(--wb-font-ui);
   /* Rows and fields, buttons, and main actions. There is no fourth height. */
   --wb-height-row: 24px;
-  --wb-height-button: 28px;
+  --wb-height-button: 30px;
   --wb-height-main: 32px;
   --wb-space-1: 4px;
   --wb-space-2: 8px;
@@ -22,6 +22,15 @@
   --wb-overlay-selection: #55b7ef;
   --wb-overlay-warning: #f1bb58;
   --wb-scientific-label-spacing: 0.06em;
+}
+
+/* A finger needs more room than a mouse. */
+@media (pointer: coarse) {
+  .workbench-theme {
+    --wb-height-row: 40px;
+    --wb-height-button: 40px;
+    --wb-height-main: 40px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -36,6 +45,17 @@
     scroll-behavior: auto;
     transition-duration: 0.001ms;
   }
+}
+
+/* A heading without a style of its own. The sizes of the browser belong to long texts. */
+.workbench-theme :where(h1, h2) {
+  font: var(--wb-type-value);
+}
+.workbench-theme :where(h3, h4) {
+  font: var(--wb-type-title);
+}
+.workbench-theme :where(small, kbd) {
+  font-size: 11px;
 }
 
 .workbench[data-environment="test"] *,

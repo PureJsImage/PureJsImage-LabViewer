@@ -43,9 +43,11 @@ import {
   corneredRegion,
   cornersNeeded,
   drawnRegion,
+  moveRegion,
   moveRegionHandle,
   type RegionGeometry,
   regionHandles,
+  regionInTheMiddle,
 } from './region-editing.js'
 import { measureUxNextPaint } from './ux-instrumentation.js'
 
@@ -62,7 +64,15 @@ const HANDLE_DISTANCE = 9
 export interface ScientificViewportApi {
   fit(): void
   oneToOne(): void
+  /** Zooms around the middle of the view. */
+  zoomBy(factor: number): void
+  focus(): void
   exportPng(): Promise<Blob>
+}
+
+export interface RegionSize {
+  readonly value: string
+  readonly detail?: string
 }
 
 interface ScientificViewportProps {
@@ -78,6 +88,10 @@ interface ScientificViewportProps {
   readonly onTile: (tile: RenderTile, first: boolean) => void
   readonly onRenderSettled?: (settled: boolean) => void
   readonly rois?: readonly ViewportRoi[]
+  /** The number behind the name of a region, for example "Mean 663.2". */
+  readonly regionNotes?: ReadonlyMap<string, string>
+  /** The size of a shape while it is drawn or changed, and the same in pixels. */
+  readonly sizeOf?: (geometry: RegionGeometry) => RegionSize | undefined
   readonly selectedRoiId?: string | undefined
   readonly roiTool?: RoiTool
   readonly onCreateRoi?: (geometry: RegionGeometry) => Promise<unknown>
@@ -353,7 +367,7 @@ function regionMark(
   id: string,
   geometry: RegionGeometry,
   selected: boolean,
-  label?: string,
+  words: Pick<ImageMark, 'below' | 'label' | 'note'> = {},
 ): ImageMark {
   const kind =
     geometry.kind === 'line-segment' || geometry.kind === 'polyline'
@@ -369,7 +383,7 @@ function regionMark(
     points: regionHandles(geometry),
     selected,
     style: 'region',
-    ...(label === undefined ? {} : { label }),
+    ...words,
   }
 }
 
@@ -400,6 +414,8 @@ export function ScientificViewport({
   onTile,
   onRenderSettled,
   rois = [],
+  regionNotes,
+  sizeOf,
   selectedRoiId,
   roiTool = 'select',
   onCreateRoi,
@@ -420,8 +436,8 @@ export function ScientificViewport({
   const probeCallback = useRef(onProbe)
   probeCallback.current = onProbe
   // Regions change often. They only redraw the view and must not load the tiles again.
-  const regions = useRef({ rois, selectedRoiId, roiTool, onSelectLabel })
-  regions.current = { rois, selectedRoiId, roiTool, onSelectLabel }
+  const regions = useRef({ rois, regionNotes, sizeOf, selectedRoiId, roiTool, onSelectLabel })
+  regions.current = { rois, regionNotes, sizeOf, selectedRoiId, roiTool, onSelectLabel }
   const regionActions = useRef({ onCreateRoi, onUpdateRoi, onSelectRoi, onDeleteRoi })
   regionActions.current = { onCreateRoi, onUpdateRoi, onSelectRoi, onDeleteRoi }
   const cancelDrawing = useRef<() => void>(() => undefined)
@@ -487,6 +503,7 @@ export function ScientificViewport({
 
     // A region that is being drawn or changed. It is saved once, when the change is finished.
     let draft: { readonly roiId?: string; readonly geometry: RegionGeometry } | undefined
+    let nudged: { readonly roiId: string; readonly geometry: RegionGeometry } | undefined
     let corners: readonly Point[] = []
     let press:
       | {
@@ -505,6 +522,11 @@ export function ScientificViewport({
       ...analysisPoints,
     ]
     canvas.dataset['analysisAnnotationCount'] = String(annotations.length)
+    const sizeWords = (geometry: RegionGeometry): Pick<ImageMark, 'below' | 'note'> => {
+      const size = regions.current.sizeOf?.(geometry)
+      if (size === undefined) return {}
+      return { note: size.value, ...(size.detail === undefined ? {} : { below: size.detail }) }
+    }
     const frame = (forExport = false): ImageFrame => ({
       forExport,
       camera,
@@ -529,19 +551,22 @@ export function ScientificViewport({
             ]
           : []),
         ...(analysisDataset === undefined
-          ? regions.current.rois.map((roi) =>
-              draft?.roiId === roi.id
-                ? regionMark(roi.id, draft.geometry, true, roi.name ?? roi.id)
-                : regionMark(
-                    roi.id,
-                    roi.geometry,
-                    roi.id === regions.current.selectedRoiId,
-                    roi.name ?? roi.id,
-                  ),
-            )
+          ? regions.current.rois.map((roi) => {
+              const label = roi.name ?? roi.id
+              if (draft?.roiId === roi.id)
+                return regionMark(roi.id, draft.geometry, true, {
+                  label,
+                  ...sizeWords(draft.geometry),
+                })
+              const note = regions.current.regionNotes?.get(roi.id)
+              return regionMark(roi.id, roi.geometry, roi.id === regions.current.selectedRoiId, {
+                label,
+                ...(note === undefined ? {} : { note }),
+              })
+            })
           : []),
         ...(draft !== undefined && draft.roiId === undefined
-          ? [regionMark('drawing', draft.geometry, true)]
+          ? [regionMark('drawing', draft.geometry, true, sizeWords(draft.geometry))]
           : []),
         ...annotations.map(({ x, y, label }, index) => ({
           id: `analysis-annotation-${index}`,
@@ -756,6 +781,12 @@ export function ScientificViewport({
       camera = resizeCamera({ center: camera.center, zoom: 1 }, viewport, viewport, bounds)
       scheduleTiles()
     }
+    const zoomBy = (factor: number): void => {
+      const middle = { x: viewport.width / 2, y: viewport.height / 2 }
+      camera = zoomCameraAtScreenPoint(camera, middle, factor, viewport, bounds)
+      scheduleTiles()
+    }
+    const focus = (): void => canvas.focus({ preventScroll: true })
     const exportPng = async (): Promise<Blob> => {
       if (!isComplete())
         await new Promise<void>((resolve, reject) => exportsWaiting.push({ resolve, reject }))
@@ -844,6 +875,18 @@ export function ScientificViewport({
         corners = [...corners, corner]
         draft = { geometry: corneredRegion(tool, corners, bounds) }
         draw()
+      }
+    }
+    /** The part of the image that is on the screen. */
+    const shownPart = () => {
+      const part = visibleWorldBounds(camera, viewport, adapter)
+      const x = Math.max(0, part.x)
+      const y = Math.max(0, part.y)
+      return {
+        x,
+        y,
+        width: Math.min(bounds.width, part.x + part.width) - x,
+        height: Math.min(bounds.height, part.y + part.height) - y,
       }
     }
     const findHandle = (screen: Point): { roi: ViewportRoi; index: number } | undefined => {
@@ -1000,7 +1043,11 @@ export function ScientificViewport({
         return
       }
       if (event.key === 'Enter') {
-        finishCorners()
+        if (corners.length > 0) finishCorners()
+        else if (roiTool !== 'select' && press === undefined) {
+          const geometry = regionInTheMiddle(roiTool, shownPart(), bounds)
+          if (geometry !== undefined) saveDraft(geometry)
+        }
         return
       }
       if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -1022,32 +1069,44 @@ export function ScientificViewport({
       }
       if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return
       event.preventDefault()
+      const dx = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+      const dy = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
+      const selected = rois.find(({ id }) => id === selectedRoiId)
+      if (event.shiftKey && selected !== undefined && points.current.probe === undefined) {
+        if (press !== undefined) return
+        const from = [nudged, draft].find((step) => step?.roiId === selected.id) ?? selected
+        nudged = {
+          geometry: moveRegion(from.geometry, { x: dx, y: dy }, bounds),
+          roiId: selected.id,
+        }
+        draft = nudged
+        draw()
+        return
+      }
       if (event.shiftKey && probeCallback.current && roiTool === 'select') {
         const current = points.current.probe ?? {
           x: Math.floor(camera.center.x),
           y: Math.floor(camera.center.y),
         }
-        const dx = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-        const dy = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
         const x = Math.max(0, Math.min(bounds.width - 1, current.x + dx))
         const y = Math.max(0, Math.min(bounds.height - 1, current.y + dy))
         if (!points.current.probe || x !== current.x || y !== current.y) probeCallback.current(x, y)
         return
       }
       measureUxNextPaint('viewport.pan')
-      camera = panCamera(
-        camera,
-        {
-          x: event.key === 'ArrowLeft' ? -30 : event.key === 'ArrowRight' ? 30 : 0,
-          y: event.key === 'ArrowUp' ? -30 : event.key === 'ArrowDown' ? 30 : 0,
-        },
-        viewport,
-        bounds,
-      )
+      camera = panCamera(camera, { x: dx * 30, y: dy * 30 }, viewport, bounds)
       scheduleTiles()
+    }
+    // All steps until Shift is let go are one change of the region.
+    const saveNudged = (): void => {
+      if (nudged === undefined) return
+      const { geometry, roiId } = nudged
+      nudged = undefined
+      saveDraft(geometry, roiId)
     }
     const handleKeyUp = (event: KeyboardEvent): void => {
       if (event.code === 'Space') spacePressed = false
+      if (event.key === 'Shift') saveNudged()
     }
 
     canvas.addEventListener('pointerdown', handlePointerDown)
@@ -1057,9 +1116,10 @@ export function ScientificViewport({
     canvas.addEventListener('pointerleave', handlePointerLeave)
     canvas.addEventListener('wheel', handleWheel, { passive: false })
     canvas.addEventListener('keydown', handleKeyDown)
+    canvas.addEventListener('blur', saveNudged)
     window.addEventListener('keydown', handleSpace)
     window.addEventListener('keyup', handleKeyUp)
-    onReady({ exportPng, fit, oneToOne })
+    onReady({ exportPng, fit, focus, oneToOne, zoomBy })
 
     return () => {
       if (viewport.width > 1 && viewport.height > 1)
@@ -1083,6 +1143,7 @@ export function ScientificViewport({
       canvas.removeEventListener('pointerleave', handlePointerLeave)
       canvas.removeEventListener('wheel', handleWheel)
       canvas.removeEventListener('keydown', handleKeyDown)
+      canvas.removeEventListener('blur', saveNudged)
       window.removeEventListener('keydown', handleSpace)
       window.removeEventListener('keyup', handleKeyUp)
       if (rendererRef.current === renderer) rendererRef.current = null
@@ -1107,7 +1168,7 @@ export function ScientificViewport({
   // biome-ignore lint/correctness/useExhaustiveDependencies: these values are drawn from a ref.
   useEffect(() => {
     redrawRef.current?.()
-  }, [citation, rois, selectedRoiId])
+  }, [citation, regionNotes, rois, selectedRoiId])
   // biome-ignore lint/correctness/useExhaustiveDependencies: another tool ends the open drawing.
   useEffect(() => {
     cancelDrawing.current()

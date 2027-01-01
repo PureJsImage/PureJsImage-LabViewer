@@ -1,23 +1,19 @@
 import type { RoiTool } from '@pji-workbench/domain-science'
 import { Button, Icon, IconButton, type IconName, Menu, Toolbar } from '@pji-workbench/ui'
+import { TOOL_KEYS } from './keys.js'
 import type { Commands } from './useCommands.js'
 import type { Measurements } from './useMeasurements.js'
 import type { Panels } from './usePanels.js'
 import type { View } from './useView.js'
+import { FEW_TOOLS, useWindowWidth } from './window-width.js'
 
-interface Tool {
-  readonly id: RoiTool
-  readonly label: string
-  readonly icon: IconName
-}
-
-const TOOLS: readonly Tool[] = [
+const TOOLS: readonly { id: keyof typeof TOOL_KEYS; label: string; icon: IconName }[] = [
   { id: 'select', label: 'Move', icon: 'pointer' },
   { id: 'point', label: 'Point', icon: 'point' },
   { id: 'line', label: 'Line', icon: 'line' },
   { id: 'rectangle', label: 'Rectangle', icon: 'rectangle' },
 ]
-const MORE_TOOLS: readonly Tool[] = [
+const MORE_TOOLS: readonly { id: RoiTool; label: string; icon: IconName }[] = [
   { id: 'ellipse', label: 'Ellipse', icon: 'ellipse' },
   { id: 'polygon', label: 'Polygon', icon: 'polygon' },
   { id: 'polyline', label: 'Polyline', icon: 'polyline' },
@@ -37,17 +33,24 @@ export function ViewBar({
 }) {
   const { executeCommand } = commands
   const { roiTool, setRoiTool } = measurements
-  const { inspectorTab, openInspector } = panels
+  const { inspectorTab, openInspector, shownTab } = panels
   const { exportViewportPng, zoomReadout } = view
-  const further = MORE_TOOLS.find(({ id }) => id === roiTool)
+  const fewTools = useWindowWidth(FEW_TOOLS)
+  const tools = fewTools ? TOOLS.filter(({ id }) => id !== 'line') : TOOLS
+  const moreTools = fewTools
+    ? [...TOOLS.filter(({ id }) => id === 'line'), ...MORE_TOOLS]
+    : MORE_TOOLS
+  const further = moreTools.find(({ id }) => id === roiTool)
   return (
     <div className="viewport-toolbar">
       <Toolbar label="Image tools">
-        {TOOLS.map(({ id, label, icon }) => (
+        {tools.map(({ id, label, icon }) => (
           <Button
+            aria-keyshortcuts={TOOL_KEYS[id]}
             aria-pressed={roiTool === id}
             key={id}
             onClick={() => setRoiTool(id)}
+            title={`${label}, ${TOOL_KEYS[id]}`}
             variant="ghost"
           >
             <Icon name={icon} size={16} /> <span>{label}</span>
@@ -55,7 +58,7 @@ export function ViewBar({
         ))}
         <Menu
           icon={further?.icon ?? 'shapes'}
-          items={MORE_TOOLS.map(({ id, label, icon }) => ({
+          items={moreTools.map(({ id, label, icon }) => ({
             id,
             label,
             icon,
@@ -69,7 +72,8 @@ export function ViewBar({
       <span className="bar-space" />
       <Toolbar label="View">
         <Button
-          aria-pressed={inspectorTab === 'display'}
+          aria-pressed={shownTab === 'display'}
+          className="viewport-toolbar__contrast"
           onClick={() => openInspector('display')}
           variant="ghost"
         >

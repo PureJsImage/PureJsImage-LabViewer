@@ -1,7 +1,7 @@
 import type { Region, RenderSamples } from '@pji-workbench/contracts'
 import { describe, expect, it } from 'vitest'
 import { displayRangeRegions, loadPlaneSample, sampleOf } from '../src/display-range.js'
-import { barText, sampleText } from '../src/features/inspector/ValueHistogram.js'
+import { barText, contrastText, sampleText } from '../src/features/inspector/ValueHistogram.js'
 
 const overlap = (a: Region, b: Region): boolean =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
@@ -107,6 +107,33 @@ describe('display range', () => {
     expect(displayRangeOf([flat])).toEqual({ minimum: 7, maximum: 8 })
   })
 
+  it('leaves out a dead pixel in the same way', () => {
+    const plane = Float32Array.from({ length: 10_000 }, (_, index) => 550 + (index % 101))
+    plane[4321] = 0
+    expect(displayRangeOf([plane])).toEqual({ minimum: 550, maximum: 650 })
+    // Ten of ten thousand may lie below the range, and not one more.
+    plane.fill(0, 0, 10)
+    plane[4321] = 600
+    expect(displayRangeOf([plane]).minimum).toBe(550)
+    plane[4321] = 0
+    expect(displayRangeOf([plane]).minimum).toBe(0)
+  })
+
+  it('keeps a real background, and both values of a mask', () => {
+    const plane = Float32Array.from({ length: 10_000 }, (_, index) =>
+      index % 50 === 0 ? 0 : 400 + (index % 7),
+    )
+    expect(displayRangeOf([plane])).toEqual({ minimum: 0, maximum: 406 })
+    for (const marked of [5000, 50, 3]) {
+      const mask = new Uint8Array(10_000).fill(255, 0, marked)
+      expect(displayRangeOf([mask])).toEqual({ minimum: 0, maximum: 255 })
+      expect(displayRangeOf([mask.map((value) => 255 - value)])).toEqual({
+        minimum: 0,
+        maximum: 255,
+      })
+    }
+  })
+
   it('ignores missing values', () => {
     expect(
       displayRangeOf([
@@ -118,7 +145,7 @@ describe('display range', () => {
     expect(displayRangeOf([])).toEqual({ minimum: 0, maximum: 1 })
   })
 
-  it('finds the extremes of a full sample of 16 tiles', () => {
+  it('finds both ends of a full sample of 16 tiles', () => {
     const tiles = Array.from({ length: 16 }, (_, tile) =>
       Float32Array.from({ length: 65_536 }, (_value, index) => 100 + tile + (index % 256)),
     )
@@ -126,7 +153,8 @@ describe('display range', () => {
     if (first === undefined) throw new Error('No tile')
     first[1] = -5
     const { minimum, maximum } = displayRangeOf(tiles)
-    expect(minimum).toBe(-5)
+    expect(minimum).toBeGreaterThanOrEqual(100)
+    expect(minimum).toBeLessThan(110)
     expect(maximum).toBeGreaterThan(360)
     expect(maximum).toBeLessThanOrEqual(370)
   })
@@ -138,7 +166,7 @@ describe('histogram of a plane', () => {
     if (histogram === undefined) throw new Error('No histogram')
     expect(histogram.counts.length).toBeLessThanOrEqual(64)
     const drawn = histogram.counts.reduce((sum, count) => sum + count, 0)
-    expect(drawn + histogram.above).toBe(histogram.total)
+    expect(histogram.below + drawn + histogram.above).toBe(histogram.total)
     return histogram
   }
 
@@ -161,8 +189,12 @@ describe('histogram of a plane', () => {
     const plane = Float32Array.from({ length: 10_000 }, (_, index) => index % 100)
     plane[4321] = 60_000
     const histogram = histogramOf(plane)
-    expect(histogram).toMatchObject({ width: 2, largest: 60_000, above: 1 })
+    expect(histogram).toMatchObject({ width: 2, largest: 60_000, below: 0, above: 1 })
     expect(histogram.counts).toHaveLength(50)
+    plane[1234] = -9000
+    expect(histogramOf(plane)).toMatchObject({ start: -0.5, width: 2, below: 1, above: 1 })
+    plane[4321] = 120
+    expect(histogramOf(plane)).toMatchObject({ start: -0.5, width: 2, below: 1, above: 0 })
   })
 
   it('shows one bar for one value', () => {
@@ -197,12 +229,28 @@ describe('text of the histogram', () => {
     expect(barText(heights, 0, 'm')).toBe('500.0 to 507.8 nm')
   })
 
+  it('says which values the contrast leaves out', () => {
+    const plane = Float32Array.from({ length: 10_000 }, (_, index) => 361 + (index % 632))
+    expect(contrastText(sample(plane))).toBe('Black to white: 361 to 992')
+    plane[7] = 0
+    expect(contrastText(sample(plane))).toBe(
+      'Black to white: 361 to 992, leaves out 1 in 1000 values at the dark end',
+    )
+    plane[8] = 2000
+    expect(contrastText(sample(plane), 'nA')).toBe(
+      'Black to white: 361 to 992 nA, leaves out 1 in 1000 values at each end',
+    )
+  })
+
   it('says how many values were read, and which are not drawn', () => {
     const plane = Float32Array.from({ length: 10_000 }, (_, index) => index % 100)
     plane[4321] = 60_000
     expect(sampleText(sample(plane, true), 'nA')).toBe(
       'From 10\u2009000 samples. 1 larger value up to 60 µA is not drawn',
     )
+    plane[4321] = 0
+    plane.fill(-9000, 0, 2)
+    expect(sampleText(sample(plane), 'V')).toBe('2 smaller values down to −9 kV are not drawn')
     expect(sampleText(sample(plane.subarray(0, 100), false), 'nA')).toBe('')
     expect(sampleText(sample(plane.subarray(0, 100), false))).toBe('No unit in the file')
   })

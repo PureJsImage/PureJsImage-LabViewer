@@ -123,3 +123,56 @@ export function moveRegionHandle(
     }
   }
 }
+
+/** The region, moved as a whole. It stops at the edge of the image. */
+export function moveRegion(geometry: RegionGeometry, by: Point, image: Size): RegionGeometry {
+  if (geometry.kind === 'point') {
+    const point = { x: geometry.point.x + by.x, y: geometry.point.y + by.y }
+    return drawnRegion('point', point, point, image) ?? geometry
+  }
+  const handles = regionHandles(geometry)
+  const step = (values: readonly number[], length: number, wanted: number): number =>
+    Math.max(-Math.min(...values), Math.min(length - Math.max(...values), wanted))
+  const x = step(
+    handles.map((point) => point.x),
+    image.width,
+    by.x,
+  )
+  const y = step(
+    handles.map((point) => point.y),
+    image.height,
+    by.y,
+  )
+  const moved = (point: Point): Point => ({ x: point.x + x, y: point.y + y })
+  switch (geometry.kind) {
+    case 'line-segment':
+      return { ...geometry, start: moved(geometry.start), end: moved(geometry.end) }
+    case 'polyline':
+    case 'polygon':
+      return { ...geometry, points: geometry.points.map(moved) }
+    case 'rectangle':
+      return { ...geometry, x: geometry.x + x, y: geometry.y + y }
+    case 'ellipse':
+      return { ...geometry, center: moved(geometry.center) }
+  }
+}
+
+/** A region for a person without a mouse: in the middle of the view, a quarter of it wide. */
+export function regionInTheMiddle(
+  tool: RoiTool,
+  view: Readonly<{ x: number; y: number; width: number; height: number }>,
+  image: Size,
+): RegionGeometry | undefined {
+  const middle = { x: view.x + view.width / 2, y: view.y + view.height / 2 }
+  const half = Math.max(1, Math.min(view.width, view.height) / 8)
+  const at = (x: number, y: number): Point => ({ x: middle.x + x * half, y: middle.y + y * half })
+  if (tool === 'line') return drawnRegion(tool, at(-1, 0), at(1, 0), image)
+  if (tool === 'polygon') return corneredRegion(tool, [at(0, -1), at(1, 1), at(-1, 1)], image)
+  if (tool === 'polyline') return corneredRegion(tool, [at(-1, 0), at(0, -1), at(1, 0)], image)
+  return drawnRegion(
+    tool,
+    tool === 'point' ? middle : at(-1, -1),
+    tool === 'point' ? middle : at(1, 1),
+    image,
+  )
+}

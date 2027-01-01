@@ -25,7 +25,6 @@ import {
 } from '@pji-workbench/test-corpus'
 import {
   commitOpenedSource,
-  formatOpenSourceError,
   localSourceLocator,
   sampleSourceLocator,
 } from '@pji-workbench/workbench-core'
@@ -44,6 +43,7 @@ import {
 import { RECENT_SOURCE_KEY, readRecentSources } from '../features/source/source-model.js'
 import { isCompanion } from '../features/source/spectrum.js'
 import { beginUxTask } from '../ux-instrumentation.js'
+import { openName, openProblem } from './open-problem.js'
 import { wholePlaneRoi } from './plane-regions.js'
 import type { AdvancedAnalysis } from './useAdvancedAnalysis.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
@@ -109,7 +109,7 @@ export function useOpening({
   const { setBatchRows } = advanced
   const { applyProjectMutation, currentSnapshot } = history
   const { executeAnalysisGraph } = measurements
-  const { appendLog, setError, setReaderNotice } = messages
+  const { appendLog, setError, setProblem, setReaderNotice } = messages
   const { setInspectorTab, setShowInspector, showSeveralFiles } = panels
   const {
     cancel: cancelPaper,
@@ -122,9 +122,7 @@ export function useOpening({
   const { setScriptArtifactId, setScriptRecipe, setScriptStudioOpen } = scripts
   const {
     activity,
-    setAdvancedMessage,
-    setAdvancedPlan,
-    setAnalysisState,
+    discardPlaneResults,
     setConnectedPlanReady,
     setConnectivity,
     setThreshold,
@@ -133,8 +131,7 @@ export function useOpening({
   } = session
   const {
     openedAt,
-    setAnalysisDataset,
-    setAnalysisOverlay,
+    openedRef,
     setComponent,
     setMapping,
     setOpened,
@@ -143,6 +140,9 @@ export function useOpening({
     viewNumber,
   } = view
   const [status, setStatus] = useState<OpenStatus>('ready')
+  // The name of the file that opens now. The image before stays on the screen until it is there.
+  const [openingName, setOpeningName] = useState<string>()
+  const lastOpen = useRef(0)
   const [workerReady, setWorkerReady] = useState(false)
   const [inventoryFile, setInventoryFile] = useState<File>()
   const [recentSources, setRecentSources] = useState(() => readRecentSources(window.localStorage))
@@ -156,7 +156,7 @@ export function useOpening({
       .then(() => setWorkerReady(true))
       .catch((initializationError: unknown) => {
         setWorkerReady(false)
-        setError(
+        appendLog(
           initializationError instanceof Error
             ? initializationError.message
             : 'Worker failed to start',
@@ -166,9 +166,9 @@ export function useOpening({
     return client.onCrash((crash) => {
       setWorkerReady(false)
       setStatus('crashed')
-      setError(`${crash.message} Your project state is unchanged; restart and reopen the source.`)
+      appendLog(crash.message)
     })
-  }, [client, setError])
+  }, [appendLog, client])
 
   useEffect(() => {
     if (environment.appEnvironment !== 'test') return
@@ -213,12 +213,8 @@ export function useOpening({
         nextDataset,
       )
       setParticleSettings(DEFAULT_PARTICLE_WORKFLOW)
-      setAnalysisDataset(undefined)
-      setAnalysisOverlay(undefined)
-      setAnalysisState({ busy: false, tableOffset: 0 })
+      discardPlaneResults()
       setBatchRows([])
-      setAdvancedPlan(undefined)
-      setAdvancedMessage(undefined)
       // The science client's replace-one policy has already released the prior handle.
       runtime.adopt(sourceMutation.source.id, nextSource, nextDataset)
       viewNumber.raise()
@@ -261,11 +257,6 @@ export function useOpening({
       rememberSource,
       runtime,
       openedAt,
-      setAdvancedMessage,
-      setAdvancedPlan,
-      setAnalysisDataset,
-      setAnalysisOverlay,
-      setAnalysisState,
       setBatchRows,
       setComponent,
       setInspectorTab,
@@ -278,6 +269,7 @@ export function useOpening({
       setSource,
       viewNumber,
       setReaderNotice,
+      discardPlaneResults,
     ],
   )
 
@@ -301,8 +293,11 @@ export function useOpening({
       const finishUxTask = beginUxTask('source.open')
       const { generation: nextGeneration, signal: activitySignal } = activity.current.startOpen()
       const signal = reviewSignal ? AbortSignal.any([activitySignal, reviewSignal]) : activitySignal
+      const name = openName(files, locator)
+      const turn = ++lastOpen.current
       cancelPaper()
       setStatus('opening')
+      setOpeningName(name)
       setError(undefined)
       try {
         const openedResult = await opener(nextGeneration, signal)
@@ -355,24 +350,35 @@ export function useOpening({
         } else if (openError instanceof NoImagePlaneError && !throwOnError) {
           setSeriesPreview({ preview: openError.preview })
         } else if (!reviewSignal) {
-          const message = formatOpenSourceError(openError)
-          const hint =
-            files &&
-            /Scientific detection exceeds|reader detection is ambiguous|No registered scientific reader/iu.test(
-              message,
-            )
-              ? ' Choose a reader under Supported formats in the navigator.'
-              : ''
-          setError(`${message}${hint} The previous workspace remains unchanged.`)
+          setProblem(
+            openProblem(openError, {
+              files,
+              hasImage: openedRef.current !== undefined,
+              name,
+            }),
+          )
         }
-        setStatus('ready')
+        // Another file can open already. Then this one has nothing more to say.
+        if (turn === lastOpen.current) setStatus('ready')
         if (throwOnError) throw openError
         return undefined
       } finally {
+        if (turn === lastOpen.current) setOpeningName(undefined)
         finishUxTask()
       }
     },
-    [appendLog, cancelPaper, client, finishOpen, runtime, activity, setError, setSeriesPreview],
+    [
+      appendLog,
+      cancelPaper,
+      client,
+      finishOpen,
+      openedRef,
+      runtime,
+      activity,
+      setError,
+      setProblem,
+      setSeriesPreview,
+    ],
   )
 
   const openSample = useCallback(
@@ -645,11 +651,14 @@ export function useOpening({
     inventoryFile,
     omeZarrDirectoryInput,
     omeZarrZipInput,
+    /** The number of the newest opening. An older one no longer changes the status. */
+    lastOpen,
     openExample,
     openFiles,
     openOmeZarrDirectoryFiles,
     openOmeZarrZipFile,
     openSample,
+    openingName,
     recentSources,
     requestOmeZarrDirectory,
     requestOmeZarrZip,

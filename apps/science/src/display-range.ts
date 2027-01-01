@@ -5,8 +5,10 @@ export const TILE_SIZE = 256
 /** Most tiles read to find the contrast of one plane: 1,048,576 pixels. */
 const MAX_TILES = 16
 const TILES_PER_SIDE = 4
-/** Most values that are sorted to find the upper end. */
+/** Most values that are sorted to find both ends. */
 const MAX_SORTED_VALUES = 262_144
+/** One value in this many may be darker than black, and one may be brighter than white. */
+const LEFT_OUT = 1000
 
 const MAX_BINS = 64
 
@@ -27,7 +29,8 @@ export interface SampleHistogram {
   readonly largest: number
   /** Values that were read. Missing ones are not counted. */
   readonly total: number
-  /** Values above the last bar. A few very large ones would squeeze all others into one bar. */
+  /** Values before the first bar and after the last one. They would squeeze all others together. */
+  readonly below: number
   readonly above: number
 }
 
@@ -68,15 +71,15 @@ export function displayRangeRegions(width: number, height: number): readonly Reg
 }
 
 /**
- * From the smallest value to the value that one in a thousand exceeds. A single hot pixel or the
- * center of a Fourier transform then cannot turn the rest of the image black.
+ * One value in a thousand may lie below the range, and one above it. A dead pixel, a hot pixel or
+ * the center of a Fourier transform then cannot take the contrast away from the rest of the image.
  */
 export function sampleOf(tiles: readonly RenderSamples[], partial = false): PlaneSample {
   const total = tiles.reduce((sum, values) => sum + values.length, 0)
   // An odd step does not line up with the columns of a tile.
   const step = total <= MAX_SORTED_VALUES ? 1 : Math.ceil(total / MAX_SORTED_VALUES) | 1
   const sample = new Float64Array(Math.ceil(total / step))
-  let minimum = Number.POSITIVE_INFINITY
+  let smallest = Number.POSITIVE_INFINITY
   let largest = Number.NEGATIVE_INFINITY
   let position = 0
   let sampled = 0
@@ -89,16 +92,25 @@ export function sampleOf(tiles: readonly RenderSamples[], partial = false): Plan
       if (!Number.isFinite(value)) continue
       finite += 1
       if (fractions && whole && !Number.isInteger(value)) whole = false
-      if (value < minimum) minimum = value
+      if (value < smallest) smallest = value
       if (value > largest) largest = value
       if (position % step === 0) sample[sampled++] = value
     }
   }
   if (finite === 0) return { range: { minimum: 0, maximum: 1 }, partial }
   const sorted = sample.subarray(0, sampled).sort()
-  const upper = sorted[Math.floor(0.999 * (sorted.length - 1))] ?? largest
-  const maximum = upper > minimum ? upper : largest
-  const histogram = histogramOf(tiles, { minimum, maximum }, largest, finite, whole)
+  const leftOut = Math.floor(sampled / LEFT_OUT)
+  const lower = sorted[leftOut] ?? smallest
+  const upper = sorted[sampled - 1 - leftOut] ?? largest
+  // Almost all pixels have one value: show the few that differ.
+  const [minimum, maximum] = lower < upper ? [lower, upper] : [smallest, largest]
+  const histogram = histogramOf(
+    tiles,
+    { minimum, maximum },
+    { minimum: smallest, maximum: largest },
+    finite,
+    whole,
+  )
   if (maximum > minimum) return { range: { minimum, maximum }, histogram, partial }
   // One value only. Keep it at the low end of a nonempty range.
   // A unit step can round back to the same large floating-point value.
@@ -109,40 +121,52 @@ export function sampleOf(tiles: readonly RenderSamples[], partial = false): Plan
   return { range, histogram, partial }
 }
 
+/** Everything, unless a few values far from all others would take more than half of the width. */
+function drawnRange(range: DisplayRange, all: DisplayRange): DisplayRange {
+  const core = range.maximum - range.minimum
+  const below = range.minimum - all.minimum
+  const above = all.maximum - range.maximum
+  if (below + above <= core) return all
+  if (below > above)
+    return { minimum: range.minimum, maximum: above > core ? range.maximum : all.maximum }
+  return { minimum: below > core ? range.minimum : all.minimum, maximum: range.maximum }
+}
+
 function histogramOf(
   tiles: readonly RenderSamples[],
-  { minimum, maximum }: DisplayRange,
-  largest: number,
+  range: DisplayRange,
+  all: DisplayRange,
   total: number,
   whole: boolean,
 ): SampleHistogram {
-  // Show everything, unless a few large values would take more than half of the width.
-  const end = largest - minimum > 2 * (maximum - minimum) ? maximum : largest
-  const wholeWidth = Math.max(1, Math.ceil((end - minimum + 1) / MAX_BINS))
-  const width = whole ? wholeWidth : (end - minimum) / MAX_BINS
-  const start = whole ? minimum - 0.5 : minimum
+  const { minimum: smallest, maximum: largest } = all
+  const { minimum: first, maximum: end } = drawnRange(range, all)
+  const wholeWidth = Math.max(1, Math.ceil((end - first + 1) / MAX_BINS))
+  const width = whole ? wholeWidth : (end - first) / MAX_BINS
+  const start = whole ? first - 0.5 : first
   // One single value, or values that are too close together to be told apart.
   if (!(width > 0) || !Number.isFinite(width) || start + width === start)
-    return { start, width: 0, counts: [total], whole, smallest: minimum, largest, total, above: 0 }
-  const length = whole ? Math.ceil((end - minimum + 1) / width) : MAX_BINS
+    return { start, width: 0, counts: [total], whole, smallest, largest, total, below: 0, above: 0 }
+  const length = whole ? Math.ceil((end - first + 1) / width) : MAX_BINS
   const counts = new Uint32Array(length)
   const last = length - 1
   const edge = whole ? start + length * width : end
   const barsPerUnit = 1 / width
+  let below = 0
   let above = 0
   for (const values of tiles) {
     for (let index = 0; index < values.length; index += 1) {
       const value = values[index] ?? Number.NaN
+      // Infinity is a missing value.
       if (value > edge) {
-        // Infinity is a missing value.
         if (value <= largest) above += 1
-      } else if (value >= minimum) {
+      } else if (value >= first) {
         const bar = Math.min(last, ((value - start) * barsPerUnit) | 0)
         counts[bar] = (counts[bar] ?? 0) + 1
-      }
+      } else if (value >= smallest) below += 1
     }
   }
-  return { start, width, counts: [...counts], whole, smallest: minimum, largest, total, above }
+  return { start, width, counts: [...counts], whole, smallest, largest, total, below, above }
 }
 
 /** Read the sample tiles of a plane. They give its contrast and its histogram. */

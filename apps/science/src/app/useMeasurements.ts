@@ -25,6 +25,7 @@ import { useOpenedCitation } from '../features/citation/useOpenedCitation.js'
 import { useRegionCitations } from '../features/citation/useRegionCitations.js'
 import { atLevel, inFullImage } from '../features/measure/image-level.js'
 import { nextRegionName, regionInPixels } from '../features/measure/region-shape.js'
+import { useMarkWords } from '../features/measure/useMarkWords.js'
 import { useRegionValues } from '../features/measure/useRegionValues.js'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import type { RoiTool, ViewportRoi } from '../ScientificViewport.js'
@@ -163,6 +164,7 @@ export function useMeasurements({
     selected: measuredRegions.find(({ id }) => id === selectedOnPlane?.id),
     view,
   })
+  const { regionNotes, sizeOnScreen } = useMarkWords(view, measuredRegions, values)
   const citations = useRegionCitations({ client, evidence, values, view })
   const openedCitation = useOpenedCitation({ client, evidence, view })
   const hasCitation = openedCitation.citation !== undefined
@@ -674,6 +676,8 @@ export function useMeasurements({
     updateRoi,
     values,
     visibleRois,
+    regionNotes,
+    sizeOnScreen,
   } as const
 }
 
