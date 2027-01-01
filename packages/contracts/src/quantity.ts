@@ -297,6 +297,44 @@ export function formatPosition(
   return fixedToStep(value, pixelStep, unit, 1, reference)
 }
 
+/** One unit for many numbers, such as a column of a table or an axis. Multiply by `factor`. */
+export interface DisplayScale {
+  readonly factor: number
+  readonly unit: string
+}
+
+/**
+ * The unit that makes the largest of many numbers easy to read: metres become "nm" or "µm",
+ * and "m²" becomes "nm²" or "µm²". Every other unit stays as it is written in the file.
+ */
+export function displayScale(unit: string, largest: number): DisplayScale {
+  const same: DisplayScale = { factor: 1, unit }
+  const power = unit.endsWith('²') ? 2 : 1
+  const parsed = parsePrefixed(power === 2 ? unit.slice(0, -1) : unit)
+  if (parsed === undefined || (power === 2 && parsed.base !== 'm')) return same
+  if (!Number.isFinite(largest) || largest === 0) return same
+  const fitting = prefixExponent(Math.abs(largest), parsed.exponent, power, power === 2 ? -9 : -15)
+  if (fitting === undefined) return same
+  const exponent = power === 2 ? Math.min(fitting, 3) : fitting
+  return {
+    factor: shift(1, (parsed.exponent - exponent) * power),
+    unit: `${PREFIX_SYMBOLS[exponent] ?? ''}${parsed.base}${power === 2 ? '²' : ''}`,
+  }
+}
+
+/** A number without its unit, for a cell of a table whose head names the unit. */
+export function formatNumber(value: number): string {
+  return plainNumber(value)
+}
+
+/** A number beside a mark of an axis, with the digits that tell two marks apart. */
+export function formatTick(value: number, step: number): string {
+  if (Math.abs(value) >= 1e6 || (step !== 0 && Math.abs(step) < 1e-4))
+    return value === 0 ? '0' : trimZeros(scientific(value))
+  const leading = Number(Math.abs(step).toExponential(3).split('e')[0])
+  return fixedToStep(value, step, '', Number.isInteger(leading) ? 0 : 1, value)
+}
+
 /** An exact number of things. All digits are kept. */
 export function formatCount(count: number | bigint): string {
   if (typeof count === 'bigint') return typeset(count.toString())

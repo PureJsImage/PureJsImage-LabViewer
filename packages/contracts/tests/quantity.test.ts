@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  displayScale,
   formatAngle,
   formatArea,
   formatAxisValue,
   formatBytes,
   formatCount,
   formatLength,
+  formatNumber,
   formatPosition,
   formatRange,
   formatSize,
+  formatTick,
   formatValue,
   NO_UNIT_TEXT,
 } from '../src/index.js'
@@ -187,6 +190,32 @@ describe('formatPosition', () => {
     expect(formatPosition(12, 1, 'px')).toBe('12.0 px')
     expect(formatPosition(1.944e-9, 20.25e-12, 'm')).toBe('1.944 nm')
     expect(formatPosition(-3.5e-6, -1e-6, 'm')).toBe('−3.5 µm')
+  })
+})
+
+describe('one unit for a column or an axis', () => {
+  it('follows the largest number', () => {
+    expect(displayScale('m', 3.5e-5)).toEqual({ factor: 1e6, unit: 'µm' })
+    expect(displayScale('nm', 58.76)).toEqual({ factor: 1, unit: 'nm' })
+    expect(displayScale('m', -1.4e-9)).toEqual({ factor: 1e9, unit: 'nm' })
+    const area = displayScale('m²', 2.7e-15)
+    expect(area.unit).toBe('nm²')
+    expect(formatNumber(2.7e-15 * area.factor)).toBe('2700')
+  })
+
+  it('keeps a unit that has no prefix, and a column of zeros', () => {
+    expect(displayScale('px²', 20_000)).toEqual({ factor: 1, unit: 'px²' })
+    expect(displayScale('1/nm', 0.25)).toEqual({ factor: 1, unit: '1/nm' })
+    expect(displayScale('m', 0)).toEqual({ factor: 1, unit: 'm' })
+    expect(displayScale('m', Number.NaN)).toEqual({ factor: 1, unit: 'm' })
+  })
+
+  it('gives a mark of an axis the digits of its step', () => {
+    expect([0, 0.25, 0.5].map((value) => formatTick(value, 0.25))).toEqual(['0.00', '0.25', '0.50'])
+    expect([0, 20, 40].map((value) => formatTick(value, 20))).toEqual(['0', '20', '40'])
+    expect(formatTick(-0.05, 0.05)).toBe('−0.05')
+    expect(formatTick(25_000, 5000)).toBe(`25${thin}000`)
+    expect(formatTick(1_500_000, 500_000)).toBe('1.5 × 10⁶')
   })
 })
 
