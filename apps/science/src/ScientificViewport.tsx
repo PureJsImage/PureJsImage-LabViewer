@@ -816,6 +816,8 @@ export function ScientificViewport({
           ? fitCameraToBounds(bounds, viewport, FIT_MARGIN)
           : resizeCamera(before.camera, before.viewport, viewport, bounds)
       scheduleTiles()
+      // A new size empties the canvas, and the page is drawn before the next frame.
+      renderer.render(frame())
     })
     resizeObserver.observe(canvas)
 

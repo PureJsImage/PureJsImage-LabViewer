@@ -1,7 +1,13 @@
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
 import { expect, test } from '@playwright/test'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
-import { chooseFromMenu, openSample, openWorkbench, pointerReadout } from './support/workbench.js'
+import {
+  chooseFromMenu,
+  openSample,
+  openWorkbench,
+  panelButton,
+  pointerReadout,
+} from './support/workbench.js'
 
 test.beforeEach(async ({ page }) => {
   await openWorkbench(page)
@@ -50,4 +56,35 @@ test('rejects insecure remote URLs with range guidance and retains the workspace
   await expect(page.getByRole('alert')).toContainText('Remote sources must use HTTPS')
   await expect(page.getByRole('alert')).toContainText('The image before is still open.')
   await expect(page.getByRole('img', { name: /Scientific image viewport/ })).toBeVisible()
+})
+
+test('keeps the image on the screen in the frame in which a panel opens', async ({ page }) => {
+  await openSample(page)
+  const image = page.getByRole('img', { name: /Scientific image viewport/u })
+  // This observer comes after the one of the Lab, in the same frame and before the page is drawn.
+  const light = image.evaluate(
+    (canvas) =>
+      new Promise<number>((resolve) => {
+        if (!(canvas instanceof HTMLCanvasElement)) throw new Error('The image is no canvas.')
+        let first = true
+        new ResizeObserver(() => {
+          if (first) {
+            first = false
+            return
+          }
+          const pixels = canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height)
+          resolve(
+            pixels?.data.reduce(
+              (most, value, at) => (at % 4 === 3 ? most : Math.max(most, value)),
+              0,
+            ) ?? 0,
+          )
+        }).observe(canvas)
+      }),
+  )
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  )
+  await panelButton(page, 'Files').click()
+  expect(await light).toBeGreaterThan(100)
 })
