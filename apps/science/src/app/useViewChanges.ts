@@ -186,9 +186,19 @@ export function useViewChanges({
     ],
   )
 
+  // The axes of all steps since the plane that the Worker accepted last. A quick step replaces the
+  // one before it, and the two together can lead back to the same plane.
+  const steps = useRef<{ readonly from?: PlaneSelection; readonly axisIds: Set<string> }>(undefined)
   const changeSelection = useCallback(
     (next: PlaneSelection, gesture?: symbol, fromSlider = false): void => {
       if (!opened) return
+      const from = currentSnapshot().active?.plane
+      if (from !== steps.current?.from || steps.current === undefined)
+        steps.current = { ...(from && { from }), axisIds: new Set() }
+      const { axisIds } = steps.current
+      for (const { axisId, index } of next.fixedIndices)
+        if (selection?.fixedIndices.find((item) => item.axisId === axisId)?.index !== index)
+          axisIds.add(axisId)
       viewNumber.raise()
       discardPlaneResults()
       setRenderSettled(false)
@@ -208,13 +218,17 @@ export function useViewChanges({
               (spectrum?.kind === 'pixel' &&
                 next.resolutionLevel === 0 &&
                 next.displayAxes.every((id, i) => id === active.plane.displayAxes[i]))
+            const before = {
+              ...active.plane,
+              fixedIndices: active.plane.fixedIndices.filter(({ axisId }) => !axisIds.has(axisId)),
+            }
             applyProjectMutation(
               {
                 kind: 'dataset.select',
                 selection: {
                   ...base,
                   plane: next,
-                  ...(keep ? { spectrum: atPlane(spectrum, active.plane, next) } : {}),
+                  ...(keep ? { spectrum: atPlane(spectrum, before, next) } : {}),
                 },
               },
               gesture,
@@ -226,6 +240,7 @@ export function useViewChanges({
         .catch(
           viewNumber.only((error: unknown) => {
             if (openedRef.current?.handleId !== opened.handleId) return
+            steps.current = undefined
             setSelection(currentSnapshot().active?.plane)
             setError(error instanceof Error ? error.message : 'Plane selection failed')
           }),
@@ -238,6 +253,7 @@ export function useViewChanges({
       discardPlaneResults,
       opened,
       runtime,
+      selection,
       setRenderSettled,
       openedRef,
       setError,

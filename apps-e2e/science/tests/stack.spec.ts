@@ -2,6 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { fitsCube } from '../../../packages/imaging/tests/evidence-files.js'
 import { fitsWithTwoImages } from './support/fits.js'
+import { held, holdNext, keepAnswersBack, release } from './support/late-answers.js'
 import { openFiles } from './support/regions.js'
 import {
   openWorkbench,
@@ -254,6 +255,36 @@ test('does not say that an image is drawn before it is', async ({ page }) => {
   await openWorkbench(page)
   await openFiles(page, new File([fitsCube()], 'cube.fits'))
   expect(await page.evaluate(() => Reflect.get(window, 'saidAtFirst'))).toEqual(['false'])
+})
+
+test('the curve follows when one quick step comes before the answer to the last one', async ({
+  page,
+}) => {
+  await keepAnswersBack(page)
+  await openWorkbench(page)
+  await page.getByLabel('Choose local scientific files').setInputFiles({
+    name: 'long.wdf',
+    mimeType: 'application/octet-stream',
+    buffer: ramanMap(4100),
+  })
+  const navigation = page.getByRole('region', { name: 'Dataset navigation' })
+  await navigation.getByRole('button', { name: 'Read a spectrum' }).click()
+  const panel = page.getByRole('region', { name: 'Spectrum', exact: true })
+  const plane = navigation.getByRole('slider')
+  await panel.getByRole('button', { name: 'Next samples' }).click()
+  await expect(panel).toContainText('4097 to 4100 of 4100')
+  await expect(plane).toHaveValue('1')
+
+  await holdNext(page, 'plane.set')
+  await panel.getByRole('button', { name: 'Page peak' }).click()
+  await expect(plane).toHaveValue('4100')
+  await expect.poll(() => held(page)).toBe(1)
+  await plane.press('Home')
+  await expect(panel).toContainText('1 to 4096 of 4100')
+  await expect(panel).toContainText('5 counts')
+  await release(page)
+  await expect(plane).toHaveValue('1')
+  await expect(panel).toContainText('1 to 4096 of 4100')
 })
 
 test('pages through long spectra while keeping the current plane', async ({ page }) => {
