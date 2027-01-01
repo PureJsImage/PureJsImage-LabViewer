@@ -390,6 +390,8 @@ export function attachPaperInput(canvas: HTMLCanvasElement, session: PaperSessio
     if (event.defaultPrevented || event.altKey) return
     if (event.ctrlKey || event.metaKey) return
     if (!(target instanceof Element)) return
+    // While another file opens, Escape belongs to its "Cancel".
+    if (event.key === 'Escape' && document.querySelector('.paper-opening')) return
     if (target.closest('input, textarea, select, [contenteditable], [role="dialog"], [popover]'))
       return
     if (

@@ -318,8 +318,6 @@
   color: var(--wb-text-muted);
 }
 .paper-words {
-  max-height: 180px;
-  overflow: auto;
   white-space: pre-line;
 }
 .paper-rows {

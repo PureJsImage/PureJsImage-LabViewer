@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import AxeBuilder from '@axe-core/playwright'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
 import { servePaperPage } from '../../../apps/science/tests/evidence-page.js'
@@ -330,6 +331,18 @@ test('stops opening and drawing, and keeps what was there', async ({ page }) => 
   await page.keyboard.press('Escape')
   await expect(bar).toHaveCount(0)
 
+  // Escape stops the new file first. The stored picture stays open.
+  await open(page, 'paper.pdf', paperPdf())
+  await page.getByRole('tab', { name: 'Pictures' }).click()
+  await page.getByRole('button', { name: /On pages 1 and 2/u }).click()
+  await settled(page)
+  await canvas(page).focus()
+  await choose(page, 'slow.pdf', slow)
+  await expect(bar).toBeVisible()
+  await canvas(page).press('Escape')
+  await expect(bar).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Actual pixels' })).toBeVisible()
+
   await open(page, 'pages.pdf', pagesPdf([markedPage(1), slowPage()]))
   await page.getByRole('button', { name: 'Page 2' }).click()
   const status = page.locator('.status-bar')
@@ -518,6 +531,32 @@ test('works with the keys alone', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Page 1/u })).toBeFocused()
   expect(await page.locator('.paper-strip button[tabindex="0"]').count()).toBe(1)
 })
+
+for (const theme of ['dark', 'light'])
+  test(`has no accessibility findings in the ${theme} theme`, async ({ page }) => {
+    await page.goto(`${server.url}?theme=${theme}`)
+    await open(page, 'plos-0232992.pdf', await readFile(PLOS))
+    const scan = async () => {
+      const { violations } = await new AxeBuilder({ page }).include('.workbench-primary').analyze()
+      expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html}`)).toEqual([])
+    }
+    await scan()
+    await page.getByRole('tab', { name: 'Pictures' }).click()
+    await scan()
+    await page.getByRole('tab', { name: 'Info' }).click()
+    await scan()
+    await goTo(page, 4)
+    await drawRegion(page, 612, [300, 300], [560, 700])
+    await page.getByRole('button', { name: 'Edit position' }).click()
+    await page.getByRole('button', { name: 'Cite', exact: true }).click()
+    const panel = page.getByRole('region', { name: 'Inspector' })
+    await expect(panel).toContainText('Citation checked against the file')
+    await scan()
+    const { bytes } = await saved(page, 'Save citation')
+    await choose(page, 'mine.citation.json', bytes)
+    await expect(panel).toContainText('This file matches the citation')
+    await scan()
+  })
 
 test.describe('papers of the corpus', () => {
   test.skip(!corpus || !existsSync(corpus), 'needs PJI_CORPUS')
