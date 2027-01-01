@@ -72,8 +72,7 @@
   right: auto;
   transform: translate(0, -50%);
 }
-.mode-rail .ui-tooltip:hover .ui-tooltip__bubble,
-.mode-rail .ui-tooltip:focus-within .ui-tooltip__bubble {
+.mode-rail .ui-tooltip[data-open] .ui-tooltip__bubble {
   transform: translate(0, -50%);
 }
 /* The hint of an open panel would lie over that panel. */
@@ -1012,10 +1011,8 @@ table,
   text-transform: uppercase;
 }
 
-.workbench-theme:has([role="dialog"][aria-modal="true"]) .ui-tooltip__bubble,
-.workbench-theme:has([role="dialog"][aria-modal="true"]) .ui-tooltip:hover .ui-tooltip__bubble,
 .workbench-theme:has([role="dialog"][aria-modal="true"])
-  .ui-tooltip:focus-within
+  .ui-tooltip[data-open]
   .ui-tooltip__bubble {
   opacity: 0;
   visibility: hidden;

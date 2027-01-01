@@ -87,8 +87,7 @@
     opacity 100ms ease,
     transform 100ms ease;
 }
-.ui-tooltip:hover .ui-tooltip__bubble,
-.ui-tooltip:focus-within .ui-tooltip__bubble {
+.ui-tooltip[data-open] .ui-tooltip__bubble {
   opacity: 1;
   transform: translate(-50%, 0);
 }
@@ -1116,12 +1115,9 @@ textarea::placeholder {
   left: auto;
   transform: translateY(-3px);
 }
-.science-agent__header-actions .ui-tooltip:hover .ui-tooltip__bubble,
-.science-agent__header-actions .ui-tooltip:focus-within .ui-tooltip__bubble,
-.science-agent__composer .ui-tooltip:hover .ui-tooltip__bubble,
-.science-agent__composer .ui-tooltip:focus-within .ui-tooltip__bubble,
-.science-agent-settings header .ui-tooltip:hover .ui-tooltip__bubble,
-.science-agent-settings header .ui-tooltip:focus-within .ui-tooltip__bubble {
+.science-agent__header-actions .ui-tooltip[data-open] .ui-tooltip__bubble,
+.science-agent__composer .ui-tooltip[data-open] .ui-tooltip__bubble,
+.science-agent-settings header .ui-tooltip[data-open] .ui-tooltip__bubble {
   transform: translateY(0);
 }
 

@@ -248,6 +248,26 @@ test('persists theme, panel preferences, and source names without file contents'
   await expect(page.getByRole('button', { name: 'sample-sem.gsf recent' })).toBeVisible()
 })
 
+test('closes a hint when a panel opens', async ({ page }) => {
+  await openSample(page)
+  const files = panelButton(page, 'Files')
+  const hint = page.getByRole('tooltip').getByText('Files', { exact: true })
+  await files.hover()
+  await expect(hint).toHaveCSS('opacity', '1')
+  await page.keyboard.press('Control+k')
+  await page.keyboard.press('Escape')
+  await expect(hint).toHaveCSS('opacity', '0')
+  // The pointer has to leave the button and come back.
+  await page.mouse.move(600, 400)
+  await files.hover()
+  await expect(hint).toHaveCSS('opacity', '1')
+  await files.click()
+  await expect(page.getByRole('region', { name: 'Files' })).toBeVisible()
+  await files.click()
+  await expect(page.getByRole('region', { name: 'Files' })).toHaveCount(0)
+  await expect(hint).toHaveCSS('opacity', '0')
+})
+
 test('lays the files over the image in a narrow window', async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 720 })
   await openSample(page)

@@ -204,7 +204,8 @@ export function IconButton({
         variant="ghost"
         onClick={(event) => {
           onClick?.(event)
-          event.currentTarget.blur()
+          // After a click with the mouse the next key is for the image. A key press keeps its place.
+          if (event.detail > 0) event.currentTarget.blur()
         }}
       >
         {children}
@@ -218,10 +219,34 @@ export interface TooltipProps {
   readonly children: ReactNode
 }
 
+/** A short name beside a button. Any click or key closes it, so it never covers what opens then. */
 export function Tooltip({ label, children }: TooltipProps) {
   const tooltipId = useId()
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    const close = (): void => setOpen(false)
+    document.addEventListener('pointerdown', close, true)
+    document.addEventListener('keydown', close, true)
+    return () => {
+      document.removeEventListener('pointerdown', close, true)
+      document.removeEventListener('keydown', close, true)
+    }
+  }, [open])
   return (
-    <span className="ui-tooltip">
+    // biome-ignore lint/a11y/noStaticElementInteractions: it only watches the button inside.
+    <span
+      className="ui-tooltip"
+      data-open={open ? 'true' : undefined}
+      onBlur={() => setOpen(false)}
+      onFocus={(event) => {
+        if (event.target.matches(':focus-visible')) setOpen(true)
+      }}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== 'touch') setOpen(true)
+      }}
+      onPointerLeave={() => setOpen(false)}
+    >
       {children}
       <span className="ui-tooltip__bubble" id={tooltipId} role="tooltip">
         {label}
