@@ -1,0 +1,23 @@
+.github/workflows/ci.yml
+  s_8ccd3553d86d61::t_4907ad20389d1a 55,65-68,84-85,89,91,99,108
+docs/QUALITY_GATES.md
+  s_8ccd3553d86d61::t_f34f39e1e99ffd 313-318
+tooling/scripts/run-e2e.test.ts
+  s_8ccd3553d86d61::t_e6cf553855c864 107-109,111-115,119-122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5ecd029e11df1bd666326aac92d4aa59047328d0",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
