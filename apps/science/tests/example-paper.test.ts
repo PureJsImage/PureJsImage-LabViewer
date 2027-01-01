@@ -29,6 +29,7 @@ describe('the example paper', () => {
     expect(creditOf(paper)).toEqual({
       short: 'PLOS ONE · Takehara and others · CC BY 4.0',
       full: paper.license.attribution,
+      licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
       url: 'https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0232992',
     })
   })

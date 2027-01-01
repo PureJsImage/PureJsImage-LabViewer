@@ -1,3 +1,4 @@
+import { enabledExampleScenarios } from '@pji-workbench/test-corpus'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { chooseImageTool, openWorkbench, panelButton, pointerReadout } from './support/workbench.js'
 
@@ -51,6 +52,14 @@ test('shows what one can open, five examples and the way to all others', async (
     'OME-Zarr folder or ZIP',
     'Which files can I open?',
   ])
+
+  // The linked EDS files have a card too, but they are no scenario of the manifest.
+  const all = enabledExampleScenarios().length + 1
+  await expect(start(page)).toContainText(`${all - first.length} more:`)
+  await start(page).getByRole('button', { name: 'Show all examples' }).click()
+  await expect(
+    page.getByRole('dialog', { name: 'Example library' }).locator('.example-card'),
+  ).toHaveCount(all)
 })
 
 test('chooses files and a citation from this computer', async ({ page }) => {
@@ -165,6 +174,10 @@ test('opens the paper at its figure, and keeps the task until a place is chosen'
     await page.mouse.up()
     await expect(hint).toBeHidden({ timeout: 1_000 })
   }).toPass()
+
+  await page.getByRole('tab', { name: 'Info' }).click()
+  const license = page.getByRole('link', { name: 'License' })
+  await expect(license).toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/')
 })
 
 test('shows the heights of the grid with their unit, and closes the hint', async ({ page }) => {

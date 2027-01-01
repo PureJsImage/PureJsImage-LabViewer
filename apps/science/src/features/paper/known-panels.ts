@@ -18,6 +18,7 @@ export interface KnownPanel {
   readonly differences: readonly string[]
   readonly credit: string
   readonly source: string
+  readonly licenseUrl: string
 }
 
 const PAPER = {
@@ -49,6 +50,7 @@ const PANEL_C: KnownPanel = {
   credit:
     'Takehara S, Takaku Y, Hariyama T (2019). j.Lavandula angustifolia. figshare. https://doi.org/10.6084/m9.figshare.7477886.v2. CC BY 4.0. Unchanged file.',
   source: 'https://doi.org/10.6084/m9.figshare.7477886.v2',
+  licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
 }
 
 /** Only the exact file has known panels, whatever its name is. */

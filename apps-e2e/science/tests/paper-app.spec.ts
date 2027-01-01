@@ -326,6 +326,8 @@ test('shows a panel beside its original file, and beside a file of a person', as
     .analyze()
   expect(violations).toEqual([])
   await expect(panel).toContainText('CC BY 4.0')
+  const license = panel.getByRole('link', { name: 'License' })
+  await expect(license).toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/')
 
   // The panel fills the left side, and the page is still a page.
   await expect(room(page)).toHaveAttribute('data-settled', 'true', { timeout: 20_000 })
