@@ -1,0 +1,23 @@
+apps/science/src/app/InventoryDialog.tsx
+  s_8ccd3553d86d61::t_a3e4651f9159a7 30,33,71,88,108,127,159,162,169-171,177-178,181,194,205,212,219,226-227,235,237,239
+apps/science/src/app/ReaderPicker.tsx
+  s_8ccd3553d86d61::t_13bee67a867d2c 96,116
+apps/science/src/app/inventory.css
+  s_8ccd3553d86d61::t_cce8bc943d1501 6,9,13,25,41,44,58,79,141
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "67bd1a285a0afb90dd3340842ab9dfa3b35d59b7",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
