@@ -95,7 +95,7 @@ describe('COG inspection and classified GeoTIFF opens', () => {
     const source = payload(opened.response, 'source.opened') as OpenedSourceDescriptor
     expect(source.reader).toMatchObject({
       id: 'purejsimage/geo/geotiff',
-      version: '1.0.0',
+      version: '1.2.0',
       format: 'GeoTIFF',
     })
     expect(source.datasets[0]?.geo).toMatchObject({
@@ -284,7 +284,7 @@ describe('COG inspection and classified GeoTIFF opens', () => {
     )
     expect(opened.source.reader).toMatchObject({
       id: 'purejsimage/geo/geotiff',
-      version: '1.0.0',
+      version: '1.2.0',
     })
     expect(opened.dataset.dataset.geo?.bands).toHaveLength(3)
     await host.dispose()

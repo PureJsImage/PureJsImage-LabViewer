@@ -38,13 +38,13 @@ The [example library](docs/CORPUS_AUDIT.md) has 14 ready scenarios. Search for *
 | [Atlas](https://geo.purejsimage.com/) | [Geospatial raster analysis](docs/GEO_RASTER_ANALYSIS.md), including GeoTIFF, cloud optimized GeoTIFF, GeoZarr, band math and terrain profiles | `pnpm dev:geo` |
 | Gallery | A local directory of the two apps and a planned medical workspace | `pnpm dev:gallery` |
 
-Both workspaces use the public exports of [purejsimage 0.28.0](https://www.npmjs.com/package/purejsimage/v/0.28.0). Each app has its own Vite build and Cloudflare configuration.
+Both workspaces use the public exports of [purejsimage 0.34.0](https://www.npmjs.com/package/purejsimage/v/0.34.0). Each app has its own Vite build and Cloudflare configuration.
 
 ### Open your own files
 
 Drop a file onto the viewport or use **Open files**. Select all required companion files together. Choose **Open URL** for an HTTPS source that permits browser access and range reads. The **OME-Zarr** menu accepts a directory, ZIP archive or store URL.
 
-Lab uses all [138 scientific browser readers](docs/IMAGING_WORKER.md#scientific-reader-coverage) in PureJsImage 0.28.0. Expand **Supported formats** in the navigator and search by name or extension. Choose a reader there if the file has no extension, if several readers share one, or if automatic detection reaches its limit.
+Lab uses all [140 scientific browser readers](docs/IMAGING_WORKER.md#scientific-reader-coverage) in PureJsImage 0.34.0. Expand **Supported formats** in the navigator and search by name or extension. Choose a reader there if the file has no extension, if several readers share one, or if automatic detection reaches its limit.
 
 - For a Zarr array, N5 dataset or Neuroglancer volume, choose the reader and select the folder that contains its root metadata. For Astronomy Zarr, enter the array path first. It defaults to `SKY`.
 - For a file pair such as `.imzML` and `.ibd`, choose both together. Lab accepts up to 256 local files. The dedicated **OME-Zarr** directory picker accepts up to 4,096.

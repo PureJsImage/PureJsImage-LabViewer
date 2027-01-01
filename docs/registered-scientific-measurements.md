@@ -17,7 +17,7 @@ corepack pnpm dev:science
 ```
 
 Science loads the measurement code inside the imaging Worker when you inspect a pair.
-All three packages that use PureJsImage pin version 0.28.0.
+All three packages that use PureJsImage pin version 0.34.0.
 
 ## Check the coordinates
 
@@ -105,7 +105,7 @@ The test compares the complete browser ZIP to the one produced through the
 Node API, reopens it, checks a swapped map and a changed image, tests renamed
 and changed IPR files, cancels a run and draws a region.
 
-PureJsImage 0.28.0 uses `gsf-pixel-center-v2`, which places the origin at
+PureJsImage 0.34.0 uses `gsf-pixel-center-v2`, which places the origin at
 the first sample center. For older `gsf-extent-per-sample-v1` calibration
 records only, Lab treats the origin as the outer edge.
 

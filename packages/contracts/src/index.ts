@@ -159,7 +159,7 @@ export interface CogCompressionInspection {
 export interface CogDirectoryInspection {
   readonly index: number
   readonly path: string
-  readonly role: 'image' | 'overview'
+  readonly role: 'image' | 'overview' | 'mask'
   readonly offset: number
   readonly width: number
   readonly height: number
