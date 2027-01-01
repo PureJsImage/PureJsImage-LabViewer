@@ -1,0 +1,27 @@
+packages/imaging/src/worker-host.ts
+  s_8ccd3553d86d61::t_9f2c798ea64769 89,102,793-802,815-816,822,937-941,2588-2598
+packages/imaging/src/worker-host/file-source.ts
+  s_8ccd3553d86d61::t_d68c08c80111b5 21-27,31,35,38,46,85-88,92,95-99,110,114,121-124,126
+packages/imaging/src/worker-host/open-failure.ts
+  s_8ccd3553d86d61::t_1e2689980043ce 1-86
+packages/imaging/src/worker-host/protocol.ts
+  s_8ccd3553d86d61::t_f60793b8101ded 2,68-76
+packages/imaging/tests/open-failure.test.ts
+  s_8ccd3553d86d61::t_28223376ecc44f 1-87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d684ef48bcf77b082b975147637832e34f3a0990",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
