@@ -11,6 +11,7 @@ import {
   type AnalysisTaskId,
   type MaterialsPanelState,
   type ParticleWorkflowSettings,
+  runTime,
   type ThresholdSettings,
   thresholdGraph,
 } from '@pji-workbench/domain-science'
@@ -257,7 +258,7 @@ export function useAnalysisSession({
       setAnalysisState((current) => ({
         ...current,
         busy: false,
-        message: `Preview ready in ${execution.elapsedMilliseconds.toFixed(1)} ms. It is not saved.`,
+        message: `Preview ready in ${runTime(execution.elapsedMilliseconds)}. It is not saved.`,
       }))
     } catch (previewError) {
       if (!controller.signal.aborted) {

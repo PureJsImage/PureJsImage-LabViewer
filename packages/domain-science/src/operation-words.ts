@@ -71,6 +71,10 @@ const CATEGORIES: Readonly<Record<string, string>> = {
 
 const VALUES: Readonly<Record<string, string>> = {
   'crop-overlap': 'cut off',
+  li: 'Li',
+  otsu: 'Otsu',
+  sauvola: 'Sauvola',
+  yen: 'Yen',
   'first-order-plane': 'plane (tilt)',
   'greater-or-equal': 'greater than or equal',
   'less-or-equal': 'less than or equal',
@@ -83,10 +87,15 @@ const VALUES: Readonly<Record<string, string>> = {
 }
 
 const PARAMETERS: Readonly<Record<string, string>> = {
+  connectivity: 'Neighbors of a pixel',
+  dynamicRange: 'Range of values R',
   grainPolarity: 'Grains are',
   method: 'Method',
+  minimumCoefficientOfVariation: 'Smallest variation',
   mode: 'Comparison',
+  noDataPolicy: 'Missing samples are',
   polarity: 'Particles are',
+  sauvolaK: 'Sensitivity k',
 }
 
 /** What an operation does, in a few words. */

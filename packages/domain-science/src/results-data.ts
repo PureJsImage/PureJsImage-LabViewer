@@ -178,6 +178,13 @@ export function collectionPreviewRows(
   })
 }
 
+/** The time of a run, such as "62 ms" or "1.3 s". */
+export function runTime(milliseconds: number): string {
+  return milliseconds < 999.5
+    ? `${Math.max(1, Math.round(milliseconds))} ms`
+    : `${(milliseconds / 1000).toFixed(1)} s`
+}
+
 export function analysisResultHeadline(state: MaterialsPanelState): string {
   const execution = state.execution
   if (execution === undefined) return ''

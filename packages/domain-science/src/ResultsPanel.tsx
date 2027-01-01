@@ -18,6 +18,7 @@ import {
   collectionPreviewRows,
   type MaterialsPanelState,
   roughnessMetrics,
+  runTime,
 } from './results-data.js'
 
 const SIZE_BARS = 16
@@ -362,11 +363,10 @@ export function AnalysisResults({
   const allFacts = [...facts, ...sizeFacts(sizes)]
   const hasPlots =
     series.length > 0 || (table !== undefined && (output === 'drift' || output === 'statistics'))
-  const time = execution.elapsedMilliseconds
   const line = [
     state.region,
     state.from === undefined ? '' : settingsText(state.from),
-    time < 1000 ? `${Math.max(1, Math.round(time))} ms` : `${(time / 1000).toFixed(1)} s`,
+    runTime(execution.elapsedMilliseconds),
   ].filter((part) => part !== undefined && part !== '')
   // The exact numbers of an outline belong to an object, and the table of other things has none.
   const isObjects = output === 'objects'

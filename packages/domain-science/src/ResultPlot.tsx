@@ -107,7 +107,10 @@ export function ResultPlot({
   let top = ends.top + (isBars ? (ends.top - ends.bottom) * 0.04 : room)
   let left = rawLeft * scaleX.factor
   let right = rawRight * scaleX.factor
-  const ticksY = (logarithm ? decadeTicks : niceTicks)(bottom, top, Math.max(2, plotHeight / 30))
+  const countY = Math.max(2, plotHeight / 30)
+  const ticksY = logarithm
+    ? decadeTicks(bottom, top, countY)
+    : niceTicks(bottom, top, countY, isBars)
   const tickText = (value: number, step: number): string =>
     logarithm ? formatTick(10 ** value, 10 ** value) : formatTick(value, step)
   const labelsY = ticksY.values.map((value) => tickText(value, ticksY.step))
@@ -121,7 +124,7 @@ export function ResultPlot({
     left = (-reach * plotWidth) / plotHeight
     right = (reach * plotWidth) / plotHeight
   }
-  const ticks = data.kind === 'path' ? niceTicks(bottom, top, Math.max(2, plotHeight / 30)) : ticksY
+  const ticks = data.kind === 'path' ? niceTicks(bottom, top, countY) : ticksY
   const ticksX = niceTicks(left, right, Math.max(3, plotWidth / 64))
   const placeX = (value: number): number =>
     gutter + ((value * scaleX.factor - left) / (right - left)) * plotWidth

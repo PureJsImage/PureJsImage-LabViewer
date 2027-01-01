@@ -9,6 +9,7 @@ import {
 } from '../src/analysis-settings.js'
 import { connectedComponentsGraph, histogramGraph } from '../src/analysis-workflows.js'
 import { operationTitle, parameterRows, parameterValue } from '../src/operation-words.js'
+import { runTime } from '../src/results-data.js'
 
 const selection = {
   displayAxes: ['x', 'y'] as const,
@@ -93,6 +94,24 @@ describe('the words of a step', () => {
       { name: 'fillHoles', label: 'Fill holes', value: 'yes' },
     ])
     expect(parameterValue([1, 'crop-overlap', false])).toBe('1, cut off, no')
+    // The same words as in the form.
+    expect(parameterRows({ method: 'otsu', noDataPolicy: 'background', sauvolaK: 0.2 })).toEqual([
+      { name: 'method', label: 'Method', value: 'Otsu' },
+      { name: 'noDataPolicy', label: 'Missing samples are', value: 'background' },
+      { name: 'sauvolaK', label: 'Sensitivity k', value: '0.2' },
+    ])
+  })
+})
+
+describe('the time of a run', () => {
+  it('has no more digits than a person needs', () => {
+    expect([0.2, 62.4, 999.4, 1281.6, 62_000].map(runTime)).toEqual([
+      '1 ms',
+      '62 ms',
+      '999 ms',
+      '1.3 s',
+      '62.0 s',
+    ])
   })
 })
 

@@ -31,17 +31,26 @@ export interface PlotTicks {
   readonly values: readonly number[]
 }
 
-/** Round numbers inside of a range, such as 0, 20, 40. At most about `count` of them. */
-export function niceTicks(minimum: number, maximum: number, count: number): PlotTicks {
+/**
+ * Round numbers inside of a range, such as 0, 20, 40. At most about `count` of them. An axis that
+ * counts things has whole numbers only.
+ */
+export function niceTicks(
+  minimum: number,
+  maximum: number,
+  count: number,
+  whole = false,
+): PlotTicks {
   const span = maximum - minimum
   if (!(span > 0) || count < 1) return { step: 0, values: [minimum] }
   const rough = span / count
   const power = 10 ** Math.floor(Math.log10(rough))
-  const step = ([1, 2, 5, 10].find((factor) => factor * power >= rough * 0.999) ?? 10) * power
+  const nice = ([1, 2, 5, 10].find((factor) => factor * power >= rough * 0.999) ?? 10) * power
+  const step = whole ? Math.max(1, nice) : nice
   const first = Math.ceil(minimum / step - 1e-9)
   const last = Math.floor(maximum / step + 1e-9)
   // One number alone does not say how long an axis is.
-  if (last - first < 1 && count < 64) return niceTicks(minimum, maximum, count * 2)
+  if (last - first < 1 && count < 64) return niceTicks(minimum, maximum, count * 2, whole)
   return {
     step,
     values: Array.from({ length: Math.max(0, last - first + 1) }, (_value, index) => {

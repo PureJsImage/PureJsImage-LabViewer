@@ -21,6 +21,7 @@ import {
   operationTitle,
   type ResultSettings,
   resultWord,
+  runTime,
   settingsOfGraph,
   TABLE_PAGE_ROWS,
   toolboxOperationGraph,
@@ -387,16 +388,16 @@ export function useMeasurements({
         const roughness = formatRoughnessHeadline(execution)
         const completionMessage =
           options.preview === true
-            ? `Preview ready in ${execution.elapsedMilliseconds.toFixed(1)} ms. It is not saved.`
+            ? `Preview ready in ${runTime(execution.elapsedMilliseconds)}. It is not saved.`
             : counted === undefined
               ? roughness === undefined
-                ? `Analysis completed in ${execution.elapsedMilliseconds.toFixed(1)} ms.`
-                : `Surface roughness · ${roughness} in ${execution.elapsedMilliseconds.toFixed(1)} ms.`
+                ? `Analysis completed in ${runTime(execution.elapsedMilliseconds)}.`
+                : `Surface roughness · ${roughness} in ${runTime(execution.elapsedMilliseconds)}.`
               : counted === 0
                 ? connectedRegions === undefined
                   ? 'No particles remained. When they touch the edge, set "Cut off by the edge" to "Count".'
                   : 'No pixel passed the threshold, so there is no region.'
-                : `Counted ${counted.toLocaleString('en-US')} ${connectedRegions === undefined ? 'particle' : 'connected region'}${counted === 1 ? '' : 's'} in ${(execution.elapsedMilliseconds / 1_000).toFixed(1)} s.`
+                : `Counted ${counted.toLocaleString('en-US')} ${connectedRegions === undefined ? 'particle' : 'connected region'}${counted === 1 ? '' : 's'} in ${runTime(execution.elapsedMilliseconds)}.`
         // The next result can have other columns.
         setTableFilter(undefined)
         setTableSort(undefined)

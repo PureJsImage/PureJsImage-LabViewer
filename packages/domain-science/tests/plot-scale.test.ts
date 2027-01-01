@@ -24,6 +24,11 @@ describe('the axes of a plot', () => {
       expect(niceTicks(from, to, 1).values.length, `${from} to ${to}`).toBeGreaterThan(1)
   })
 
+  it('marks no half objects when the axis counts things', () => {
+    expect(niceTicks(0, 2.08, 7, true).values).toEqual([0, 1, 2])
+    expect(niceTicks(0, 30, 4, true).values).toEqual([0, 10, 20, 30])
+  })
+
   it('ends for a range without a length, or without an end', () => {
     expect(niceTicks(5, 5, 4)).toEqual({ step: 0, values: [5] })
     expect(niceTicks(0, Number.POSITIVE_INFINITY, 4).values.length).toBeLessThan(2)

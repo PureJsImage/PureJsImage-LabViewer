@@ -91,6 +91,7 @@ export {
   frequencyPeakAnnotations,
   type MaterialsPanelState,
   readablePipeline,
+  runTime,
   shouldShowResultPreview,
 } from './results-data.js'
 export { StackTask } from './StackTask.js'
