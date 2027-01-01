@@ -170,6 +170,8 @@ test('cancels in flight, refuses a swapped map and clears results when the image
     .getByLabel('Choose local scientific files')
     .setInputFiles(resolve(controls.B, 'image.gsf'))
   await expect(page.getByRole('button', { name: 'Save job ZIP' })).toHaveCount(0)
+  // The opened image shows its Info tab. Before that, the old image is still there.
+  await expect(page.getByRole('tab', { name: 'Info' })).toHaveAttribute('aria-selected', 'true')
   await page.getByRole('tab', { name: 'Analysis' }).click()
   await expect(panel.getByRole('button', { name: 'Inspect pair' })).toBeDisabled()
   expect(await centerViewportReadout(page)).toContain('x 6.5 µmy 4.5 µm')
