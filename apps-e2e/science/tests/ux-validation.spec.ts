@@ -55,8 +55,8 @@ test('@a11y keeps primary pointer targets at instrument-control size', async ({ 
   )
   expect(sizes.length).toBeGreaterThan(8)
   for (const size of sizes) {
-    expect.soft(size.height, `${size.label ?? 'labeled control'} height`).toBeGreaterThanOrEqual(28)
-    expect.soft(size.width, `${size.label ?? 'labeled control'} width`).toBeGreaterThanOrEqual(28)
+    expect.soft(size.height, `${size.label ?? 'labeled control'} height`).toBeGreaterThanOrEqual(30)
+    expect.soft(size.width, `${size.label ?? 'labeled control'} width`).toBeGreaterThanOrEqual(30)
   }
 
   await page.getByRole('button', { name: 'Light theme' }).focus()

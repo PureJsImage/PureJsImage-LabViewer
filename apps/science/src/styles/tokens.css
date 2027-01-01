@@ -10,7 +10,7 @@
   --wb-type-page: 700 20px / 28px var(--wb-font-ui);
   /* Rows and fields, buttons, and main actions. There is no fourth height. */
   --wb-height-row: 24px;
-  --wb-height-button: 28px;
+  --wb-height-button: 30px;
   --wb-height-main: 32px;
   --wb-space-1: 4px;
   --wb-space-2: 8px;
