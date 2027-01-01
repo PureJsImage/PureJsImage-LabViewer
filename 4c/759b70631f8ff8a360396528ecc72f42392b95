@@ -1,0 +1,61 @@
+apps-e2e/science/tests/keyboard.spec.ts
+  s_8ccd3553d86d61::t_36973d30570011 1-194
+apps/science/src/ScientificViewport.tsx
+  s_8ccd3553d86d61::t_5b4e19a628807c 46,50,67-69,495,765-770,861-872,1027-1031,1053-1066,1078,1081-1087,1090,1100,1103,1127
+apps/science/src/app/HeaderBar.tsx
+  s_8ccd3553d86d61::t_c466b8ff9e0d56 258-263,265,278,292,306,312-316
+apps/science/src/app/KeysDialog.tsx
+  s_8ccd3553d86d61::t_44cc536f516651 1-52
+apps/science/src/app/ModeRail.tsx
+  s_8ccd3553d86d61::t_66d156d17f3b3d 1,32-81
+apps/science/src/app/ReaderPicker.tsx
+  s_8ccd3553d86d61::t_b493efb136474a 101,110
+apps/science/src/app/ViewBar.tsx
+  s_8ccd3553d86d61::t_cf58167a168a98 3,9,15,43,47
+apps/science/src/app/WorkbenchApp.tsx
+  s_8ccd3553d86d61::t_e9385b70f455d7 31,49,66-68,295,302,331-340,429-437,457,459-463,470,476,478,602-606
+apps/science/src/app/areas.ts
+  s_8ccd3553d86d61::t_e4270f6e3e0b20 1-34
+apps/science/src/app/dialog-keyboard.ts
+  s_8ccd3553d86d61::t_81cc137900b5f4 12-13,16-18
+apps/science/src/app/keys.ts
+  s_8ccd3553d86d61::t_7ef476f0155ddb 1-116
+apps/science/src/app/useCommands.ts
+  s_8ccd3553d86d61::t_354dbb6855beda 17,102,119-120
+apps/science/src/app/useKeyboard.ts
+  s_8ccd3553d86d61::t_789e342dc6aeee 1-72
+apps/science/src/app/useOpening.ts
+  s_8ccd3553d86d61::t_7727d78718010b 138,296,359-360,364
+apps/science/src/app/usePanels.ts
+  s_8ccd3553d86d61::t_84df98ef630b21 28,95,106
+apps/science/src/app/useViewChanges.ts
+  s_8ccd3553d86d61::t_d3f00d779be4cb 259-274,347
+apps/science/src/region-editing.ts
+  s_8ccd3553d86d61::t_02352df5c8ab1a 126-178
+apps/science/src/styles/shell.css
+  s_8ccd3553d86d61::t_2f46690f15775f 1-19,78,83-85,511-541
+apps/science/tests/keys.test.ts
+  s_8ccd3553d86d61::t_e647bfde5e909b 1-89
+docs/UX_SYSTEM.md
+  s_8ccd3553d86d61::t_c25903ef83d466 200,203-223,226-228
+packages/domain-science/src/actions.ts
+  s_8ccd3553d86d61::t_42a09fd9bd31c6 10,1414-1415,1421,1424-1425,1456
+packages/ui/src/index.tsx
+  s_8ccd3553d86d61::t_41d592810c71be 540-550,553,557,561-593
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4c759b70631f8ff8a360396528ecc72f42392b95",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
