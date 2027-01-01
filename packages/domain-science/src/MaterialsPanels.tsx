@@ -31,6 +31,8 @@ export interface MaterialsPanelState {
   }>[]
   readonly tableOffset: number
   readonly selectedLabel?: number | undefined
+  /** Set when the objects are all regions past a threshold, so they are not counted particles. */
+  readonly connectedRegions?: Readonly<{ rule: string; note?: string }>
 }
 
 const FAVORITE_OPERATIONS_KEY = 'pji-workbench.analysis.favorite-operations.v1'
@@ -480,8 +482,8 @@ export function RoiInspector({
         ))}
       </fieldset>
       <p className="panel-note">
-        Drag to draw. Handles remain screen-sized while zooming. Escape cancels; Delete removes the
-        selected ROI.
+        Drag to draw. For a polygon or a polyline, click each corner and press Enter. Drag a handle
+        to change a region. Escape cancels. Delete removes the selected region.
       </p>
       <div className="button-row">
         <Button
@@ -519,7 +521,16 @@ export function RoiInspector({
           const visible = style?.['visible'] !== false
           return (
             <li data-selected={roi.id === selectedRoiId} key={roi.id}>
-              <button type="button" onClick={() => onSelect(roi.id)}>
+              <button
+                aria-keyshortcuts="Delete"
+                onClick={() => onSelect(roi.id)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Delete' && event.key !== 'Backspace') return
+                  event.preventDefault()
+                  onDelete(roi.id)
+                }}
+                type="button"
+              >
                 {roi.name ?? roi.id}
               </button>
               <label>
@@ -528,6 +539,7 @@ export function RoiInspector({
                   aria-label={`Rename ${roi.name ?? roi.id}`}
                   onBlur={(event) => onRename(roi, event.target.value)}
                   defaultValue={roi.name ?? roi.id}
+                  key={roi.name}
                 />
               </label>
               <label className="inline-check">
@@ -1213,7 +1225,9 @@ export function analysisResultHeadline(state: MaterialsPanelState): string {
   const table = state.table
   const objectTable = state.tableOutput === undefined || state.tableOutput === 'objects'
   if (table !== undefined && objectTable)
-    return `${table.totalRows.toLocaleString()} particles counted`
+    return state.connectedRegions === undefined
+      ? `${table.totalRows.toLocaleString()} particles counted`
+      : `${table.totalRows.toLocaleString()} connected regions`
   if (table !== undefined && state.tableOutput === 'peaks')
     return `${table.totalRows.toLocaleString()} peaks`
   const roughness = formatRoughnessHeadline(execution)
@@ -1564,6 +1578,11 @@ export function AnalysisResults({
           <CopyButton label="Copy table" text={analysisTableCopyText(table)} />
         )}
       </div>
+      {state.connectedRegions === undefined ? null : (
+        <p className="panel-note">
+          {state.connectedRegions.note} {state.connectedRegions.rule}
+        </p>
+      )}
       {roughness === undefined ? null : (
         <section className="roughness-summary" aria-label="Surface roughness">
           <h3>Surface roughness</h3>

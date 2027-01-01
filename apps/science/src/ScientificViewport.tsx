@@ -1,8 +1,5 @@
 import type {
   AnalysisOverlayTile,
-  AnalysisOverlayView,
-  AnalysisResultHandleId,
-  AxisDescriptor,
   DisplayMapping,
   OpenedDatasetDescriptor,
   PlaneSelection,
@@ -14,9 +11,8 @@ import {
   type RoiTool,
   type ViewportRoi,
 } from '@pji-workbench/domain-science'
-import { ImagingRpcError, type ImagingWorkerClient } from '@pji-workbench/imaging'
+import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import {
-  type Bounds,
   type Camera,
   calculateScaleBar,
   createImageSpaceAdapter,
@@ -35,73 +31,36 @@ import {
   zoomCameraAtScreenPoint,
 } from '@pji-workbench/viewport'
 import { useEffect, useRef } from 'react'
+import { TILE_SIZE } from './display-range.js'
+import {
+  type AnalysisDatasetSelection,
+  type AnalysisOverlaySelection,
+  canRetryTile,
+  displayedPlane,
+} from './displayed-plane.js'
 import { PendingTiles } from './pending-tiles.js'
+import {
+  corneredRegion,
+  cornersNeeded,
+  drawnRegion,
+  moveRegionHandle,
+  type RegionGeometry,
+  regionHandles,
+} from './region-editing.js'
 import { measureUxNextPaint } from './ux-instrumentation.js'
 
-export type { RoiTool, ViewportRoi }
+export type { AnalysisDatasetSelection, AnalysisOverlaySelection, RoiTool, ViewportRoi }
 
-const TILE_SIZE = 256
 const PREFETCH_TILES = 1
-
-export function quantitativeRangeFromValues(
-  values: ArrayLike<number>,
-): Readonly<{ minimum: number; maximum: number }> {
-  let minimum = Number.POSITIVE_INFINITY
-  let maximum = Number.NEGATIVE_INFINITY
-  for (let index = 0; index < values.length; index += 1) {
-    const value = values[index]
-    if (value === undefined || !Number.isFinite(value)) continue
-    minimum = Math.min(minimum, value)
-    maximum = Math.max(maximum, value)
-  }
-  if (!Number.isFinite(minimum) || !Number.isFinite(maximum)) return { minimum: 0, maximum: 1 }
-  return { minimum, maximum }
-}
-
-export function displayRangeFromTile(
-  range: Readonly<{ minimum: number; maximum: number }>,
-  histogram: readonly number[],
-): Readonly<{ minimum: number; maximum: number }> {
-  const { minimum, maximum } = range
-  if (maximum === minimum) {
-    // Keep the original sample at the low end of a nonempty display window.
-    // A unit step can round back to the same large floating-point value.
-    const step = Math.max(1, Math.abs(minimum) * Number.EPSILON)
-    return Number.isFinite(minimum + step)
-      ? { minimum, maximum: minimum + step }
-      : { minimum: minimum - step, maximum }
-  }
-  if (!(maximum > minimum) || histogram.length === 0) return range
-  const total = histogram.reduce((sum, count) => sum + count, 0)
-  if (total === 0) return range
-  const lastIndex = histogram.length - 1
-  const topCount = histogram[lastIndex] ?? 0
-  if (topCount / total >= 0.001) return range
-  for (let index = lastIndex - 1; index >= 0; index -= 1) {
-    if ((histogram[index] ?? 0) === 0) continue
-    return {
-      minimum,
-      maximum: minimum + ((index + 1) / histogram.length) * (maximum - minimum),
-    }
-  }
-  return range
-}
+/** Screen pixels. A shorter movement is a click. */
+const DRAG_DISTANCE = 3
+/** Screen pixels around a handle that take hold of it. */
+const HANDLE_DISTANCE = 9
 
 export interface ScientificViewportApi {
   fit(): void
   oneToOne(): void
   exportPng(): Promise<Blob>
-}
-
-export interface AnalysisOverlaySelection {
-  readonly resultHandleId: AnalysisResultHandleId
-  readonly output: string
-  readonly view?: AnalysisOverlayView
-  readonly tableOutput?: string
-}
-
-export interface AnalysisDatasetSelection extends AnalysisOverlaySelection {
-  readonly descriptor: OpenedDatasetDescriptor['dataset']
 }
 
 interface ScientificViewportProps {
@@ -119,7 +78,8 @@ interface ScientificViewportProps {
   readonly rois?: readonly ViewportRoi[]
   readonly selectedRoiId?: string | undefined
   readonly roiTool?: RoiTool
-  readonly onCreateRoi?: (geometry: ViewportRoi['geometry']) => void
+  readonly onCreateRoi?: (geometry: RegionGeometry) => Promise<unknown>
+  readonly onUpdateRoi?: (roiId: string, geometry: RegionGeometry) => Promise<unknown>
   readonly onSelectRoi?: (roiId?: string) => void
   readonly onDeleteRoi?: (roiId: string) => void
   readonly analysisOverlay?: AnalysisOverlaySelection | undefined
@@ -138,28 +98,6 @@ interface CachedTile {
 interface CachedOverlay {
   readonly tile: AnalysisOverlayTile
   readonly canvas: HTMLCanvasElement
-}
-
-function levelAxis(axis: AxisDescriptor, opened: OpenedDatasetDescriptor, level: number): number {
-  return (
-    opened.dataset.levels
-      .find((candidate) => candidate.level === level)
-      ?.axisLengths.find(({ axisId }) => axisId === axis.id)?.length ?? axis.length
-  )
-}
-
-function imageBounds(opened: OpenedDatasetDescriptor, selection: PlaneSelection): Bounds {
-  const horizontal = opened.dataset.axes.find(({ id }) => id === selection.displayAxes[0])
-  const vertical = opened.dataset.axes.find(({ id }) => id === selection.displayAxes[1])
-  if (horizontal === undefined || vertical === undefined) {
-    throw new Error('The selected display axes are missing from the dataset descriptor.')
-  }
-  return {
-    x: 0,
-    y: 0,
-    width: levelAxis(horizontal, opened, selection.resolutionLevel),
-    height: levelAxis(vertical, opened, selection.resolutionLevel),
-  }
 }
 
 function imageDataPixels(source: Uint8ClampedArray, copy: boolean): Uint8ClampedArray<ArrayBuffer> {
@@ -392,10 +330,22 @@ class CanvasScientificRenderer implements ViewportRenderer {
       context.lineWidth = overlay.selected ? 2 : 1.5
       context.setLineDash(overlay.selected ? [] : [6, 4])
       context.beginPath()
-      context.moveTo(first.x, first.y)
-      for (const point of points.slice(1)) context.lineTo(point.x, point.y)
-      if (overlay.kind !== 'line' && overlay.kind !== 'polygon') context.closePath()
-      if (overlay.kind === 'polygon') context.closePath()
+      const [left, top, right, bottom] = points
+      if (overlay.kind === 'ellipse' && left && top && right && bottom) {
+        context.ellipse(
+          (left.x + right.x) / 2,
+          (top.y + bottom.y) / 2,
+          Math.abs(right.x - left.x) / 2,
+          Math.abs(bottom.y - top.y) / 2,
+          0,
+          0,
+          Math.PI * 2,
+        )
+      } else {
+        context.moveTo(first.x, first.y)
+        for (const point of points.slice(1)) context.lineTo(point.x, point.y)
+        if (overlay.kind !== 'line') context.closePath()
+      }
       context.stroke()
       context.setLineDash([])
       for (const point of points) {
@@ -435,37 +385,22 @@ class CanvasScientificRenderer implements ViewportRenderer {
   }
 }
 
-function roiPoints(roi: ViewportRoi): readonly Point[] {
-  const geometry = roi.geometry
-  if (geometry.kind === 'point') return [geometry.point]
-  if (geometry.kind === 'line-segment') return [geometry.start, geometry.end]
-  if (geometry.kind === 'polyline' || geometry.kind === 'polygon') return geometry.points
-  if (geometry.kind === 'rectangle') {
-    return [
-      { x: geometry.x, y: geometry.y },
-      { x: geometry.x + geometry.width, y: geometry.y },
-      { x: geometry.x + geometry.width, y: geometry.y + geometry.height },
-      { x: geometry.x, y: geometry.y + geometry.height },
-    ]
-  }
-  return [
-    { x: geometry.center.x - geometry.radiusX, y: geometry.center.y },
-    { x: geometry.center.x, y: geometry.center.y - geometry.radiusY },
-    { x: geometry.center.x + geometry.radiusX, y: geometry.center.y },
-    { x: geometry.center.x, y: geometry.center.y + geometry.radiusY },
-  ]
-}
-
-function roiOverlay(roi: ViewportRoi, selected: boolean) {
+function regionOverlay(id: string, geometry: RegionGeometry, selected: boolean, label?: string) {
   const kind =
-    roi.geometry.kind === 'line-segment' || roi.geometry.kind === 'polyline'
+    geometry.kind === 'line-segment' || geometry.kind === 'polyline'
       ? ('line' as const)
-      : roi.geometry.kind === 'ellipse'
+      : geometry.kind === 'ellipse'
         ? ('ellipse' as const)
-        : roi.geometry.kind === 'polygon'
+        : geometry.kind === 'polygon'
           ? ('polygon' as const)
           : ('rectangle' as const)
-  return { id: roi.id, kind, points: roiPoints(roi), selected, label: roi.name ?? roi.id }
+  return {
+    id,
+    kind,
+    points: regionHandles(geometry),
+    selected,
+    ...(label === undefined ? {} : { label }),
+  }
 }
 
 export function ScientificViewport({
@@ -484,6 +419,7 @@ export function ScientificViewport({
   selectedRoiId,
   roiTool = 'select',
   onCreateRoi,
+  onUpdateRoi,
   onSelectRoi,
   onDeleteRoi,
   analysisOverlay,
@@ -496,6 +432,12 @@ export function ScientificViewport({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const probeCallback = useRef(onProbe)
   probeCallback.current = onProbe
+  // Regions change often. They only redraw the view and must not load the tiles again.
+  const regions = useRef({ rois, selectedRoiId, roiTool, onSelectLabel })
+  regions.current = { rois, selectedRoiId, roiTool, onSelectLabel }
+  const regionActions = useRef({ onCreateRoi, onUpdateRoi, onSelectRoi, onDeleteRoi })
+  regionActions.current = { onCreateRoi, onUpdateRoi, onSelectRoi, onDeleteRoi }
+  const cancelDrawing = useRef<() => void>(() => undefined)
   const probeMarker = useRef<HTMLSpanElement>(null)
   const pinnedMarker = useRef<HTMLSpanElement>(null)
   const points = useRef({ probe, pinnedProbe })
@@ -517,37 +459,18 @@ export function ScientificViewport({
     const canvas = canvasRef.current
     if (canvas === null) return
     onRenderSettled?.(false)
-    const renderedOpened =
-      analysisDataset === undefined ? opened : { ...opened, dataset: analysisDataset.descriptor }
-    const resolutionSelection =
-      analysisDataset === undefined ||
-      analysisDataset.descriptor.levels.some(({ level }) => level === selection.resolutionLevel)
-        ? selection
-        : {
-            ...selection,
-            resolutionLevel: analysisDataset.descriptor.levels[0]?.level ?? 0,
-          }
-    const renderedAxes = new Set(renderedOpened.dataset.axes.map(({ id }) => id))
-    const renderedSelection = {
-      ...resolutionSelection,
-      fixedIndices: resolutionSelection.fixedIndices.filter(({ axisId }) =>
-        renderedAxes.has(axisId),
-      ),
-    }
-    const bounds = imageBounds(renderedOpened, renderedSelection)
+    const plane = displayedPlane(client, opened, selection, analysisDataset)
+    const { bounds } = plane
     const viewKey = JSON.stringify([
       opened.handleId,
-      renderedOpened.dataset.id,
-      renderedSelection.displayAxes,
-      renderedSelection.resolutionLevel,
+      plane.dataset.id,
+      plane.selection.displayAxes,
+      plane.selection.resolutionLevel,
       bounds,
     ])
     const adapter = createImageSpaceAdapter(bounds)
-    const horizontalAxis = renderedOpened.dataset.axes.find(
-      ({ id }) => id === renderedSelection.displayAxes[0],
-    )
-    const verticalAxis = renderedOpened.dataset.axes.find(
-      ({ id }) => id === renderedSelection.displayAxes[1],
+    const [horizontalAxis, verticalAxis] = plane.selection.displayAxes.map((axisId) =>
+      plane.dataset.axes.find(({ id }) => id === axisId),
     )
     const calibration = displayCalibration(horizontalAxis, verticalAxis)
     const renderer = new CanvasScientificRenderer(canvas)
@@ -561,16 +484,29 @@ export function ScientificViewport({
       zoom: 1,
     }
     let frameRequest = 0
-    let requestGeneration = 1
-    let tileSequence = 1
     let firstTile = true
     let rescheduleTimer = 0
     let retryWhenIdle = false
     let panning = false
-    let drawingStart: Point | undefined
     let spacePressed = false
     let previousPointer: Point = { x: 0, y: 0 }
     const pending = new PendingTiles()
+    let requiredTileIds: ReadonlySet<string> = new Set()
+    // What a person sees: tiles and result overlays without the ones loaded ahead of a movement.
+    let visibleIds: ReadonlySet<string> = new Set()
+    const failedIds = new Set<string>()
+    let exportsWaiting: { resolve: () => void; reject: (reason: Error) => void }[] = []
+
+    // A region that is being drawn or changed. It is saved once, when the change is finished.
+    let draft: { readonly roiId?: string; readonly geometry: RegionGeometry } | undefined
+    let corners: readonly Point[] = []
+    let press:
+      | {
+          readonly screen: Point
+          readonly world: Point
+          readonly handle?: { readonly roi: ViewportRoi; readonly index: number }
+        }
+      | undefined
 
     const frequencyWorkspace =
       analysisDataset?.output === 'magnitude' || analysisDataset?.output === 'power'
@@ -603,7 +539,19 @@ export function ScientificViewport({
             ]
           : []),
         ...(analysisDataset === undefined
-          ? rois.map((roi) => roiOverlay(roi, roi.id === selectedRoiId))
+          ? regions.current.rois.map((roi) =>
+              draft?.roiId === roi.id
+                ? regionOverlay(roi.id, draft.geometry, true, roi.name ?? roi.id)
+                : regionOverlay(
+                    roi.id,
+                    roi.geometry,
+                    roi.id === regions.current.selectedRoiId,
+                    roi.name ?? roi.id,
+                  ),
+            )
+          : []),
+        ...(draft !== undefined && draft.roiId === undefined
+          ? [regionOverlay('drawing', draft.geometry, true)]
           : []),
         ...annotations.map(({ x, y, label }, index) => ({
           id: `analysis-annotation-${index}`,
@@ -636,11 +584,18 @@ export function ScientificViewport({
         if (zoomRef.current !== null)
           zoomRef.current.textContent = `${Math.round(camera.zoom * 100)}%`
         window.__PJI_WORKBENCH_METRICS__.viewportFrames += 1
-        if (renderer.tileCount > 0) onRenderSettled?.(true)
+        if (!isComplete()) return
+        onRenderSettled?.(true)
+        for (const { resolve } of exportsWaiting) resolve()
+        exportsWaiting = []
       })
     }
     redrawRef.current = draw
-    let requiredTileIds = new Set<string>()
+    const isComplete = (): boolean =>
+      visibleIds.size > 0 &&
+      [...visibleIds].every(
+        (id) => renderer.has(id) || renderer.hasOverlay(id) || failedIds.has(id),
+      )
 
     const finishRequest = (id: string, signal: AbortSignal): void => {
       pending.finish(id, signal)
@@ -652,73 +607,60 @@ export function ScientificViewport({
       }, 0)
     }
 
+    const reportFailure = (id: string, signal: AbortSignal, error: unknown): void => {
+      if (signal.aborted) return
+      if (canRetryTile(error)) {
+        retryWhenIdle = true
+        return
+      }
+      failedIds.add(id)
+      if (tileStatusRef.current !== null)
+        tileStatusRef.current.textContent =
+          error instanceof Error ? error.message : 'A part of the image could not be read.'
+      draw()
+    }
+
     const scheduleTiles = (): void => {
       onRenderSettled?.(false)
       const currentMapping = mappingRef.current
-      const visible = visibleWorldBounds(camera, viewport, adapter)
-      const candidates = planVisibleTileRegions(
-        adapter.pixelBounds(),
-        visible,
-        TILE_SIZE,
-        PREFETCH_TILES,
-      )
-      const scheduledCandidates =
+      // Tiles without one common range would each get their own contrast. Wait until it is known.
+      const rangeMissing =
         currentMapping.range === 'auto' &&
+        currentMapping.omeZarrChannels === undefined &&
         (currentMapping.minimum === undefined || currentMapping.maximum === undefined)
-          ? candidates.slice(0, 1)
-          : candidates
+      const candidates = rangeMissing
+        ? []
+        : planVisibleTileRegions(
+            adapter.pixelBounds(),
+            visibleWorldBounds(camera, viewport, adapter),
+            TILE_SIZE,
+            PREFETCH_TILES,
+          )
       const required = new Set<string>()
       const requiredOverlays = new Set<string>()
-      for (const candidate of scheduledCandidates) {
+      const visible = new Set<string>()
+      for (const candidate of candidates) {
         const region = {
           x: candidate.x,
           y: candidate.y,
           width: candidate.width,
           height: candidate.height,
         }
-        const mappingKey = `${currentMapping.range}:${currentMapping.minimum ?? 'pending'}:${currentMapping.maximum ?? 'pending'}`
-        const tileId = `${opened.generation}:${analysisDataset?.resultHandleId ?? 'source'}:${requestGeneration}:${renderedSelection.displayAxes.join('-')}:${renderedSelection.resolutionLevel}:${component}:${mappingKey}:${candidate.column}:${candidate.row}`
+        const mappingKey = `${currentMapping.range}:${currentMapping.minimum}:${currentMapping.maximum}`
+        const tileId = `${opened.generation}:${analysisDataset?.resultHandleId ?? 'source'}:${plane.selection.displayAxes.join('-')}:${plane.selection.resolutionLevel}:${component}:${mappingKey}:${candidate.column}:${candidate.row}`
         required.add(tileId)
+        if (candidate.priority === 'visible') visible.add(tileId)
         const signal = renderer.has(tileId) ? undefined : pending.start(tileId)
         if (signal) {
-          const currentGeneration = requestGeneration
-          const requestId = tileSequence
-          tileSequence += 1
-          const tileRequest = {
-            tileId,
-            datasetHandleId: opened.handleId,
-            generation: opened.generation,
-            displayAxes: renderedSelection.displayAxes,
-            fixedIndices: renderedSelection.fixedIndices,
-            resolutionLevel: renderedSelection.resolutionLevel,
-            component,
-            mapping: currentMapping,
-            region,
-            priority: candidate.priority,
-          }
-          const requested =
-            analysisDataset === undefined
-              ? client.requestTile(tileRequest, signal)
-              : client.requestAnalysisDatasetTile(
-                  {
-                    ...tileRequest,
-                    resultHandleId: analysisDataset.resultHandleId,
-                    output: analysisDataset.output,
-                  },
-                  signal,
-                )
-          void requested
+          failedIds.delete(tileId)
+          void plane
+            .requestTile(
+              { tileId, component, mapping: currentMapping, region, priority: candidate.priority },
+              signal,
+            )
             .then((tile) => {
-              if (currentGeneration !== requestGeneration || signal.aborted) return
+              if (signal.aborted) return
               renderer.upload(tile)
-              window.__PJI_WORKBENCH_METRICS__.tilesTransferred += 1
-              window.__PJI_WORKBENCH_METRICS__.tileBytesTransferred +=
-                tile.rgba.byteLength + tile.values.byteLength
-              window.__PJI_WORKBENCH_METRICS__.tilePixelsTransferred += tile.width * tile.height
-              window.__PJI_WORKBENCH_METRICS__.largestTilePixels = Math.max(
-                window.__PJI_WORKBENCH_METRICS__.largestTilePixels,
-                tile.width * tile.height,
-              )
               if (tileStatusRef.current !== null) {
                 tileStatusRef.current.textContent = `${renderer.tileCount} bounded tiles`
               }
@@ -726,27 +668,19 @@ export function ScientificViewport({
               firstTile = false
               draw()
             })
-            .catch((error: unknown) => {
-              const retryableFailure =
-                !signal.aborted &&
-                error instanceof ImagingRpcError &&
-                (error.detail.code === 'ABORTED' || error.detail.code === 'LIMIT_EXCEEDED')
-              if (retryableFailure) retryWhenIdle = true
-              if (!signal.aborted && !retryableFailure && tileStatusRef.current !== null) {
-                tileStatusRef.current.textContent =
-                  error instanceof Error ? error.message : `Tile ${requestId} failed`
-              }
-            })
+            .catch((error: unknown) => reportFailure(tileId, signal, error))
             .finally(() => finishRequest(tileId, signal))
         }
 
         if (analysisOverlay !== undefined) {
           const overlayTileId = `overlay:${analysisOverlay.resultHandleId}:${analysisOverlay.output}:${analysisOverlay.view ?? 'labels'}:${analysisOverlay.tableOutput ?? 'none'}:${candidate.column}:${candidate.row}`
           requiredOverlays.add(overlayTileId)
+          if (candidate.priority === 'visible') visible.add(overlayTileId)
           const overlaySignal = renderer.hasOverlay(overlayTileId)
             ? undefined
             : pending.start(overlayTileId)
           if (overlaySignal) {
+            failedIds.delete(overlayTileId)
             void client
               .requestAnalysisOverlay(
                 {
@@ -770,18 +704,14 @@ export function ScientificViewport({
                 renderer.uploadOverlay(tile)
                 draw()
               })
-              .catch((error: unknown) => {
-                if (!overlaySignal.aborted && tileStatusRef.current !== null) {
-                  tileStatusRef.current.textContent =
-                    error instanceof Error ? error.message : 'Analysis overlay failed'
-                }
-              })
+              .catch((error: unknown) => reportFailure(overlayTileId, overlaySignal, error))
               .finally(() => finishRequest(overlayTileId, overlaySignal))
           }
         }
       }
       pending.retain(required, requiredOverlays)
       requiredTileIds = required
+      visibleIds = visible
       renderer.retain(required)
       renderer.retainOverlays(requiredOverlays)
       draw()
@@ -796,13 +726,19 @@ export function ScientificViewport({
       camera = resizeCamera({ center: camera.center, zoom: 1 }, viewport, viewport, bounds)
       scheduleTiles()
     }
-    const exportPng = (): Promise<Blob> =>
-      new Promise((resolve, reject) => {
+    const exportPng = async (): Promise<Blob> => {
+      if (!isComplete())
+        await new Promise<void>((resolve, reject) => exportsWaiting.push({ resolve, reject }))
+      if ([...visibleIds].some((id) => failedIds.has(id)))
+        throw new Error('A part of the image could not be read. The picture was not saved.')
+      renderer.render(frame())
+      return new Promise((resolve, reject) => {
         canvas.toBlob((blob) => {
           if (blob === null) reject(new Error('The rendered viewport could not be encoded as PNG.'))
           else resolve(blob)
         }, 'image/png')
       })
+    }
     const resizeObserver = new ResizeObserver(([entry]) => {
       if (entry === undefined) return
       const previous = viewport
@@ -826,45 +762,123 @@ export function ScientificViewport({
       scheduleTiles()
     })
     resizeObserver.observe(canvas)
-    scheduleTiles()
 
     const pointerPosition = (event: Pick<MouseEvent, 'clientX' | 'clientY'>): Point => {
       const canvasBounds = canvas.getBoundingClientRect()
       return { x: event.clientX - canvasBounds.left, y: event.clientY - canvasBounds.top }
     }
-    const handlePointerDown = (event: PointerEvent): void => {
-      if (event.button === 0 && !spacePressed && roiTool !== 'select') {
-        event.preventDefault()
-        drawingStart = screenToWorld(pointerPosition(event), camera, viewport)
-        canvas.setPointerCapture(event.pointerId)
-        return
+    const saveDraft = (geometry: RegionGeometry, roiId?: string): void => {
+      corners = []
+      const saving = { geometry, ...(roiId === undefined ? {} : { roiId }) }
+      draft = saving
+      draw()
+      const { onCreateRoi: create, onUpdateRoi: update } = regionActions.current
+      void Promise.resolve(
+        roiId === undefined ? create?.(geometry) : update?.(roiId, geometry),
+      ).finally(() => {
+        if (draft !== saving) return
+        draft = undefined
+        draw()
+      })
+    }
+    const stopDrawing = (): void => {
+      press = undefined
+      corners = []
+      draft = undefined
+      draw()
+    }
+    cancelDrawing.current = stopDrawing
+    const screenDistance = (a: Point, b: Point): number => {
+      const from = worldToScreen(a, camera, viewport)
+      const to = worldToScreen(b, camera, viewport)
+      return Math.hypot(to.x - from.x, to.y - from.y)
+    }
+    const finishCorners = (): void => {
+      const tool = regions.current.roiTool
+      if (corners.length >= cornersNeeded(tool)) saveDraft(corneredRegion(tool, corners, bounds))
+    }
+    const addCorner = (corner: Point): void => {
+      const tool = regions.current.roiTool
+      const [first] = corners
+      const last = corners.at(-1)
+      // A double click, or a click on the first corner, closes the region.
+      if (last !== undefined && screenDistance(last, corner) < DRAG_DISTANCE) finishCorners()
+      else if (
+        tool === 'polygon' &&
+        first !== undefined &&
+        corners.length >= cornersNeeded(tool) &&
+        screenDistance(first, corner) <= HANDLE_DISTANCE
+      )
+        finishCorners()
+      else {
+        corners = [...corners, corner]
+        draft = { geometry: corneredRegion(tool, corners, bounds) }
+        draw()
       }
-      if (event.button === 0 && !spacePressed && roiTool === 'select') {
-        const screen = pointerPosition(event)
-        const hit = rois.toReversed().find((roi) =>
-          roiPoints(roi).some((point) => {
-            const candidate = worldToScreen(point, camera, viewport)
-            return Math.hypot(candidate.x - screen.x, candidate.y - screen.y) <= 9
-          }),
-        )
-        if (hit !== undefined) onSelectRoi?.(hit.id)
-        else {
-          const world = screenToWorld(screen, camera, viewport)
-          if (world.x >= 0 && world.x < bounds.width && world.y >= 0 && world.y < bounds.height)
-            probeCallback.current?.(Math.floor(world.x), Math.floor(world.y))
-          const label = renderer.labelAt(world)
-          canvas.dataset['lastHitLabel'] = String(label ?? 0)
-          canvas.dataset['lastHitX'] = String(world.x)
-          canvas.dataset['lastHitY'] = String(world.y)
-          onSelectLabel?.(label)
+    }
+    const findHandle = (screen: Point): { roi: ViewportRoi; index: number } | undefined => {
+      if (analysisDataset !== undefined) return undefined
+      const { rois: shown, selectedRoiId: selected } = regions.current
+      // The handles of the selected region come first. Then the region on top.
+      const ordered = [
+        ...shown.filter(({ id }) => id === selected),
+        ...shown.filter(({ id }) => id !== selected).toReversed(),
+      ]
+      for (const roi of ordered) {
+        const distances = regionHandles(roi.geometry).map((point) => {
+          const at = worldToScreen(point, camera, viewport)
+          return Math.hypot(at.x - screen.x, at.y - screen.y)
+        })
+        const nearest = Math.min(...distances)
+        if (nearest <= HANDLE_DISTANCE) return { roi, index: distances.indexOf(nearest) }
+      }
+      return undefined
+    }
+    /** The region as it is when the pointer is released at `screen`. */
+    const draggedRegion = (screen: Point): RegionGeometry | undefined => {
+      if (press === undefined) return undefined
+      if (Math.hypot(screen.x - press.screen.x, screen.y - press.screen.y) < DRAG_DISTANCE)
+        return undefined
+      const world = screenToWorld(screen, camera, viewport)
+      if (press.handle === undefined)
+        return drawnRegion(regions.current.roiTool, press.world, world, bounds)
+      const { roi, index } = press.handle
+      const from = regionHandles(roi.geometry)[index]
+      if (from === undefined) return undefined
+      return moveRegionHandle(
+        roi.geometry,
+        index,
+        { x: from.x + world.x - press.world.x, y: from.y + world.y - press.world.y },
+        bounds,
+      )
+    }
+    const handlePointerDown = (event: PointerEvent): void => {
+      const screen = pointerPosition(event)
+      const world = screenToWorld(screen, camera, viewport)
+      canvas.focus({ preventScroll: true })
+      if (event.button === 0 && !spacePressed) {
+        const drawing = regions.current.roiTool !== 'select'
+        const handle = drawing ? undefined : findHandle(screen)
+        if (drawing || handle !== undefined) {
+          event.preventDefault()
+          press = { screen, world, ...(handle === undefined ? {} : { handle }) }
+          canvas.setPointerCapture(event.pointerId)
+          return
         }
+        if (world.x >= 0 && world.x < bounds.width && world.y >= 0 && world.y < bounds.height)
+          probeCallback.current?.(Math.floor(world.x), Math.floor(world.y))
+        const label = renderer.labelAt(world)
+        canvas.dataset['lastHitLabel'] = String(label ?? 0)
+        canvas.dataset['lastHitX'] = String(world.x)
+        canvas.dataset['lastHitY'] = String(world.y)
+        regions.current.onSelectLabel?.(label)
         draw()
         return
       }
       if (event.button !== 1 && !(event.button === 0 && spacePressed)) return
       event.preventDefault()
       panning = true
-      previousPointer = pointerPosition(event)
+      previousPointer = screen
       canvas.setPointerCapture(event.pointerId)
       canvas.setAttribute('data-panning', 'true')
     }
@@ -892,46 +906,50 @@ export function ScientificViewport({
         )
         previousPointer = point
         scheduleTiles()
-      }
-    }
-    const stopPanning = (event: PointerEvent): void => {
-      if (drawingStart !== undefined) {
-        const start = drawingStart
-        const end = screenToWorld(pointerPosition(event), camera, viewport)
-        drawingStart = undefined
-        const x = Math.max(0, Math.min(start.x, end.x))
-        const y = Math.max(0, Math.min(start.y, end.y))
-        const width = Math.max(0.5, Math.abs(end.x - start.x))
-        const height = Math.max(0.5, Math.abs(end.y - start.y))
-        if (roiTool === 'point') onCreateRoi?.({ kind: 'point', point: end })
-        else if (roiTool === 'line') onCreateRoi?.({ kind: 'line-segment', start, end })
-        else if (roiTool === 'polyline') onCreateRoi?.({ kind: 'polyline', points: [start, end] })
-        else if (roiTool === 'rectangle') onCreateRoi?.({ kind: 'rectangle', x, y, width, height })
-        else if (roiTool === 'ellipse') {
-          onCreateRoi?.({
-            kind: 'ellipse',
-            center: { x: x + width / 2, y: y + height / 2 },
-            radiusX: width / 2,
-            radiusY: height / 2,
-          })
-        } else if (roiTool === 'polygon') {
-          onCreateRoi?.({
-            kind: 'polygon',
-            points: [
-              { x, y },
-              { x: x + width, y },
-              { x: x + width, y: y + height },
-              { x, y: y + height },
-            ],
-          })
-        }
-        if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
         return
       }
-      if (!panning) return
+      const dragged = draggedRegion(point)
+      if (dragged !== undefined) {
+        const roiId = press?.handle?.roi.id
+        draft = { geometry: dragged, ...(roiId === undefined ? {} : { roiId }) }
+        draw()
+      } else if (corners.length > 0) {
+        draft = {
+          geometry: corneredRegion(regions.current.roiTool, [...corners, world], bounds),
+        }
+        draw()
+      }
+    }
+    const handlePointerUp = (event: PointerEvent): void => {
+      if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
+      if (panning) {
+        panning = false
+        canvas.setAttribute('data-panning', 'false')
+        return
+      }
+      if (press === undefined) return
+      const { handle } = press
+      const screen = pointerPosition(event)
+      const world = screenToWorld(screen, camera, viewport)
+      const dragged = draggedRegion(screen)
+      const tool = regions.current.roiTool
+      press = undefined
+      if (handle !== undefined) {
+        if (dragged === undefined) regionActions.current.onSelectRoi?.(handle.roi.id)
+        else saveDraft(dragged, handle.roi.id)
+      } else if (tool === 'polygon' || tool === 'polyline') addCorner(world)
+      else {
+        const geometry = tool === 'point' ? drawnRegion(tool, world, world, bounds) : dragged
+        if (geometry === undefined) stopDrawing()
+        else saveDraft(geometry)
+      }
+    }
+    const handlePointerCancel = (): void => {
       panning = false
       canvas.setAttribute('data-panning', 'false')
-      if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
+      press = undefined
+      draft = undefined
+      draw()
     }
     const handleWheel = (event: WheelEvent): void => {
       event.preventDefault()
@@ -945,19 +963,39 @@ export function ScientificViewport({
       )
       scheduleTiles()
     }
+    // Space also works right after opening, when nothing has the focus yet.
+    const handleSpace = (event: KeyboardEvent): void => {
+      if (event.code === 'Space' && (event.target === canvas || event.target === document.body))
+        spacePressed = true
+    }
     const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.code === 'Space') spacePressed = true
-      if (event.key === 'Escape') drawingStart = undefined
-      if ((event.key === 'Delete' || event.key === 'Backspace') && selectedRoiId !== undefined) {
-        event.preventDefault()
-        onDeleteRoi?.(selectedRoiId)
+      const { rois, roiTool, selectedRoiId } = regions.current
+      if (event.key === 'Escape') {
+        stopDrawing()
         return
       }
-      if (
-        event.target !== canvas ||
-        !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)
-      )
+      if (event.key === 'Enter') {
+        finishCorners()
         return
+      }
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault()
+        if (corners.length > 0) {
+          corners = corners.slice(0, -1)
+          draft =
+            corners.length === 0
+              ? undefined
+              : { geometry: corneredRegion(roiTool, corners, bounds) }
+          draw()
+        } else if (
+          press === undefined &&
+          selectedRoiId !== undefined &&
+          rois.some(({ id }) => id === selectedRoiId)
+        )
+          regionActions.current.onDeleteRoi?.(selectedRoiId)
+        return
+      }
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return
       event.preventDefault()
       if (event.shiftKey && probeCallback.current && roiTool === 'select') {
         const current = points.current.probe ?? {
@@ -989,18 +1027,21 @@ export function ScientificViewport({
 
     canvas.addEventListener('pointerdown', handlePointerDown)
     canvas.addEventListener('pointermove', handlePointerMove)
-    canvas.addEventListener('pointerup', stopPanning)
-    canvas.addEventListener('pointercancel', stopPanning)
+    canvas.addEventListener('pointerup', handlePointerUp)
+    canvas.addEventListener('pointercancel', handlePointerCancel)
     canvas.addEventListener('wheel', handleWheel, { passive: false })
-    window.addEventListener('keydown', handleKeyDown)
+    canvas.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('keydown', handleSpace)
     window.addEventListener('keyup', handleKeyUp)
     onReady({ exportPng, fit, oneToOne })
 
     return () => {
       if (viewport.width > 1 && viewport.height > 1)
         lastView.current = { key: viewKey, viewport, camera }
-      requestGeneration += 1
       scheduleTilesRef.current = () => undefined
+      cancelDrawing.current = () => undefined
+      for (const { reject } of exportsWaiting)
+        reject(new Error('The image changed before the picture was ready. Save it again.'))
       window.clearTimeout(rescheduleTimer)
       onReady(null)
       onRenderSettled?.(false)
@@ -1009,10 +1050,11 @@ export function ScientificViewport({
       resizeObserver.disconnect()
       canvas.removeEventListener('pointerdown', handlePointerDown)
       canvas.removeEventListener('pointermove', handlePointerMove)
-      canvas.removeEventListener('pointerup', stopPanning)
-      canvas.removeEventListener('pointercancel', stopPanning)
+      canvas.removeEventListener('pointerup', handlePointerUp)
+      canvas.removeEventListener('pointercancel', handlePointerCancel)
       canvas.removeEventListener('wheel', handleWheel)
-      window.removeEventListener('keydown', handleKeyDown)
+      canvas.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('keydown', handleSpace)
       window.removeEventListener('keyup', handleKeyUp)
       if (rendererRef.current === renderer) rendererRef.current = null
       if (redrawRef.current === draw) redrawRef.current = null
@@ -1024,19 +1066,21 @@ export function ScientificViewport({
     analysisPoints,
     client,
     component,
-    onCreateRoi,
-    onDeleteRoi,
     onReady,
     onRenderSettled,
-    onSelectRoi,
-    onSelectLabel,
     onTile,
     opened,
-    roiTool,
-    rois,
-    selectedRoiId,
     selection,
   ])
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: these values are drawn from a ref.
+  useEffect(() => {
+    redrawRef.current?.()
+  }, [rois, selectedRoiId])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another tool ends the open drawing.
+  useEffect(() => {
+    cancelDrawing.current()
+  }, [roiTool])
 
   useEffect(() => {
     if (analysisBoundary === boundary.current) return

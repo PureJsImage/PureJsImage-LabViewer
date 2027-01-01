@@ -409,9 +409,16 @@ owns small canvas uploads and quantitative arrays only. It never stores a comple
 state. Camera and pointer updates remain outside broad React subscriptions. Cursor readout uses the
 numeric values, while the canvas uses the mapped RGBA values.
 
-The histogram panel uses the first tile rendered for the view. Manual display
-limits stay fixed when the histogram changes. A constant tile gets a nonzero
-display range so it can switch to manual mode without changing the source values.
+Science finds the automatic display range before it requests the first tile of the view. It reads
+the whole plane when the plane has at most 16 tiles of 256 by 256 pixels. For a larger plane it
+reads 16 tiles at fixed places, which is 1,048,576 pixels, so it never reads a large plane only for
+the contrast. The range goes from the smallest value to the value that one in a thousand exceeds.
+It does not depend on the view, the order of tiles, regions or measurements. OME-Zarr channels use
+their own ranges.
+
+The histogram panel uses the first tile rendered for the view and says that it shows one part of
+the image. Manual display limits stay fixed when the histogram changes. A constant plane gets a
+nonzero display range so it can switch to manual mode without changing the source values.
 
 The displayed ROIs must match both display axes and every fixed axis index.
 **Copy ROI to this slice** creates a separate pixel ROI when the display axes

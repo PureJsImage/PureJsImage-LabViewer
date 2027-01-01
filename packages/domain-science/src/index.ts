@@ -35,6 +35,7 @@ export {
   ANALYSIS_OPERATIONS,
   appendDatasetAnalysisGraph,
   connectedComponentsGraph,
+  connectedRegionRule,
   fftWorkflowGraph,
   histogramGraph,
   lineProfileGraph,

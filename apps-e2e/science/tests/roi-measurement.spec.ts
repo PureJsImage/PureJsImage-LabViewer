@@ -57,6 +57,11 @@ test('creates every ROI geometry with calibrated measurements', async ({ page })
     await page.mouse.down()
     await page.mouse.move(start.x + 36, start.y + 28)
     await page.mouse.up()
+    if (tool === 'Polyline' || tool === 'Polygon') {
+      await page.mouse.click(start.x, start.y + 40)
+      await page.mouse.click(start.x - 30, start.y + 10)
+      await page.keyboard.press('Enter')
+    }
     await expect(
       page.getByRole('list', { name: 'Regions of interest' }).getByRole('listitem'),
     ).toHaveCount(index + 1)

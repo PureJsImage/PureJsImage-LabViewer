@@ -106,6 +106,8 @@ export type ExampleInitialAnalysisV1 =
       mode: 'greater-than' | 'greater-than-or-equal' | 'less-than' | 'less-than-or-equal'
       connectivity: 4 | 8
       overlay: 'mask' | 'labels'
+      /** Shown next to the number of regions. It says what the number does not mean. */
+      resultNote?: string | undefined
     }>
 
 export interface ExampleExpectedAssertionV1 {

@@ -68,8 +68,13 @@ export class WorkspaceHistory {
   // Save every position, but undo the gesture as a single action.
   dispatch(command: WorkspaceCommand, gesture?: symbol): WorkspaceHistoryState {
     const before = this.#state.snapshot
-    const application = applyWorkspaceCommand(before, command)
+    const applied = applyWorkspaceCommand(before, command)
     const previous = gesture && this.#gesture === gesture ? this.#state.undo.at(-1) : undefined
+    // Selecting the region that the same gesture added does not rename the step.
+    const application =
+      previous && command.kind === 'roi.select'
+        ? { ...applied, description: previous.description }
+        : applied
     this.#gesture = gesture
     const undo = previous ? this.#state.undo.slice(0, -1) : this.#state.undo
     this.#state = {

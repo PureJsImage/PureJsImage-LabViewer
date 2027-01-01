@@ -774,6 +774,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
       mode: 'greater-than',
       connectivity: 8,
       overlay: 'labels',
+      resultNote: 'Parts of cells and the text bar are among them. This is not a cell count.',
     },
   ),
   bundled(

@@ -9,6 +9,7 @@ import {
   analysisTableCopyText,
   appendDatasetAnalysisGraph,
   connectedComponentsGraph,
+  connectedRegionRule,
   formatBatchSourceIdentity,
   formatRoughnessHeadline,
   frequencyPeakAnnotations,
@@ -19,7 +20,6 @@ import {
   thresholdGraph,
 } from '@pji-workbench/domain-science'
 import { describe, expect, it } from 'vitest'
-import { displayRangeFromTile, quantitativeRangeFromValues } from '../src/ScientificViewport.js'
 
 const selection: PlaneSelection = {
   displayAxes: ['x', 'y'],
@@ -201,45 +201,36 @@ describe('materials analysis UI contracts', () => {
     ).toBe('Rq 1.500 nm · Ra 1.250 nm · Rz 4.000 nm')
   })
 
-  it('keeps a finite display window around a single intensity', () => {
-    for (const value of [0, 11, -6, 1e25, Number.MAX_VALUE, -Number.MAX_VALUE]) {
-      const { minimum, maximum } = displayRangeFromTile({ minimum: value, maximum: value }, [100])
-      expect(Number.isFinite(minimum) && Number.isFinite(maximum)).toBe(true)
-      expect(minimum).toBeLessThanOrEqual(value)
-      expect(maximum).toBeGreaterThanOrEqual(value)
-      expect(maximum).toBeGreaterThan(minimum)
-    }
-  })
-
-  it('drops a singleton DC/hot-pixel bin from display auto-range', () => {
-    const histogram = Array.from({ length: 64 }, (_value, index) => (index === 63 ? 1 : 40))
-    histogram[20] = 400
-    expect(displayRangeFromTile({ minimum: 0, maximum: 16 }, histogram)).toEqual({
-      minimum: 0,
-      maximum: 15.75,
+  it('names connected regions and their threshold, and keeps the name of counted particles', () => {
+    const regions = connectedComponentsGraph({
+      component: 0,
+      threshold: 46_260,
+      mode: 'greater-than',
+      selection,
+      connectivity: 8,
     })
+    expect(connectedRegionRule(regions)).toBe('Threshold: greater than 46,260.')
     expect(
-      displayRangeFromTile(
-        { minimum: 0, maximum: 255 },
-        Array.from({ length: 64 }, () => 100),
+      connectedRegionRule(
+        connectedComponentsGraph({
+          component: 0,
+          threshold: 1.35e-6,
+          mode: 'less-than-or-equal',
+          selection,
+          connectivity: 4,
+        }),
       ),
-    ).toEqual({ minimum: 0, maximum: 255 })
-  })
-
-  it('locks FFT auto-range from quantitative values, not a leftover 0–255 mapping', () => {
-    const values = new Float32Array(64)
-    values[0] = 12
-    values[1] = 3.2
-    values[2] = 2.8
-    expect(quantitativeRangeFromValues(values)).toEqual({ minimum: 0, maximum: 12 })
-    const histogram = Array.from({ length: 64 }, () => 0)
-    histogram[0] = 61
-    histogram[16] = 2
-    histogram[63] = 1
-    const fromData = displayRangeFromTile({ minimum: 0, maximum: 12 }, histogram)
-    const fromLeftoverMapping = displayRangeFromTile({ minimum: 0, maximum: 255 }, histogram)
-    expect(fromData.maximum).toBeLessThanOrEqual(12)
-    expect(fromLeftoverMapping.maximum).toBeGreaterThan(200)
+    ).toBe('Threshold: less than or equal to 0.00000135.')
+    // The particle workflow filters and measures the regions, so its objects are not plain regions.
+    expect(
+      connectedRegionRule({
+        ...regions,
+        outputs: [
+          { name: 'objects', source: { kind: 'node', nodeId: 'threshold', output: 'objects' } },
+        ],
+      }),
+    ).toBeUndefined()
+    expect(connectedRegionRule(statisticsGraph(selection, 0))).toBeUndefined()
   })
 
   it('shortens batch source identities to a filename or reader label', () => {

@@ -1,4 +1,4 @@
-import type { PlaneSelection, RpcJsonObject } from '@pji-workbench/contracts'
+import { isRecord, type PlaneSelection, type RpcJsonObject } from '@pji-workbench/contracts'
 import { MATERIALS_OPERATION_IDS } from '@pji-workbench/materials-analysis'
 import type { WorkspaceSnapshot } from '@pji-workbench/workspace'
 
@@ -332,6 +332,33 @@ export function connectedComponentsGraph(options: {
       },
     ],
   }
+}
+
+const COMPARISONS = new Map([
+  ['greater-than', 'greater than'],
+  ['greater-than-or-equal', 'greater than or equal to'],
+  ['less-than', 'less than'],
+  ['less-than-or-equal', 'less than or equal to'],
+])
+
+/** The threshold that made a list of connected regions. Undefined when the graph lists something else. */
+export function connectedRegionRule(graph: AnalysisGraph): string | undefined {
+  const objects = graph.outputs.find(({ name }) => name === 'objects')?.source
+  const regions = graph.nodes.find(
+    ({ id, operation }) =>
+      objects?.kind === 'node' &&
+      objects.nodeId === id &&
+      operation.id === ANALYSIS_OPERATIONS.connectedComponents,
+  )
+  const mask = regions?.inputs[0]?.source
+  const rule = graph.nodes.find(({ id }) => mask?.kind === 'node' && mask.nodeId === id)
+  const parameters: unknown = rule?.parameters
+  if (!isRecord(parameters)) return undefined
+  const threshold = parameters['threshold']
+  const comparison = COMPARISONS.get(String(parameters['mode']))
+  if (regions === undefined || typeof threshold !== 'number' || comparison === undefined)
+    return undefined
+  return `Threshold: ${comparison} ${threshold.toLocaleString('en-US', { maximumSignificantDigits: 15 })}.`
 }
 
 function roiGraph(
