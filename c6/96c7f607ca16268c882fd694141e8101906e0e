@@ -1,0 +1,45 @@
+apps-e2e/science/tests/later-parts.spec.ts
+  s_8ccd3553d86d61::t_5b5204b79f2644 20-21,26-27,32-33,35
+apps-e2e/science/tests/open-progress.spec.ts
+  s_8ccd3553d86d61::t_187032b8a87cac 1-25
+apps/science/src/app/CenterView.tsx
+  s_8ccd3553d86d61::t_4ac9f842a37674 8-9,24-27,214-218
+apps/science/src/app/OpeningNotice.tsx
+  s_8ccd3553d86d61::t_7dede497ffe647 1-32
+apps/science/src/app/StartPage.tsx
+  s_8ccd3553d86d61::t_192f7fdbe2007c 2,52,64,106
+apps/science/src/app/WorkbenchApp.tsx
+  s_8ccd3553d86d61::t_fa57d14e39dd2a 69-71,574,702
+apps/science/src/app/later.tsx
+  s_8ccd3553d86d61::t_7e34f7b0b55bcc 5,21-22,47
+apps/science/src/app/open-progress.ts
+  s_8ccd3553d86d61::t_ee986e56c53e18 1-41
+apps/science/src/features/examples/ExampleGallery.tsx
+  s_8ccd3553d86d61::t_7b0fb9f6302f25 2,8,24,31,131,211,218,230,261-268
+apps/science/src/features/examples/ExampleTile.tsx
+  s_8ccd3553d86d61::t_e5e14883151060 2,6,15,22,29,35,37,62-70
+apps/science/src/features/examples/example-tile.css
+  s_8ccd3553d86d61::t_a823108bc41e98 110-113
+apps/science/src/styles/shell.css
+  s_8ccd3553d86d61::t_e64003d0bc2578 406-409
+apps/science/tests/open-progress.test.ts
+  s_8ccd3553d86d61::t_425eccf94cdac7 1-21
+apps/science/vite.config.ts
+  s_8ccd3553d86d61::t_9a477728c44bc8 27-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c696c7f607ca16268c882fd694141e8101906e0e",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
