@@ -11,7 +11,7 @@ The application is not yet versioned for release (`0.0.0`).
 
 - Lab links local GSF images to EDAX maps. Inspect a pair, measure a region,
   save the detector counts as a job ZIP and verify it with the original files.
-- Lab loads all 138 scientific browser readers from PureJsImage 0.28.0 on demand.
+- Lab loads all 140 scientific browser readers from PureJsImage 0.34.0 on demand.
   Search **Supported formats** to choose a specific reader or open a dataset folder.
 - Lab previews one-dimensional spectra, including EMSA/MAS and Delmic spot measurements,
   while keeping the active image open.
@@ -53,7 +53,11 @@ The application is not yet versioned for release (`0.0.0`).
 
 ### Changed
 
-- Updated the library and project provenance to `purejsimage@0.28.0`.
+- Updated the library and project provenance to `purejsimage@0.34.0`. Lab now opens DNG and
+  OpenEXR files and compact Keysight MI scans. Scans of probe microscopes (JPK, NanoScope, Nanosurf NID, Nanonis
+  and Igor) start with the top line, so their picture is turned upside down compared with
+  older versions. DATX and FITS files show their pixel size. Micrometers are always written µm.
+  GRIB edition 1 files list every message.
 - Science and Atlas each ship one imaging Worker. Removing the fallback avoids
   bundling duplicate readers in each app.
 - Applied the PureJsImage mark, new light and dark palettes, clearer controls and
@@ -71,6 +75,13 @@ The application is not yet versioned for release (`0.0.0`).
   is no longer capped at 220 px.
 
 ### Fixed
+
+- Projects saved before a reader update open again. Lab checks that the file, the reader and the
+  dataset are the same, and accepts a newer version of the reader. Results are calculated again.
+- Filters, thresholds, surface corrections and projections leave out every sample that the file
+  marks as missing: a list of values, a range, or values outside the valid range. Masks and
+  labels no longer inherit these marks.
+- The Worker no longer bundles the photo converter of the library, which it does not use.
 
 - Lab and Atlas keep a single imaging Worker handler when WebKit reloads a reader
   module. This prevents stale dataset errors on the first tile.
