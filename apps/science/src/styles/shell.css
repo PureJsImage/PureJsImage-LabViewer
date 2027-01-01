@@ -1233,6 +1233,11 @@
   border-radius: var(--wb-radius-sm);
   color: var(--wb-text);
 }
+/* Safari makes a list higher than its smallest height. */
+.workbench-theme :is(.inspector-panel, .bottom-panel, .navigator-panel) select {
+  height: var(--wb-height-button);
+  padding-block: 0;
+}
 .workbench-theme :is(input, select, textarea):focus-visible {
   outline-offset: 1px;
 }
