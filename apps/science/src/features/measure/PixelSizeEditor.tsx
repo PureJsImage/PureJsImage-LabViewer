@@ -122,7 +122,13 @@ function PixelSizeEditor({
         <p className="measure-note">
           Or draw a line over a scale bar, select it, and type its length here.
         </p>
-      ) : null}
+      ) : (
+        <p className="measure-note">
+          {size !== undefined && size.across.step !== size.down.step
+            ? 'Pixels are not square now. The line gives them one size, the same across and down.'
+            : 'The line gives the same size across and down.'}
+        </p>
+      )}
     </form>
   )
 }

@@ -611,6 +611,9 @@ export function ScientificViewport({
       }
       const value = renderer.valueAt(world)
       if (value !== undefined) items.push(['Value', formatValue(value, valueUnit)])
+      // The numbers of a region come from the full image, so they can differ from these.
+      if (plane.selection.resolutionLevel > 0)
+        items.push(['from', 'a smaller version of the image'])
       return items
     }
     // The pointer can rest while the view or the plane below it changes.

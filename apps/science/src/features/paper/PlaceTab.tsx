@@ -291,6 +291,7 @@ function Words({ label, text }: { readonly label: string; readonly text: string 
         <CopyButton label={`Copy: ${label}`} text={text} />
       </div>
       <p className="paper-words">{text}</p>
+      <p className="paper-note">Raised and lowered characters are written on the line.</p>
     </div>
   )
 }

@@ -980,7 +980,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
   generated(
     'generated.touching-particles',
     'Touching-particle watershed',
-    'Three disks. Two of them touch and count as one particle. Turn on Watershed to split them.',
+    'Three disks. Two of them touch. “Separate touching particles” is on and counts three. Without it the two count as one.',
     'SEM (synthetic)',
     'generated.touching-particles',
     'GSF',
@@ -1325,7 +1325,7 @@ const scenarios: readonly ExampleScenarioV1[] = [
     HELA_HEIGHT_SPAN,
     {
       facts: 'Height map, 25 µm wide',
-      task: 'Measure the height range of a cell',
+      task: 'Measure the height range of the scan',
       credit: 'Marxer and others, CC BY 4.0',
     },
     undefined,

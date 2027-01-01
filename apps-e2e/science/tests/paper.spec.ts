@@ -403,6 +403,7 @@ test('cites a region, saves it, and opens it with the same and with another file
   await drawRegion(page, 612, [60, 70], [330, 120])
   const panel = page.getByRole('region', { name: 'Inspector' })
   await expect(panel).toContainText('Words in this region')
+  await expect(panel).toContainText('Raised and lowered characters are written on the line.')
   await expect(panel).toContainText('Depth 25 nm')
   await page.getByRole('button', { name: 'Cite', exact: true }).click()
   await expect(panel).toContainText('Citation checked against the file', CHECKED)
