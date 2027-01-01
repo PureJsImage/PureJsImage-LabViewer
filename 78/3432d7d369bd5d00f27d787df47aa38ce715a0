@@ -1,0 +1,31 @@
+apps-e2e/science/tests/shell.spec.ts
+  s_8ccd3553d86d61::t_e5f527f51742d4 365-367,460
+apps/science/src/app/NavigatorPanel.tsx
+  s_8ccd3553d86d61::t_fa12e2b191315f 2-4,18-54,84,107,110,118-119,121-128,130-131,134-137,139-150,152-171,173-204,216-226
+apps/science/src/app/useResults.ts
+  s_8ccd3553d86d61::t_d0976fd74a84d0 15,298-302
+apps/science/src/features/project/date-and-time.ts
+  s_8ccd3553d86d61::t_36f14743965f7d 1-7
+apps/science/src/features/source/source-model.ts
+  s_8ccd3553d86d61::t_3cf1a3a8384158 49-51,59,74-76
+apps/science/src/styles/shell.css
+  s_8ccd3553d86d61::t_f6209f00cdd791 184-210,213-214,220-225
+apps/science/src/styles/start.css
+  s_8ccd3553d86d61::t_a7f9a903b41caa 162-163,167,169-170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "783432d7d369bd5d00f27d787df47aa38ce715a0",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
