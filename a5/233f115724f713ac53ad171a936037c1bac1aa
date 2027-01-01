@@ -1,0 +1,31 @@
+apps-e2e/science/tests/examples.spec.ts
+  s_8ccd3553d86d61::t_07274203a17171 222-237
+apps-e2e/science/tests/open-files.spec.ts
+  s_8ccd3553d86d61::t_9f2e9ecb8e80a5 131-147
+apps-e2e/science/tests/registered.spec.ts
+  s_8ccd3553d86d61::t_b23060dc5b80cd 3-4,7-8,32,42-46,49-65
+apps-e2e/science/tests/switching.spec.ts
+  s_8ccd3553d86d61::t_c973fa75d6f96c 1-176
+apps/science/src/app/useOpening.ts
+  s_8ccd3553d86d61::t_d35d2af6a30fdb 92,286,358,404,519,609-612,624
+apps/science/src/features/citation/useOpenedCitation.ts
+  s_8ccd3553d86d61::t_e0efd9e7365f16 80-81,138-141,148,168-171,187,217,221-231,242,266,273,287-289,349,355
+apps/science/src/features/examples/useExamples.ts
+  s_8ccd3553d86d61::t_6c4a546d572b3c 71-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a5233f115724f713ac53ad171a936037c1bac1aa",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
