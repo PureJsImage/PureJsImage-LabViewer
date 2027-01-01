@@ -42,6 +42,7 @@ import {
   radialFrequencyProfile,
 } from './frequency.js'
 import { missingSample } from './missing.js'
+import { indicesOf } from './plane-axes.js'
 import { alignStack, montageStack, projectStack, stackStatistics } from './stack.js'
 import {
   correctSurface,
@@ -893,7 +894,13 @@ function surfaceImplementation(operationId: MaterialsOperationId): OperationImpl
     async execute(request) {
       const dataset = datasetInput(request)
       const value = parameters(request.parameters)
-      const plane = await readPlane(dataset, value, request.signal)
+      // A corrected surface is one plane. It has no axis for the other planes of its stack.
+      const fixedIndices = indicesOf(dataset.descriptor, selection(value).fixedIndices)
+      const plane = await readPlane(
+        dataset,
+        operationId === MATERIALS_OPERATION_IDS.surfaceAnalyze ? { ...value, fixedIndices } : value,
+        request.signal,
+      )
       const exclusion = roiExclusionMask(
         request,
         dataset,
