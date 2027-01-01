@@ -1,0 +1,25 @@
+apps/science/tests/reader-corpus.ts
+  s_8ccd3553d86d61::t_c772146f37c423 20
+docs/CORPUS_AUDIT.md
+  s_8ccd3553d86d61::t_bca47baf2efc0e 56,67,69-72
+packages/test-corpus/src/manifest.ts
+  s_8ccd3553d86d61::t_d67a76f598f0cd 541
+packages/test-corpus/tests/fixtures/corpus-examples.json
+  s_8ccd3553d86d61::t_1ccfa6220b2dd4 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "78b1a69873347c0dd17927a43dc067749997a956",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
