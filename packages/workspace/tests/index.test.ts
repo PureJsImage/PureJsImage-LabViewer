@@ -727,4 +727,85 @@ describe('source identity and runtime reconciliation', () => {
     })
     expect((await reconciler.reconcile(snapshot, rebound)).status).toBe('identity-mismatch')
   })
+
+  it('replays the same file read by a newer reader and says so', async () => {
+    const saved = {
+      kind: 'scientific-dataset' as const,
+      reader: { id: 'purejsimage/jpeg', version: '1.0.0' },
+      datasetId: 'image',
+      resources: [
+        {
+          id: 'cells.jpg',
+          identity: {
+            kind: 'local-file',
+            strength: 'weak',
+            stability: 'metadata',
+            nameOrPath: 'cells.jpg',
+            size: 10,
+            lastModified: 5,
+          },
+        },
+      ],
+    } as unknown as WorkspaceSourceReference['identity']
+    const snapshot = apply(empty(), { ...sourceAdd, source: { ...source, identity: saved } })
+    const reconcile = (actual: object) =>
+      new WorkspaceRuntimeReconciler({
+        materialize: vi.fn(async () => actual as WorkspaceSourceReference['identity']),
+        releaseSource: vi.fn(async () => undefined),
+        cancelObsoleteAnalysis: vi.fn(async () => undefined),
+      }).reconcile(undefined, snapshot)
+
+    const updated = { ...saved, reader: { id: 'purejsimage/jpeg', version: '1.2.0' } }
+    const result = await reconcile(updated)
+    expect(result.status).toBe('ready')
+    expect(result.identity).toMatchObject({ kind: 'reader-updated', expected: saved })
+    expect(result.identity).toHaveProperty(
+      'message',
+      'This project was saved with version 1.0.0 of the reader purejsimage/jpeg. Version 1.2.0 reads the file now. Results are calculated again. Regions keep their pixel positions, so check them against the image.',
+    )
+
+    // Another reader, dataset or file is still refused.
+    for (const other of [
+      { ...updated, reader: { id: 'purejsimage/tiff', version: '1.2.0' } },
+      { ...updated, datasetId: 'preview' },
+      { ...updated, resources: [] },
+    ])
+      expect((await reconcile(other)).status).toBe('identity-mismatch')
+  })
+
+  it('finds the first message of a GRIB edition 1 file saved as one image', () => {
+    const grib = (version: string, datasetId: string) =>
+      ({
+        kind: 'scientific-dataset',
+        reader: { id: 'purejsimage/grib1', version },
+        datasetId,
+        resources: [],
+      }) as unknown as WorkspaceSourceReference['identity']
+    const project = (version: string, datasetId: string) =>
+      serializeWorkspaceProject(
+        apply(empty(), {
+          ...sourceAdd,
+          source: { ...source, identity: grib(version, datasetId) },
+          datasets: [
+            {
+              id: DATASET_ID,
+              sourceId: SOURCE_ID,
+              datasetId,
+              identity: grib(version, datasetId),
+              descriptor: { ...descriptor, id: datasetId, identity: grib(version, datasetId) },
+            },
+          ],
+        } as WorkspaceMutation),
+      )
+    const opened = importWorkspaceProject(project('1.0.0', 'image'))
+    expect(opened.sources[0]?.identity).toEqual(grib('1.0.0', 'field/0'))
+    expect(opened.datasets[0]).toMatchObject({
+      id: DATASET_ID,
+      datasetId: 'field/0',
+      identity: grib('1.0.0', 'field/0'),
+      descriptor: { id: 'field/0', identity: grib('1.0.0', 'field/0') },
+    })
+    const current = project('1.2.0', 'field/3')
+    expect(serializeWorkspaceProject(importWorkspaceProject(current))).toBe(current)
+  })
 })
