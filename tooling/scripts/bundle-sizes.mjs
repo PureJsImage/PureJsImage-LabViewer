@@ -21,14 +21,14 @@ export async function collectFiles(directory, predicate) {
   return files
 }
 
+/** @returns {readonly [kind: string, gzipBytes: number]} */
 function budgetForAsset(logicalName, budgets) {
-  return logicalName.startsWith('language.worker.')
-    ? budgets.languageWorkerGzipBytes
-    : budgets.routeChunkGzipBytes
-}
-
-function budgetKind(logicalName) {
-  return logicalName.startsWith('language.worker.') ? 'lazy language Worker' : 'route chunk'
+  if (logicalName.startsWith('language.worker.'))
+    return ['lazy language Worker', budgets.languageWorkerGzipBytes]
+  // It starts with the first paper or citation. All code of the library comes with the calls.
+  if (logicalName.startsWith('evidence-worker-entry.'))
+    return ['evidence Worker entry', budgets.evidenceWorkerEntryGzipBytes]
+  return ['route chunk', budgets.routeChunkGzipBytes]
 }
 
 export async function collectBundleInventory(buildRoot) {
@@ -73,10 +73,10 @@ export function compareBundleInventory(inventory, budgets, options = {}) {
   }
 
   for (const asset of inventory.assets) {
-    const budget = budgetForAsset(asset.logicalName, budgets)
+    const [kind, budget] = budgetForAsset(asset.logicalName, budgets)
     if (asset.gzipBytes > budget) {
       failures.push(
-        `${asset.logicalName} is ${asset.gzipBytes} bytes gzip and exceeds the ${budget}-byte ${budgetKind(asset.logicalName)} budget`,
+        `${asset.logicalName} is ${asset.gzipBytes} bytes gzip and exceeds the ${budget}-byte ${kind} budget`,
       )
     }
   }

@@ -14,6 +14,8 @@ provider. The Worker loads it on the first measurement request.
 Local inputs use structured-clone `Blob` handles. Display tiles and series previews use
 bounded typed arrays. Live reader, source and dataset handles stay in the Worker.
 
+PDF papers and citations have a second Worker with [its own guide](EVIDENCE_WORKER.md).
+
 ## Public PureJsImage imports
 
 The integration uses these documented `purejsimage@0.34.0` paths and symbols:
