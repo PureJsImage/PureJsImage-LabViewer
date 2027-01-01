@@ -15,11 +15,22 @@ const corpus = resolve(process.env.PJI_CORPUS ?? join(root, '../PureJsImage-corp
 const library = process.env.PJI_LIBRARY
 const filter = process.env.PJI_CASE ?? ''
 const engine = process.env.PJI_BROWSER ?? 'chromium'
+// The reviewed corpus. A new commit changes only these values.
+const pinned = {
+  commit: 'c81085c7',
+  index: 'f66e1ba6bc992abd3bfe1d120836445b9df98d328160ad8150dc4de0aeeb1e6e',
+  cases: 523,
+  gaps: 9,
+  verified: 491,
+  regions: 595,
+  samples: 7545475,
+  probes: 30,
+}
 const index = readFileSync(join(corpus, 'generated/cases.jsonl'))
 assert.equal(
   createHash('sha256').update(index).digest('hex'),
-  '70a9cc29af320bf1371678c01166c8288e90dcb5626469e462cd3f0f4ebdbb58',
-  'Expected PureJsImage-corpus 395ce216',
+  pinned.index,
+  `Expected PureJsImage-corpus ${pinned.commit}`,
 )
 const readers = new Set(
   readFileSync(join(root, 'docs/reader-smoke.tsv'), 'utf8')
@@ -32,6 +43,8 @@ const aliases = new Map([
   ['dm3', 'digital-micrograph'],
   ['dm4', 'digital-micrograph'],
   ['netcdf-4', 'netcdf4'],
+  ['openexr', 'exr'],
+  ['marccd', 'tiff'],
 ])
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('Expected object')
@@ -49,9 +62,11 @@ function number(value: unknown) {
   assert(typeof value === 'number' && Number.isFinite(value))
   return value
 }
+// Results that the corpus calculated from samples. This test compares samples.
+const calculated = ['reduction', 'timeWindow', 'peakRatio', 'unavailableWindow']
 function parseRegion(value: unknown) {
   const r = record(value)
-  if (r.reduction || r.timeWindow) return []
+  if (calculated.some((key) => r[key] !== undefined)) return []
   // The Lab display exposes floating-point samples. A 64-bit integer
   // digest cannot be reconstructed without losing information.
   if (r.sha256 && (r.sampleType === 'int64' || r.sampleType === 'uint64')) return []
@@ -65,7 +80,7 @@ function parseRegion(value: unknown) {
         return {
           id: string(a.id),
           length: number(a.length),
-          unit: a.unit,
+          unit: a.unit === 'um' || a.unit === 'micrometer' ? 'µm' : a.unit,
           step: a.step,
           origin: a.origin,
         }
@@ -75,20 +90,112 @@ function parseRegion(value: unknown) {
         const fixed = record(raw)
         return { axisId: string(fixed.axisId), index: number(fixed.index) }
       }),
+      level: number(s.resolutionLevel ?? 0),
       region: { x: number(s.x), y: number(s.y), width: number(s.width), height: number(s.height) },
       digest: r.sha256 === undefined ? undefined : string(r.sha256),
       values: list(r.values ?? []).map((v) => (v === null ? null : number(v))),
+      unknown: [] as number[],
       tolerance: number(r.tolerance ?? 0),
     },
   ]
 }
+type Region = ReturnType<typeof parseRegion>[number]
+
+// The index holds samples in the order and form that other programs give.
+// purejsimage 0.34.0 reads the cases below in a different, documented way.
+// Each rule turns the expected samples. The comparison stays exact.
+// Scans of probe microscopes now start with the top line.
+const topLineFirst = (rows: number) => (r: Region) => {
+  const y = r.displayAxes[1]
+  assert(y !== undefined && r.digest === undefined)
+  const row = r.values.length / r.region.height
+  return {
+    ...r,
+    axes: [...r.axes, { id: y, length: rows, unit: undefined, step: undefined, origin: undefined }],
+    region: { ...r.region, y: rows - r.region.y - r.region.height },
+    values: Array.from({ length: r.region.height }, (_, i) =>
+      r.values.slice((r.region.height - 1 - i) * row, (r.region.height - i) * row),
+    ).flat(),
+  }
+}
+// The unused fourth byte of a DM3 or DM4 color pixel is no longer a component.
+function threeComponents(r: Region): Region {
+  assert(r.values.every((value, i) => i % 4 !== 3 || value === 0))
+  return { ...r, values: r.values.filter((_, i) => i % 4 !== 3) }
+}
+// FabIO puts values above 65,535 of these scanner files one pixel too early and
+// leaves the marker 65,535 behind. The sample that it replaced is not known.
+function overflowOnePixelLater(r: Region): Region {
+  const large = r.values.map((value) => value !== null && value > 65535)
+  return {
+    ...r,
+    values: r.values.map((value, i) =>
+      i % r.region.width && large[i - 1] ? (r.values[i - 1] ?? null) : value,
+    ),
+    unknown: large.flatMap((value, i) =>
+      value && !(i % r.region.width && large[i - 1]) ? [i] : [],
+    ),
+  }
+}
+// The sum of a position and half a size differs in its last digit.
+const originOfY = (origin: number) => (r: Region) => ({
+  ...r,
+  axes: r.axes.map((axis) => (axis.id === 'y' ? { ...axis, origin } : axis)),
+})
+// The GRIB edition 1 reader gives NaN for a missing sample, not the marker 9999.
+const missingIsNaN = (r: Region) => ({
+  ...r,
+  values: r.values.map((value) => (value === 9999 ? null : value)),
+})
+const readDifferently = new Map<string, (r: Region) => Region>([
+  ['scientific/dm3/digitalmicrograph-2d-test-23-dm3', threeComponents],
+  ['scientific/dm3/digitalmicrograph-3d-test-23-dm3', threeComponents],
+  ['scientific/dm4/digitalmicrograph-2d-test-23-dm4', threeComponents],
+  ['scientific/dm4/digitalmicrograph-3d-test-23-dm4', threeComponents],
+  ['scientific/grib1/grib-sample-quikscat-grb', missingIsNaN],
+  ['scientific/gsf/mancini-snom-633nm', originOfY(0.000040426304717294605)],
+  ['scientific/igor-binary-wave/ibw-1-ibw', topLineFirst(512)],
+  ['scientific/igor-binary-wave/sample-0-ibw', topLineFirst(512)],
+  ['scientific/igor-binary-wave/spot-1-1000nm-ibw', topLineFirst(256)],
+  ['scientific/jpk/jpk-1-jpk', topLineFirst(376)],
+  ['scientific/jpk/jpk-2-jpk', topLineFirst(512)],
+  ['scientific/mar345/fe3o4-023-101-mar2560', overflowOnePixelLater],
+  ['scientific/mar345/lab6-260210-mar3450', overflowOnePixelLater],
+  ['scientific/nanonis-sxm/a151216-123306-02602-sxm', topLineFirst(128)],
+  ['scientific/nanoscope/old-bruker-004', topLineFirst(256)],
+  ['scientific/nanoscope/plasmids-spm', topLineFirst(512)],
+  ['scientific/nid/nid-1-nid', topLineFirst(256)],
+])
+// purejsimage 0.34.0 does not read these files, or reads less than they hold.
+// They run too and must fail for exactly this reason. They never count as a pass.
+// Remove a line when the library reads the file.
+const gaps = new Map([
+  [
+    'scientific/bcrf/hecn-indent-triboscan',
+    'Expected Unicode BCRF with nm lateral and µm vertical units',
+  ],
+  ['scientific/nid/zno-phema-down-scan', 'NID requires a standard unrotated upward scan'],
+  [
+    'scientific/ome-tiff/visiview-companion-sg1-s1',
+    'No registered scientific reader matched the resource',
+  ],
+  ['scientific/openexr/leaves', 'Deep OpenEXR data has variable sample counts'],
+  ['scientific/openexr/trunks', 'Deep OpenEXR data has variable sample counts'],
+  // The stylus profile has no coordinates. The pixel size of the area is 0.1 percent too small.
+  ['scientific/opdx/eli-np-stylus-line', 'Shape or unit mismatch: x'],
+  ['scientific/opdx/eli-np-vsi-damage', 'step mismatch: x'],
+  ['scientific/sdf/hecn-indent-gwyddion', 'No registered scientific reader matched the resource'],
+  ['scientific/x3p/mahr-ps10-profile', 'X3P support is limited to surface records'],
+])
 function parseCase(line: string) {
   const c = record(JSON.parse(line))
   const id = string(c.id)
+  const privacy = record(c.privacy)
   if (
     c.domain !== 'scientific' ||
     !id.includes(filter) ||
-    record(c.privacy).reviewStatus !== 'not-required'
+    (privacy.reviewStatus !== 'not-required' && privacy.reviewStatus !== 'passed') ||
+    privacy.containsHumanData !== false
   )
     return []
   const family = string(record(c.format).family)
@@ -101,7 +208,12 @@ function parseCase(line: string) {
   if (files.length > 256 || files.reduce((n, a) => n + a.size, 0) > 150000000) return []
   const layout = record(c.layout)
   const comparison = record(record(c.expected).comparison)
-  const regions = comparison.processing ? [] : list(comparison.regions).flatMap(parseRegion)
+  const change = readDifferently.get(id) ?? ((region: Region) => region)
+  // A structural case has no reference samples. It must still open and draw.
+  const regions =
+    comparison.processing || comparison.method === 'structural'
+      ? []
+      : list(comparison.regions).flatMap(parseRegion).map(change)
   return [
     {
       id,
@@ -114,7 +226,7 @@ function parseCase(line: string) {
   ]
 }
 const cases = index.toString().trim().split('\n').flatMap(parseCase)
-if (!filter) assert.equal(cases.length, 388)
+if (!filter) assert.equal(cases.length, pinned.cases)
 assert(cases.length > 0, 'No matching reviewed cases')
 if (process.argv.includes('--list')) {
   for (const c of cases) console.log(c.id)
@@ -200,15 +312,19 @@ async function checkCase(c: Case) {
       planes = 0
     const preview = source.seriesPreview
     const plane = source.datasets.find((d) => d.capabilities.planeReads.kind !== 'none')
-    const fallback = async () => {
-      if (!plane) throw Error('Missing image and series')
+    const open = async (datasetId: string) => {
       const result = await rpc('dataset.open', {
         documentId: source.documentId,
-        datasetId: plane.id,
+        datasetId,
         generation: 1,
       })
       if (result.kind !== 'dataset.opened') throw Error('Missing dataset')
-      const d = result.payload
+      return result.payload
+    }
+    const handles = new Map<string, Awaited<ReturnType<typeof open>>>()
+    const fallback = async () => {
+      if (!plane) throw Error('Missing image and series')
+      const d = await open(plane.id)
       const response = await rpc('tile.request', {
         tileId: 'origin',
         datasetHandleId: d.handleId,
@@ -238,6 +354,7 @@ async function checkCase(c: Case) {
             throw Error(`${key} mismatch: ${axis.id}`)
       }
       const check = (i: number, value: number | undefined, probe = false) => {
+        if (r.unknown.includes(i)) return
         const expected = r.values[i]
         if (
           expected === undefined ||
@@ -249,9 +366,43 @@ async function checkCase(c: Case) {
         else samples++
       }
       const { width, height, x } = r.region
+      // Digests cover big-endian samples of the stored type.
+      const types = {
+        uint8: [1, 0, 255],
+        int8: [1, -128, 127],
+        uint16: [2, 0, 65535],
+        int16: [2, -32768, 32767],
+        uint32: [4, 0, 4294967295],
+        int32: [4, -2147483648, 2147483647],
+        float32: [4, 0, 0],
+        float64: [8, 0, 0],
+      } as const
+      const type = types[r.sampleType as keyof typeof types]
+      const nativeSamples = (count: number) => {
+        if (r.digest && !type) throw Error(`No digest check for ${r.sampleType}`)
+        return r.digest ? new DataView(new ArrayBuffer(count * type[0])) : undefined
+      }
+      const store = (native: DataView, index: number, value: number | undefined) => {
+        if (value === undefined) throw Error('Missing sample')
+        const [bytes, low, high] = type
+        if (r.sampleType === 'float64') native.setFloat64(index * 8, value)
+        else if (r.sampleType === 'float32') native.setFloat32(index * 4, value)
+        else if (!Number.isInteger(value) || value < low || value > high)
+          throw Error(`Invalid digest sample for ${r.sampleType}`)
+        else if (bytes === 1) native.setUint8(index, value)
+        else if (bytes === 2) native.setUint16(index * 2, value)
+        else native.setUint32(index * 4, value)
+      }
+      const checkDigest = async (native: DataView<ArrayBuffer>) => {
+        const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', native.buffer))
+        if (Array.from(hash, (x) => x.toString(16).padStart(2, '0')).join('') !== r.digest)
+          throw Error('Native sample digest mismatch')
+        samples += native.byteLength / type[0]
+      }
       if (r.displayAxes.length === 1) {
-        const axis = summary.axes[0]
-        if (!axis || width !== r.values.length || x + width > axis.length)
+        const axis = summary.axes.find(({ id }) => id === r.displayAxes[0])
+        const native = nativeSamples(width)
+        if (!axis || (!native && width !== r.values.length) || x + width > axis.length)
           throw Error('Series shape mismatch')
         for (let offset = 0; offset < width; ) {
           const page = await rpc('series.read', {
@@ -261,7 +412,7 @@ async function checkCase(c: Case) {
             datasetId: summary.id,
             axisId: axis.id,
             component: 0,
-            fixedIndices: [],
+            fixedIndices: r.fixedIndices,
             start: x + offset,
           })
           if (
@@ -275,7 +426,8 @@ async function checkCase(c: Case) {
             throw Error('Series coordinate unit mismatch')
           const count = Math.min(width - offset, page.payload.y.length)
           for (let i = 0; i < count; i++) {
-            check(offset + i, page.payload.y[i])
+            if (native) store(native, offset + i, page.payload.y[i])
+            else check(offset + i, page.payload.y[i])
             if (
               typeof calibration?.origin === 'number' &&
               typeof calibration.step === 'number' &&
@@ -292,20 +444,14 @@ async function checkCase(c: Case) {
           }
           offset += count
         }
+        if (native) await checkDigest(native)
       } else {
-        const result = await rpc('dataset.open', {
-          documentId: source.documentId,
-          datasetId: summary.id,
-          generation: 1,
-        })
-        if (result.kind !== 'dataset.opened') throw Error('Missing dataset')
-        const d = result.payload
+        const d = handles.get(summary.id) ?? (await open(summary.id))
+        handles.set(summary.id, d)
         const channels = summary.components.length
         const count = width * height * channels
-        const digest = r.digest
-        const bytesPerSample = r.sampleType === 'float64' ? 8 : 4
-        const native = digest ? new DataView(new ArrayBuffer(count * bytesPerSample)) : undefined
-        if (!digest && count !== r.values.length) throw Error('Component count mismatch')
+        const native = nativeSamples(count)
+        if (!native && count !== r.values.length) throw Error('Component count mismatch')
         const rowsPerTile = Math.floor((512 * 512) / width)
         if (!rowsPerTile) throw Error('Region too wide')
         for (let top = 0; top < height; top += rowsPerTile) {
@@ -317,7 +463,7 @@ async function checkCase(c: Case) {
               generation: 1,
               displayAxes: r.displayAxes,
               fixedIndices: r.fixedIndices,
-              resolutionLevel: 0,
+              resolutionLevel: r.level,
               component,
               mapping: { mode: 'linear', range: 'auto' },
               region: { ...r.region, y: r.region.y + top, height: rows },
@@ -333,33 +479,12 @@ async function checkCase(c: Case) {
             for (let i = 0; i < width * rows; i++) {
               const index = (top * width + i) * channels + component
               const value = response.payload.values[i]
-              if (!native) check(index, value)
-              else if (value === undefined) throw Error('Missing sample')
-              else if (r.sampleType === 'float64') native.setFloat64(index * 8, value)
-              else if (
-                r.sampleType === 'int32' &&
-                Number.isInteger(value) &&
-                value >= -2147483648 &&
-                value <= 2147483647
-              )
-                native.setInt32(index * 4, value)
-              else if (
-                r.sampleType === 'uint32' &&
-                Number.isInteger(value) &&
-                value >= 0 &&
-                value <= 4294967295
-              )
-                native.setUint32(index * 4, value)
-              else throw Error(`Invalid digest sample for ${r.sampleType}`)
+              if (native) store(native, index, value)
+              else check(index, value)
             }
           }
         }
-        if (native) {
-          const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', native.buffer))
-          if (Array.from(hash, (x) => x.toString(16).padStart(2, '0')).join('') !== digest)
-            throw Error('Native tile digest mismatch')
-          samples += count
-        }
+        if (native) await checkDigest(native)
         // Re-read the central reference pixel through the spectrum API.
         // Report overlap separately so it never inflates the sample total.
         const reads = summary.capabilities.seriesReads
@@ -461,6 +586,7 @@ const browser = await browserType.launch(
   engine === 'chromium' ? { channel: 'chrome', chromiumSandbox: true } : {},
 )
 let failures = 0,
+  known = 0,
   probes = 0,
   regions = 0,
   samples = 0,
@@ -489,6 +615,17 @@ async function run(page: Page) {
     for (const c of cases) {
       try {
         await page.locator('input').setInputFiles(await Promise.all(c.files.map(blobPath)))
+        const gap = gaps.get(c.id)
+        if (gap !== undefined) {
+          const message = await page.evaluate(checkCase, c).then(
+            () => 'The library reads this file now. Remove it from the gaps.',
+            (error: Error) => error.message.split('\n')[0] ?? '',
+          )
+          if (!message.includes(gap)) throw Error(message)
+          known++
+          console.log(JSON.stringify({ id: c.id, reader: c.readerId, kind: 'gap', reason: gap }))
+          continue
+        }
         const result = await page.evaluate(checkCase, c)
         probes += result.probes
         samples += result.samples
@@ -513,13 +650,26 @@ async function run(page: Page) {
 try {
   await run(await browser.newPage())
   console.log(
-    JSON.stringify({ engine, cases: cases.length, failures, verified, regions, samples, probes }),
+    JSON.stringify({
+      engine,
+      cases: cases.length,
+      failures,
+      gaps: known,
+      verified,
+      regions,
+      samples,
+      probes,
+    }),
   )
   if (failures) process.exitCode = 1
   else if (!filter) {
+    assert.equal(known, pinned.gaps)
     // Do not count a missing series preview or a newly skipped region as a pass.
     assert(
-      verified >= 378 && regions >= 385 && samples >= 1188415 && probes >= 14,
+      verified >= pinned.verified &&
+        regions >= pinned.regions &&
+        samples >= pinned.samples &&
+        probes >= pinned.probes,
       'Pinned numerical coverage decreased',
     )
   }

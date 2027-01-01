@@ -16,7 +16,7 @@ bounded typed arrays. Live reader, source and dataset handles stay in the Worker
 
 ## Public PureJsImage imports
 
-The integration uses these documented `purejsimage@0.28.0` paths and symbols:
+The integration uses these documented `purejsimage@0.34.0` paths and symbols:
 
 | Package path | Symbols |
 | --- | --- |
@@ -26,12 +26,11 @@ The integration uses these documented `purejsimage@0.28.0` paths and symbols:
 | `purejsimage/scientific/readers/astro-zarr` | `createAstroZarrReader` with the selected array path |
 | `purejsimage/scientific/readers/gsf` | `encodeGsf` for generated samples and `gsfReader` for linked images |
 | `purejsimage/analysis/measurements/registered` | [Linked EDS](registered-scientific-measurements.md) alignment, measurements, ZIP export and verification |
-| `purejsimage/browser` | `BlobSource` for the GSF and EDAX inputs |
 | `purejsimage/analysis/runtime` | `createTileRuntime`, `numericTileSourceToTileSource`, `createTileDatasetIdentityForScientificDataset` |
 | `purejsimage/analysis` | `createBuiltInAnalysisBundle`, `createAnalysisController` |
 | `purejsimage/sources/http-range` | `HttpRangeSource` |
 | `purejsimage/geo` | Geo raster document, dataset, descriptor, grid, CRS, band, level, and diagnostic types |
-| `purejsimage/geo/browser` | Browser-safe Geo source-adapter compile-time probe |
+| `purejsimage/geo/browser` | `BlobSource` for the GSF and EDAX inputs and for COG inspection. The package root also exports it, but pulls the photo converter into the Worker. |
 | `purejsimage/geo/readers/geotiff` | `createGeoTiffReader`, `GeoTiffDocument.inspectStructure` |
 | `purejsimage/geo/readers/geozarr` | `openGeoZarrHttp`, `openGeoZarrObjectStore`, `GeoZarrDocument.inspectStructure` |
 
@@ -102,9 +101,8 @@ corepack pnpm dev:science --host 127.0.0.1 --port 4413 --strictPort
 ```
 
 Open [Science](http://127.0.0.1:4413/) and follow the steps above.
-The compact Keysight MI profile provides a separate check for the
-local build. The published 0.28.0 reader declines the compact file.
-The packed reader opens `image_7.mi` from
+The compact Keysight MI profile provides a separate check. The reader opens
+`image_7.mi` from
 [Zenodo 60434](https://doi.org/10.5281/zenodo.60434) at 256 × 256 with
 index coordinates and a height of 0.80848 µm at (144,81).
 
@@ -202,35 +200,18 @@ tile requests. No `purejsimage/src` path is permitted. The boundary check in
 
 ### Browser checks
 
-With the published `purejsimage@0.26.0` pin, the Chrome Science Worker rendered a tile for 105 reader IDs and
-returned a calibrated series for EMSA/MAS. The check requested a 1 × 1 tile at
-the origin of the first displayable dataset, at the default plane selection.
-It checks dispatch and basic rendering. It does not certify every variant, analysis
-operation or numerical result.
+The [per-reader results](reader-smoke.tsv) list one successful input for each of 135 reader
+IDs and the observed axes or series. The three count columns are cases of the scientific
+corpus that gave a tile, a series, or a known gap in the
+[numerical check](#offline-numerical-check) with `purejsimage@0.34.0`. A row with three zeroes
+used a supplementary input. The DNG, EDAX map, MINC 1, MLA xPoints and Tofwerk readers are
+in the catalog, but have no line because no case of the corpus check covers them yet.
 
-The [per-reader results](reader-smoke.tsv) list one successful input per reader and the
-observed axes or series. The three count columns cover only the scientific corpus.
-A row with three zeroes used a supplementary input. Supply the listed primary file
-with its companions, including the two EIGER data files or the MIRAX `scan/` folder.
-For the `equatorial.zarr` example, enter `flux` as the array path before opening the folder.
-
-The check used the scientific corpus revision below, two ordinary corpus cases
-(BMP and JP2), the generated Aperio pyramid in the catalog test, and
+Supply the listed primary file with its companions, including the two EIGER data files or the
+MIRAX `scan/` folder. For the `equatorial.zarr` example, enter `flux` as the array path before
+opening the folder. The supplementary inputs are two ordinary corpus cases (BMP and JP2), the
+generated Aperio pyramid in the catalog test, and
 [small library fixtures](https://github.com/PureJsImage/PureJsImage/tree/148a62a643dd96e33b30760cf51495ddbd7343a5/tests/fixtures).
-We checked byte lengths and SHA-256 for corpus inputs and used their catalog entrypoints.
-The run screened 462 scientific cases with privacy status `not-required` and a limit
-of 150 MB and 256 files per case. Of 388 cases whose family matched a reader ID
-(including DM3, DM4 and NetCDF-4 aliases), 314 rendered a tile and 20 returned series
-previews. We selected the readers explicitly for HyperSpy, Astronomy Zarr and one
-Delmic file. The remaining 54 cases include unsupported GRIB2 packing, compressed
-EDF, WDF layouts and TIFF files with duplicate tags. The other 74 inputs had no
-matching family ID and are outside these counts.
-
-WebKit returned the same axes or series for all 106 representative inputs. Firefox
-returned 105 within the ten-second smoke test limit. Firefox opened the 2,463 × 2,527
-CBF detector frame `run2_1_00148.cbf`, but its first tile also timed out in a separate
-60-second check. Firefox rendered the smaller `scientific/cbf/uint8-3x2` input.
-The time limits apply to these checks. Lab does not enforce a ten-second tile limit.
 
 Run `corepack pnpm exec playwright test readers.spec.ts stack.spec.ts` from the
 repository root. The tests generate the inputs locally and need no corpus download.
@@ -266,25 +247,26 @@ Cancelling or moving to another pixel during export discards the partial file.
 ### Offline numerical check
 
 Run the Science Worker against the pinned corpus with Node 24. Keep the Lab,
-PureJsImage and PureJsImage-corpus checkouts side by side. Use
-[corpus revision 395ce216](https://github.com/PureJsImage/PureJsImage-corpus/tree/395ce216fbbacb90b7cf8843ce5843229f0ac41d).
-Run `node apps/science/tests/reader-corpus.ts --list` in Lab to list the case IDs.
+and PureJsImage-corpus checkouts side by side. The `pinned` values at the top of
+`apps/science/tests/reader-corpus.ts` name the corpus commit, the SHA-256 of its index
+and the expected coverage. Run `node apps/science/tests/reader-corpus.ts --list` in Lab to list the case IDs.
 In the corpus checkout, `npm run corpus -- sync --case <id>` fills the local cache
 for an individual case. The browser check never downloads missing inputs.
 
-Build the candidate with `npm run build` in PureJsImage. From the Lab root, run
+From the Lab root, run
 
 ```sh
-PJI_LIBRARY=../PureJsImage corepack pnpm test:reader-corpus
-PJI_LIBRARY=../PureJsImage PJI_BROWSER=firefox corepack pnpm test:reader-corpus
-PJI_LIBRARY=../PureJsImage PJI_BROWSER=webkit corepack pnpm test:reader-corpus
+corepack pnpm test:reader-corpus
+PJI_BROWSER=firefox corepack pnpm test:reader-corpus
+PJI_BROWSER=webkit corepack pnpm test:reader-corpus
 ```
 
 The default engine uses the installed Google Chrome. Set `PJI_CASE=cbf/run2`
 to select by substring, or `PJI_CORPUS` to change the cache checkout.
-Omit `PJI_LIBRARY` to test the installed package, which still has the reader
-gaps above. The candidate build uses public package exports in an isolated Vite
-build. It does not change dependencies or the app build.
+To test a local library build, run `npm run build` in PureJsImage and set
+`PJI_LIBRARY=../PureJsImage`. The candidate build uses public package exports in an
+isolated Vite build. It does not change dependencies or the app build. The normal
+build and the other tests do not need the corpus.
 
 The suite verifies the catalog digest, privacy status, byte sizes and SHA-256
 before giving each case to a fresh Worker. A loopback server serves only the
@@ -292,21 +274,28 @@ test page and built JavaScript. Each RPC has a ten-second timeout.
 The output includes one JSON record per case and a summary. A missing file,
 wrong reader, failed sample or drop in numerical coverage fails the full run.
 
-The 2026-12-17 local build opened all 388 matching cases across 87 reader IDs in
-Chrome, Firefox and WebKit. Each run returned tiles for 361 cases and series
-previews for 27. The corpus harness measured the build's `dist` SHA-256 as
-`0804c079659f13a7099d02cf8ccb850f39477be02c49097dbf9aac9abf3d0741`. We compared 1,188,415 samples across 385 regions in 378 cases.
-The checks use the reference axis lengths, calibration and sample types where
-specified, with exact digests or the corpus tolerance for native values.
+The check takes scientific cases that need no privacy review, or passed it and hold no
+human data, with at most 150 MB and 256 files. On 2027-01-01 it ran 523 cases with
+`purejsimage@0.34.0` in Chrome, Firefox and WebKit, with the same result in each.
+467 cases gave a tile and 47 a series preview. It compared 7,545,475 samples across
+595 regions in 491 cases. The checks use the reference axis lengths, calibration and
+sample types where specified, with exact digests or the corpus tolerance for native values.
 
-The numerical checks include the companion series in five DM3 and DM4
-documents and a Delmic trace beyond the first page. We also used the spectrum
-API to check the central pixel of 14 spectral regions against the same independent
-reference values. Those probes are counted separately. Ten cases are open
-checks only. Eight require a processing or spectral reduction option.
-Two use 64-bit integer digests that the floating-point display cannot
-represent exactly. These results describe the local library build. The deployed
-Lab still uses the published version until its dependency is updated.
+Nine cases are known gaps of the library, listed with their reason in the test. They must
+fail for that reason and never count as a pass. Examples are a stylus profile without
+coordinates, deep OpenEXR data and an X3P profile.
+
+Seventeen cases have references in the order and form of other programs, and the library
+reads them in a different, documented way. Scans of probe microscopes start with the top
+line, DM3 and DM4 color pictures have three components, large values of MAR345 scanner files
+lie one pixel later, and a missing GRIB sample is NaN. The test turns these references with a
+named rule for each case and then compares exactly.
+
+The spectrum API also checks the central pixel of 30 spectral regions against the same
+references. Those probes are counted separately. Twenty-three cases are open checks only,
+because they have no reference samples, need a processing option, or use 64-bit integer
+digests that the floating-point display cannot represent exactly. Sums, ratios and time
+windows that the corpus calculated from samples are not part of this check.
 
 ### HDF5 browser check
 
