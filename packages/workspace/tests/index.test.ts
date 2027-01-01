@@ -781,14 +781,17 @@ describe('source identity and runtime reconciliation', () => {
         datasetId,
         resources: [],
       }) as unknown as WorkspaceSourceReference['identity']
+    const reference = (datasetId: string) => datasetReferenceId(SOURCE_ID, datasetId)
     const project = (version: string, datasetId: string) =>
       serializeWorkspaceProject(
         apply(empty(), {
           ...sourceAdd,
+          layers: [{ ...layer, datasetReferenceId: reference(datasetId) }],
+          activate: { ...selection, datasetReferenceId: reference(datasetId) },
           source: { ...source, identity: grib(version, datasetId) },
           datasets: [
             {
-              id: DATASET_ID,
+              id: reference(datasetId),
               sourceId: SOURCE_ID,
               datasetId,
               identity: grib(version, datasetId),
@@ -800,11 +803,13 @@ describe('source identity and runtime reconciliation', () => {
     const opened = importWorkspaceProject(project('1.0.0', 'image'))
     expect(opened.sources[0]?.identity).toEqual(grib('1.0.0', 'field/0'))
     expect(opened.datasets[0]).toMatchObject({
-      id: DATASET_ID,
+      id: reference('field/0'),
       datasetId: 'field/0',
       identity: grib('1.0.0', 'field/0'),
       descriptor: { id: 'field/0', identity: grib('1.0.0', 'field/0') },
     })
+    expect(opened.active?.datasetReferenceId).toBe(reference('field/0'))
+    expect(opened.layers[0]?.datasetReferenceId).toBe(reference('field/0'))
     const current = project('1.2.0', 'field/3')
     expect(serializeWorkspaceProject(importWorkspaceProject(current))).toBe(current)
   })
