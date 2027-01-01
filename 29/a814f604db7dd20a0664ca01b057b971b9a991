@@ -1,0 +1,31 @@
+apps-e2e/science/tests/image-levels.spec.ts
+  s_8ccd3553d86d61::t_d4a01f32bc7d03 91-93,95-97
+apps-e2e/science/tests/paper.spec.ts
+  s_8ccd3553d86d61::t_fd254af3d875a2 406
+apps-e2e/science/tests/roi-measurement.spec.ts
+  s_8ccd3553d86d61::t_8d436020b04ef4 111-119
+packages/test-corpus/src/manifest.ts
+  s_8ccd3553d86d61::t_a073d0a2728af8 983,1328
+apps/science/src/ScientificViewport.tsx
+  s_8ccd3553d86d61::t_dc993a823d5c2d 614-616
+apps/science/src/features/measure/PixelSizeEditor.tsx
+  s_8ccd3553d86d61::t_8aa9601046f003 125-131
+apps/science/src/features/paper/PlaceTab.tsx
+  s_8ccd3553d86d61::t_b73ba124129d9f 294
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "29a814f604db7dd20a0664ca01b057b971b9a991",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
