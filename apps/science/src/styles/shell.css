@@ -690,9 +690,6 @@
 .workbench-theme .ui-button--primary {
   font-weight: 700;
 }
-.ui-tree-row__detail {
-  font-size: 11px;
-}
 .workbench-theme .ui-menu__item {
   min-height: var(--wb-height-button);
 }

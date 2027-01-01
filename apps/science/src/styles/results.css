@@ -244,7 +244,7 @@
 .result-table th button:focus-visible {
   outline-offset: -2px;
 }
-.result-table th small {
+.result-table small {
   font-weight: 400;
 }
 /* At the left of the name, so that the name ends where the numbers end. */
@@ -266,11 +266,11 @@
 .result-table tr[data-linked] {
   cursor: pointer;
 }
-.result-table tr[data-linked]:hover td {
-  background: var(--wb-surface-hover);
-}
 .result-table tr[data-selected] td {
   background: var(--wb-accent-surface);
+}
+.result-table tr[data-linked]:hover td {
+  background: var(--wb-surface-hover);
 }
 .result-table td button {
   min-width: 24px;
