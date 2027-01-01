@@ -41,6 +41,7 @@ import {
   type RenderTile,
   type RenderTileRequest,
   RPC_SCHEMA_VERSION,
+  SERIES_PAGE_SIZE,
   type SeriesPreview,
   type SeriesReadRequest,
   type SourceId,
@@ -423,23 +424,61 @@ export class ImagingWorkerClient {
     signal?: AbortSignal,
     sourceId?: SourceId,
   ): Promise<OpenedDatasetDescriptor> {
-    return this.#payload(
-      await this.#call(
-        'dataset.open',
-        {
-          documentId,
-          datasetId,
-          generation,
-          ...(sourceId === undefined ? {} : { sourceId }),
-        },
-        signal,
-      ),
-      'dataset.opened',
-    )
+    const candidate = this.#candidate?.documentId === documentId ? this.#candidate : undefined
+    try {
+      const dataset = this.#payload(
+        await this.#call(
+          'dataset.open',
+          {
+            documentId,
+            datasetId,
+            generation,
+            ...(sourceId === undefined ? {} : { sourceId }),
+          },
+          signal,
+        ),
+        'dataset.opened',
+      )
+      if (candidate) await this.#replacePreviousSource(candidate)
+      if (this.#retained?.documentId === documentId) this.#retained.shown = true
+      return dataset
+    } catch (error) {
+      if (candidate && this.#candidate === candidate) {
+        this.#candidate = undefined
+        await this.#closeDocument(candidate)
+      }
+      throw error
+    }
   }
 
-  async readSeries(request: SeriesReadRequest, signal?: AbortSignal): Promise<SeriesPreview> {
-    return this.#payload(await this.#call('series.read', request, signal), 'series.ready')
+  /**
+   * Reads one page of a series, at most `SERIES_PAGE_SIZE` samples from `start`. The Worker
+   * answers in parts when it needs one read for each plane. `onProgress` is called after each part.
+   */
+  async readSeries(
+    request: SeriesReadRequest,
+    signal?: AbortSignal,
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<SeriesPreview> {
+    const read = async (start: number) =>
+      this.#payload(await this.#call('series.read', { ...request, start }, signal), 'series.ready')
+    let part = await read(request.start)
+    const total = Math.min(SERIES_PAGE_SIZE, part.length - request.start)
+    onProgress?.(part.x.length, total)
+    if (part.x.length === total) return part
+    const x = new Float64Array(total)
+    const y = new Float64Array(total)
+    let done = 0
+    for (;;) {
+      if (part.x.length === 0 || part.x.length > total - done)
+        throw new Error('Incomplete series preview.')
+      x.set(part.x, done)
+      y.set(part.y, done)
+      done += part.x.length
+      if (done === total) return { ...part, x, y }
+      part = await read(request.start + done)
+      onProgress?.(done + part.x.length, total)
+    }
   }
 
   async closeDataset(handleId: DatasetHandleId, generation: number): Promise<void> {
