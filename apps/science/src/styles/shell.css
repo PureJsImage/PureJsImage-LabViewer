@@ -493,12 +493,6 @@
   display: none;
 }
 
-.panel-kicker,
-.form-stack label,
-table {
-  font-size: 11px;
-}
-
 .example-gallery {
   color: var(--wb-text);
   display: grid;
@@ -696,12 +690,15 @@ table {
 .script-studio__inspector pre {
   background: var(--wb-surface-raised);
   border-radius: var(--wb-radius-sm);
-  font-family: var(--wb-font-mono);
-  font-size: var(--wb-font-size-compact);
+  font: var(--wb-type-readout);
   max-height: 180px;
   overflow: auto;
   padding: var(--wb-space-2);
   white-space: pre-wrap;
+}
+
+.script-studio summary {
+  line-height: var(--wb-height-row);
 }
 
 .script-studio__status {
@@ -792,12 +789,6 @@ table {
 
 .example-gallery__filters input,
 .example-gallery__filters select {
-  min-height: 32px;
-  padding: 5px 8px;
-  border: 1px solid var(--wb-border);
-  border-radius: var(--wb-radius-sm);
-  background: var(--wb-surface-raised);
-  color: var(--wb-text);
   width: 100%;
 }
 
@@ -912,8 +903,7 @@ table {
 
 .example-card__title h3 {
   margin-top: 8px;
-  font-size: 17px;
-  line-height: 1.25;
+  font: var(--wb-type-value);
 }
 .example-card__status {
   display: inline-block;
@@ -937,7 +927,7 @@ table {
   color: var(--wb-accent);
 }
 .example-gallery .example-gallery__heading h2 {
-  font-size: 21px;
+  font: var(--wb-type-page);
 }
 .example-card :where(details) summary {
   color: var(--wb-accent-strong);
@@ -983,8 +973,7 @@ table {
 
 .example-card__facts dt {
   color: var(--wb-text-muted);
-  font-size: 11px;
-  text-transform: uppercase;
+  font: var(--wb-type-label);
 }
 
 .example-card__facts dd {
@@ -1110,8 +1099,6 @@ table {
 .example-gallery__heading p {
   color: var(--wb-text-muted);
   font: var(--wb-type-label);
-  letter-spacing: var(--wb-scientific-label-spacing);
-  text-transform: uppercase;
 }
 
 .workbench-theme:has([role="dialog"][aria-modal="true"])
@@ -1121,10 +1108,6 @@ table {
   visibility: hidden;
 }
 
-.panel-kicker {
-  font-size: 11px;
-  letter-spacing: 0.07em;
-}
 .ui-tree-row[aria-current="true"] .ui-tree-row__marker {
   background: currentcolor;
 }
@@ -1135,8 +1118,9 @@ table {
     select,
     textarea
   ) {
-  padding: 6px 9px;
-  font: 500 13px / 1.4 var(--wb-font-ui);
+  min-height: var(--wb-height-button);
+  padding: 4px 8px;
+  font: var(--wb-type-body);
   background: var(--wb-surface-raised);
   border: 1px solid var(--wb-border-strong);
   border-radius: var(--wb-radius-sm);
@@ -1163,13 +1147,19 @@ table {
 .workbench-theme .ui-button--primary {
   font-weight: 700;
 }
-.inspector-scroll .form-stack label {
-  font-size: 12px;
-  font-weight: 600;
-}
-
 .ui-tree-row__detail {
   font-size: 11px;
+}
+.workbench-theme .ui-menu__item {
+  min-height: var(--wb-height-button);
+}
+.workbench-theme .ui-command-palette__command {
+  height: var(--wb-height-main);
+  padding: 0 8px;
+  border-radius: var(--wb-radius-sm);
+}
+.workbench-theme .ui-command-palette kbd {
+  font: var(--wb-type-readout);
 }
 
 .viewport-stage--has-data {
@@ -1189,14 +1179,15 @@ table {
   white-space: nowrap;
 }
 .reader-list {
-  margin: 12px 7px;
-  padding-top: 16px;
+  margin: 12px 8px;
+  padding-top: 12px;
   border-top: 1px solid var(--wb-border);
 }
 .reader-list summary {
   color: var(--wb-text-muted);
   cursor: pointer;
-  font-weight: 600;
+  font: var(--wb-type-strong);
+  line-height: var(--wb-height-row);
 }
 .reader-list ul {
   list-style: none;
@@ -1209,14 +1200,8 @@ table {
   line-height: 1.5;
 }
 .reader-list input:not([type="file"]) {
-  box-sizing: border-box;
   width: 100%;
-  margin: 6px 0;
-  padding: 7px;
-  background: var(--wb-surface);
-  color: var(--wb-text);
-  border: 1px solid var(--wb-border-strong);
-  border-radius: 5px;
+  margin: 4px 0;
 }
 .reader-list li {
   border-bottom: 1px solid var(--wb-border);
@@ -1226,12 +1211,13 @@ table {
   display: block;
   width: 100%;
   text-align: left;
-  padding: 6px;
+  min-height: var(--wb-height-button);
+  padding: 4px;
   cursor: pointer;
   overflow-wrap: anywhere;
   background: transparent;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--wb-radius-sm);
   font: inherit;
   color: var(--wb-text);
 }
@@ -1253,12 +1239,7 @@ table {
 .inspector-content,
 .panel-placeholder {
   min-width: 0;
-  padding: 14px;
-}
-
-.form-stack input,
-.form-stack select {
-  min-height: var(--wb-control-size);
+  padding: 12px;
 }
 
 @media (max-width: 760px) {

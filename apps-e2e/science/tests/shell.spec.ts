@@ -1,5 +1,5 @@
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
 import {
   openSample,
@@ -74,6 +74,75 @@ test.afterEach(async ({ page }, testInfo) => {
   await attachScenarioEvidence(page, testInfo, scenarioArtifact('generated.calibrated-particles'), {
     capabilities: ['accessibility.keyboard'],
   })
+})
+
+/** Text below 11 px, and controls with one line that have none of the three heights. */
+async function offTheScale(page: Page): Promise<readonly string[]> {
+  return page.evaluate(() => {
+    const found: string[] = []
+    // These parts belong to other pages of the program and have cards instead of controls.
+    const others = '.analysis-surfaces, .viewport-stage:not(.viewport-stage--has-data)'
+    for (const element of document.querySelectorAll<HTMLElement>('.workbench-theme *')) {
+      const box = element.getBoundingClientRect()
+      if (box.width === 0 || box.height === 0 || element.closest('.visually-hidden')) continue
+      const style = getComputedStyle(element)
+      if (style.visibility === 'hidden') continue
+      const name = `${element.tagName} ${element.getAttribute('aria-label') ?? element.textContent?.trim().slice(0, 30)}`
+      const text = [...element.childNodes].filter(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+      )
+      if (text.length > 0 && Number.parseFloat(style.fontSize) < 11)
+        found.push(`${style.fontSize} ${name}`)
+      if (element.closest(others) || element.matches('[role="tab"]')) continue
+      const field = 'input:not([type="checkbox"], [type="radio"], [type="range"]), select'
+      if (!element.matches(`button, ${field}`)) continue
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      const lines = new Set(
+        [...range.getClientRects()].map(({ top, height }) => Math.round((top + height / 2) / 8)),
+      )
+      if (!element.matches(field) && lines.size > 1) continue
+      if (![24, 30, 32].includes(Math.round(box.height * 10) / 10))
+        found.push(`${box.height} ${name}`)
+    }
+    return [...new Set(found)]
+  })
+}
+
+test('has three heights for controls and no small text', async ({ page }) => {
+  await openSample(page)
+  const tabs = page.getByRole('region', { name: 'Inspector' }).getByRole('tab')
+  for (const tab of await tabs.all()) {
+    await tab.click()
+    expect(await offTheScale(page), (await tab.textContent()) ?? '').toEqual([])
+  }
+  await panelButton(page, 'Files').click()
+  await panelButton(page, 'Results').click()
+  for (const tab of ['Results', 'Steps']) {
+    await page.getByRole('tab', { name: tab, exact: true }).click()
+    expect(await offTheScale(page), tab).toEqual([])
+  }
+  for (const [menu, item] of [
+    ['Open', 'Web address'],
+    ['Project', 'Open project'],
+  ] as const) {
+    await page.getByRole('banner').getByRole('button', { name: menu, exact: true }).click()
+    expect(await offTheScale(page), menu).toEqual([])
+    await page.getByRole('menuitem', { name: item, exact: true }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    expect(await offTheScale(page), item).toEqual([])
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+  // The dialog gives the focus back before the next one opens.
+  await expect(page.getByRole('button', { name: 'Project', exact: true })).toBeFocused()
+  await page.keyboard.press('Control+k')
+  await expect(page.getByRole('textbox', { name: 'Search commands' })).toBeFocused()
+  expect(await offTheScale(page), 'Search commands').toEqual([])
+  await page.keyboard.press('Escape')
+  await panelButton(page, 'Agent').click()
+  await expect(page.getByRole('dialog', { name: 'Agent settings' })).toBeVisible()
+  expect(await offTheScale(page), 'Agent').toEqual([])
 })
 
 test('exposes the workbench landmarks and local-first source controls', async ({ page }) => {

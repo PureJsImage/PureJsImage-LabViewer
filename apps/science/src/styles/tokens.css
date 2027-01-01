@@ -38,6 +38,17 @@
   }
 }
 
+/* A heading without a style of its own. The sizes of the browser belong to long texts. */
+.workbench-theme :where(h1, h2) {
+  font: var(--wb-type-value);
+}
+.workbench-theme :where(h3, h4) {
+  font: var(--wb-type-title);
+}
+.workbench-theme :where(small, kbd) {
+  font-size: 11px;
+}
+
 .workbench[data-environment="test"] *,
 .ui-lab * {
   caret-color: transparent;

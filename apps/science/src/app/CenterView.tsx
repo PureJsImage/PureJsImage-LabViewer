@@ -126,11 +126,8 @@ export function CenterView({
         <ViewBar commands={commands} measurements={measurements} panels={panels} view={view} />
       ) : null}
       {/* The start page and the image are two places. React must not turn one into the other. */}
-      <div className="viewport-frame">
-        <div
-          className={`viewport-stage${hasView ? ' viewport-stage--has-data' : ''}`}
-          key={hasView ? 'view' : 'start'}
-        >
+      <div className="viewport-frame" key={hasView ? 'view' : 'start'}>
+        <div className={`viewport-stage${hasView ? ' viewport-stage--has-data' : ''}`}>
           {replacing ? null : paper !== undefined ? (
             paper.page
           ) : hasDataset && opened !== undefined && selection !== undefined ? (
