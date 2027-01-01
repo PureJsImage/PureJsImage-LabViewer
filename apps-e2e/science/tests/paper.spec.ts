@@ -31,7 +31,11 @@ test.beforeEach(async ({ page }) => {
   problems.length = 0
   page.on('pageerror', (error) => problems.push(error.message))
   // Also every conflict with the security policy. Words of a paper must not be here.
-  page.on('console', (message) => problems.push(message.text()))
+  page.on('console', (message) => {
+    // Firefox says this about the address of the test, when a page loads twice without a click.
+    if (!message.text().includes('has been classified as a bounce tracker'))
+      problems.push(message.text())
+  })
   await page.goto(server.url)
 })
 test.afterEach(() => {
