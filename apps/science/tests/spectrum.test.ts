@@ -53,7 +53,11 @@ describe('pixel spectrum positions', () => {
       spectralAxes(
         {
           ...image,
-          capabilities: { ...image.capabilities, seriesReads: { kind: 'axes', axes: ['x'] } },
+          capabilities: {
+            ...image.capabilities,
+            regionReads: false,
+            seriesReads: { kind: 'axes', axes: ['x'] },
+          },
         },
         plane,
       ),

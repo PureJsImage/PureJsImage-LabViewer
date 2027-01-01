@@ -18,15 +18,24 @@ interface Window {
   readonly data: Promise<Uint8Array<ArrayBuffer>>
 }
 
+/** The files that a reader asked for and did not get, since it last read from a file. */
+export interface MissingCompanions {
+  names: string[]
+  /** The reader asked without a name. */
+  unnamed: boolean
+}
+
 /** Keeps the identity of `BlobSource`. All files of one document share `windows`. */
 export class ReadAheadFileSource extends BlobSource {
   readonly #windows: Window[]
+  readonly #onRead: (() => void) | undefined
   // Where recent small reads ended. Several tiles can read at the same time.
   readonly #trails: number[] = []
 
-  constructor(file: Blob, windows: Window[] = []) {
+  constructor(file: Blob, windows: Window[] = [], onRead?: () => void) {
     super(file)
     this.#windows = windows
+    this.#onRead = onRead
   }
 
   override async read(
@@ -34,6 +43,7 @@ export class ReadAheadFileSource extends BlobSource {
     length: number,
     options: Parameters<BlobSource['read']>[2] = {},
   ): Promise<Uint8Array<ArrayBuffer>> {
+    this.#onRead?.()
     const end = offset + length
     if (!(offset >= 0 && length > 0 && length <= WINDOW_BYTES / 4 && end <= this.size))
       return super.read(offset, length, options)
@@ -72,12 +82,21 @@ export class ReadAheadFileSource extends BlobSource {
   }
 }
 
-/** `createScientificFileContext` with read-ahead for the file and its companions. */
+/**
+ * `createScientificFileContext` with read-ahead for the file and its companions. It keeps `missing`
+ * up to date, so that a failed open can name the files that it needs.
+ */
 export function createFileContext(
   primary: File,
   options: Readonly<ScientificFileContextOptions> = {},
+  missing?: MissingCompanions,
 ): ReturnType<typeof createScientificFileContext> {
   const windows: Window[] = []
+  const found = () => {
+    if (!missing) return
+    missing.names = []
+    missing.unnamed = false
+  }
   const companions = [...(options.companions ?? [])]
   const context = createScientificFileContext(primary, {
     ...options,
@@ -88,18 +107,23 @@ export function createFileContext(
   for (const file of companions)
     sources.set(
       createScientificFileContext(file).primary.name,
-      new ReadAheadFileSource(file, windows),
+      new ReadAheadFileSource(file, windows, found),
     )
   return {
     ...context,
-    primary: { ...context.primary, source: new ReadAheadFileSource(primary, windows) },
+    primary: { ...context.primary, source: new ReadAheadFileSource(primary, windows, found) },
     ...(resolver === undefined
       ? {}
       : {
           companions: {
             ...resolver,
             async resolve(request, resolveOptions) {
+              const name = request.kind === 'relative-name' ? request.name : request.relativeName
+              if (missing && name === undefined) missing.unnamed = true
+              else if (missing && name !== undefined && !missing.names.includes(name))
+                missing.names.push(name)
               const resource = await resolver.resolve(request, resolveOptions)
+              if (resource) found()
               const source = sources.get(resource?.name)
               return resource && source ? { ...resource, source } : resource
             },

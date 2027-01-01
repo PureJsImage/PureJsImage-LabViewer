@@ -3,6 +3,7 @@ import {
   isOmeZarrRootMetadataName,
   normalizeSpatialReference,
   SpatialReferenceError,
+  spectrumAxes,
 } from '@pji-workbench/contracts'
 import type { AnalysisGraph, AnalysisSemanticIdentity } from 'purejsimage/analysis'
 import type { PersistedInputBinding, PersistedSourceReference } from 'purejsimage/analysis/project'
@@ -512,12 +513,7 @@ function spectrumSelection(
       (d) => d.sourceId === active.sourceId && d.datasetId === datasetId,
     )?.descriptor
     const axis = series?.axes[0]
-    if (
-      series?.axes.length === 1 &&
-      series.capabilities.seriesReads &&
-      axis &&
-      sample < axis.length
-    )
+    if (series?.axes.length === 1 && axis && hasSpectrum(series, axis.id) && sample < axis.length)
       return { kind: 'series', datasetId, sample }
   }
   if (image && data.kind === 'pixel') {
@@ -526,7 +522,6 @@ function spectrumSelection(
     const axisId = stringValue(data.axisId, `${path}.axisId`)
     const [horizontal, vertical] = active.plane.displayAxes
     const length = (id: string) => image.descriptor.axes.find((a) => a.id === id)?.length ?? 0
-    const reads = image.descriptor.capabilities.seriesReads
     let pinned: { x: number; y: number } | undefined
     if (data['pinned'] !== undefined) {
       const candidate = record(data['pinned'], `${path}.pinned`)
@@ -552,8 +547,7 @@ function spectrumSelection(
         : axisId === vertical
           ? sample === y
           : active.plane.fixedIndices.some((i) => i.axisId === axisId)) &&
-      (reads?.kind === 'any-axis' ||
-        (reads?.kind === 'axes' && Array.isArray(reads.axes) && reads.axes.includes(axisId))) &&
+      hasSpectrum(image.descriptor, axisId) &&
       sample < length(axisId) &&
       x < length(horizontal) &&
       y < length(vertical)
@@ -564,6 +558,15 @@ function spectrumSelection(
     'INVALID_PROJECT',
     'The selected spectrum is unavailable or out of range.',
   )
+}
+
+function hasSpectrum(descriptor: DatasetDescriptor, axisId: string): boolean {
+  try {
+    return spectrumAxes(descriptor).some((axis) => axis.axisId === axisId)
+  } catch {
+    // A project file can hold anything as capabilities.
+    return false
+  }
 }
 
 function datasetDescriptor(value: unknown, path: string): DatasetDescriptor {

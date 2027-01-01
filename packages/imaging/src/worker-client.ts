@@ -41,6 +41,7 @@ import {
   type RenderTile,
   type RenderTileRequest,
   RPC_SCHEMA_VERSION,
+  SERIES_PAGE_SIZE,
   type SeriesPreview,
   type SeriesReadRequest,
   type SourceId,
@@ -89,16 +90,22 @@ export class NoImagePlaneError extends Error {
   }
 }
 
+interface OpenDocument {
+  readonly sourceId: SourceId
+  readonly documentId: DocumentId
+  readonly generation: number
+  /** One of its datasets was opened. */
+  shown?: true
+}
+
 export class ImagingWorkerClient {
   #worker: Worker
   readonly #workerFactory: () => Worker
   readonly #sourcePolicy: 'replace-one' | 'retain'
-  #retained:
-    | {
-        readonly sourceId: SourceId
-        readonly generation: number
-      }
-    | undefined
+  /** The document on the screen, for `replace-one`. */
+  #retained: OpenDocument | undefined
+  /** An open document without an open dataset. It replaces `#retained` when a dataset opens. */
+  #candidate: OpenDocument | undefined
   #pending = new Map<
     string,
     {
@@ -217,7 +224,7 @@ export class ImagingWorkerClient {
         source.sourceId,
       )
       signal.throwIfAborted()
-      await this.#replacePreviousSource(source)
+      await this.#replacePreviousSource(source, true)
       return { source, dataset }
     } catch (error) {
       await this.closeSource(source.sourceId, generation)
@@ -272,7 +279,7 @@ export class ImagingWorkerClient {
       await this.#call('source.open-bundled', { generation, ...locator }, signal),
       'source-bundled.opened',
     )
-    await this.#replacePreviousSource(opened.source)
+    await this.#replacePreviousSource(opened.source, true)
     return opened
   }
 
@@ -414,6 +421,9 @@ export class ImagingWorkerClient {
     if (this.#retained?.sourceId === sourceId && this.#retained.generation === generation) {
       this.#retained = undefined
     }
+    if (this.#candidate?.sourceId === sourceId && this.#candidate.generation === generation) {
+      this.#candidate = undefined
+    }
   }
 
   async openDataset(
@@ -423,23 +433,61 @@ export class ImagingWorkerClient {
     signal?: AbortSignal,
     sourceId?: SourceId,
   ): Promise<OpenedDatasetDescriptor> {
-    return this.#payload(
-      await this.#call(
-        'dataset.open',
-        {
-          documentId,
-          datasetId,
-          generation,
-          ...(sourceId === undefined ? {} : { sourceId }),
-        },
-        signal,
-      ),
-      'dataset.opened',
-    )
+    const candidate = this.#candidate?.documentId === documentId ? this.#candidate : undefined
+    try {
+      const dataset = this.#payload(
+        await this.#call(
+          'dataset.open',
+          {
+            documentId,
+            datasetId,
+            generation,
+            ...(sourceId === undefined ? {} : { sourceId }),
+          },
+          signal,
+        ),
+        'dataset.opened',
+      )
+      if (candidate) await this.#replacePreviousSource(candidate)
+      if (this.#retained?.documentId === documentId) this.#retained.shown = true
+      return dataset
+    } catch (error) {
+      if (candidate && this.#candidate === candidate) {
+        this.#candidate = undefined
+        await this.#closeDocument(candidate)
+      }
+      throw error
+    }
   }
 
-  async readSeries(request: SeriesReadRequest, signal?: AbortSignal): Promise<SeriesPreview> {
-    return this.#payload(await this.#call('series.read', request, signal), 'series.ready')
+  /**
+   * Reads one page of a series, at most `SERIES_PAGE_SIZE` samples from `start`. The Worker
+   * answers in parts when it needs one read for each plane. `onProgress` is called after each part.
+   */
+  async readSeries(
+    request: SeriesReadRequest,
+    signal?: AbortSignal,
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<SeriesPreview> {
+    const read = async (start: number) =>
+      this.#payload(await this.#call('series.read', { ...request, start }, signal), 'series.ready')
+    let part = await read(request.start)
+    const total = Math.min(SERIES_PAGE_SIZE, part.length - request.start)
+    onProgress?.(part.x.length, total)
+    if (part.x.length === total) return part
+    const x = new Float64Array(total)
+    const y = new Float64Array(total)
+    let done = 0
+    for (;;) {
+      if (part.x.length === 0 || part.x.length > total - done)
+        throw new Error('Incomplete series preview.')
+      x.set(part.x, done)
+      y.set(part.y, done)
+      done += part.x.length
+      if (done === total) return { ...part, x, y }
+      part = await read(request.start + done)
+      onProgress?.(done + part.x.length, total)
+    }
   }
 
   async closeDataset(handleId: DatasetHandleId, generation: number): Promise<void> {
@@ -635,6 +683,7 @@ export class ImagingWorkerClient {
       'Imaging Worker restarted; reopen the source to restore runtime handles.',
     )
     this.#retained = undefined
+    this.#candidate = undefined
     this.#worker.terminate()
     this.#rejectPending(error)
     this.#worker = this.#workerFactory()
@@ -674,7 +723,9 @@ export class ImagingWorkerClient {
     }
     signal?.addEventListener('abort', cancel, { once: true })
     try {
-      return await response
+      const answer = await response
+      if (signal?.aborted) await this.#closeCancelled(answer, signal)
+      return answer
     } finally {
       signal?.removeEventListener('abort', cancel)
     }
@@ -699,24 +750,46 @@ export class ImagingWorkerClient {
           : 'This source has no two-dimensional planes. The workbench cannot display a one-dimensional spectrum.',
       )
     }
-    await this.#replacePreviousSource(source)
+    if (this.#sourcePolicy === 'replace-one' && this.#retained?.shown) {
+      // The new document can still fail. Until then the image on the screen needs its own.
+      const { sourceId, documentId, generation } = source
+      const previous = this.#candidate
+      this.#candidate = { sourceId, documentId, generation }
+      if (previous) await this.#closeDocument(previous)
+    } else await this.#replacePreviousSource(source)
     return source
   }
 
-  async #replacePreviousSource(source: OpenedSourceDescriptor): Promise<void> {
+  async #replacePreviousSource(
+    { sourceId, documentId, generation }: OpenDocument,
+    shown = false,
+  ): Promise<void> {
     if (this.#sourcePolicy !== 'replace-one') return
-    const previous = this.#retained
-    this.#retained = { sourceId: source.sourceId, generation: source.generation }
-    if (previous === undefined) return
-    if (previous.sourceId === source.sourceId && previous.generation === source.generation) return
+    const previous = [this.#retained, this.#candidate]
+    this.#retained = { sourceId, documentId, generation, ...(shown ? { shown } : {}) }
+    this.#candidate = undefined
+    for (const document of previous)
+      if (document && document.sourceId !== sourceId) await this.#closeDocument(document)
+  }
+
+  async #closeDocument({ sourceId, generation }: OpenDocument): Promise<void> {
     try {
-      await this.#call('source.close', {
-        sourceId: previous.sourceId,
-        generation: previous.generation,
-      })
+      await this.#call('source.close', { sourceId, generation })
     } catch (error) {
       if (!isStaleIdError(error)) throw error
     }
+  }
+
+  /** A cancel can come too late for the Worker. Nobody waits for the result then. */
+  async #closeCancelled(response: WorkerResponse, signal: AbortSignal): Promise<void> {
+    if (!response.ok) return
+    if (response.kind === 'source.opened') await this.#closeDocument(response.payload)
+    else if (response.kind === 'source-bundled.opened')
+      await this.#closeDocument(response.payload.source)
+    else if (response.kind === 'dataset.opened')
+      await this.closeDataset(response.payload.handleId, response.payload.generation)
+    else return
+    signal.throwIfAborted()
   }
 
   #payload<Kind extends ResponseKind>(response: WorkerResponse, kind: Kind): ResponsePayload<Kind> {

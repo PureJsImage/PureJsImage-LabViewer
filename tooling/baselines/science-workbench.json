@@ -5,6 +5,7 @@
   "budgets": {
     "routeChunkGzipBytes": 307200,
     "languageWorkerGzipBytes": 1024000,
+    "evidenceWorkerEntryGzipBytes": 12288,
     "warmShellInteractiveMilliseconds": 1000,
     "largestTilePixels": 65536
   }
