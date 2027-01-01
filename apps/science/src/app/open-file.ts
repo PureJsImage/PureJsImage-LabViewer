@@ -1,4 +1,5 @@
 import {
+  formatCount,
   formatSize,
   formatValue,
   type OpenedDatasetDescriptor,
@@ -39,6 +40,12 @@ export function pixelSizeText(
   return across !== undefined && across.unit === down?.unit
     ? `${formatSize(across.step, down.step, across.unit)} per pixel`
     : `One pixel: ${text(across)} across, ${text(down)} down`
+}
+
+/** The size on paper, such as 271 dots per inch. It says nothing about the size of the object. */
+export function printResolutionText(dpi: readonly [horizontal: number, vertical: number]): string {
+  const [across, down] = dpi.map((value) => formatCount(Math.round(value)))
+  return `Print resolution ${across === down ? across : `${across} × ${down}`} dpi`
 }
 
 /** The pixel size and where it comes from, for the line at the bottom. */

@@ -35,6 +35,37 @@ function twoImages(): Buffer {
   return Buffer.concat([image(true), image(false)])
 }
 
+/** A gray TIFF of 2 by 2 pixels with 300 dots for each inch. */
+function scannedTiff(): Buffer {
+  const entries = [
+    [256, 3, 2],
+    [257, 3, 2],
+    [258, 3, 8],
+    [259, 3, 1],
+    [262, 3, 1],
+    [273, 4, 160],
+    [277, 3, 1],
+    [278, 3, 2],
+    [279, 4, 4],
+    [282, 5, 164],
+    [283, 5, 164],
+    [296, 3, 2],
+  ] as const
+  const file = Buffer.alloc(172)
+  file.write('II*')
+  file.writeUInt32LE(8, 4)
+  file.writeUInt16LE(entries.length, 8)
+  entries.forEach(([tag, type, value], index) => {
+    file.writeUInt16LE(tag, 10 + 12 * index)
+    file.writeUInt16LE(type, 12 + 12 * index)
+    file.writeUInt32LE(1, 14 + 12 * index)
+    file.writeUInt32LE(value, 18 + 12 * index)
+  })
+  file.writeUInt32LE(300, 164)
+  file.writeUInt32LE(1, 168)
+  return file
+}
+
 test.beforeEach(async ({ page }) => {
   await openWorkbench(page)
 })
@@ -125,6 +156,16 @@ test('opens the files of a source with several images', async ({ page }) => {
   await expect(panelButton(page, 'Files')).toHaveAttribute('aria-pressed', 'false')
 })
 
+test('does not show the resolution for printing as the size of a pixel', async ({ page }) => {
+  await page
+    .getByLabel('Choose local scientific files')
+    .setInputFiles({ name: 'scan.tif', mimeType: 'image/tiff', buffer: scannedTiff() })
+  await waitForWorkbenchSettled(page)
+  const status = page.getByRole('status', { name: 'Workbench status' })
+  await expect(status).toContainText('Print resolution 300 dpi')
+  await expect(status).not.toContainText('per pixel')
+})
+
 test('supports keyboard tab navigation and splitter resizing', async ({ page }) => {
   await openSample(page)
   const inspectorSplitter = page.getByRole('separator', { name: 'Resize inspector' })
@@ -170,6 +211,18 @@ test('opens, filters, closes, and restores focus around the command palette', as
   await page.getByRole('option', { name: /Toggle color theme/ }).click()
   await expect(palette).toBeHidden()
   await expect(page.locator('.workbench-theme')).toHaveAttribute('data-theme', 'light')
+})
+
+test('leaves the focus where a person put it while a menu opens', async ({ page }) => {
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('button[aria-haspopup="menu"]')?.click()
+    // A menu that is open belongs to the top layer at once.
+    const items = document.querySelectorAll<HTMLElement>(':popover-open [role="menuitem"]')
+    items[items.length - 1]?.focus()
+  })
+  // The browser reports the open menu in a later task.
+  await page.waitForTimeout(100)
+  await expect(page.getByRole('menuitem').last()).toBeFocused()
 })
 
 test('persists theme, panel preferences, and source names without file contents', async ({
@@ -271,6 +324,10 @@ test('lists registered formats and keeps OME-Zarr source actions keyboard access
 test('shows all source actions and a dismissible inspector at phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'Light theme' }).click()
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await page.getByRole('banner').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  }
   const toolbar = page.getByRole('toolbar', { name: 'Workspace actions' })
   expect(await toolbar.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   await toolbar.getByRole('button', { name: 'Open', exact: true }).click()

@@ -1,6 +1,6 @@
 import type { OpenedDatasetDescriptor } from '@pji-workbench/contracts'
 import { describe, expect, it } from 'vitest'
-import { pixelSizeText, scaleText } from '../src/app/open-file.js'
+import { pixelSizeText, printResolutionText, scaleText } from '../src/app/open-file.js'
 
 type Axes = OpenedDatasetDescriptor['dataset']['axes']
 
@@ -40,5 +40,7 @@ describe('pixel size in the status bar', () => {
     expect(scaleText(undefined, 'file', undefined)).toBe('No pixel size in this file')
     expect(scaleText('1 nm per pixel', 'file', undefined)).toBe('1 nm per pixel, from the file')
     expect(scaleText('1 nm per pixel', 'result', undefined)).toBe('1 nm per pixel')
+    expect(printResolutionText([271.0001, 271])).toBe('Print resolution 271 dpi')
+    expect(printResolutionText([300, 72])).toBe('Print resolution 300 × 72 dpi')
   })
 })

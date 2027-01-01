@@ -1,6 +1,7 @@
+import { describeFile } from '@pji-workbench/contracts'
 import { StatusItem } from '@pji-workbench/ui'
 import type { PaperView } from './center-slots.js'
-import { pixelSizeText, scaleText } from './open-file.js'
+import { pixelSizeText, printResolutionText, scaleText } from './open-file.js'
 import type { Opening } from './useOpening.js'
 import type { View } from './useView.js'
 
@@ -14,9 +15,24 @@ export function StatusBar({
   readonly status: Opening['status']
   readonly view: View
 }) {
-  const { activeCalibration, analysisDataset, calibratedOpened, pointerReadout, selection } = view
+  const {
+    activeCalibration,
+    analysisDataset,
+    calibratedOpened,
+    pointerReadout,
+    selection,
+    source,
+  } = view
   const dataset = analysisDataset?.descriptor ?? calibratedOpened?.dataset
   const displayAxes = selection?.displayAxes
+  const dpi =
+    analysisDataset !== undefined || !source || !calibratedOpened || !selection
+      ? undefined
+      : describeFile(
+          source,
+          { dataset: calibratedOpened.dataset, selection },
+          activeCalibration?.axisIds,
+        )?.pixelSize?.dpi
   const state =
     status === 'opening'
       ? 'Opening…'
@@ -40,11 +56,13 @@ export function StatusBar({
         )}
         {paper !== undefined || dataset === undefined || displayAxes === undefined ? null : (
           <StatusItem label="Scale">
-            {scaleText(
-              pixelSizeText(dataset.axes, displayAxes),
-              analysisDataset === undefined ? 'file' : 'result',
-              activeCalibration,
-            )}
+            {dpi === undefined
+              ? scaleText(
+                  pixelSizeText(dataset.axes, displayAxes),
+                  analysisDataset === undefined ? 'file' : 'result',
+                  activeCalibration,
+                )
+              : printResolutionText(dpi)}
           </StatusItem>
         )}
         <StatusItem label="Privacy">Files stay on this device</StatusItem>
