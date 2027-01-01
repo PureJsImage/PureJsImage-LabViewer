@@ -1,0 +1,33 @@
+apps-e2e/science/tests/failed-open.spec.ts
+  s_8ccd3553d86d61::t_2080cc312c058b 1,112-141
+apps-e2e/science/tests/paper-app.spec.ts
+  s_8ccd3553d86d61::t_f3005ec1794fb5 185-186
+apps/science/src/ScientificViewport.tsx
+  s_8ccd3553d86d61::t_bff20184df0289 31,661-666,674,762-764,1218-1223
+apps/science/src/app/WorkbenchApp.tsx
+  s_8ccd3553d86d61::t_2dc873b92df734 185
+apps/science/src/app/open-problem.ts
+  s_8ccd3553d86d61::t_6d1be4894b9886 7-10,59-61,99,106,137,139,162-183
+apps/science/src/app/usePapers.ts
+  s_8ccd3553d86d61::t_87bf57d8e58691 8-9,28,37-38,47,98-99,107-109,113
+apps/science/src/features/paper/usePaper.tsx
+  s_8ccd3553d86d61::t_9d25fadbee81a0 36-48,171
+apps/science/tests/open-problem.test.ts
+  s_8ccd3553d86d61::t_0edc7d34a0d7d6 4,17,103-112,150-192
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2c466180b4d078ad5afe0496b1f3b7e66bcd2292",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
