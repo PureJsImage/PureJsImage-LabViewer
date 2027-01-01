@@ -486,6 +486,8 @@ export function ScientificViewport({
     rendererRef.current = renderer
     if (calibration)
       renderer.calibration = { unitsPerPixel: calibration.stepX, unit: calibration.unit }
+    // The browser tells the size after the first frame. Until then there is no zoom to show.
+    let hasSize = false
     let viewport: Size = { width: 1, height: 1 }
     let camera: Camera = {
       center: { x: bounds.width / 2, y: bounds.height / 2 },
@@ -624,6 +626,7 @@ export function ScientificViewport({
     const draw = (): void => {
       cancelAnimationFrame(frameRequest)
       frameRequest = requestAnimationFrame(() => {
+        if (!hasSize) return
         renderer.render(frame())
         showPointer()
         placeMarker(probeMarker.current, points.current.probe)
@@ -798,6 +801,7 @@ export function ScientificViewport({
     const resizeObserver = new ResizeObserver(([entry]) => {
       if (entry === undefined) return
       const previous = viewport
+      hasSize = true
       viewport = {
         width: Math.max(1, entry.contentRect.width),
         height: Math.max(1, entry.contentRect.height),
