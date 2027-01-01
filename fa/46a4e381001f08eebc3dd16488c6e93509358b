@@ -1,0 +1,39 @@
+apps-e2e/science/tests/measure.spec.ts
+  s_8ccd3553d86d61::t_141c45d38db748 5-11,57-60,101,104,109-131
+apps/science/src/features/citation/region-text.ts
+  s_8ccd3553d86d61::t_c8241b6d57804f 4,63
+apps/science/src/features/inspector/MeasureTab.tsx
+  s_8ccd3553d86d61::t_12fb8c2176b2a9 131-140,152,191-198
+apps/science/tests/region-citation.test.ts
+  s_8ccd3553d86d61::t_c64e99ff44998f 237
+apps/science/tests/region-output.test.ts
+  s_8ccd3553d86d61::t_ad024e55a1eba8 1-129
+apps/science/tests/region-shape.test.ts
+  s_8ccd3553d86d61::t_4d277e7346131d 104,132-136,168-170,172,178-182
+packages/domain-science/src/result-words.ts
+  s_8ccd3553d86d61::t_6889ad03e20285 32-33,55
+packages/domain-science/tests/result-words.test.ts
+  s_8ccd3553d86d61::t_24871e83e42614 10
+apps/science/src/features/measure/region-output.ts
+  s_8ccd3553d86d61::t_3bef3367ff435e 2-10,27-43,46-56,67,69,73-74,90-105
+apps/science/src/features/measure/region-shape.ts
+  s_8ccd3553d86d61::t_98a23d5f82e958 140-146,244,256-257
+apps/science/src/features/measure/region-values.ts
+  s_8ccd3553d86d61::t_62718757755db6 57-59,68,73-74,86-92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fa46a4e381001f08eebc3dd16488c6e93509358b",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
