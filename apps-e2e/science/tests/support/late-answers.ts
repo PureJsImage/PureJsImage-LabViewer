@@ -10,8 +10,8 @@ export async function keepAnswersBack(page: Page): Promise<void> {
       holdNext: (kind: string) => {
         waiting = kind
       },
-      release: () => {
-        for (const deliver of held.splice(0)) deliver()
+      release: (count: number) => {
+        for (const deliver of held.splice(0, count)) deliver()
       },
       held: () => held.length,
     })
@@ -54,8 +54,9 @@ export async function keepAnswersBack(page: Page): Promise<void> {
 }
 export const holdNext = (page: Page, kind: string) => page.evaluate(`window.holdNext('${kind}')`)
 export const held = (page: Page) => page.evaluate('window.held()')
-export async function release(page: Page): Promise<void> {
-  await page.evaluate('window.release()')
+/** Delivers the answers that were kept back first, or all of them. */
+export async function release(page: Page, count = 99): Promise<void> {
+  await page.evaluate(`window.release(${count})`)
   // Long enough for a wrong answer to arrive.
   await page.waitForTimeout(300)
 }
