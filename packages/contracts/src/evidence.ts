@@ -191,6 +191,8 @@ export interface CitationContent {
   readonly dataset?: number
   /** Index on each further axis, by the name that the citation uses. */
   readonly at: Readonly<Record<string, number>>
+  /** The value is the count in the file, without the scale and offset that the file gives for it. */
+  readonly stored?: true
   /** The grid in which `place` counts. */
   readonly size: Readonly<{ width: number; height: number }>
   readonly place: Region

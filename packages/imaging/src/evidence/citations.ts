@@ -56,13 +56,14 @@ export async function readCitation(given: unknown, signal: AbortSignal): Promise
   }
   const [place] = citation.regions
   if (!place) throw new EvidenceError('CITATION_DAMAGED', 'This citation has no place.')
-  const { page, dataset, at } = citation.picture
+  const { page, dataset, at, stored } = citation.picture
   const { x, y, width, height, text } = place
   return {
     file: citation.file,
     ...(page === undefined ? {} : { page }),
     ...(dataset === undefined ? {} : { dataset }),
     at: at ?? {},
+    ...(stored ? { stored } : {}),
     size: citation.size,
     place: { x, y, width, height },
     ...(text === undefined ? {} : { text }),
@@ -172,7 +173,7 @@ async function planeOf(
   file: CitedFile,
   place: DataPlace,
   signal: AbortSignal,
-): Promise<Pick<CiteOptions, 'dataset' | 'axes' | 'at' | 'component'>> {
+): Promise<{ readonly plane: CiteOptions; readonly scaled: boolean }> {
   const { inspect } = await load(loadInspect, signal)
   const found = await during('cite', signal, () =>
     inspect(file.input, { name: file.name, dataset: place.dataset, signal }),
@@ -189,17 +190,22 @@ async function planeOf(
   const nameOf = (id: string) => axes[place.axes.findIndex((axis) => axis.id === id)]?.id ?? id
   const [across, down] = [nameOf(place.displayAxes[0]), nameOf(place.displayAxes[1])]
   const usual = dataset.plane?.[0] === across && dataset.plane[1] === down
+  // The library gives an ordinary picture as red, green and blue, also a gray one.
+  const choose = place.components > 1 || dataset.components === undefined
   return {
-    ...((found.datasetCount ?? 1) > 1 ? { dataset: place.dataset } : {}),
-    ...(usual ? {} : { axes: [across, down] }),
-    ...(place.fixedIndices.length
-      ? {
-          at: Object.fromEntries(
-            place.fixedIndices.map(({ axisId, index }) => [nameOf(axisId), index]),
-          ),
-        }
-      : {}),
-    ...(place.components > 1 ? { component: place.component } : {}),
+    plane: {
+      ...((found.datasetCount ?? 1) > 1 ? { dataset: place.dataset } : {}),
+      ...(usual ? {} : { axes: [across, down] }),
+      ...(place.fixedIndices.length
+        ? {
+            at: Object.fromEntries(
+              place.fixedIndices.map(({ axisId, index }) => [nameOf(axisId), index]),
+            ),
+          }
+        : {}),
+      ...(choose ? { component: place.component } : {}),
+    },
+    scaled: dataset.components?.[place.component]?.conversion !== undefined,
   }
 }
 
@@ -208,14 +214,17 @@ export async function citeData(
   place: DataPlace,
   signal: AbortSignal,
 ): Promise<CiteAnswer> {
-  const plane = await planeOf(file, place, signal)
+  const { plane, scaled } = await planeOf(file, place, signal)
   const { x, y } = place.region
-  const citation = await citationOf(
-    file,
+  const number: CiteOptions =
     place.measure === 'sample'
-      ? { ...plane, point: { x, y } }
-      : { ...plane, region: place.region, measure: place.measure },
-    signal,
-  )
-  return confirmed(citation, file, signal, undefined, place.shown)
+      ? { point: { x, y } }
+      : { region: place.region, measure: place.measure }
+  const read = async (options: CiteOptions) =>
+    confirmed(await citationOf(file, options, signal), file, signal, undefined, place.shown)
+  const answer = await read({ ...plane, ...number })
+  if (answer.citation || !scaled) return answer
+  // The file stores counts with a scale. A view can show the counts, and a citation can say so.
+  const counts = await read({ ...plane, ...number, stored: true })
+  return counts.citation ? counts : answer
 }

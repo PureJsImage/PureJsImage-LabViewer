@@ -5,7 +5,7 @@ import {
 } from '@pji-workbench/contracts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { EvidenceWorkerClient, EvidenceWorkerHost } from '../src/index.js'
+import { EvidenceWorkerClient, EvidenceWorkerHost } from '../src/evidence.js'
 import { fileOf, gsfFile, heavyPdf, paperPdf } from './evidence-files.js'
 
 /** The real host behind the events of a Worker. `stuck` is a Worker that hangs in its work. */

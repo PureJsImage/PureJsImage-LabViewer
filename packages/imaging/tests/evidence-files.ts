@@ -146,6 +146,62 @@ export function fitsCube(): FileBytes {
   return file
 }
 
+/** An ISIS cube of 6 x 5 counts from 0. Its label gives a scale: `count * 0.5 + 10`. */
+export function scaledCube(): FileBytes {
+  const label = `Object = IsisCube
+  Object = Core
+    StartByte = 1025
+    Format    = BandSequential
+    Group = Dimensions
+      Samples = 6
+      Lines   = 5
+      Bands   = 1
+    End_Group
+    Group = Pixels
+      Type       = SignedWord
+      ByteOrder  = Lsb
+      Base       = 10.0
+      Multiplier = 0.5
+    End_Group
+  End_Object
+End_Object
+End
+`
+  const file = new Uint8Array(1_024 + 60)
+  file.set(latin(label))
+  const counts = new DataView(file.buffer, 1_024)
+  for (let at = 0; at < 30; at += 1) counts.setInt16(at * 2, at, true)
+  return file
+}
+
+/** A plain gray TIFF of 8 x 6 pixels with the values 0, 1, 2 and so on. */
+export function grayTiff(): FileBytes {
+  const entries = [
+    [256, 8],
+    [257, 6],
+    [258, 8],
+    [259, 1],
+    [262, 1],
+    [273, 110],
+    [278, 6],
+    [279, 48],
+  ] as const
+  const file = new Uint8Array(110 + 48)
+  const view = new DataView(file.buffer)
+  file.set(latin('II*\0'))
+  view.setUint32(4, 8, true)
+  view.setUint16(8, entries.length, true)
+  entries.forEach(([tag, value], index) => {
+    const at = 10 + index * 12
+    view.setUint16(at, tag, true)
+    view.setUint16(at + 2, 4, true)
+    view.setUint32(at + 4, 1, true)
+    view.setUint32(at + 8, value, true)
+  })
+  for (let at = 0; at < 48; at += 1) file[110 + at] = at
+  return file
+}
+
 export function fileOf(name: string, bytes: FileBytes): EvidenceFile {
   return { name, blob: new Blob([bytes]) as StructuredCloneBlob }
 }

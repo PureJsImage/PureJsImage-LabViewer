@@ -16,17 +16,19 @@ import {
 import { cite, openCitation } from 'purejsimage/cite'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { EvidenceWorkerHost } from '../src/index.js'
+import { EvidenceWorkerHost } from '../src/evidence.js'
 import {
   fileOf,
   fitsCube,
   grayAt,
+  grayTiff,
   gsfFile,
   heavyPdf,
   lockedPdf,
   PICTURE,
   paperPdf,
   pdfOf,
+  scaledCube,
 } from './evidence-files.js'
 
 const hosts: EvidenceWorkerHost[] = []
@@ -499,6 +501,48 @@ describe('citations of measured data', () => {
     expect(Object.values(answer.check.content.at).sort()).toEqual([0, 2])
     const wrong = await worker.fails('cite', { kind: 'data', file: cube, place })
     expect(wrong).toBe('CANNOT_CITE')
+  })
+
+  it('cites stored counts when the view shows them', async () => {
+    const worker = start()
+    const cube = fileOf('cube.cub', scaledCube())
+    const at = {
+      axes: [
+        { id: 'x', length: 6 },
+        { id: 'y', length: 5 },
+      ],
+      measure: 'sample',
+      region: { x: 3, y: 2, width: 1, height: 1 },
+    } as const
+    const value = await citeIn(worker, { ...at, shown: 17.5 }, cube)
+    expect(value.check).toMatchObject({ verdict: 'yes', present: { value: 17.5 } })
+    expect(value.check.content.stored).toBeUndefined()
+    const counts = await citeIn(worker, { ...at, shown: 15 }, cube)
+    expect(counts.check).toMatchObject({
+      verdict: 'yes',
+      present: { value: 15 },
+      content: { stored: true },
+    })
+    // Neither the value nor the count.
+    const wrong = await citeIn(worker, { ...at, shown: 16 }, cube)
+    expect(wrong.citation).toBeUndefined()
+    expect(wrong.check).toMatchObject({ verdict: 'no', present: { value: 17.5 } })
+  })
+
+  it('cites a gray picture file, which the library reads as a color picture', async () => {
+    const answer = await citeIn(
+      start(),
+      {
+        axes: [
+          { id: 'x', length: 8 },
+          { id: 'y', length: 6 },
+        ],
+        region: { x: 3, y: 2, width: 2, height: 1 },
+        shown: 19.5,
+      },
+      fileOf('gray.tif', grayTiff()),
+    )
+    expect(answer.check).toMatchObject({ verdict: 'yes', present: { kind: 'mean', value: 19.5 } })
   })
 
   it('does not cite a file that the library cannot open', async () => {
