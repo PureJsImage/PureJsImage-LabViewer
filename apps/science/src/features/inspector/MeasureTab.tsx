@@ -55,10 +55,15 @@ export function MeasureGuide({ controls }: { readonly controls: Measurements['op
   return (
     <div className="measure inspector-content">
       <CitationPanel controls={controls} />
-      <p>Open an image to measure it, or open a citation to check its number.</p>
-      <div className="measure-buttons">
-        <OpenCitationButton onOpen={(file) => void controls.open(file)} />
-      </div>
+      {/* An open citation says itself what it needs. */}
+      {controls.citation !== undefined ? null : (
+        <>
+          <p>Open an image to measure it, or open a citation to check its number.</p>
+          <div className="measure-buttons">
+            <OpenCitationButton onOpen={(file) => void controls.open(file)} />
+          </div>
+        </>
+      )}
     </div>
   )
 }

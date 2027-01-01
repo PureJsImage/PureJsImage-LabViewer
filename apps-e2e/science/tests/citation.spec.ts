@@ -212,6 +212,23 @@ test('never confirms a very small change', async ({ page }) => {
   await expect(opened(page)).toContainText('The library says:')
 })
 
+test('asks only for the cited file when there is no image', async ({ page }) => {
+  const saved = await citeRamp(page)
+  await openWorkbench(page)
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Open a citation' }).click()
+  await (await chooser).setFiles({
+    name: saved.name,
+    mimeType: 'application/json',
+    buffer: Buffer.from(saved.text),
+  })
+  await expect(opened(page)).toContainText('This citation needs ramp.gsf')
+  // One question at a time.
+  await expect(page.getByText('Open an image to measure it')).toHaveCount(0)
+  await opened(page).getByRole('button', { name: 'Close citation' }).click()
+  await expect(opened(page)).toHaveCount(0)
+})
+
 test('asks for the cited file, and says what is wrong with other files', async ({ page }) => {
   const saved = await citeRamp(page)
   await openFiles(page, grayTiff(300, 2, 16, 16))
