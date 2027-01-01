@@ -148,8 +148,9 @@ export type { WorkerHostResult } from './worker-host/protocol.js'
 function wrapNumericSource(
   source: ReturnType<typeof resolveNumericTileSource>,
   readerId: string,
+  closed: AbortSignal,
 ): ReturnType<typeof resolveNumericTileSource> {
-  return usesCodecAdapterReader(readerId) ? cacheCodecAdapterPlane(source) : source
+  return usesCodecAdapterReader(readerId) ? cacheCodecAdapterPlane(source, closed) : source
 }
 
 const MAX_SERIES_EXPORT_CELLS = 1_000_000
@@ -1446,6 +1447,7 @@ export class ImagingWorkerHost {
           const storedSource = wrapNumericSource(
             resolveNumericTileSource(dataset, { targetSampleType: displayType }),
             readerId,
+            source.lifetime.signal,
           )
           const numericSource = isMap ? storedSource : tilesWithValues(storedSource)
           const storedDataset = wrapCodecAdapterDataset(dataset, readerId, storedSource)
