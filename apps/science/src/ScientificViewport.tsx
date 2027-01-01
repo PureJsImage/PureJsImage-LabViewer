@@ -141,6 +141,8 @@ function imageDataPixels(source: Uint8ClampedArray, copy: boolean): Uint8Clamped
   return pixels
 }
 
+type TilePlace = Pick<RenderTile, 'region' | 'width' | 'height'>
+
 interface ImageFrame extends ViewportRenderFrame {
   readonly overlays: readonly ImageMark[]
   /** A saved picture has the scale bar, but no note about a missing one. */
@@ -151,6 +153,8 @@ class CanvasScientificRenderer {
   readonly #canvas: HTMLCanvasElement
   #context: CanvasRenderingContext2D
   #viewport: Size = { width: 1, height: 1 }
+  /** Pixels of the canvas for one pixel of the page. */
+  #ratio = 1
   #tiles = new Map<string, CachedTile>()
   #overlays = new Map<string, CachedOverlay>()
   #selectedLabel: number | undefined
@@ -166,6 +170,7 @@ class CanvasScientificRenderer {
   configure(viewport: Size): void {
     this.#viewport = viewport
     const ratio = Math.min(2, window.devicePixelRatio || 1)
+    this.#ratio = ratio
     this.#canvas.width = Math.max(1, Math.round(viewport.width * ratio))
     this.#canvas.height = Math.max(1, Math.round(viewport.height * ratio))
     this.#context = this.#canvas.getContext('2d') ?? this.#context
@@ -309,6 +314,23 @@ class CanvasScientificRenderer {
     return undefined
   }
 
+  /**
+   * Tiles end on whole pixels of the screen. Two tiles that share a pixel would let the background
+   * through, and it would look like a line in the image.
+   */
+  #drawTile(canvas: HTMLCanvasElement, tile: TilePlace, frame: ImageFrame): void {
+    const { x, y } = tile.region
+    const start = worldToScreen({ x, y }, frame.camera, frame.viewport)
+    const end = worldToScreen(
+      { x: x + tile.width, y: y + tile.height },
+      frame.camera,
+      frame.viewport,
+    )
+    const whole = (at: number): number => Math.round(at * this.#ratio) / this.#ratio
+    const [left, top] = [whole(start.x), whole(start.y)]
+    this.#context.drawImage(canvas, left, top, whole(end.x) - left, whole(end.y) - top)
+  }
+
   render(frame: ImageFrame): void {
     const context = this.#context
     const { width, height } = this.#viewport
@@ -329,27 +351,12 @@ class CanvasScientificRenderer {
     for (const descriptor of frame.tiles) {
       const cached = this.#tiles.get(descriptor.id)
       if (cached === undefined) continue
-      const start = worldToScreen(cached.tile.region, frame.camera, frame.viewport)
-      const end = worldToScreen(
-        {
-          x: cached.tile.region.x + cached.tile.width,
-          y: cached.tile.region.y + cached.tile.height,
-        },
-        frame.camera,
-        frame.viewport,
-      )
       context.imageSmoothingEnabled = frame.camera.zoom < 1
-      context.drawImage(cached.canvas, start.x, start.y, end.x - start.x, end.y - start.y)
+      this.#drawTile(cached.canvas, cached.tile, frame)
     }
     for (const { tile, canvas } of this.#overlays.values()) {
-      const start = worldToScreen(tile.region, frame.camera, frame.viewport)
-      const end = worldToScreen(
-        { x: tile.region.x + tile.width, y: tile.region.y + tile.height },
-        frame.camera,
-        frame.viewport,
-      )
       context.imageSmoothingEnabled = false
-      context.drawImage(canvas, start.x, start.y, end.x - start.x, end.y - start.y)
+      this.#drawTile(canvas, tile, frame)
     }
     context.restore()
     context.strokeStyle = 'rgb(244 246 252 / 16%)'

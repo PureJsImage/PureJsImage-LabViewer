@@ -1,5 +1,7 @@
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
 import { expect, test } from '@playwright/test'
+import { bandFile } from '../../../packages/imaging/tests/evidence-files.js'
+import { openFiles } from './support/regions.js'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
 import {
   chooseFromMenu,
@@ -7,6 +9,7 @@ import {
   openWorkbench,
   panelButton,
   pointerReadout,
+  waitForWorkbenchSettled,
 } from './support/workbench.js'
 
 test.beforeEach(async ({ page }) => {
@@ -56,6 +59,29 @@ test('rejects insecure remote URLs with range guidance and retains the workspace
   await expect(page.getByRole('alert')).toContainText('Remote sources must use HTTPS')
   await expect(page.getByRole('alert')).toContainText('The image before is still open.')
   await expect(page.getByRole('img', { name: /Scientific image viewport/ })).toBeVisible()
+})
+
+test('draws no lines between the tiles of an image, at any zoom', async ({ page }) => {
+  await openFiles(page, new File([bandFile()], 'bands.gsf'))
+  const image = page.getByRole('img', { name: /Scientific image viewport/u })
+  for (const key of ['', '+', '+', '-', '-', '-', '-']) {
+    if (key !== '') await image.press(key)
+    await waitForWorkbenchSettled(page)
+    // The middle of the picture has one value, so it has one color.
+    const colors = await image.evaluate((element) => {
+      const canvas = element as HTMLCanvasElement
+      const { cameraCenterX, cameraCenterY, cameraZoom } = canvas.dataset
+      const scale = (canvas.width / canvas.getBoundingClientRect().width) * Number(cameraZoom)
+      const x = (at: number) => canvas.width / 2 + (at - Number(cameraCenterX)) * scale
+      const y = (at: number) => canvas.height / 2 + (at - Number(cameraCenterY)) * scale
+      const [left, right] = [Math.max(0, x(20)), Math.min(canvas.width, x(880))]
+      // The scale bar lies at the bottom of the same canvas.
+      const [top, bottom] = [Math.max(0, y(60)), Math.min(canvas.height - 80, y(640))]
+      const part = canvas.getContext('2d')?.getImageData(left, top, right - left, bottom - top)
+      return [...new Set(new Uint32Array(part?.data.buffer ?? new ArrayBuffer(0)))].length
+    })
+    expect(colors, `zoom ${await image.getAttribute('data-camera-zoom')}`).toBe(1)
+  }
 })
 
 test('keeps the image on the screen in the frame in which a panel opens', async ({ page }) => {
