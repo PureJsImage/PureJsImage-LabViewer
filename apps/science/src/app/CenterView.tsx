@@ -73,10 +73,12 @@ export function CenterView({
   const {
     deleteRoi,
     handleCreateRoi,
+    regionNotes,
     reshapeRoi,
     roiTool,
     selectedOnPlane,
     selectRoi,
+    sizeOnScreen,
     visibleRois,
   } = measurements
   const { openFiles, openingName, status } = opening
@@ -169,11 +171,13 @@ export function CenterView({
               onTile={onTile}
               opened={calibratedOpened ?? opened}
               pointerReadout={pointerReadout}
+              regionNotes={regionNotes}
               roiTool={roiTool}
               rois={visibleRois}
               selectedLabel={analysisState.selectedLabel}
               selectedRoiId={selectedOnPlane?.id}
               selection={selection}
+              sizeOf={sizeOnScreen}
               zoomReadout={zoomReadout}
             />
           ) : workspace.sources.length > 0 ? (

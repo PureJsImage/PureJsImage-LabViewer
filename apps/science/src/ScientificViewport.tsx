@@ -70,6 +70,11 @@ export interface ScientificViewportApi {
   exportPng(): Promise<Blob>
 }
 
+export interface RegionSize {
+  readonly value: string
+  readonly detail?: string
+}
+
 interface ScientificViewportProps {
   readonly probe?: Point | undefined
   readonly pinnedProbe?: Point | undefined
@@ -83,6 +88,10 @@ interface ScientificViewportProps {
   readonly onTile: (tile: RenderTile, first: boolean) => void
   readonly onRenderSettled?: (settled: boolean) => void
   readonly rois?: readonly ViewportRoi[]
+  /** The number behind the name of a region, for example "Mean 663.2". */
+  readonly regionNotes?: ReadonlyMap<string, string>
+  /** The size of a shape while it is drawn or changed, and the same in pixels. */
+  readonly sizeOf?: (geometry: RegionGeometry) => RegionSize | undefined
   readonly selectedRoiId?: string | undefined
   readonly roiTool?: RoiTool
   readonly onCreateRoi?: (geometry: RegionGeometry) => Promise<unknown>
@@ -358,7 +367,7 @@ function regionMark(
   id: string,
   geometry: RegionGeometry,
   selected: boolean,
-  label?: string,
+  words: Pick<ImageMark, 'below' | 'label' | 'note'> = {},
 ): ImageMark {
   const kind =
     geometry.kind === 'line-segment' || geometry.kind === 'polyline'
@@ -374,7 +383,7 @@ function regionMark(
     points: regionHandles(geometry),
     selected,
     style: 'region',
-    ...(label === undefined ? {} : { label }),
+    ...words,
   }
 }
 
@@ -405,6 +414,8 @@ export function ScientificViewport({
   onTile,
   onRenderSettled,
   rois = [],
+  regionNotes,
+  sizeOf,
   selectedRoiId,
   roiTool = 'select',
   onCreateRoi,
@@ -425,8 +436,8 @@ export function ScientificViewport({
   const probeCallback = useRef(onProbe)
   probeCallback.current = onProbe
   // Regions change often. They only redraw the view and must not load the tiles again.
-  const regions = useRef({ rois, selectedRoiId, roiTool, onSelectLabel })
-  regions.current = { rois, selectedRoiId, roiTool, onSelectLabel }
+  const regions = useRef({ rois, regionNotes, sizeOf, selectedRoiId, roiTool, onSelectLabel })
+  regions.current = { rois, regionNotes, sizeOf, selectedRoiId, roiTool, onSelectLabel }
   const regionActions = useRef({ onCreateRoi, onUpdateRoi, onSelectRoi, onDeleteRoi })
   regionActions.current = { onCreateRoi, onUpdateRoi, onSelectRoi, onDeleteRoi }
   const cancelDrawing = useRef<() => void>(() => undefined)
@@ -511,6 +522,11 @@ export function ScientificViewport({
       ...analysisPoints,
     ]
     canvas.dataset['analysisAnnotationCount'] = String(annotations.length)
+    const sizeWords = (geometry: RegionGeometry): Pick<ImageMark, 'below' | 'note'> => {
+      const size = regions.current.sizeOf?.(geometry)
+      if (size === undefined) return {}
+      return { note: size.value, ...(size.detail === undefined ? {} : { below: size.detail }) }
+    }
     const frame = (forExport = false): ImageFrame => ({
       forExport,
       camera,
@@ -535,19 +551,22 @@ export function ScientificViewport({
             ]
           : []),
         ...(analysisDataset === undefined
-          ? regions.current.rois.map((roi) =>
-              draft?.roiId === roi.id
-                ? regionMark(roi.id, draft.geometry, true, roi.name ?? roi.id)
-                : regionMark(
-                    roi.id,
-                    roi.geometry,
-                    roi.id === regions.current.selectedRoiId,
-                    roi.name ?? roi.id,
-                  ),
-            )
+          ? regions.current.rois.map((roi) => {
+              const label = roi.name ?? roi.id
+              if (draft?.roiId === roi.id)
+                return regionMark(roi.id, draft.geometry, true, {
+                  label,
+                  ...sizeWords(draft.geometry),
+                })
+              const note = regions.current.regionNotes?.get(roi.id)
+              return regionMark(roi.id, roi.geometry, roi.id === regions.current.selectedRoiId, {
+                label,
+                ...(note === undefined ? {} : { note }),
+              })
+            })
           : []),
         ...(draft !== undefined && draft.roiId === undefined
-          ? [regionMark('drawing', draft.geometry, true)]
+          ? [regionMark('drawing', draft.geometry, true, sizeWords(draft.geometry))]
           : []),
         ...annotations.map(({ x, y, label }, index) => ({
           id: `analysis-annotation-${index}`,
@@ -1149,7 +1168,7 @@ export function ScientificViewport({
   // biome-ignore lint/correctness/useExhaustiveDependencies: these values are drawn from a ref.
   useEffect(() => {
     redrawRef.current?.()
-  }, [citation, rois, selectedRoiId])
+  }, [citation, regionNotes, rois, selectedRoiId])
   // biome-ignore lint/correctness/useExhaustiveDependencies: another tool ends the open drawing.
   useEffect(() => {
     cancelDrawing.current()

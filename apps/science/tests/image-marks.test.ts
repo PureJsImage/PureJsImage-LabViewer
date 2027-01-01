@@ -95,6 +95,20 @@ describe('marks on the image', () => {
     }
   })
 
+  it('shows only the size while a region is drawn, in pixels below', () => {
+    const canvas = recorder()
+    const { label: _name, ...drawing } = mark({ note: '1.944 × 1.944 nm', below: '96 × 96 px' })
+    drawMark(canvas.context, drawing, CORNERS, AREA)
+    expect(canvas.texts.map(({ text, x }) => [text, x])).toEqual([
+      ['1.944 × 1.944 nm', 106],
+      ['96 × 96 px', 106],
+    ])
+    const [size, pixels] = canvas.texts
+    expect(pixels?.y).toBeGreaterThan(size?.y ?? Number.POSITIVE_INFINITY)
+    const [box] = canvas.boxes
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(100)
+  })
+
   it('tells a changed place from a region without color alone', () => {
     const region = recorder()
     drawMark(region.context, mark({ selected: true }), CORNERS, AREA)

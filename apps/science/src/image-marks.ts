@@ -11,6 +11,8 @@ export interface ImageMark extends OverlayDescriptor {
   readonly style: MarkStyle
   /** Stands behind the name, for example a number. */
   readonly note?: string
+  /** Stands below both, for example the size in pixels. */
+  readonly below?: string
 }
 
 type Context = Pick<
@@ -52,6 +54,7 @@ const COLORS: Readonly<Record<MarkStyle, string>> = {
 }
 const FONT = `600 11px ${workbenchTokens.typography.ui}`
 const TAG_HEIGHT = 20
+const LINE_HEIGHT = 15
 const HANDLE_SIZE = 8
 
 function outline(context: Context, mark: ImageMark, points: readonly Point[]): void {
@@ -86,26 +89,33 @@ function handle(context: Context, at: Point, round: boolean): void {
 
 /** The name of a mark, and a number behind it. It stays inside the image area. */
 function tag(context: Context, mark: ImageMark, points: readonly Point[], area: Size): void {
-  if (mark.label === undefined) return
+  const { below, label, note } = mark
+  if (label === undefined && note === undefined) return
   context.font = FONT
   context.textAlign = 'left'
   context.textBaseline = 'middle'
-  const nameWidth = context.measureText(mark.label).width
-  const noteWidth = mark.note === undefined ? 0 : context.measureText(mark.note).width + 6
-  const width = nameWidth + noteWidth + 12
+  const widthOf = (text = '') => (text === '' ? 0 : context.measureText(text).width)
+  // A region has no name while it is drawn. Its size stands alone then.
+  const noteAt = label === undefined ? 0 : widthOf(label) + 6
+  const width =
+    Math.max(note === undefined ? widthOf(label) : noteAt + widthOf(note), widthOf(below)) + 12
+  const height = TAG_HEIGHT + (below === undefined ? 0 : LINE_HEIGHT)
   const left = Math.min(...points.map(({ x }) => x))
-  const top = Math.min(...points.map(({ y }) => y)) - TAG_HEIGHT - 6
+  const top = Math.min(...points.map(({ y }) => y)) - height - 6
   const x = Math.max(4, Math.min(area.width - width - 4, left))
-  const y = Math.max(4, Math.min(area.height - TAG_HEIGHT - 4, top))
+  const y = Math.max(4, Math.min(area.height - height - 4, top))
   context.fillStyle = `${SHADE}e0`
   context.beginPath()
-  context.roundRect(x, y, width, TAG_HEIGHT, 6)
+  context.roundRect(x, y, width, height, 6)
   context.fill()
-  context.fillStyle = COLORS[mark.style]
-  context.fillText(mark.label, x + 6, y + TAG_HEIGHT / 2 + 0.5)
-  if (mark.note === undefined) return
+  const line = y + TAG_HEIGHT / 2 + 0.5
+  if (label !== undefined) {
+    context.fillStyle = COLORS[mark.style]
+    context.fillText(label, x + 6, line)
+  }
   context.fillStyle = INK
-  context.fillText(mark.note, x + 12 + nameWidth, y + TAG_HEIGHT / 2 + 0.5)
+  if (note !== undefined) context.fillText(note, x + 6 + noteAt, line)
+  if (below !== undefined) context.fillText(below, x + 6, line + LINE_HEIGHT)
 }
 
 /** Draw one mark over the image. `points` are its points on the screen. */
