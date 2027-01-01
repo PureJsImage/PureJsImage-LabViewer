@@ -538,7 +538,7 @@ function bundled(
   }
 }
 
-const CORPUS_COMMIT = 'e8d202a17636bd2377be61fd3f620c376992326f'
+const CORPUS_COMMIT = '24571da2e6af87d6aed682d583079c03ffc77591'
 const CORPUS_REVIEWED_AT = '2027-01-01'
 
 function corpusLicense(

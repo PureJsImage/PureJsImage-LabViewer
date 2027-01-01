@@ -53,7 +53,7 @@ The library of the Lab shows 20 cards: these 19 scenarios and the linked EDS fil
 ## Files from PureJsImage-corpus
 
 The [PureJsImage-corpus](https://github.com/PureJsImage/PureJsImage-corpus) is the source of truth
-for these five files: rights review, privacy review and measured expected values. The Lab keeps
+for these six files: rights review, privacy review and measured expected values. The Lab keeps
 only what it serves, in `apps/science/public/examples/corpus/`, and records the case ID and the
 corpus commit in the manifest. It asks the corpus for nothing at run time.
 
@@ -64,9 +64,12 @@ corpus commit in the manifest. It asks the corpus for nothing at run time.
 | `titan-ch3cn.fits` | `scientific/fits/alma-titan-ch3cn-2016` | 1,370,880 |
 | `plos-0232992.pdf` | `document/pdf/plos-0232992` | 2,427,455 |
 | `tubulin.tif` | `scientific/tiff/tubulin-zstack` | 2,151,716 |
+| `j_petal_3.tif` | `scientific/tiff/lavender-petal-3` | 1,338,252 |
 
-Corpus commit: `e8d202a17636bd2377be61fd3f620c376992326f`. The full credit of each file is in the
-manifest, word for word from the corpus.
+Corpus commit: `24571da2e6af87d6aed682d583079c03ffc77591`. The full credit of each example is in
+the manifest, and the credit of `j_petal_3.tif` is in `known-panels.ts`. They are word for word from
+the corpus, except `image_7.mi`: the corpus credit also names `image_7.png`, which the Lab does not
+serve.
 
 The thumbnails in `examples/thumbnails/` are made from these files, from the other served files and
 from the code of the generated images. Run
