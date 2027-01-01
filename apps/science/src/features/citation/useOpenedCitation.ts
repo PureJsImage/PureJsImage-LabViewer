@@ -77,6 +77,8 @@ export function useOpenedCitation({
   shownSource.current = source
   const present = useRef(citation)
   present.current = citation
+  /** The file that came with the citation or was chosen for it. */
+  const own = useRef<File | undefined>(undefined)
 
   const start = useCallback((): AbortSignal => {
     running.current?.abort()
@@ -133,13 +135,17 @@ export function useOpenedCitation({
     [evidence],
   )
 
-  /** The open image is checked when it has the hash or the name of the cited file. */
+  /**
+   * The open image is checked when it has the hash or the name of the cited file. A citation that
+   * had its file before goes with it. Any other one still asks for its file.
+   */
   const look = useCallback(
     async (
       base: Readonly<{ savedAs: string; json: string }>,
       content: CitationContent,
       image: OpenedSourceDescriptor | undefined,
       signal: AbortSignal,
+      hadItsFile = false,
     ): Promise<void> => {
       const { bytes, name, sha256 } = content.file
       try {
@@ -159,6 +165,10 @@ export function useOpenedCitation({
         // The file of the image cannot be read again. Another one can be chosen.
       }
       if (signal.aborted) return
+      if (hadItsFile) {
+        setCitation(undefined)
+        return
+      }
       const example = exampleOf(content)
       setCitation({
         ...base,
@@ -174,6 +184,7 @@ export function useOpenedCitation({
   const open = useCallback(
     async (file: File, cited?: File): Promise<void> => {
       const signal = start()
+      own.current = cited
       const base = { savedAs: file.name, json: '' }
       setCitation({ ...base, state: 'reading' })
       try {
@@ -203,8 +214,20 @@ export function useOpenedCitation({
 
   const close = useCallback((): void => {
     running.current?.abort()
+    own.current = undefined
     setCitation(undefined)
   }, [])
+
+  /** Other files start to open. A citation whose own file is not on the screen yet goes away. */
+  const leave = useCallback(
+    (files: readonly File[]): void => {
+      const current = present.current
+      const isThere =
+        current !== undefined && 'checked' in current && current.checked.image !== undefined
+      if (own.current !== undefined && !files.includes(own.current) && !isThere) close()
+    },
+    [close],
+  )
 
   const chooseFile = useCallback(
     async (file: File): Promise<void> => {
@@ -216,6 +239,7 @@ export function useOpenedCitation({
         if (isOpen === true && present.current === current) close()
         return
       }
+      own.current = file
       // A file that cannot be read changes nothing: the image before stays.
       if (await compare({ json, savedAs }, content, file, start()))
         opener.current?.openImages([file])
@@ -239,13 +263,14 @@ export function useOpenedCitation({
   // Another image is another question, unless it is the file that was just checked.
   useEffect(() => {
     const current = present.current
-    if (current === undefined || source === undefined || !('content' in current)) return
+    if (current === undefined || !('content' in current)) return
     const checked = 'checked' in current ? current.checked : undefined
     if (checked?.image === source) return
     const signal = start()
     const answer = async (): Promise<void> => {
       // Two files can have one name and one size, so only the file itself counts.
       if (
+        source !== undefined &&
         checked !== undefined &&
         checked.file.name === source.source.name &&
         checked.file.size === source.source.size &&
@@ -259,8 +284,9 @@ export function useOpenedCitation({
           )
         return
       }
-      const { content, json, savedAs } = current
-      if (!signal.aborted) await look({ json, savedAs }, content, source, signal)
+      const { content, json, savedAs, state } = current
+      const hadItsFile = state === 'checking' || state === 'yes'
+      if (!signal.aborted) await look({ json, savedAs }, content, source, signal, hadItsFile)
     }
     void answer()
   }, [client, look, source, start])
@@ -320,12 +346,13 @@ export function useOpenedCitation({
         citation,
         close,
         connect,
+        leave,
         onScreen,
         open,
         openExample,
         target,
       }) as const,
-    [canOpen, chooseFile, citation, close, connect, onScreen, open, openExample, target],
+    [canOpen, chooseFile, citation, close, connect, leave, onScreen, open, openExample, target],
   )
 }
 

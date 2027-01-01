@@ -68,7 +68,8 @@ export function useExamples({
         if (running.current !== control) return false
         setRecent((current) => rememberRecentExample(window.localStorage, current, id))
         openedFile.current = undefined
-        setOpened(scenario)
+        // A new object, because the same example can be opened again and gets its view again.
+        setOpened({ ...scenario })
         setAttempt(undefined)
         if (script === undefined) focusNext.current = true
         return true

@@ -1,9 +1,11 @@
 import { readFile } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
+import { paperPdf } from '../../../packages/imaging/tests/evidence-files.js'
 import { grayTiff } from '../../../packages/imaging/tests/open-files.js'
 import { registeredReference } from '../../../packages/imaging/tests/registered-reference.js'
-import { openFiles } from './support/regions.js'
+import { curveFile } from './support/curve.js'
+import { openFiles, selectFiles } from './support/regions.js'
 import { centerViewportReadout, panelButton } from './support/workbench.js'
 
 const controls = {
@@ -27,8 +29,7 @@ const upload = async (path: string, name = basename(path)) => ({
 // Keep the canvas center on a whole CSS pixel in browsers that round pointer positions.
 test.use({ viewport: { width: 1440, height: 901 } })
 
-test.beforeEach(async ({ page }) => {
-  await page.goto('/')
+async function inspectExample(page: Page): Promise<void> {
   await panelButton(page, 'Examples').click()
   await page
     .getByRole('article', { name: 'Linked EDS counts' })
@@ -38,7 +39,29 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Linked EDS', exact: true })).toContainText(
     '4 map pixels',
   )
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/')
+  await inspectExample(page)
 })
+
+for (const [what, file] of [
+  ['another image', () => grayTiff(1, 2, 64, 48)],
+  ['a paper', () => new File([paperPdf()], 'paper.pdf')],
+  ['only spectra', curveFile],
+] as const) {
+  test(`opens the example while ${what} is open`, async ({ page }) => {
+    const opened = file()
+    await selectFiles(page, opened)
+    await expect(page.locator('.open-file')).toContainText(opened.name)
+    await inspectExample(page)
+    await expect(page.locator('.open-file')).toContainText('image.gsf')
+    await page.getByRole('button', { name: 'Measure counts' }).click()
+    const results = page.getByRole('region', { name: 'Linked EDS results' })
+    await expect(results.locator('dd')).toHaveText(['704', '44'])
+  })
+}
 
 test('shows the EDS card only for an image that can have EDAX files', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Linked EDS', exact: true })).toBeVisible()

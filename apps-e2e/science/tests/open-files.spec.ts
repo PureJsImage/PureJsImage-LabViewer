@@ -128,6 +128,23 @@ test('says so when data and a citation do not belong together', async ({ page })
   await opened(page).getByRole('button', { name: 'Close citation' }).click()
 })
 
+test('closes a citation with its file, and keeps one that waits for its file', async ({ page }) => {
+  const other = (value: number) => new File([gsfFile(value)], `other-${value}.gsf`)
+  await selectFiles(page, await ofData(), data())
+  await expect(opened(page)).toContainText('This file matches the citation', CHECKED)
+  await expect(openFile(page)).toContainText('measured.txt')
+  await selectFiles(page, other(50))
+  await expect(openFile(page)).toContainText('other-50.gsf')
+  await expect(opened(page)).toHaveCount(0)
+
+  await selectFiles(page, await ofData())
+  await expect(opened(page)).toContainText('This citation needs ramp.gsf')
+  await selectFiles(page, other(60))
+  await expect(openFile(page)).toContainText('other-60.gsf')
+  await waitForWorkbenchSettled(page)
+  await expect(opened(page)).toContainText('This citation needs ramp.gsf')
+})
+
 test('closes a paper for a citation that is about data', async ({ page }) => {
   await selectFiles(page, data())
   await waitForWorkbenchSettled(page)

@@ -89,7 +89,7 @@ export function useOpening({
   const { setBatchRows } = advanced
   const { applyProjectMutation, currentSnapshot } = history
   const { executeAnalysisGraph, openedCitation } = measurements
-  const { connect: connectCitation, open: readCitation } = openedCitation
+  const { connect: connectCitation, leave: leaveCitation, open: readCitation } = openedCitation
   const { appendLog, setError, setProblem, setReaderNotice } = messages
   const { setInspectorTab, setShowInspector, showSeveralFiles } = panels
   const {
@@ -283,6 +283,7 @@ export function useOpening({
       const name = openName(files, locator)
       const turn = ++lastOpen.current
       cancelPaper()
+      leaveCitation(files ?? [])
       setStatus('opening')
       setOpeningName(name)
       setError(undefined)
@@ -354,6 +355,7 @@ export function useOpening({
       client,
       closePaper,
       finishOpen,
+      leaveCitation,
       openedRef,
       runtime,
       setError,
@@ -399,6 +401,7 @@ export function useOpening({
   const openExample = useCallback(
     async (scenario: ExampleScenarioV1, signal: AbortSignal, citation?: File): Promise<void> => {
       asked.current += 1
+      if (citation === undefined) leaveCitation([])
       if (await openPaperExample(scenario, signal, citation)) return
       const fixture = resolveExampleFixture(scenario.id)
       const cancel = (): void => {
@@ -513,6 +516,7 @@ export function useOpening({
       appendLog,
       client,
       executeAnalysisGraph,
+      leaveCitation,
       openPaperExample,
       openSample,
       runOpen,
@@ -602,8 +606,10 @@ export function useOpening({
         if (turn !== asked.current) return
         if (chosen.kind === 'inventory') setInventoryFile(chosen.file)
         else if (chosen.kind === 'citation') await openCitation(chosen.citation)
-        else if (chosen.kind === 'paper') await openPaper(chosen.paper, chosen.citation)
-        else if (chosen.citation === undefined) openImages(chosen.files)
+        else if (chosen.kind === 'paper') {
+          leaveCitation([])
+          await openPaper(chosen.paper, chosen.citation)
+        } else if (chosen.citation === undefined) openImages(chosen.files)
         else {
           // Only one file can be cited. It is checked first, and then it opens as the checked one.
           await openCitation(
@@ -615,7 +621,7 @@ export function useOpening({
       }
       void open()
     },
-    [openCitation, openImages, openPaper],
+    [leaveCitation, openCitation, openImages, openPaper],
   )
   useEffect(
     () =>
