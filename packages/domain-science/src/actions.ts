@@ -1463,12 +1463,22 @@ function commandForShortcut(event: ShortcutEvent): CommandId | undefined {
   return undefined
 }
 
+/**
+ * These keys have no meaning in a slider, a number or a name. Without an answer the browser opens
+ * the file in place of the Lab, or saves the page. A text editor can have its own use for them.
+ */
+function worksInField(target: EventTarget | null, id: CommandId | undefined): boolean {
+  if (target !== null && 'isContentEditable' in target && target.isContentEditable === true)
+    return false
+  return id === 'source.open-local' || id === 'workspace.openProject' || id === 'workspace.save'
+}
+
 export function resolveShortcut(
   event: ShortcutEvent,
   context: CommandContext,
 ): CommandId | undefined {
-  if (isEditableTarget(event.target)) return undefined
   const id = commandForShortcut(event)
+  if (isEditableTarget(event.target) && !worksInField(event.target, id)) return undefined
   return id !== undefined && workbenchActionRegistry.availability(id, 1, context).available
     ? id
     : undefined
