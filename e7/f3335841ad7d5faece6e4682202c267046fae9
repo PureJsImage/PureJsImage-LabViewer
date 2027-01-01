@@ -1,0 +1,29 @@
+apps/science/src/features/citation/region-text.ts
+  s_8ccd3553d86d61::t_1eb35700b57c12 93-98
+apps/science/src/features/inspector/MeasureTab.tsx
+  s_8ccd3553d86d61::t_38fa66a5f25628 26,133,137-138
+apps/science/src/features/measure/RegionDetails.tsx
+  s_8ccd3553d86d61::t_711a507505ceec 11,183-185
+apps/science/src/features/measure/region-shape.ts
+  s_8ccd3553d86d61::t_1789027671c851 168-234,253,259-264,266-276,320-323,327,330,357,364,377-378,380
+apps/science/src/features/measure/region-values.ts
+  s_8ccd3553d86d61::t_29b89b68484f65 57-61
+apps/science/tests/region-shape.test.ts
+  s_8ccd3553d86d61::t_458d96506330cc 96-134
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e7f3335841ad7d5faece6e4682202c267046fae9",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
