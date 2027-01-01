@@ -574,7 +574,7 @@ test('forgets a number when its region changes', async ({ page }) => {
   await page.getByRole('tab', { name: 'Analysis', exact: true }).click()
   await page.getByRole('button', { name: 'Histogram', exact: true }).click()
   const results = page.getByTestId('analysis-results')
-  await expect(results).toContainText('histogram')
+  await expect(results).toContainText('Histogram')
   await page.getByRole('button', { name: 'Actual pixels', exact: true }).click()
   await waitForWorkbenchSettled(page)
   await drag(page, { x: 210, y: 190 }, { x: 240, y: 160 })

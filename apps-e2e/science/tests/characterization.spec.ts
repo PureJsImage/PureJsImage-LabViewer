@@ -38,9 +38,7 @@ test('opens a bundled example from the gallery', async ({ page }) => {
   await waitForWorkbenchSettled(page)
   await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
   await expect(page.locator('.dataset-breadcrumb')).toContainText('e-coli-sem.gsf')
-  await expect(page.locator('.analysis-message, .result-count').first()).toContainText(
-    /Analysis completed|Counted \d+|particles counted/u,
-  )
+  await expect(page.locator('.result-count')).toHaveText('152 connected regions')
   await saveProject(page)
 })
 

@@ -653,7 +653,7 @@ test('agent can create a crop ROI and immediately rerun particles without overfl
       })
     } else {
       const executed = actionResult('caption-particle-execute')
-      expect(String(executed['message'])).toMatch(/Counted \d+ particles/u)
+      expect(String(executed['message'])).toMatch(/^Counted \d+ particles? in \d/u)
       await route.fulfill({
         json: {
           model: 'openai/gpt-5.6-luna',
