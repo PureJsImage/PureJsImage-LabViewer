@@ -1,0 +1,21 @@
+packages/viewport/src/camera.ts
+  s_8ccd3553d86d61::t_68cdb80a3ed0fa 1,207
+packages/viewport/tests/index.test.ts
+  s_8ccd3553d86d61::t_da0b6d13dd1637 66-74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3774f1713fb6c9c5915be1097524decd83ae69d0",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
