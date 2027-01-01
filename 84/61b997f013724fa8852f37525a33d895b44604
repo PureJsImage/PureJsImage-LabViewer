@@ -1,0 +1,25 @@
+packages/imaging/src/worker-client.ts
+  s_8ccd3553d86d61::t_207ac0088508ec 44,427-451,454-481
+packages/imaging/src/worker-host/series-preview.ts
+  s_8ccd3553d86d61::t_805b5c3bc9cfce 5-6,9-10,14-15,18-21,32,43-52,55,57,59,64,67-68,70-75,85-96,98-114,116,124,127-129,135-196,198-199
+packages/imaging/tests/open-files.ts
+  s_8ccd3553d86d61::t_e7b83a9b0e4f66 1-70
+packages/imaging/tests/plane-spectrum.test.ts
+  s_8ccd3553d86d61::t_4022a55414e936 1-267
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8461b997f013724fa8852f37525a33d895b44604",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
