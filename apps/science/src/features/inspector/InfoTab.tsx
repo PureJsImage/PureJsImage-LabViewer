@@ -1,195 +1,247 @@
 import type {
+  FileDescription,
   OpenedDatasetDescriptor,
   OpenedSourceDescriptor,
   PlaneSelection,
   SourceRangeDiagnostics,
 } from '@pji-workbench/contracts'
-import { spatialReferenceFacts } from '@pji-workbench/contracts'
-import { Icon } from '@pji-workbench/ui'
-import { calibrationLabel, fileSize } from '../source/source-model.js'
-/** What the file says about itself. */
-export function InfoTab({
+import { describeFile, formatCount } from '@pji-workbench/contracts'
+import { enabledExampleScenarios } from '@pji-workbench/test-corpus'
+import { Button, Icon } from '@pji-workbench/ui'
+import type { CalibrationOverride, SourceLocator } from '@pji-workbench/workspace'
+import { useMemo } from 'react'
+import { pixelSizeText, printResolutionText } from '../../app/open-file.js'
+import { Facts } from '../measure/Facts.js'
+import { creditOf } from '../paper/example-paper.js'
+import { Details } from './Details.js'
+import { type FileWords, fileWords } from './file-words.js'
+import { headerFields, MAX_HEADER_FIELDS } from './header-fields.js'
+import { technicalFacts } from './technical-facts.js'
+
+/** One thing that a person can do next with this file. */
+export interface InfoAction {
+  readonly label: string
+  readonly onSelect: () => void
+}
+
+/** Who made an example of the Lab, its license and a link to its record. */
+function ExampleSource({ locator }: { readonly locator: SourceLocator }) {
+  const example = enabledExampleScenarios().find(({ id, source }) =>
+    locator.kind === 'sample'
+      ? id === locator.sampleId
+      : locator.kind === 'bundled' && source.files.some(({ path }) => path === locator.path),
+  )
+  if (example === undefined) return null
+  const { attribution, citation, name, url } = example.license
+  return (
+    <section aria-label="Source" className="info-section">
+      <h3>Source</h3>
+      <p>{example.summary}</p>
+      <p>{creditOf(example).short}</p>
+      <p className="info-links">
+        <a href={url} rel="noreferrer" target="_blank">
+          {name}
+        </a>
+        {citation === undefined ? null : (
+          <a href={citation} rel="noreferrer" target="_blank">
+            Open the page of the data
+          </a>
+        )}
+      </p>
+      <Details summary="Full credit">{() => <p>{attribution}</p>}</Details>
+    </section>
+  )
+}
+
+/** The fields of the header with their own names, as the file gives them. */
+function HeaderFields({
+  dataset,
+  source,
+}: {
+  readonly dataset: OpenedDatasetDescriptor['dataset']
+  readonly source: OpenedSourceDescriptor
+}) {
+  const fields = useMemo(() => headerFields(source, dataset), [dataset, source])
+  if (fields.length === 0) return <p>The Lab gets no header fields from this format.</p>
+  return (
+    <>
+      <dl className="info-fields">
+        {fields.slice(0, MAX_HEADER_FIELDS).map(({ label, value }) => (
+          <div key={`${label}\n${value}`}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {fields.length > MAX_HEADER_FIELDS ? (
+        <p>
+          The first {formatCount(MAX_HEADER_FIELDS)} of {formatCount(fields.length)} fields.
+        </p>
+      ) : null}
+    </>
+  )
+}
+
+/** What a file is, in the order in which a person asks. Also used for a file without an image. */
+export function FileInfo({
+  actions,
+  dataset,
+  description,
   diagnostics,
-  opened,
+  locator,
+  selection,
+  source,
+  words,
+}: {
+  readonly actions: readonly InfoAction[]
+  readonly dataset: OpenedDatasetDescriptor['dataset']
+  readonly description: FileDescription
+  readonly diagnostics?: SourceRangeDiagnostics | undefined
+  readonly locator: SourceLocator | undefined
+  readonly selection?: PlaneSelection | undefined
+  readonly source: OpenedSourceDescriptor
+  readonly words: FileWords
+}) {
+  const steps = words.axes.some(({ step }) => step !== '')
+  return (
+    <div className="info inspector-content" data-testid="file-info">
+      <section aria-label="File" className="info-section">
+        <h2>{words.title}</h2>
+        <p>{words.about}</p>
+      </section>
+      <section aria-label="Axes" className="info-section">
+        <h3>Axes</h3>
+        <table className="info-axes">
+          <thead>
+            <tr>
+              <th scope="col">Axis</th>
+              <th scope="col">Length</th>
+              {steps ? <th scope="col">Step</th> : null}
+            </tr>
+          </thead>
+          <tbody>
+            {words.axes.map(({ id, length, name, step }) => (
+              <tr key={id}>
+                <th scope="row">{name}</th>
+                <td>{length}</td>
+                {steps ? <td>{step}</td> : null}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {words.axisNotes.map((note) => (
+          <p className="info-note" key={note}>
+            {note}
+          </p>
+        ))}
+      </section>
+      <section aria-label="Values" className="info-section">
+        <h3>Values</h3>
+        <Facts facts={words.values} />
+      </section>
+      {actions.length === 0 ? null : (
+        <section aria-label="What you can do next" className="info-section">
+          <h3>What you can do next</h3>
+          <div className="info-buttons">
+            {actions.map(({ label, onSelect }) => (
+              <Button key={label} onClick={onSelect}>
+                {label}
+              </Button>
+            ))}
+          </div>
+        </section>
+      )}
+      {locator === undefined ? null : <ExampleSource locator={locator} />}
+      <section aria-label="Details" className="info-section">
+        <Details key={`fields ${source.sourceId}`} summary="All fields of the file header">
+          {() => <HeaderFields dataset={dataset} source={source} />}
+        </Details>
+        <Details key={`technical ${source.sourceId}`} summary="Technical details">
+          {() => (
+            <Facts
+              facts={technicalFacts({ dataset, description, diagnostics, selection, source })}
+            />
+          )}
+        </Details>
+      </section>
+    </div>
+  )
+}
+
+/** The companions of a local file. Other kinds of sources do not have a number for them. */
+export function companionCount(locator: SourceLocator | undefined): number | undefined {
+  if (locator?.kind === 'local') return locator.companionNames.length
+  return locator?.kind === 'bundled' ? 0 : undefined
+}
+
+/** The Info tab of an image. */
+export function InfoTab({
+  calibration,
+  dataset,
+  diagnostics,
+  locator,
+  onMeasure,
+  onPixelSize,
+  onShowImages,
+  onSpectrum,
   selection,
   source,
 }: {
+  /** The pixel size that a person set. */
+  readonly calibration: CalibrationOverride | undefined
+  /** With that pixel size. Without one, as the file has it. */
+  readonly dataset: OpenedDatasetDescriptor['dataset']
   readonly diagnostics: SourceRangeDiagnostics | undefined
-  readonly opened: OpenedDatasetDescriptor
+  readonly locator: SourceLocator | undefined
+  readonly onMeasure: () => void
+  readonly onPixelSize: () => void
+  readonly onShowImages: () => void
+  /** Missing when a spectrum is open already, or when none can be read. */
+  readonly onSpectrum: (() => void) | undefined
   readonly selection: PlaneSelection
   readonly source: OpenedSourceDescriptor
 }) {
+  const description = useMemo(
+    () => describeFile(source, { dataset, selection }, calibration?.axisIds),
+    [calibration, dataset, selection, source],
+  )
+  const words = useMemo(() => {
+    if (description === undefined) return undefined
+    const dpi = description.pixelSize?.dpi
+    return fileWords({
+      companions: companionCount(locator),
+      dataset,
+      description,
+      pixelSize: dpi
+        ? printResolutionText(dpi)
+        : pixelSizeText(dataset.axes, selection.displayAxes),
+      source,
+    })
+  }, [dataset, description, locator, selection, source])
+  if (description === undefined || words === undefined) return null
+  const actions = description.next.flatMap((next): readonly InfoAction[] => {
+    switch (next) {
+      case 'show-all-images':
+        return [{ label: 'Show all images', onSelect: onShowImages }]
+      case 'read-spectrum':
+        return onSpectrum === undefined ? [] : [{ label: 'Read a spectrum', onSelect: onSpectrum }]
+      case 'set-pixel-size':
+        return [{ label: 'Set pixel size…', onSelect: onPixelSize }]
+      default:
+        return [{ label: 'Measure a region', onSelect: onMeasure }]
+    }
+  })
   return (
-    <dl className="inspector-facts">
-      <div>
-        <dt>Dataset</dt>
-        <dd>{opened.dataset.name ?? opened.dataset.id}</dd>
-      </div>
-      <div>
-        <dt>Axes</dt>
-        <dd>{opened.dataset.axes.map(({ id, length }) => `${id} ${length}`).join(' × ')}</dd>
-      </div>
-      {opened.dataset.axes.some(({ unit }) => unit !== undefined) ? (
-        <div>
-          <dt>Axis units</dt>
-          <dd>
-            {opened.dataset.axes
-              .flatMap(({ id, unit }) => (unit === undefined ? [] : [`${id} (${unit})`]))
-              .join(' · ')}
-          </dd>
-        </div>
-      ) : null}
-      <div>
-        <dt>Calibration</dt>
-        <dd>{calibrationLabel(opened)}</dd>
-      </div>
-      {opened.dataset.spatialReference === undefined
-        ? null
-        : spatialReferenceFacts(opened.dataset.spatialReference).map((fact) => (
-            <div key={fact.label}>
-              <dt>{fact.label}</dt>
-              <dd>{fact.value}</dd>
-            </div>
-          ))}
-      <div>
-        <dt>Source</dt>
-        <dd>{source.reader.format}</dd>
-      </div>
-      {typeof source.metadata['omeNgffVersion'] === 'string' ? (
-        <div>
-          <dt>NGFF version</dt>
-          <dd>{source.metadata['omeNgffVersion']}</dd>
-        </div>
-      ) : null}
-      {typeof source.metadata['zarrFormat'] === 'number' ? (
-        <div>
-          <dt>Zarr version</dt>
-          <dd>{String(source.metadata['zarrFormat'])}</dd>
-        </div>
-      ) : null}
-      {typeof opened.dataset.metadata?.['kind'] === 'string' ? (
-        <div>
-          <dt>Dataset kind</dt>
-          <dd>{opened.dataset.metadata['kind']}</dd>
-        </div>
-      ) : null}
-      {source.source.kind.startsWith('ome-zarr') ? (
-        <div>
-          <dt>Selected level</dt>
-          <dd>{String(selection.resolutionLevel)}</dd>
-        </div>
-      ) : null}
-      {Array.isArray(opened.dataset.metadata?.['omeZarrLevels'])
-        ? (opened.dataset.metadata['omeZarrLevels'] as readonly Readonly<Record<string, unknown>>[])
-            .filter((level) => level['level'] === selection.resolutionLevel)
-            .flatMap((level) => [
-              <div key="logical-chunks">
-                <dt>Logical chunks</dt>
-                <dd>{JSON.stringify(level['logicalChunkShape'] ?? [])}</dd>
-              </div>,
-              <div key="outer-shards">
-                <dt>Outer shards</dt>
-                <dd>{JSON.stringify(level['storageChunkShape'] ?? [])}</dd>
-              </div>,
-              <div key="scale">
-                <dt>Scale</dt>
-                <dd>{JSON.stringify(level['scale'] ?? [])}</dd>
-              </div>,
-              <div key="translation">
-                <dt>Translation</dt>
-                <dd>{JSON.stringify(level['translation'] ?? [])}</dd>
-              </div>,
-              <div key="codecs">
-                <dt>Codecs</dt>
-                <dd>{Array.isArray(level['codecs']) ? level['codecs'].join(', ') : 'none'}</dd>
-              </div>,
-              <div key="shard-index">
-                <dt>Shard index</dt>
-                <dd>
-                  {typeof level['shardIndexLocation'] === 'string'
-                    ? level['shardIndexLocation']
-                    : 'n/a'}
-                </dd>
-              </div>,
-            ])
-        : null}
-      {(() => {
-        const display = opened.dataset.metadata?.['omeZarrDisplay']
-        const channels =
-          typeof display === 'object' &&
-          display !== null &&
-          !Array.isArray(display) &&
-          Array.isArray((display as { channels?: unknown }).channels)
-            ? (display as { channels: readonly unknown[] }).channels
-            : undefined
-        if (channels === undefined) return null
-        return channels.map((channel) => {
-          const record =
-            typeof channel === 'object' && channel !== null
-              ? (channel as Readonly<Record<string, unknown>>)
-              : {}
-          const key =
-            typeof record['label'] === 'string'
-              ? record['label']
-              : `channel-${String(record['index'] ?? record['color'] ?? 'omero')}`
-          return (
-            <div key={key}>
-              <dt>OMERO channel {key}</dt>
-              <dd>
-                {typeof record['label'] === 'string' ? record['label'] : key}
-                {typeof record['color'] === 'number'
-                  ? ` #${record['color'].toString(16).padStart(6, '0')}`
-                  : ''}
-              </dd>
-            </div>
-          )
-        })
-      })()}
-      {diagnostics?.omeZarrNetwork === undefined ? null : (
-        <>
-          <div>
-            <dt>Object requests</dt>
-            <dd>{String(diagnostics.omeZarrNetwork.objectRequests)}</dd>
-          </div>
-          <div>
-            <dt>Range requests</dt>
-            <dd>{String(diagnostics.omeZarrNetwork.rangeRequests)}</dd>
-          </div>
-          <div>
-            <dt>Metadata bytes</dt>
-            <dd>{fileSize(diagnostics.omeZarrNetwork.metadataBytesFetched)}</dd>
-          </div>
-          <div>
-            <dt>Array bytes</dt>
-            <dd>{fileSize(diagnostics.omeZarrNetwork.arrayBytesFetched)}</dd>
-          </div>
-          <div>
-            <dt>Unique bytes</dt>
-            <dd>{fileSize(diagnostics.uniqueBytes ?? diagnostics.omeZarrNetwork.uniqueBytes)}</dd>
-          </div>
-          <div>
-            <dt>Cache bytes</dt>
-            <dd>{fileSize(diagnostics.rangeCacheBytes)}</dd>
-          </div>
-          <div>
-            <dt>Cache hits</dt>
-            <dd>{String(diagnostics.rangeCacheHits)}</dd>
-          </div>
-          <div>
-            <dt>Cancelled requests</dt>
-            <dd>{String(diagnostics.omeZarrNetwork.abortedConsumers)}</dd>
-          </div>
-        </>
-      )}
-      <div>
-        <dt>Data type</dt>
-        <dd>{opened.dataset.sampleType}</dd>
-      </div>
-      <div>
-        <dt>File size</dt>
-        <dd>{fileSize(source.source.size)}</dd>
-      </div>
-    </dl>
+    <FileInfo
+      actions={actions}
+      dataset={dataset}
+      description={description}
+      diagnostics={diagnostics}
+      locator={locator}
+      selection={selection}
+      source={source}
+      words={words}
+    />
   )
 }
 

@@ -16,7 +16,7 @@ import { PlaneStepper } from '../features/source/PlaneStepper.js'
 import { SourceIcon } from '../features/source/source-icons.js'
 import {
   isCompanion,
-  pixelSpectrum,
+  middleSpectrum,
   planeAxes,
   planeCount,
   spectralAxes,
@@ -100,12 +100,6 @@ export function PlaneNavigator({
     drag.current = undefined
   }
   const readable = open?.kind === 'pixel' ? undefined : spectral[0]
-  const openSpectrum = ({ id }: AxisDescriptor): void => {
-    const middle = (side: string): number =>
-      Math.floor((image.axes.find((item) => item.id === side)?.length ?? 1) / 2)
-    const [across, down] = plane.displayAxes
-    onSpectrum(pixelSpectrum(plane, id, middle(across), middle(down), spectrum))
-  }
   const choices = images.length > 1 || image.components.length > 1 || companions.length > 0
   const keysAxis = steppedAxis(image, plane, spectrum)
   const series =
@@ -241,7 +235,7 @@ export function PlaneNavigator({
           ) : null}
           {readable ? (
             <Button
-              onClick={() => openSpectrum(readable)}
+              onClick={() => onSpectrum(middleSpectrum(image, plane, readable.id, spectrum))}
               title="Shows the spectrum of the pixel in the middle. Then click any other pixel."
             >
               <SourceIcon name="spectrum" />

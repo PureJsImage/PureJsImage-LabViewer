@@ -1,29 +1,95 @@
 /* What the file says about itself: facts, planes, pixel spectra and series. */
 
-.inspector-facts {
-  margin: 6px 14px;
-}
-.inspector-facts div {
+.info {
   display: grid;
-  grid-template-columns: 34% minmax(0, 1fr);
-  gap: 7px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--wb-border);
+  gap: var(--wb-space-3);
+  padding: var(--wb-space-3);
+  color: var(--wb-text);
+  font: var(--wb-type-body);
 }
-.inspector-facts dt {
+.info :is(h2, h3, p, dl, dd) {
+  margin: 0;
+}
+.info h2 {
+  font: var(--wb-type-title);
+}
+.info h3 {
+  color: var(--wb-text-muted);
+  font: var(--wb-type-label);
+}
+.info p {
+  overflow-wrap: anywhere;
+}
+.info-section {
+  display: grid;
+  min-width: 0;
+  gap: var(--wb-space-2);
+}
+.info-section + .info-section {
+  padding-top: var(--wb-space-3);
+  border-top: 1px solid var(--wb-border);
+}
+.info-note {
   color: var(--wb-text-muted);
 }
-.inspector-facts dd {
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-family: var(--wb-font-mono);
-  font-size: 11px;
-  text-align: right;
+.info-axes {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
 }
-
-.inspector-facts dd {
-  font-size: 11px;
+.info-axes :is(td, th) {
+  padding: 0 0 var(--wb-space-1);
+  border: 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: baseline;
+}
+.info-axes thead th {
+  color: var(--wb-text-muted);
+  font: var(--wb-type-small);
+}
+.info-axes tbody th {
+  overflow-wrap: anywhere;
+}
+.info-axes :is(td, thead th + th) {
+  padding-left: var(--wb-space-3);
+  text-align: right;
+  white-space: nowrap;
+}
+.info-buttons,
+.info-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wb-space-2);
+}
+.info-links {
+  column-gap: var(--wb-space-3);
+}
+.info-details > summary {
+  color: var(--wb-text-muted);
+  cursor: pointer;
+}
+.info-details[open] > summary {
+  margin-bottom: var(--wb-space-2);
+  color: var(--wb-text);
+}
+.info-fields {
+  display: grid;
+  gap: var(--wb-space-1);
+  font: var(--wb-type-readout);
+}
+.info-fields > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--wb-space-2);
+}
+.info-fields dt {
+  color: var(--wb-text-muted);
+}
+.info-fields :is(dd, dt) {
+  overflow-wrap: anywhere;
 }
 .inspector-guide h3 {
   font-weight: 700;

@@ -252,8 +252,11 @@ export type FileContent =
   /** `shown` is the image on the screen, one of `count`. */
   | Readonly<{ kind: 'several-images'; count: number; shown: ImageContent }>
   | Readonly<{ kind: 'spectrum-only'; spectra: number; length: number; quantity: SpectralQuantity }>
-  /** One value after the other along a length, a time or a count, such as a height profile. */
-  | Readonly<{ kind: 'curve-only'; curves: number; length: number }>
+  /**
+   * One value after the other along a length, a time or a count, such as a height profile.
+   * `longest` is there when the curves have different lengths. Then `length` is the shortest.
+   */
+  | Readonly<{ kind: 'curve-only'; curves: number; length: number; longest?: number }>
 
 export interface PixelSizeDescription {
   readonly origin: ScaleOrigin
@@ -409,9 +412,17 @@ export function describeFile(
     const only = axes[0]
     if (!only) return undefined
     const { length, quantity } = only
+    const lengths = spectra.map((curve) => curve.axes[0]?.length ?? 0)
+    const shortest = lengths.reduce((least, next) => Math.min(least, next), length)
+    const longest = lengths.reduce((most, next) => Math.max(most, next), length)
     const content: FileContent = quantity
       ? { kind: 'spectrum-only', spectra: spectra.length, length, quantity }
-      : { kind: 'curve-only', curves: spectra.length, length }
+      : {
+          kind: 'curve-only',
+          curves: spectra.length,
+          length: shortest,
+          ...(longest === shortest ? {} : { longest }),
+        }
     return { content, axes, values, next: [] }
   }
   const content = imageContent(dataset, shown.selection.displayAxes)

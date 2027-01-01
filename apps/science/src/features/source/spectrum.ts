@@ -71,6 +71,19 @@ export function pixelSpectrum(
   return { kind: 'pixel', axisId, x, y, sample, ...(pinned ? { pinned } : {}) }
 }
 
+/** The spectrum of the pixel in the middle, to start with. `axisId` is the axis of the spectrum. */
+export function middleSpectrum(
+  image: DatasetDescriptor,
+  plane: PlaneSelection,
+  axisId: string,
+  previous?: SpectrumSelection,
+): SpectrumSelection {
+  const [x, y] = plane.displayAxes.map((side) =>
+    Math.floor((image.axes.find(({ id }) => id === side)?.length ?? 1) / 2),
+  )
+  return pixelSpectrum(plane, axisId, x ?? 0, y ?? 0, previous)
+}
+
 /** The page of an open spectrum follows when a step goes to another plane of its axis. */
 export function atPlane(
   spectrum: SpectrumSelection,

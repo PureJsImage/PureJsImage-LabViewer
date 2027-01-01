@@ -44,6 +44,9 @@ const ANGLE_UNITS: Readonly<Record<string, number>> = {
   deg: 1,
   degree: 1,
   degrees: 1,
+  // The names of the CF conventions, which GRIB and netCDF files use.
+  degrees_east: 1,
+  degrees_north: 1,
   '°': 1,
   arcmin: 1 / 60,
   '′': 1 / 60,

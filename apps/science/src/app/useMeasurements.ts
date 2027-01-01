@@ -135,6 +135,8 @@ export function useMeasurements({
   const selectedOnPlane =
     selectedRegion && planeRois.includes(selectedRegion) ? selectedRegion : undefined
   const [roiTool, setRoiTool] = useState<RoiTool>('select')
+  // For one open image. The form of another one starts closed.
+  const [sizeFormOf, setSizeFormOf] = useState<string>()
   const measuredRegions = useMemo(
     () =>
       planeRois.flatMap((roi) => {
@@ -687,6 +689,11 @@ export function useMeasurements({
     selectedRegion,
     selectRoi,
     setRoiTool,
+    /** The form for the pixel size, in the Measure tab. */
+    sizeForm: {
+      isOpen: opened !== undefined && sizeFormOf === opened.handleId,
+      setOpen: (isOpen: boolean) => setSizeFormOf(isOpen ? opened?.handleId : undefined),
+    },
     updateRoi,
     values,
     visibleRois,

@@ -87,6 +87,7 @@ export function MeasureTab({
     selectedOnPlane,
     selectedRegion,
     selectRoi,
+    sizeForm,
     updateRoi,
     values,
   } = measurements
@@ -285,6 +286,7 @@ export function MeasureTab({
         calibration={activeCalibration}
         displayAxes={displayAxes}
         fileSize={fileSize}
+        isOpen={sizeForm.isOpen}
         linePixels={
           selected?.geometry.kind === 'line-segment' ? regionLength(selected.geometry) : undefined
         }
@@ -297,6 +299,7 @@ export function MeasureTab({
               : { kind: 'calibration.set', calibration: { ...next, datasetReferenceId } },
           )
         }}
+        onOpen={sizeForm.setOpen}
         opened={opened}
         shownLevel={shownLevel?.level}
         size={size}

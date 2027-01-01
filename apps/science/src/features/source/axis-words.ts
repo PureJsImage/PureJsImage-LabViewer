@@ -34,7 +34,7 @@ const FITS_CODES: Readonly<Record<string, string>> = {
 const capital = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`
 
 /** The name of an axis for a person. */
-export function axisName({ id, name: given }: AxisDescriptor): string {
+export function axisName({ id, name: given }: Pick<AxisDescriptor, 'id' | 'name'>): string {
   const name = given?.trim() || id
   const code = /^([A-Z]{4})(?![A-Za-z])/u.exec(name)?.[1]
   const known = code === undefined ? undefined : FITS_CODES[code]

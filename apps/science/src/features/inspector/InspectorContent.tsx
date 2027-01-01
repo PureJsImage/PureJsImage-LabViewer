@@ -10,6 +10,7 @@ import type { View } from '../../app/useView.js'
 import type { ViewChanges } from '../../app/useViewChanges.js'
 import { ScienceAgentPanel } from '../agent/ScienceAgentPanel.js'
 import type { WorkspaceHistoryControls } from '../project/useWorkspaceHistory.js'
+import { middleSpectrum, spectralAxes } from '../source/spectrum.js'
 import { AnalysisTab } from './AnalysisTab.js'
 import { DisplayTab } from './DisplayTab.js'
 import { HistoryTab } from './HistoryTab.js'
@@ -105,10 +106,37 @@ export function InspectorContent({
       />
     )
   if (tab === 'history') return <HistoryTab history={history.historyState.undo} />
+  const { snapshot } = history.historyState
+  const { active } = snapshot
+  const spectral =
+    active?.spectrum?.kind === 'pixel' ? undefined : spectralAxes(opened.dataset, selection)[0]
   return (
     <InfoTab
+      calibration={view.activeCalibration}
       diagnostics={viewChanges.sourceDiagnostics}
-      opened={opened}
+      locator={snapshot.sources.find(({ id }) => id === active?.sourceId)?.locator}
+      onMeasure={() => {
+        measurements.setRoiTool('rectangle')
+        panels.setInspectorTab('roi')
+        // In a narrow window the panel covers the image.
+        panels.closeInspector()
+        document.querySelector<HTMLElement>('.scientific-viewport canvas')?.focus()
+      }}
+      onPixelSize={() => {
+        measurements.sizeForm.setOpen(true)
+        panels.setInspectorTab('roi')
+      }}
+      onShowImages={() => panels.setFilesOpen(true)}
+      onSpectrum={
+        spectral === undefined || view.analysisDataset !== undefined
+          ? undefined
+          : () =>
+              viewChanges.changeSpectrum(
+                middleSpectrum(opened.dataset, selection, spectral.id, active?.spectrum),
+              )
+      }
+      // A pixel size that a person set belongs to the image as it is measured.
+      dataset={((view.activeCalibration && view.fullImage) ?? opened).dataset}
       selection={selection}
       source={source}
     />

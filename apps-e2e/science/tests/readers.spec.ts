@@ -27,7 +27,7 @@ test('reviews a local scan before opening the selected image', async ({ page }) 
   await (await files).setFiles(resolve('apps/science/public/registered-control/image.gsf'))
   await expect(dialog).toHaveCount(0)
   await waitForWorkbenchSettled(page)
-  await expect(page.locator('.inspector-facts')).toContainText('x 10 × y 8')
+  await expect(page.getByTestId('file-info')).toContainText('X10 px1 µm eachY8 px1 µm each')
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -66,7 +66,7 @@ test('searches the reader catalog and opens a Zarr folder with nested chunks', a
   await (await chooser).setFiles(directory)
   await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
   await waitForWorkbenchSettled(page)
-  await expect(page.locator('.inspector-facts')).toContainText('Zarr')
+  await expect(page.getByTestId('file-info')).toContainText('Zarr')
   // This array has no spatial calibration. Match its exact pixel and source value.
   await page.getByRole('img', { name: /Scientific image viewport/u }).hover()
   await expect(pointerReadout(page)).toHaveText('Pixel 1, 1Value 5')
