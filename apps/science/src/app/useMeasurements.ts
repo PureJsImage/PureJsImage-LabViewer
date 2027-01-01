@@ -125,17 +125,17 @@ export function useMeasurements({
     activity,
     cancelPreview,
     discardPlaneResults,
+    markPreview,
     measuredRegion,
-    previewResult,
     releaseAnalysisHandle,
     setAnalysisState,
     setTableFilter,
     setTableSort,
+    shownWithoutPreview,
   } = session
   const {
     analysisCalibration,
     analysisDataset,
-    analysisOverlay,
     component,
     opened,
     selection,
@@ -290,6 +290,7 @@ export function useMeasurements({
           throw new Error('No opened dataset is available for analysis.')
         return undefined
       }
+      const shown = shownWithoutPreview()
       const cancellation = cancelPreview()
       const controller = new AbortController()
       const externalSignal = abortSignal(options.signal)
@@ -301,11 +302,7 @@ export function useMeasurements({
       let uncommittedResult: AnalysisResultHandleId | undefined
       const from = options.from ?? settingsOfGraph(graph)
       // A run that ends without a result gives back what was on the screen.
-      const before = {
-        dataset: analysisDataset,
-        overlay: analysisOverlay,
-        region: measuredRegion.current,
-      }
+      const before = { ...shown, region: measuredRegion.current }
       const endWithout = (ended: 'cancelled' | 'failed' | 'refused', message: string): void => {
         if (options.preview !== true) {
           measuredRegion.current = before.region
@@ -355,8 +352,9 @@ export function useMeasurements({
         const parts = await loadResultParts(execution, controller.signal, target, targetClient)
         const { table, tableOutput } = parts
         controller.signal.throwIfAborted()
-        const previous = options.preview === true ? previewResult.current : activeResult.current
-        if (options.preview === true) previewResult.current = execution.resultHandleId
+        // A preview before this one was closed above.
+        const previous = options.preview === true ? undefined : activeResult.current
+        if (options.preview === true) markPreview(from?.task, execution.resultHandleId, shown)
         else activeResult.current = execution.resultHandleId
         uncommittedResult = undefined
         if (previous !== undefined) await releaseAnalysisHandle(previous, target, targetClient)
@@ -399,7 +397,7 @@ export function useMeasurements({
         // The next result can have other columns.
         setTableFilter(undefined)
         setTableSort(undefined)
-        setAnalysisState({
+        setAnalysisState((current) => ({
           busy: false,
           execution,
           dryRun,
@@ -410,7 +408,7 @@ export function useMeasurements({
               ? 'Whole image'
               : (options.roi.name ?? 'Region'),
           ...(from === undefined ? {} : { from, task: from.task }),
-          ...(options.preview === true ? { preview: true } : {}),
+          ...(options.preview === true ? { preview: true, beneath: current } : {}),
           ...(connectedRegions === undefined
             ? {}
             : {
@@ -420,7 +418,7 @@ export function useMeasurements({
                 },
               }),
           message: completionMessage,
-        })
+        }))
         setAnalysisOverlay(
           options.overlay === undefined
             ? undefined
@@ -474,12 +472,11 @@ export function useMeasurements({
       opened,
       releaseAnalysisHandle,
       analysisCalibration,
-      analysisDataset,
-      analysisOverlay,
       activeResult,
       activity,
       measuredRegion,
-      previewResult,
+      markPreview,
+      shownWithoutPreview,
       setAnalysisDataset,
       setAnalysisOverlay,
       setAnalysisState,

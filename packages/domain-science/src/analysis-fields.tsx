@@ -1,6 +1,6 @@
 import { type AnalysisDryRunResponse, formatBytes } from '@pji-workbench/contracts'
 import { Button } from '@pji-workbench/ui'
-import { type ReactNode, useId, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { WHOLE_IMAGE } from './analysis-settings.js'
 import type { ViewportRoi } from './viewport-roi.js'
 
@@ -256,6 +256,44 @@ export function changedCount<Settings extends object>(
   return names.filter((name) => !Object.is(settings[name], usual[name])).length
 }
 
+/**
+ * The buttons of a task. Cancel takes the place of the others during a run, and the focus moves
+ * with them. Without this, a keyboard would start again at the top of the page.
+ */
+export function TaskButtons({
+  busy,
+  children,
+}: {
+  readonly busy: boolean
+  readonly children: ReactNode
+}) {
+  const buttons = useRef<HTMLDivElement>(null)
+  const hasFocus = useRef(false)
+  useEffect(() => {
+    const element = buttons.current
+    // A button that goes away leaves the focus nowhere. Some browsers send an event then.
+    const note = ({ relatedTarget, type }: FocusEvent): void => {
+      hasFocus.current = type === 'focusin' || relatedTarget === null
+    }
+    element?.addEventListener('focusin', note)
+    element?.addEventListener('focusout', note)
+    return () => {
+      element?.removeEventListener('focusin', note)
+      element?.removeEventListener('focusout', note)
+    }
+  }, [])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the buttons change with the run.
+  useEffect(() => {
+    if (!hasFocus.current || document.activeElement !== document.body) return
+    buttons.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
+  }, [busy])
+  return (
+    <div className="task-buttons" ref={buttons}>
+      {children}
+    </div>
+  )
+}
+
 /** The one main action of a task, what it costs, and how it ended. */
 export function RunTask({
   busy,
@@ -264,6 +302,7 @@ export function RunTask({
   label,
   message,
   onCancel,
+  onClosePreview,
   onRun,
 }: {
   readonly busy: boolean
@@ -273,11 +312,13 @@ export function RunTask({
   readonly label: string
   readonly message?: string | undefined
   readonly onCancel: () => void
+  /** There while the image shows a preview of this task. */
+  readonly onClosePreview?: (() => void) | undefined
   readonly onRun: () => void
 }) {
   return (
     <div className="task-run">
-      <div className="task-buttons">
+      <TaskButtons busy={busy}>
         {busy ? (
           <Button onClick={onCancel}>Cancel</Button>
         ) : (
@@ -291,9 +332,12 @@ export function RunTask({
               {label}
             </Button>
             {children}
+            {onClosePreview === undefined ? null : (
+              <Button onClick={onClosePreview}>Close preview</Button>
+            )}
           </>
         )}
-      </div>
+      </TaskButtons>
       {busy ? (
         <progress aria-label="Working" className="task-progress" />
       ) : estimate.kind === 'refused' ? (

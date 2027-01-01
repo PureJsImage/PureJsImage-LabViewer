@@ -51,6 +51,7 @@ function useRun(task: AnalysisTaskId, { session }: AnalysisTabProps) {
     busy: analysisState.busy,
     message: analysisState.task === task ? analysisState.message : undefined,
     onCancel: () => activity.current.cancelAnalysis('Cancelled'),
+    onClosePreview: session.previewedTask === task ? () => void session.cancelPreview() : undefined,
   }
 }
 
@@ -212,6 +213,18 @@ function StackForm(props: AnalysisTabProps) {
   )
 }
 
+function ValuesForm(props: AnalysisTabProps) {
+  const { busy, message, onCancel } = useRun('values', props)
+  return (
+    <ValuesTask
+      busy={busy}
+      measurements={props.measurements}
+      message={message}
+      onCancel={onCancel}
+    />
+  )
+}
+
 function BatchForm({ advanced, history, session }: AnalysisTabProps) {
   return (
     <BatchTask
@@ -260,7 +273,7 @@ export function AnalysisTab(props: AnalysisTabProps) {
       id: 'values',
       title: 'Values of a region',
       summary: 'Histogram or line profile',
-      form: () => <ValuesTask {...valuesRun} measurements={props.measurements} />,
+      form: () => <ValuesForm {...props} />,
     },
     {
       id: 'particles',
@@ -319,7 +332,6 @@ export function AnalysisTab(props: AnalysisTabProps) {
       form: () => <OperationsForm {...props} />,
     },
   ]
-  const valuesRun = useRun('values', props)
   return (
     <div className="analysis-tab" data-testid="analysis-inspector">
       {/* A project that is opened again says so here. Each form shows its own messages. */}

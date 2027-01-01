@@ -6,6 +6,7 @@ import {
   type RpcJsonObject,
 } from '@pji-workbench/contracts'
 import type { ViewportRoi } from '@pji-workbench/domain-science'
+import { TaskButtons } from '@pji-workbench/domain-science'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import { Button } from '@pji-workbench/ui'
 import { rpcObject } from '@pji-workbench/workbench-core'
@@ -63,6 +64,12 @@ function evidence(plan: RegisteredOverview) {
       <p>
         The files say where the map lies on the image. Nobody has checked this place on the sample.
       </p>
+      {plan.fitRms === null ? null : (
+        <p>
+          Fit error (RMS): {pixels(plan.fitRms)}. At points that the fit did not use:{' '}
+          {plan.checkpointRms === null ? 'not known' : pixels(plan.checkpointRms)}.
+        </p>
+      )}
       <p className="task-note">
         Counting reads {formatBytes(plan.identityBytes)} twice, to be sure that the files stay the
         same.
@@ -74,15 +81,6 @@ function evidence(plan: RegisteredOverview) {
             <dt>Model</dt>
             <dd>{plan.model}</dd>
           </div>
-          {plan.fitRms === null ? null : (
-            <div>
-              <dt>Fit error (RMS)</dt>
-              <dd>
-                {pixels(plan.fitRms)}, at points that were held out{' '}
-                {plan.checkpointRms === null ? 'not known' : pixels(plan.checkpointRms)}
-              </dd>
-            </div>
-          )}
           <div>
             <dt>
               Image (GSF), {image.width} × {image.height} px
@@ -377,7 +375,7 @@ export function useRegisteredMeasurement(ctx: Context) {
       {!eligible ? <p className="task-refused">Choose a rectangle or a polygon.</p> : null}
       {plan ? evidence(plan) : null}
       <div className="task-run">
-        <div className="task-buttons">
+        <TaskButtons busy={busy}>
           {busy ? (
             <Button onClick={cancel}>Cancel</Button>
           ) : (
@@ -402,7 +400,7 @@ export function useRegisteredMeasurement(ctx: Context) {
               ) : null}
             </>
           )}
-        </div>
+        </TaskButtons>
         {busy ? <progress aria-label="Working" className="task-progress" /> : null}
         <p className="task-message" role="status">
           {busy

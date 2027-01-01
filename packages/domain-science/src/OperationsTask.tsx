@@ -173,6 +173,7 @@ export function OperationsTask({
   focusOperationId,
   message,
   onCancel,
+  onClosePreview,
   onRun,
   sampleType,
 }: {
@@ -181,6 +182,7 @@ export function OperationsTask({
   readonly focusOperationId?: string | undefined
   readonly message?: string | undefined
   readonly onCancel: () => void
+  readonly onClosePreview?: (() => void) | undefined
   readonly onRun: (
     operation: BrowserOperation,
     parameters: RpcJsonObject,
@@ -385,6 +387,7 @@ export function OperationsTask({
                 label="Apply"
                 message={message}
                 onCancel={onCancel}
+                onClosePreview={onClosePreview}
                 onRun={() => run('apply')}
               >
                 <Button disabled={!complete} onClick={() => run('preview')}>

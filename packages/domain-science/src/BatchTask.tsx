@@ -1,7 +1,7 @@
 import type { BatchRecipeRow } from '@pji-workbench/materials-analysis'
 import { Button, VisuallyHidden } from '@pji-workbench/ui'
 import { useRef, useState } from 'react'
-import { AmountField, MoreSettings } from './analysis-fields.js'
+import { AmountField, MoreSettings, TaskButtons } from './analysis-fields.js'
 
 const STATES: Readonly<Record<BatchRecipeRow<unknown>['status'], string>> = {
   queued: 'Waiting',
@@ -109,7 +109,7 @@ export function BatchTask({
         type="file"
       />
       <div className="task-run">
-        <div className="task-buttons">
+        <TaskButtons busy={busy}>
           {busy ? (
             <Button onClick={onCancel}>Cancel all</Button>
           ) : (
@@ -122,7 +122,7 @@ export function BatchTask({
               Choose files
             </Button>
           )}
-        </div>
+        </TaskButtons>
         {busy ? <progress aria-label="Working" className="task-progress" /> : null}
         <p aria-live="polite" className="task-message">
           {message}

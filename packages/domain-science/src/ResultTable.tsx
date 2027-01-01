@@ -86,9 +86,12 @@ export function shownColumns(page: AnalysisTablePage): readonly ShownColumn[] {
     const index = FIRST.indexOf(name)
     return index === -1 ? FIRST.length : index
   }
-  const calibrated = page.columns.some(({ name }) => name === 'physicalArea')
+  const has = (column: string): boolean => page.columns.some(({ name }) => name === column)
+  const calibrated = has('physicalArea')
   return page.columns
     .filter(({ name }) => {
+      // The area in pixels is the number of pixels.
+      if (name === 'pixelCount') return !has('pixelArea')
       const same = IN_PIXELS[name]
       return same === undefined || calibrated || unitOf(same) === undefined
     })

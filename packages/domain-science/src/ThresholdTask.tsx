@@ -16,6 +16,7 @@ export function ThresholdTask({
   message,
   onApply,
   onCancel,
+  onClosePreview,
   onChange,
   onPreview,
   onRun,
@@ -29,6 +30,7 @@ export function ThresholdTask({
   readonly message?: string | undefined
   readonly onApply: () => void
   readonly onCancel: () => void
+  readonly onClosePreview?: (() => void) | undefined
   readonly onChange: (settings: ThresholdSettings) => void
   readonly onPreview: () => void
   readonly onRun: () => void
@@ -72,6 +74,7 @@ export function ThresholdTask({
         label="Find connected regions"
         message={message}
         onCancel={onCancel}
+        onClosePreview={onClosePreview}
         onRun={onRun}
       >
         <Button disabled={!ready} onClick={onPreview}>

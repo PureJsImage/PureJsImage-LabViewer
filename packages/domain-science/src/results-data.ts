@@ -38,6 +38,8 @@ export interface MaterialsPanelState {
   readonly region?: string
   /** A result that is not kept as a step of the project. */
   readonly preview?: boolean
+  /** What a preview covers. It is here again when the preview is closed. */
+  readonly beneath?: MaterialsPanelState
 }
 
 function asRecord(value: unknown): RpcJsonObject | undefined {

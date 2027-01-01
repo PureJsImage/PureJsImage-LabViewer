@@ -23,6 +23,14 @@ import { beginUxTask, measureUxNextPaint } from '../ux-instrumentation.js'
 import type { Messages } from './useMessages.js'
 import type { View } from './useView.js'
 
+/** What the image and the table show of a result. */
+interface Shown {
+  readonly dataset?: View['analysisDataset']
+  readonly filter?: AnalysisTableFilter | undefined
+  readonly overlay?: View['analysisOverlay']
+  readonly sort?: AnalysisTableSort | undefined
+}
+
 /**
  * The results in the Worker that the screen shows, and everything that ends with them: a preview,
  * a plan, a page of a table. A dataset change releases them exactly once.
@@ -37,7 +45,15 @@ export function useAnalysisSession({
   readonly view: View
 }) {
   const { appendLog } = messages
-  const { analysisCalibration, component, opened, setAnalysisDataset, setAnalysisOverlay } = view
+  const {
+    analysisCalibration,
+    analysisDataset,
+    analysisOverlay,
+    component,
+    opened,
+    setAnalysisDataset,
+    setAnalysisOverlay,
+  } = view
   const [threshold, setThreshold] = useState(128)
   const [thresholdMode, setThresholdMode] = useState<ThresholdSettings['mode']>('greater-than')
   const [connectivity, setConnectivity] = useState<4 | 8>(8)
@@ -57,6 +73,28 @@ export function useAnalysisSession({
   const activity = useRef(new ActivityController())
   const previewResult = useRef<AnalysisResultHandleId | undefined>(undefined)
   const activeResult = useRef<AnalysisResultHandleId | undefined>(undefined)
+  const onScreen = useRef<Shown>({})
+  useEffect(() => {
+    onScreen.current = {
+      dataset: analysisDataset,
+      filter: tableFilter,
+      overlay: analysisOverlay,
+      sort: tableSort,
+    }
+  }, [analysisDataset, analysisOverlay, tableFilter, tableSort])
+  const covered = useRef<Shown | undefined>(undefined)
+  const [previewed, setPreviewed] =
+    useState<Readonly<{ task: AnalysisTaskId | undefined; handle: AnalysisResultHandleId }>>()
+  /** What is on the screen, or what a preview covers. */
+  const shownWithoutPreview = useCallback((): Shown => covered.current ?? onScreen.current, [])
+  const markPreview = useCallback(
+    (task: AnalysisTaskId | undefined, handle: AnalysisResultHandleId, beneath: Shown): void => {
+      previewResult.current = handle
+      covered.current = beneath
+      setPreviewed({ task, handle })
+    },
+    [],
+  )
   const priorParticleRun = useRef<
     | Readonly<{
         result: JsonValue
@@ -96,6 +134,7 @@ export function useAnalysisSession({
     measuredRegion.current = undefined
     const handles = new Set([previewResult.current, activeResult.current])
     previewResult.current = undefined
+    covered.current = undefined
     activeResult.current = undefined
     for (const id of handles) if (id !== undefined) void releaseAnalysisHandle(id)
     setPreviewEnabled(false)
@@ -107,21 +146,38 @@ export function useAnalysisSession({
     priorParticleRun.current = undefined
   }, [releaseAnalysisHandle, setAnalysisDataset, setAnalysisOverlay])
 
+  /** Takes a preview off the screen. What it covered is there again. */
+  const uncover = useCallback((): AnalysisResultHandleId | undefined => {
+    const handle = previewResult.current
+    const beneath = covered.current
+    previewResult.current = undefined
+    covered.current = undefined
+    setPreviewed(undefined)
+    if (handle !== undefined && beneath !== undefined) {
+      setAnalysisOverlay(beneath.overlay)
+      setAnalysisDataset(beneath.dataset)
+      setTableFilter(beneath.filter)
+      setTableSort(beneath.sort)
+    }
+    setAnalysisState(({ task, ...current }) => ({
+      ...(current.beneath ?? current),
+      ...(task === undefined ? {} : { task }),
+      busy: false,
+    }))
+    return handle
+  }, [setAnalysisDataset, setAnalysisOverlay])
+
   const cancelPreview = useCallback(async (): Promise<void> => {
     setPreviewEnabled(false)
     activity.current.analysis?.abort(new DOMException('Threshold preview cancelled', 'AbortError'))
     activity.current.analysis = undefined
-    const handle = previewResult.current
-    previewResult.current = undefined
-    setAnalysisOverlay((current) => (current?.resultHandleId === handle ? undefined : current))
-    setAnalysisDataset((current) => (current?.resultHandleId === handle ? undefined : current))
+    const handle = uncover()
     setAnalysisState((current) => ({
       ...current,
-      busy: false,
       message: 'Preview closed. Nothing was changed.',
     }))
     await releaseAnalysisHandle(handle)
-  }, [releaseAnalysisHandle, setAnalysisDataset, setAnalysisOverlay])
+  }, [releaseAnalysisHandle, uncover])
 
   const previewThreshold = useCallback(async (): Promise<void> => {
     if (opened === undefined) return
@@ -130,8 +186,8 @@ export function useAnalysisSession({
     activity.current.analysis?.abort(new DOMException('Superseded threshold preview', 'AbortError'))
     const controller = new AbortController()
     activity.current.analysis = controller
-    const previous = previewResult.current
-    previewResult.current = undefined
+    const beneath = shownWithoutPreview()
+    const previous = uncover()
     const graph = thresholdGraph({ component, threshold, mode: thresholdMode })
     setAnalysisState((current) => ({
       ...current,
@@ -196,7 +252,7 @@ export function useAnalysisSession({
         await releaseAnalysisHandle(execution.resultHandleId)
         return
       }
-      previewResult.current = execution.resultHandleId
+      markPreview('regions', execution.resultHandleId, beneath)
       setAnalysisOverlay({ resultHandleId: execution.resultHandleId, output: 'mask' })
       setAnalysisState((current) => ({
         ...current,
@@ -218,11 +274,14 @@ export function useAnalysisSession({
     analysisCalibration,
     client,
     component,
+    markPreview,
     opened,
     releaseAnalysisHandle,
+    shownWithoutPreview,
     threshold,
     thresholdMode,
     setAnalysisOverlay,
+    uncover,
   ])
 
   useEffect(() => {
@@ -257,6 +316,7 @@ export function useAnalysisSession({
       const preview = previewResult.current
       const active = activeResult.current
       previewResult.current = undefined
+      covered.current = undefined
       activeResult.current = undefined
       if (trackedAbort !== undefined && activity.current.analysis === trackedAbort) {
         trackedAbort.abort(new DOMException('Dataset changed', 'AbortError'))
@@ -281,6 +341,15 @@ export function useAnalysisSession({
   // Opening an image or a project still calls this. The forms check their settings themselves now.
   const setConnectedPlanReady = useCallback((_ready: boolean) => undefined, [])
 
+  // Another image, a saved project or a new result can take the place of a preview.
+  const previewedTask =
+    previewed !== undefined &&
+    [analysisDataset, analysisOverlay, analysisState.execution].some(
+      (shown) => shown?.resultHandleId === previewed.handle,
+    )
+      ? previewed.task
+      : undefined
+
   return {
     activeResult,
     activity,
@@ -290,7 +359,9 @@ export function useAnalysisSession({
     cancelPreview,
     connectivity,
     discardPlaneResults,
+    markPreview,
     measuredRegion,
+    previewedTask,
     previewResult,
     priorParticleRun,
     releaseAnalysisHandle,
@@ -304,6 +375,7 @@ export function useAnalysisSession({
     setThreshold,
     setThresholdControlsOpen,
     setThresholdMode,
+    shownWithoutPreview,
     tableFilter,
     tableSort,
     threshold,

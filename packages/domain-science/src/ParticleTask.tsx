@@ -71,6 +71,7 @@ export function ParticleTask({
   estimate,
   message,
   onCancel,
+  onClosePreview,
   onChange,
   onOpenScripts,
   onPreview,
@@ -87,6 +88,7 @@ export function ParticleTask({
   readonly estimate: Estimate
   readonly message?: string | undefined
   readonly onCancel: () => void
+  readonly onClosePreview?: (() => void) | undefined
   readonly onChange: (settings: ParticleWorkflowSettings) => void
   readonly onOpenScripts: () => void
   readonly onPreview: () => void
@@ -407,6 +409,7 @@ export function ParticleTask({
         label="Count particles"
         message={message}
         onCancel={onCancel}
+        onClosePreview={onClosePreview}
         onRun={onRun}
       >
         <Button onClick={onPreview}>Preview</Button>

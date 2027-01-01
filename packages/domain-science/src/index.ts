@@ -20,7 +20,7 @@ export {
   type ScienceAgentGatewayPorts,
   ScienceParticlePlanGate,
 } from './agent.js'
-export { type Estimate, estimateOf } from './analysis-fields.js'
+export { type Estimate, estimateOf, TaskButtons } from './analysis-fields.js'
 export {
   type AnalysisTaskId,
   DEFAULT_FFT_WORKSPACE,

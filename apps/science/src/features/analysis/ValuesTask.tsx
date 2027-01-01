@@ -1,3 +1,4 @@
+import { TaskButtons } from '@pji-workbench/domain-science'
 import { Button } from '@pji-workbench/ui'
 import type { Measurements } from '../../app/useMeasurements.js'
 
@@ -46,7 +47,7 @@ export function ValuesTask({
               : 'How often each value occurs in this region.'}
       </p>
       <div className="task-run">
-        <div className="task-buttons">
+        <TaskButtons busy={busy}>
           {busy ? (
             <Button onClick={onCancel}>Cancel</Button>
           ) : (
@@ -59,7 +60,7 @@ export function ValuesTask({
               {isLine ? 'Line profile' : 'Histogram'}
             </Button>
           )}
-        </div>
+        </TaskButtons>
         {busy ? <progress aria-label="Working" className="task-progress" /> : null}
         <p aria-live="polite" className="task-message">
           {message}

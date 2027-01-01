@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { fitsWithTwoImages } from './support/fits.js'
 import {
   chooseFromMenu,
+  openAnalysisTask,
   openSample,
   openWorkbench,
   panelButton,
@@ -136,16 +137,16 @@ test('a new project stays empty when a file finishes opening late', async ({ pag
 
 test('a new project shows no result of an analysis that ends late', async ({ page }) => {
   await openSample(page)
-  await page.getByRole('tab', { name: 'Analysis' }).click()
-  await page.getByText('Operation browser and legacy threshold controls', { exact: true }).click()
+  await openAnalysisTask(page, 'Find areas past a threshold')
   await holdNext(page, 'analysis.execute')
   await page.getByRole('button', { name: 'Preview threshold' }).click()
   await expect.poll(() => held(page)).toBe(1)
   await chooseFromMenu(page, 'Project', 'New')
   await release(page)
   await openSample(page)
-  await page.getByRole('tab', { name: 'Analysis' }).click()
+  await openAnalysisTask(page, 'Find areas past a threshold')
   await expect(page.getByText(/Preview ready in/u)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Close preview' })).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
