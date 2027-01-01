@@ -13,11 +13,13 @@ import type {
 } from '@pji-workbench/contracts'
 import { formatCount } from '@pji-workbench/contracts'
 import {
+  analysisPageRows,
   appendDatasetAnalysisGraph,
   connectedRegionRule,
   formatRoughnessHeadline,
   foundObjectsNote,
   histogramGraph,
+  isCenterPeak,
   lineProfileGraph,
   type MaterialsPanelState,
   operationTitle,
@@ -61,7 +63,7 @@ export interface AnalysisGraphOutcome {
 /** The parts of a result that the Results panel shows beside its summary. */
 type ResultParts = Pick<
   MaterialsPanelState,
-  'distribution' | 'seriesExports' | 'table' | 'tableOutput' | 'tableRows'
+  'distribution' | 'hasCenter' | 'seriesExports' | 'table' | 'tableOutput' | 'tableRows'
 >
 
 // The results that have a plot of their own.
@@ -262,6 +264,10 @@ export function useMeasurements({
       )?.data
       return {
         ...(table === undefined ? {} : { table, tableRows: table.totalRows }),
+        // The peaks come with the highest first, and that is the center when it is there.
+        ...(tableOutput === 'peaks' && table && analysisPageRows(table).some(isCenterPeak)
+          ? { hasCenter: true as const }
+          : {}),
         ...(tableOutput === undefined ? {} : { tableOutput }),
         ...(distribution === undefined ? {} : { distribution }),
         ...(seriesExports.length === 0 ? {} : { seriesExports }),

@@ -21,6 +21,8 @@ export interface MaterialsPanelState {
   readonly tableOutput?: string
   /** The rows of the whole table. A filter shows fewer. */
   readonly tableRows?: number
+  /** One of the peaks is the center of the transform, which is no wave. */
+  readonly hasCenter?: true
   readonly distribution?: AnalysisSeriesExport
   readonly seriesExports?: readonly Readonly<{
     name: string
@@ -68,6 +70,12 @@ export function analysisTableCopyText(page: AnalysisTablePage): string {
   return [header, ...rows].join('\n')
 }
 
+/** The center of a transform: the mean of the image, and not a wave in it. */
+export function isCenterPeak(row: ReturnType<typeof analysisPageRows>[number]): boolean {
+  const { frequencyX, frequencyY, radialFrequency } = row
+  return radialFrequency === 0 || (frequencyX === 0 && frequencyY === 0)
+}
+
 const MAX_FREQUENCY_PEAK_LABELS = 8
 
 export function frequencyPeakAnnotations(
@@ -83,15 +91,7 @@ export function frequencyPeakAnnotations(
     const y = row['y']
     if (typeof x !== 'number' || typeof y !== 'number') continue
     const radial = row['radialFrequency']
-    const frequencyX = row['frequencyX']
-    const frequencyY = row['frequencyY']
-    const isDc =
-      (typeof radial === 'number' && Number.isFinite(radial) && radial <= 0) ||
-      (typeof frequencyX === 'number' &&
-        typeof frequencyY === 'number' &&
-        frequencyX === 0 &&
-        frequencyY === 0)
-    if (isDc) continue
+    if (isCenterPeak(row)) continue
     const dSpacing = row['dSpacing']
     const key =
       typeof dSpacing === 'number' && Number.isFinite(dSpacing)
@@ -197,8 +197,10 @@ export function analysisResultHeadline(state: MaterialsPanelState): string {
     return state.connectedRegions === undefined
       ? `${formatCount(rows)} ${rows === 1 ? 'object' : 'objects'} found`
       : `${formatCount(rows)} connected ${rows === 1 ? 'region' : 'regions'}`
-  if (table !== undefined && state.tableOutput === 'peaks')
-    return `${formatCount(rows)} ${rows === 1 ? 'peak' : 'peaks'}`
+  if (table !== undefined && state.tableOutput === 'peaks') {
+    const peaks = state.hasCenter === true ? rows - 1 : rows
+    return `${formatCount(peaks)} ${peaks === 1 ? 'peak' : 'peaks'}`
+  }
   if (table !== undefined && state.from?.task === 'stack')
     return `${formatCount(rows)} ${rows === 1 ? 'plane' : 'planes'} ${state.tableOutput === 'drift' ? 'aligned' : 'measured'}`
   const roughness = formatRoughnessHeadline(execution)

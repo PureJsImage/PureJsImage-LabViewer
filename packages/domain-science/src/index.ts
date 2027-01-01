@@ -90,6 +90,7 @@ export {
   analysisTableCopyText,
   formatRoughnessHeadline,
   frequencyPeakAnnotations,
+  isCenterPeak,
   type MaterialsPanelState,
   readablePipeline,
   runTime,

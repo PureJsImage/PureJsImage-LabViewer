@@ -9,7 +9,7 @@ import {
 import { Button, Icon } from '@pji-workbench/ui'
 import { useEffect, useRef } from 'react'
 import { resultUnit, resultWord } from './result-words.js'
-import { analysisPageRows } from './results-data.js'
+import { analysisPageRows, isCenterPeak } from './results-data.js'
 
 const DEGREES = 180 / Math.PI
 /** What a person looks for first. Every other column follows in the order of the file. */
@@ -180,6 +180,8 @@ export function ResultTable({
                         >
                           {column.text(row[column.name])}
                         </button>
+                      ) : column.name === 'dSpacing' && isCenterPeak(row) ? (
+                        'center'
                       ) : (
                         column.text(row[column.name])
                       )}
