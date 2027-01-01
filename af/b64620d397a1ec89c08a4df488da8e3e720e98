@@ -1,0 +1,27 @@
+apps-e2e/science/tests/registered.spec.ts
+  s_8ccd3553d86d61::t_4abef5b795ae31 158-194
+apps/science/src/app/RegisteredResults.tsx
+  s_8ccd3553d86d61::t_52a3dcbb657caf 1-5,84,99
+apps/science/src/app/WorkbenchApp.tsx
+  s_8ccd3553d86d61::t_a45dcc206b024a 23,309,428-432
+apps/science/src/app/open-problem.ts
+  s_8ccd3553d86d61::t_b6e291308759ab 59-62,134-137
+apps/science/src/app/useRegisteredMeasurement.tsx
+  s_8ccd3553d86d61::t_bcd1f5e32d5d2e 3,34-35,169,225-228,301,385,417
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "afb64620d397a1ec89c08a4df488da8e3e720e98",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
