@@ -1,4 +1,4 @@
-import type { SeriesReadRequest } from '@pji-workbench/contracts'
+import { formatCount, type SeriesReadRequest } from '@pji-workbench/contracts'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import type { SpectrumSelection } from '@pji-workbench/workspace'
 import { useEffect, useState } from 'react'
@@ -24,9 +24,18 @@ export function SpectrumPanel({
   const [inputs] = useState({ request, pinnedRequest })
   const [page, setPage] = useState<SpectrumPage>()
   const [error, setError] = useState<string>()
+  const [progress, setProgress] = useState<readonly [done: number, total: number]>()
   useEffect(() => {
     const controller = new AbortController()
-    void readSpectrumPage(client, inputs.request, inputs.pinnedRequest, controller.signal)
+    void readSpectrumPage(
+      client,
+      inputs.request,
+      inputs.pinnedRequest,
+      controller.signal,
+      (done, total) => {
+        if (!controller.signal.aborted) setProgress([done, total])
+      },
+    )
       .then((result) => {
         if (!controller.signal.aborted) setPage(result)
       })
@@ -100,7 +109,12 @@ export function SpectrumPanel({
           onSample={select}
         />
       ) : (
-        <p role="status">{error ?? 'Reading spectrum…'}</p>
+        <p role="status">
+          {error ??
+            (progress === undefined
+              ? 'Reading spectrum…'
+              : `Reading spectrum… ${formatCount(progress[0])} of ${formatCount(progress[1])} samples`)}
+        </p>
       )}
     </section>
   )

@@ -12,6 +12,7 @@ import {
   type ExampleViewV1,
   type ExampleWorkflowStepAction,
   type ExampleWorkflowV1,
+  type ScenarioCapability,
 } from './types.js'
 import { normalizeCorpusManifest } from './validation.js'
 
@@ -94,6 +95,7 @@ const WORKFLOW_ACTIONS: Readonly<Record<string, readonly ExampleWorkflowStepActi
     'accessibility.scan',
     'visual.capture',
   ],
+  'real.paper.cite': ['gallery.open', 'source.inspect', 'paper.region', 'paper.cite'],
   'generated.particles.watershed': [
     'gallery.open',
     'source.inspect',
@@ -540,8 +542,6 @@ function corpusLicense(
 
 interface CorpusExample {
   readonly id: string
-  readonly status: 'enabled' | 'disabled'
-  readonly statusReason: string
   readonly caseId: string
   readonly title: string
   readonly summary: string
@@ -558,6 +558,8 @@ interface CorpusExample {
   readonly view?: ExampleViewV1
   readonly tags: readonly string[]
   readonly learningGoals: readonly string[]
+  /** What its tests prove. An image proves its reader, its first tile and its values. */
+  readonly capabilities?: readonly ScenarioCapability[]
   readonly workflow: ExampleWorkflowV1
   readonly expected: ExampleScenarioV1['expected']
 }
@@ -568,9 +570,10 @@ function corpusExample(example: CorpusExample): ExampleScenarioV1 {
   return {
     schemaVersion: CORPUS_SCHEMA_VERSION,
     id: example.id,
-    status: example.status,
+    status: 'enabled',
     tier: 'bundled',
-    statusReason: example.statusReason,
+    statusReason:
+      'A reviewed file of PureJsImage-corpus, served unchanged with its size and SHA-256.',
     title: example.title,
     summary: example.summary,
     modality: example.modality,
@@ -607,7 +610,7 @@ function corpusExample(example: CorpusExample): ExampleScenarioV1 {
     budgets: BUNDLED_BUDGETS,
     testPlan: {
       tier: 'pr',
-      capabilities: [
+      capabilities: example.capabilities ?? [
         'source.reader-dataset',
         'source.first-useful-tile',
         'viewport.navigation-value-readout',
@@ -621,9 +624,6 @@ function corpusExample(example: CorpusExample): ExampleScenarioV1 {
     verifiedAt: CORPUS_REVIEWED_AT,
   }
 }
-
-const CORPUS_EXAMPLE_REASON =
-  'A reviewed file of PureJsImage-corpus, served unchanged with its size and SHA-256.'
 
 function describeWorkflow(id: string, title: string, artifactId: string): ExampleWorkflowV1 {
   return workflow(
@@ -720,8 +720,6 @@ const HELA_HEIGHT_SPAN: ExampleScenarioV1['expected'] = [
 const scenarios: readonly ExampleScenarioV1[] = [
   corpusExample({
     id: 'sytwu.gold-hrtem',
-    status: 'enabled',
-    statusReason: CORPUS_EXAMPLE_REASON,
     caseId: 'scientific/gsf/gold-hrtem-crop',
     title: 'Gold nanoparticles',
     summary:
@@ -758,8 +756,6 @@ const scenarios: readonly ExampleScenarioV1[] = [
   }),
   corpusExample({
     id: 'rankl.keysight-grid',
-    status: 'enabled',
-    statusReason: CORPUS_EXAMPLE_REASON,
     caseId: 'scientific/mi/keysight-grid',
     title: 'Step height grid',
     summary:
@@ -799,8 +795,6 @@ const scenarios: readonly ExampleScenarioV1[] = [
   }),
   corpusExample({
     id: 'cordiner.titan-ch3cn',
-    status: 'enabled',
-    statusReason: CORPUS_EXAMPLE_REASON,
     caseId: 'scientific/fits/alma-titan-ch3cn-2016',
     title: 'Titan, seen by ALMA',
     summary:
@@ -836,8 +830,6 @@ const scenarios: readonly ExampleScenarioV1[] = [
   }),
   corpusExample({
     id: 'takehara.plos-0232992',
-    status: 'disabled',
-    statusReason: 'Waits for the paper view.',
     caseId: 'document/pdf/plos-0232992',
     title: 'Petal cells in a paper',
     summary:
@@ -858,20 +850,26 @@ const scenarios: readonly ExampleScenarioV1[] = [
     previewCredit: 'Thumbnail: cut from Figure 2 (panel A, page 4) and scaled, in gray levels.',
     tags: ['real-data', 'PDF', 'paper', 'SEM'],
     learningGoals: ['Cite one panel of a figure'],
-    // A placeholder, as for the planned datasets. A disabled example has no script to run.
+    capabilities: ['paper.cite-and-check'],
     workflow: workflow(
-      'real.paper.inspect',
-      'Read the paper',
-      'builtin.particle-count-recipe',
-      'recipe',
-      'The workflow stays unavailable until the paper view exists.',
+      'real.paper.cite',
+      'Cite panel C of Figure 2',
+      'lab.cite-page-region',
+      'steps',
+      'Draw a region over panel C on page 4, cite it, and open the saved citation with the paper.',
     ),
-    expected: [exact('real.paper.pages', 'The paper has 8 pages.', 8)],
+    expected: [
+      exact('real.paper.pages', 'The paper has 8 pages.', 8),
+      exact(
+        'real.paper.figure',
+        'The file stores Figure 2, on page 4, with this size.',
+        '2220 × 1521',
+        'px',
+      ),
+    ],
   }),
   corpusExample({
     id: 'morone.tubulin',
-    status: 'enabled',
-    statusReason: CORPUS_EXAMPLE_REASON,
     caseId: 'scientific/tiff/tubulin-zstack',
     title: 'Microtubules in a HeLa cell',
     summary:

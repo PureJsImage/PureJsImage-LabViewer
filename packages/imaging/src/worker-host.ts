@@ -87,6 +87,7 @@ import {
   sampleRasterPoint,
 } from './worker-host/display-rpc.js'
 import { createFileContext, type MissingCompanions } from './worker-host/file-source.js'
+import { datasetWithValues, hasScale, tilesWithValues } from './worker-host/file-values.js'
 import {
   directoryMembersForOpen,
   directoryOmeZarrIdentity,
@@ -1398,13 +1399,19 @@ export class ImagingWorkerHost {
             },
           })
           const readerId = source.document.value.reader.id
-          const numericSource = wrapNumericSource(
-            resolveNumericTileSource(dataset, {
-              targetSampleType: displaySampleType(dataset.descriptor),
-            }),
+          // A map keeps its counts, because its layers bring a scale of their own.
+          const isMap = geoDataset !== undefined
+          const displayType =
+            !isMap && hasScale(dataset.descriptor)
+              ? 'float64'
+              : displaySampleType(dataset.descriptor)
+          const storedSource = wrapNumericSource(
+            resolveNumericTileSource(dataset, { targetSampleType: displayType }),
             readerId,
           )
-          const analysisDataset = wrapCodecAdapterDataset(dataset, readerId, numericSource)
+          const numericSource = isMap ? storedSource : tilesWithValues(storedSource)
+          const storedDataset = wrapCodecAdapterDataset(dataset, readerId, storedSource)
+          const analysisDataset = isMap ? storedDataset : datasetWithValues(storedDataset)
           const handleId = this.#id('dataset') as DatasetHandleId
           const record: DatasetRecord = {
             handleId,
@@ -1421,6 +1428,7 @@ export class ImagingWorkerHost {
                   },
                 }),
             analysisDataset,
+            displayType,
             readerId,
             runtime,
             tileSource: numericTileSourceToTileSource(numericSource),
@@ -1560,7 +1568,7 @@ export class ImagingWorkerHost {
         },
         priority: request.payload.priority,
         signal,
-        target: { sampleType: displaySampleType(record.dataset.descriptor) },
+        target: { sampleType: record.displayType },
       })
       signal.throwIfAborted()
       const mapped = mapTile(tile, request.payload.component, request.payload.mapping)
@@ -1643,7 +1651,7 @@ export class ImagingWorkerHost {
         },
         priority: request.payload.priority,
         signal,
-        target: { sampleType: displaySampleType(record.dataset.descriptor) },
+        target: { sampleType: record.displayType },
       })
       signal.throwIfAborted()
       const { rgba } = mapTile(tile, request.payload.component, request.payload.mapping)

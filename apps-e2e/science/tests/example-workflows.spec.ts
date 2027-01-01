@@ -67,12 +67,16 @@ test('browses, filters, opens, and prepares verified example workflows without n
   await studio.getByRole('button', { name: 'Close Script Studio' }).click()
 
   await panelButton(page, 'Examples').click()
-  // Planned datasets and the paper, which has no view yet, are not offered.
+  // Planned datasets are not offered.
   await expect(gallery.getByRole('tab')).toHaveCount(0)
   await gallery.getByRole('searchbox', { name: 'Search' }).fill('Aperio')
   await expect(gallery.locator('.example-card')).toHaveCount(0)
+  // The steps for a paper are for a person, so its card has no script to run or to read.
   await gallery.getByRole('searchbox', { name: 'Search' }).fill('Petal cells')
-  await expect(gallery.locator('.example-card')).toHaveCount(0)
+  const paper = gallery.locator('.example-card')
+  await expect(paper).toHaveCount(1)
+  await expect(paper.getByRole('button')).toHaveText(['Open example'])
+  await expect(paper).toContainText('Try this:')
 })
 
 test('prepares the NIH original with its own Script Studio fixture', async ({ page }) => {

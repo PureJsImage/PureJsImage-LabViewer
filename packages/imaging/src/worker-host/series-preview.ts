@@ -15,6 +15,7 @@ import {
   type ScientificDataset,
   type ScientificDocument,
 } from 'purejsimage/scientific'
+import { datasetWithValues } from './file-values.js'
 import { missingTest } from './missing-samples.js'
 
 /** After this time a spectrum through the planes answers with the part that it has. */
@@ -60,7 +61,7 @@ export async function readDatasetSeries(
   const summary = document.datasets.find(({ id }) => id === datasetId)
   if (!summary) throw new Error('This dataset is unavailable.')
   signal.throwIfAborted()
-  const dataset = await document.openDataset(summary.id, { signal })
+  const dataset = datasetWithValues(await document.openDataset(summary.id, { signal }))
   const { axes, components } = dataset.descriptor
   const axis = axes.find(({ id }) => id === axisId)
   const component = components[request.component]

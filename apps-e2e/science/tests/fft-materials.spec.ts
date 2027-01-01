@@ -42,7 +42,7 @@ test('runs a bounded FFT workspace with calibrated frequency cursor, peaks, expo
   await page.getByRole('tab', { name: 'Analysis' }).click()
   const advanced = page.getByRole('region', { name: 'Advanced materials workspaces' })
   await advanced.getByText('FFT and diffraction workspace', { exact: true }).click()
-  await advanced.getByLabel('Source ROI').selectOption({ index: 1 })
+  await advanced.getByLabel('Source region').selectOption({ index: 1 })
   const run = advanced.getByRole('button', { name: 'Run FFT workspace' })
   await expect(run).toBeDisabled()
   await advanced.getByRole('button', { name: 'Plan FFT workspace' }).click()
@@ -55,11 +55,9 @@ test('runs a bounded FFT workspace with calibrated frequency cursor, peaks, expo
   await waitForWorkbenchSettled(page)
 
   const results = page.getByTestId('analysis-results')
-  await expect(results).toContainText('peaks')
-  await expect(results.getByRole('img', { name: 'radialProfile scientific profile' })).toBeVisible()
-  await expect(
-    results.getByRole('img', { name: 'azimuthalProfile scientific profile' }),
-  ).toBeVisible()
+  await expect(results).toContainText('Peaks')
+  await expect(results.getByRole('img', { name: 'Radial profile' })).toBeVisible()
+  await expect(results.getByRole('img', { name: 'Azimuthal profile' })).toBeVisible()
   await expect(canvas).toHaveAttribute('data-analysis-annotation-count', /[1-9][0-9]*/u)
   await expect(results.getByRole('region', { name: 'Paged peaks results' })).toBeVisible()
   const exportPromise = page.waitForEvent('download')

@@ -42,6 +42,7 @@ export {
   type ParticleAnalysisGraphOptions,
   particleAnalysisGraph,
   particleThresholdGraph,
+  regionGraph,
   stackAxesForSelection,
   stackAxisForSelection,
   stackWorkflowGraph,
@@ -60,7 +61,6 @@ export {
   formatRoughnessHeadline,
   frequencyPeakAnnotations,
   type MaterialsPanelState,
-  RoiInspector,
   readablePipeline,
   shouldShowResultPreview,
 } from './MaterialsPanels.js'

@@ -1,13 +1,15 @@
-import type {
-  DisplayMapping,
-  OpenedDatasetDescriptor,
-  OpenedSourceDescriptor,
-  PlaneSelection,
-  RenderTile,
+import {
+  type DisplayMapping,
+  type OpenedDatasetDescriptor,
+  type OpenedSourceDescriptor,
+  type PlaneSelection,
+  type RenderTile,
+  withoutPrintResolution,
 } from '@pji-workbench/contracts'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import type { CalibrationOverride, WorkspaceSnapshot } from '@pji-workbench/workspace'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { axesOfLevel, levelGrid } from '../features/measure/image-level.js'
 import type {
   AnalysisDatasetSelection,
   AnalysisOverlaySelection,
@@ -17,16 +19,19 @@ import { useDisplayRange } from './useDisplayRange.js'
 import type { Messages } from './useMessages.js'
 import { createViewNumber } from './view-number.js'
 
-function withCalibrationOverride(
+/** The open dataset with the pixel size that lengths are made from: of the file, or of a person. */
+function withPixelSize(
   opened: OpenedDatasetDescriptor | undefined,
   calibration: CalibrationOverride | undefined,
 ): OpenedDatasetDescriptor | undefined {
-  if (opened === undefined || calibration === undefined) return opened
+  if (opened === undefined) return undefined
+  const dataset = withoutPrintResolution(opened.dataset)
+  if (calibration === undefined) return dataset === opened.dataset ? opened : { ...opened, dataset }
   return {
     ...opened,
     dataset: {
-      ...opened.dataset,
-      axes: opened.dataset.axes.map((axis) => {
+      ...dataset,
+      axes: dataset.axes.map((axis) => {
         const index = calibration.axisIds.indexOf(axis.id)
         if (index < 0) return axis
         const magnitude = calibration.unitsPerPixel[index]
@@ -102,10 +107,23 @@ export function useView({
   const activeCalibration = workspace.calibrations.find(
     ({ datasetReferenceId: id }) => id === workspace.active?.datasetReferenceId,
   )
-  const calibratedOpened = useMemo(
-    () => withCalibrationOverride(opened, activeCalibration),
+  /** The full image with its pixel size. Regions and their numbers belong to it. */
+  const fullImage = useMemo(
+    () => withPixelSize(opened, activeCalibration),
     [activeCalibration, opened],
   )
+  const shownLevel = useMemo(
+    () =>
+      opened && selection && levelGrid(analysisDataset?.descriptor ?? opened.dataset, selection),
+    [analysisDataset, opened, selection],
+  )
+  /** The image on the screen. Its pixels are larger at a smaller resolution level. */
+  const calibratedOpened = useMemo(() => {
+    if (fullImage === undefined || selection === undefined || shownLevel === undefined)
+      return fullImage
+    const axes = axesOfLevel(fullImage.dataset.axes, selection.displayAxes, shownLevel)
+    return { ...fullImage, dataset: { ...fullImage.dataset, axes } }
+  }, [fullImage, selection, shownLevel])
   const analysisCalibration =
     activeCalibration === undefined
       ? undefined
@@ -164,6 +182,7 @@ export function useView({
     datasetName,
     displayMapping,
     exportViewportPng,
+    fullImage,
     hasDataset,
     onTile,
     opened,
@@ -180,6 +199,7 @@ export function useView({
     setSelection,
     setSource,
     setViewportApi,
+    shownLevel,
     source,
     viewNumber,
     viewportApi,

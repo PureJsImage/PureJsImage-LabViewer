@@ -441,6 +441,47 @@ describe('citations of measured data', () => {
     })
   })
 
+  it('names the cited plane by the order of the axes', async () => {
+    const worker = start()
+    const file = fileOf('cube.fits', fitsCube())
+    const { citation } = await worker.call('cite', {
+      kind: 'data',
+      file,
+      place: {
+        dataset: 0,
+        axes: [
+          { id: 'x', length: 6 },
+          { id: 'y', length: 5 },
+          { id: 'frequency', length: 4 },
+          { id: 'more', length: 1 },
+        ],
+        components: 1,
+        displayAxes: ['x', 'y'],
+        fixedIndices: [
+          { axisId: 'frequency', index: 2 },
+          { axisId: 'more', index: 0 },
+        ],
+        component: 0,
+        region: { x: 2, y: 1, width: 1, height: 1 },
+        measure: 'sample',
+        shown: 212,
+      },
+    })
+    const check = await worker.call('check', { citation, source: { kind: 'file', file } })
+    expect(check).toMatchObject({
+      verdict: 'yes',
+      plane: {
+        dataset: 0,
+        displayAxes: [0, 1],
+        fixedIndices: [
+          { axis: 2, index: 2 },
+          { axis: 3, index: 0 },
+        ],
+        component: 0,
+      },
+    })
+  })
+
   it('compares a citation with other files', async () => {
     const worker = start()
     const { citation } = await citeIn(worker)
@@ -464,8 +505,16 @@ describe('citations of measured data', () => {
       present: { value: 8.5625 },
     })
     const text = await check(new TextEncoder().encode('This is no image.'))
-    expect(text).toMatchObject({ verdict: 'no', placeFound: false })
+    expect(text).toMatchObject({
+      verdict: 'no',
+      placeFound: false,
+      problem: 'This looks like text. Choose an image file or check the download.',
+    })
     expect(text.present).toBeUndefined()
+    // A smaller image opens, and it lacks the place.
+    const small = await check(grayTiff())
+    expect(small).toMatchObject({ verdict: 'no', placeFound: false })
+    expect(small.problem).toBeUndefined()
   })
 
   it('finds the axis of a cube by its position', async () => {

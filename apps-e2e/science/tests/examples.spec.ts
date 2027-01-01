@@ -44,7 +44,9 @@ test('the validated PR scenario artifact set exactly drives the enabled gallery'
   }
 })
 
-for (const artifact of prScenarios) {
+// paper-app.spec.ts opens the paper. It has no dataset and no first tile.
+const imageScenarios = prScenarios.filter(({ fixture }) => fixture.format !== 'PDF')
+for (const artifact of imageScenarios) {
   test(`@scenario opens ${artifact.scenarioId} from its normalized artifact`, async ({
     browserName,
     page,

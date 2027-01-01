@@ -5,7 +5,6 @@ import type {
 } from '@pji-workbench/contracts'
 import type { NumericTile } from 'purejsimage/scientific'
 
-import { displaySampleType } from './worker-host/display-rpc.js'
 import type { DatasetRecord } from './worker-host/runtime.js'
 import { mapTile, numericValue } from './worker-host/view-rpc.js'
 
@@ -160,7 +159,7 @@ async function requestPlane(
     },
     priority: request.priority,
     signal,
-    target: { sampleType: displaySampleType(record.dataset.descriptor) },
+    target: { sampleType: record.displayType },
   })
 }
 

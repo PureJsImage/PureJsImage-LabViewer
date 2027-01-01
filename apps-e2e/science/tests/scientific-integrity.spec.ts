@@ -45,9 +45,9 @@ async function measure(page: Page) {
   await page.mouse.down()
   await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.6)
   await page.mouse.up()
-  await page.getByRole('button', { name: 'Statistics' }).click()
-  await expect(page.getByTestId('analysis-results')).toContainText('mean 11.00')
+  await expect(number(page)).toHaveText('Mean 11')
 }
+const number = (page: Page) => page.getByTestId('region-number')
 
 async function download(page: Page, name: string) {
   const promise = page.waitForEvent('download', { timeout: 6000 })
@@ -55,50 +55,52 @@ async function download(page: Page, name: string) {
   return readFile(await (await promise).path(), 'utf8')
 }
 
-test('exports complete ROI statistics as CSV and JSON', async ({ page }) => {
+test('exports all numbers of a region as CSV', async ({ page }) => {
   await measure(page)
-  const csv = await download(page, 'Export selected CSV')
-  expect(await download(page, 'Export all CSV')).toBe(csv)
-  const [header, data] = csv.trim().split(/\r?\n/)
-  const names = header?.replaceAll('"', '').split(',') ?? []
+  const csv = await download(page, 'Save numbers as CSV')
+  const [header, data] = csv.trim().split('\n')
   const values = data?.split(',') ?? []
+  const names = header?.split(',') ?? []
   expect(names.length).toBe(values.length)
-  const stats = Object.fromEntries(names.map((name, i) => [name, Number(values[i])]))
-  expect(stats).toMatchObject({
-    minimum: 11,
-    maximum: 11,
-    mean: 11,
-    populationStandardDeviation: 0,
-    invalidCount: 0,
-    p50: 11,
+  const row = Object.fromEntries(names.map((name, i) => [name, values[i]]))
+  expect(row).toMatchObject({
+    Region: 'Rectangle 1',
+    'Mean or value': '11',
+    Minimum: '11',
+    Maximum: '11',
+    'Standard deviation': '0',
+    Missing: '0',
   })
-  expect(stats['count']).toBeGreaterThan(0)
-  expect(stats['count']).toBe(stats['finiteCount'])
-  expect(JSON.parse(await download(page, 'Export JSON'))).toEqual([stats])
+  expect(Number(row['Samples'])).toBe(Number(row['Width (px)']) * Number(row['Height (px)']))
+  expect(Number(row['Samples'])).toBeGreaterThan(0)
 })
 
-test('keeps an ROI on its own slice and clears stale measurements', async ({ page }) => {
+test('exports a histogram of a region as CSV and JSON', async ({ page }) => {
   await measure(page)
-  const result = page.getByTestId('analysis-results')
-  const statistics = page.getByRole('button', { name: 'Statistics', exact: true })
+  await page.getByRole('tab', { name: 'Analysis', exact: true }).click()
+  await page.getByRole('button', { name: 'Histogram', exact: true }).click()
+  await expect(page.getByTestId('analysis-results')).toBeVisible()
+  const csv = await download(page, 'Export selected CSV')
+  expect(await download(page, 'Export all CSV')).toBe(csv)
+  expect(JSON.parse(await download(page, 'Export JSON'))).not.toEqual([])
+})
+
+test('keeps a region on its own slice and measures a copy on another one', async ({ page }) => {
+  await measure(page)
   const regions = page.getByRole('list', { name: 'Regions of interest' }).getByRole('listitem')
   await page.getByRole('button', { name: 'Next slice' }).click()
   await waitForWorkbenchSettled(page)
-  await expect(result).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Pin result' })).toHaveCount(0)
-  await expect(page.getByRole('list', { name: 'Regions of interest' })).toContainText('No ROIs yet')
-  await expect(statistics).toBeDisabled()
-  await page.getByRole('button', { name: 'Copy ROI to this slice' }).click()
+  await expect(regions).toHaveCount(0)
+  await expect(number(page)).toBeEmpty()
+  await page.getByRole('button', { name: 'Copy region to this plane' }).click()
   await expect(regions).toHaveCount(1)
-  await statistics.click()
-  await expect(result).toContainText('mean 117.0')
+  await expect(number(page)).toHaveText('Mean 117')
   await page.getByRole('button', { name: 'Previous slice' }).click()
   await waitForWorkbenchSettled(page)
-  await expect(result).toHaveCount(0)
   await expect(regions).toHaveCount(1)
+  await expect(number(page)).toBeEmpty()
   await regions.first().getByRole('button').first().click()
-  await statistics.click()
-  await expect(result).toContainText('mean 11.00')
+  await expect(number(page)).toHaveText('Mean 11')
 })
 
 test('shows both extremes of each plane in the histogram under a manual range', async ({

@@ -10,15 +10,15 @@ The example system serves three purposes simultaneously:
 
 Every example is a versioned scenario, not merely an image thumbnail.
 
-The manifest in `packages/test-corpus` enables 18 offline examples. Four are files from
-PureJsImage-corpus, six are generated, six come from four public-domain electron micrographs,
-and two use calibrated data from Zenodo. A fifth corpus file, a paper as PDF, is served and
-checked but stays disabled until the paper view exists. The corpus examples carry their corpus
-case ID and commit and an optional view (plane, point, tool). The Leica slice records intensity. The HeLa GSF records height in metres and
-supports surface roughness measurements. The same descriptors drive the workbench
-gallery, fixture resolver, workflow buttons, optional
-initial-analysis presets, project replay, and tests. Other researched datasets remain in a
-separate planned/candidate/scheduled/excluded queue until every gate below is satisfied. See
+The manifest in `packages/test-corpus` enables 19 offline examples. Five are files from
+PureJsImage-corpus, six are generated, six come from four public-domain electron micrographs, and
+two use calibrated data from Zenodo. One corpus file is a paper as PDF. It opens in the paper view,
+and its workflow is a list of steps for a person, not a script. The corpus examples carry their
+corpus case ID and commit and an optional view (plane, point, tool). The Leica slice records
+intensity. The HeLa GSF records height in metres and supports surface roughness measurements. The
+same descriptors drive the workbench gallery, fixture resolver, workflow buttons, optional
+initial-analysis presets, project replay, and tests. Other researched datasets remain in a separate
+planned/candidate/scheduled/excluded queue until every gate below is satisfied. See
 `docs/CORPUS_AUDIT.md` for the per-entry evidence and remaining blockers.
 
 ## Example descriptor

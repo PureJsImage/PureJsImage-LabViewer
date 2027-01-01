@@ -266,7 +266,7 @@ export function HeaderBar({
           type="file"
         />
         <input
-          accept={`${fileAccept},.json`}
+          accept={`${fileAccept},.json,.pdf`}
           aria-label="Choose local scientific files"
           className="visually-hidden"
           multiple

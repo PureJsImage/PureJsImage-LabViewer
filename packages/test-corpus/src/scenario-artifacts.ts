@@ -35,6 +35,7 @@ export const REQUIRED_PRODUCT_CAPABILITIES = Object.freeze([
   'accessibility.keyboard',
   'results.linked-selection',
   'export.bounded',
+  'paper.cite-and-check',
 ] as const satisfies readonly ScenarioCapability[])
 
 export interface ScenarioTestArtifactV1 {

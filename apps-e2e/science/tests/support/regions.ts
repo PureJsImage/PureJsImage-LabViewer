@@ -1,0 +1,67 @@
+import { expect, type Page } from '@playwright/test'
+import { chooseImageTool, waitForWorkbenchSettled } from './workbench.js'
+
+/** Opens files as a person does, and waits for the first picture of the first one. */
+export async function openFiles(page: Page, ...files: readonly File[]): Promise<void> {
+  await chooseFiles(page, ...files)
+  await waitForWorkbenchSettled(page)
+}
+
+/** Opens files and does not wait until every part of the picture is there. */
+export async function chooseFiles(page: Page, ...files: readonly File[]): Promise<void> {
+  const [first] = files
+  if (first === undefined) throw new Error('No file to open')
+  await page.getByLabel('Choose local scientific files').setInputFiles(
+    await Promise.all(
+      files.map(async (file) => ({
+        name: file.name,
+        mimeType: 'application/octet-stream',
+        buffer: Buffer.from(await file.arrayBuffer()),
+      })),
+    ),
+  )
+  await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
+  await expect(page.getByText(first.name).first()).toBeVisible()
+}
+
+/** Where pixels of the image lie in the window. A whole number is the corner of a pixel. */
+export async function onScreen(
+  page: Page,
+  ...points: readonly (readonly [x: number, y: number])[]
+): Promise<readonly { x: number; y: number }[]> {
+  return page
+    .getByRole('img', { name: /Scientific image viewport/u })
+    .evaluate((element, places) => {
+      const canvas = element as HTMLCanvasElement
+      const { left, top, width, height } = canvas.getBoundingClientRect()
+      const { cameraCenterX, cameraCenterY, cameraZoom } = canvas.dataset
+      const zoom = Number(cameraZoom)
+      return places.map(([x, y]) => ({
+        x: left + width / 2 + (x - Number(cameraCenterX)) * zoom,
+        y: top + height / 2 + (y - Number(cameraCenterY)) * zoom,
+      }))
+    }, points)
+}
+
+export type Tool = 'Move' | 'Point' | 'Line' | 'Rectangle' | 'Ellipse'
+
+/** Draws from one place to the other, in pixels of the image. */
+export async function draw(
+  page: Page,
+  tool: Tool,
+  from: readonly [x: number, y: number],
+  to = from,
+): Promise<void> {
+  await chooseImageTool(page, tool)
+  const [start, end] = await onScreen(page, from, to)
+  if (start === undefined || end === undefined) throw new Error('The image has no place')
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  await page.mouse.move((start.x + end.x) / 2, (start.y + end.y) / 2)
+  await page.mouse.move(end.x, end.y)
+  await page.mouse.up()
+}
+
+export async function openMeasureTab(page: Page): Promise<void> {
+  await page.getByRole('tab', { name: 'Measure', exact: true }).click()
+}

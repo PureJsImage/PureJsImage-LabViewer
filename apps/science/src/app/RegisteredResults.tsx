@@ -29,7 +29,7 @@ export function DetectorGrid({
       aria-label="Detector grid and mapped selection"
     >
       <title>
-        Mapped ROI outline. Filled cells contributed native counts. A ring marks the active center.
+        Outline of the region. Filled cells give counts. A ring marks the active center.
       </title>
       {width <= 32 && height <= 32 ? (
         <path
@@ -75,7 +75,7 @@ export function RegisteredResults({
   return (
     <section className="eds-results" aria-label="Linked EDS results">
       <div className="eds-totals">
-        <h3>{counts.checkedOriginals ? 'Verified with originals' : 'Native EDS counts'}</h3>
+        <h3>{counts.checkedOriginals ? 'Verified with originals' : 'Counts of the map'}</h3>
         <strong>
           {counts.total.toLocaleString('en-US')} counts · {plan.selected} pixels
         </strong>

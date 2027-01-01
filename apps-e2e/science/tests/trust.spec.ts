@@ -256,12 +256,12 @@ for (const { title, size, rectangle, line } of [
     await panelButton(page, 'Results').click()
     await waitForWorkbenchSettled(page)
     for (const [tool, [from, to], action] of [
-      ['Rectangle', rectangle, 'Statistics'],
       ['Rectangle', rectangle, 'Histogram'],
       ['Line', line, 'Line profile'],
     ] as const) {
       await chooseTool(page, tool)
       await drag(page, from, to)
+      await page.getByRole('tab', { name: 'Analysis', exact: true }).click()
       await expect(page.getByRole('button', { name: action, exact: true })).toBeEnabled()
       const take = async () => ({ file: await exportPng(page), area: await imageArea(page, size) })
       const takeBoth = async () => {
@@ -343,12 +343,15 @@ test('never changes a measured value with the display range', async ({ page }) =
   ] as const) {
     if (range !== undefined) await setDisplayRange(page, range[0], range[1])
     await page.getByRole('tab', { name: 'Measure', exact: true }).click()
-    await page.getByRole('button', { name: 'Statistics', exact: true }).click()
-    await expect(page.getByTestId('analysis-results')).toBeVisible()
+    await expect(page.getByTestId('region-number')).toHaveText(/^Mean 1\.\d+ µm$/u)
     await waitForWorkbenchSettled(page)
-    const [statistics] = JSON.parse(
-      (await download(page, 'Export JSON')).toString('utf8'),
-    ) as readonly Readonly<Record<string, number>>[]
+    const [names, values] = (await download(page, 'Save numbers as CSV'))
+      .toString('utf8')
+      .split('\n')
+      .map((line) => line.split(','))
+    const statistics = Object.fromEntries(
+      (names ?? []).map((name, index) => [name, Number(values?.[index])]),
+    )
     const at = await screenPoint(page, { x: 150.5, y: 130.5 })
     await page.mouse.move(at.x, at.y)
     const readout = pointerReadout(page)
@@ -357,11 +360,11 @@ test('never changes a measured value with the display range', async ({ page }) =
       `Value ${((heights[130 * 300 + 150] ?? 0) * 1e6).toPrecision(4)} µm`,
     )
     expect(statistics).toMatchObject({
-      count: inside.length,
-      'minimum (m)': Math.min(...inside),
-      'maximum (m)': Math.max(...inside),
+      Samples: inside.length,
+      Minimum: Math.min(...inside),
+      Maximum: Math.max(...inside),
     })
-    expect(statistics?.['mean (m)']).toBeCloseTo(
+    expect(statistics['Mean or value']).toBeCloseTo(
       inside.reduce((sum, value) => sum + value, 0) / inside.length,
       14,
     )
@@ -383,13 +386,13 @@ test('keeps a region while a person corrects text', async ({ page }) => {
   await drag(page, { x: 90, y: 80 }, { x: 210, y: 190 })
   await expect(regionRows(page)).toHaveCount(1)
 
-  const name = regionRows(page).getByRole('textbox')
+  const name = page.getByLabel('Rename Rectangle 1')
   await name.press('End')
   for (const key of ['Backspace', 'Delete', 'Backspace']) await name.press(key)
-  await expect(name).toHaveValue('rectangle R')
+  await expect(name).toHaveValue('Rectangle')
   await name.blur()
   await expect(regionRows(page)).toHaveCount(1)
-  await expect(regionRows(page)).toContainText('rectangle R')
+  await expect(regionRows(page)).toContainText('Rectangle')
 
   await page.getByRole('button', { name: 'Project', exact: true }).click()
   const title = page.getByLabel('Project name')
@@ -410,12 +413,14 @@ test('keeps a region while a person corrects text', async ({ page }) => {
   // The same key still removes the region when the image or its row has the focus.
   await viewport(page).focus()
   await page.keyboard.press('Delete')
-  await expect(page.getByRole('list', { name: 'Regions of interest' })).toContainText('No ROIs yet')
+  await expect(regionRows(page)).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
-  await expect(regionRows(page).getByRole('textbox')).toHaveCount(1)
-  await regionRows(page).getByRole('button', { name: 'rectangle R', exact: true }).focus()
+  await expect(regionRows(page)).toHaveCount(1)
+  await regionRows(page)
+    .getByRole('button', { name: /^Rectangle/u })
+    .focus()
   await page.keyboard.press('Delete')
-  await expect(page.getByRole('list', { name: 'Regions of interest' })).toContainText('No ROIs yet')
+  await expect(regionRows(page)).toHaveCount(0)
 })
 
 test('moves corners of a region and undoes each finished change in one step', async ({ page }) => {
@@ -559,13 +564,20 @@ test('forgets a number when its region changes', async ({ page }) => {
   await openExample(page, HELA)
   await chooseTool(page, 'Rectangle')
   await drag(page, { x: 90, y: 80 }, { x: 210, y: 190 })
-  await page.getByRole('button', { name: 'Statistics', exact: true }).click()
+  const number = page.getByTestId('region-number')
+  await expect(number).toHaveText(/^Mean /u)
+  const first = await number.textContent()
+  await page.getByRole('tab', { name: 'Analysis', exact: true }).click()
+  await page.getByRole('button', { name: 'Histogram', exact: true }).click()
   const results = page.getByTestId('analysis-results')
-  await expect(results).toContainText('mean')
+  await expect(results).toContainText('histogram')
   await page.getByRole('button', { name: 'Actual pixels', exact: true }).click()
   await waitForWorkbenchSettled(page)
   await drag(page, { x: 210, y: 190 }, { x: 240, y: 160 })
   await expect(results).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Measure', exact: true }).click()
+  await expect(number).toHaveText(/^Mean /u)
+  await expect(number).not.toHaveText(first ?? '')
 
   // Undo changes the region only. The view and the image stay as they are.
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
@@ -573,6 +585,7 @@ test('forgets a number when its region changes', async ({ page }) => {
     .poll(() => onlyRegion(page))
     .toEqual({ kind: 'rectangle', x: 90, y: 80, width: 120, height: 110 })
   await expect(viewport(page)).toHaveAttribute('data-camera-zoom', '1')
+  await expect(number).toHaveText(first ?? '')
 })
 
 test('shows what the E. coli example counted and with which threshold', async ({ page }) => {

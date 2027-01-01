@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { grayTiff } from '../../../packages/imaging/tests/open-files.js'
 import { registeredReference } from '../../../packages/imaging/tests/registered-reference.js'
+import { openFiles } from './support/regions.js'
 import { centerViewportReadout } from './support/workbench.js'
 
 const controls = {
@@ -30,8 +32,16 @@ test.beforeEach(async ({ page }) => {
   await page.getByRole('button', { name: /Open linked EDS example/ }).click()
   await page.getByRole('button', { name: 'Inspect pair' }).click()
   await expect(page.getByRole('region', { name: 'Linked EDS', exact: true })).toContainText(
-    '4 native pixels',
+    '4 map pixels',
   )
+})
+
+test('shows the EDS card only for an image that can have EDAX files', async ({ page }) => {
+  await expect(page.getByRole('region', { name: 'Linked EDS', exact: true })).toBeVisible()
+  await openFiles(page, grayTiff(1, 2, 64, 48))
+  await page.getByRole('tab', { name: 'Analysis' }).click()
+  await expect(page.getByTestId('advanced-materials')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Linked EDS', exact: true })).toHaveCount(0)
 })
 
 test('links native centers to the viewport and verifies the Node export', async ({
@@ -187,7 +197,7 @@ test('cancels in flight, refuses a swapped map and clears results when the image
 test('remaps a drawn ROI, discards stale numbers on undo and reuses the ROI on redo', async ({
   page,
 }) => {
-  await page.getByRole('button', { name: 'Draw ROI' }).click()
+  await page.getByRole('button', { name: 'Draw a region' }).click()
   await page.getByRole('button', { name: 'Rectangle', exact: true }).click()
   const canvas = page.getByRole('img', { name: /Scientific image viewport/ })
   // Fitting the newly opened 10 × 8 surface replaces the initial 1:1 camera.
@@ -228,11 +238,11 @@ test('remaps a drawn ROI, discards stale numbers on undo and reuses the ROI on r
       await archive(),
     ])
   await page.getByRole('button', { name: 'Inspect pair' }).click()
-  await expect(page.getByText('2 native pixels')).toBeVisible()
+  await expect(page.getByText('2 map pixels')).toBeVisible()
   await page.getByRole('button', { name: 'Measure counts' }).click()
   await expect(results.locator('dd')).toHaveText(['252', '17'])
   await expect(results).not.toContainText('Verified with originals')
   await roi.selectOption('')
   await page.getByRole('button', { name: 'Inspect pair' }).click()
-  await expect(page.getByText('4 native pixels')).toBeVisible()
+  await expect(page.getByText('4 map pixels')).toBeVisible()
 })

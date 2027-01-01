@@ -1,4 +1,4 @@
-import type { AnalysisCalibrationOverride } from '@pji-workbench/contracts'
+import { type AnalysisCalibrationOverride, withoutPrintResolution } from '@pji-workbench/contracts'
 import { type AnalysisInputBinding, scientificDatasetCharacteristics } from 'purejsimage/analysis'
 import { hashCanonicalJson } from 'purejsimage/analysis/project'
 import { canonicalNormalizedRoiSemanticsJson, normalizeRoi } from 'purejsimage/analysis/roi'
@@ -24,13 +24,15 @@ export async function createAnalysisBindings(
   const identity = getScientificDatasetIdentity(record.dataset)
   if (identity === undefined) throw new Error('The dataset has no stable source identity')
   const analysisSource = record.analysisDataset
+  const descriptor = withoutPrintResolution(analysisSource.descriptor)
   const dataset: ScientificDataset =
-    calibration === undefined
+    calibration === undefined && descriptor === analysisSource.descriptor
       ? analysisSource
       : {
           descriptor: normalizeScientificDatasetDescriptor({
-            ...analysisSource.descriptor,
-            axes: analysisSource.descriptor.axes.map((axis) => {
+            ...descriptor,
+            axes: descriptor.axes.map((axis) => {
+              if (calibration === undefined) return axis
               const index = calibration.axisIds.indexOf(axis.id)
               const step = calibration.unitsPerPixel[index]
               if (index < 0 || step === undefined || !Number.isFinite(step) || step <= 0)
