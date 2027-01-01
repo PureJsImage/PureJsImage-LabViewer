@@ -1,0 +1,21 @@
+apps/science/src/app/useOpening.ts
+  s_8ccd3553d86d61::t_fb94cc8e77ce15 35,430-435,439-441
+apps/science/src/features/examples/example-view.ts
+  s_8ccd3553d86d61::t_30a80c49ac8424 1-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a60baa18aaa316ba77f20716b56a02008ce79cce",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
