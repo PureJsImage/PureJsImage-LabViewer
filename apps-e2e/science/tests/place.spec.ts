@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 import { gsfFile } from '../../../packages/imaging/tests/evidence-files.js'
 import { nanonisScan } from '../../../packages/imaging/tests/open-files.js'
 import { draw, onScreen, openFiles } from './support/regions.js'
-import { openWorkbench, pointerReadout } from './support/workbench.js'
+import { chooseImageTool, openWorkbench, pointerReadout } from './support/workbench.js'
 
 const examples = join(import.meta.dirname, '../../../apps/science/public/examples/corpus')
 const example = (name: string) => async () =>
@@ -37,9 +37,12 @@ for (const { at, file, from, place, title } of [
   test(`gives one place for a pixel of ${title}`, async ({ page }) => {
     await openWorkbench(page)
     await openFiles(page, await file())
-    const [spot] = await onScreen(page, at)
-    if (spot === undefined) throw new Error('The image has no place')
-    await draw(page, 'Point', at)
+    const [center] = await onScreen(page, at)
+    if (center === undefined) throw new Error('The image has no place')
+    // Firefox and WebKit cut a pointer to whole pixels of the window. That can be the next pixel.
+    const spot = { x: Math.round(center.x), y: Math.round(center.y) }
+    await chooseImageTool(page, 'Point')
+    await page.mouse.click(spot.x, spot.y)
     const position = page.getByRole('region', { name: 'Point 1', exact: true }).locator('dd', {
       hasText: from,
     })
