@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { expect, type Page, test } from '@playwright/test'
+import { deepPng } from '../../../packages/imaging/tests/deep-pictures.js'
 import {
   type FileBytes,
   fitsCube,
@@ -266,6 +267,18 @@ test('cites the value and not the count of a file with a scale', async ({ page }
   const { text } = await cite(page, 'Point 1')
   expect(JSON.parse(text)).toMatchObject({ value: { kind: 'sample', value: 11.5, stored: 3 } })
   await expect(details(page, 'Point 1')).toContainText('Number11.5')
+})
+
+test('cites a picture with 16 bits for a sample', async ({ page }) => {
+  const sample = (x: number, y: number) => 1_000 * y + 100 * x
+  await openFiles(page, new File([deepPng(40, 30, sample)], 'deep.png'))
+  await draw(page, 'Point', [30.5, 20.5])
+  await expect(details(page, 'Point 1')).toContainText('Value 23\u2009000')
+  await draw(page, 'Rectangle', [4, 8], [14, 16])
+  // The mean of 8 rows from 8 and 10 columns from 4.
+  await expect(details(page, 'Rectangle 1')).toContainText('Mean 12\u2009350')
+  await cite(page, 'Rectangle 1')
+  await expect(details(page, 'Rectangle 1')).toContainText('Number12350')
 })
 
 test('says what cannot be cited, and still gives the text', async ({ page }) => {
