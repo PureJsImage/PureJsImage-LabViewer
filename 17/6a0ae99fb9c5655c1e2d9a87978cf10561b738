@@ -1,0 +1,23 @@
+apps-e2e/science/tests/keyboard.spec.ts
+  s_8ccd3553d86d61::t_f7bf6514901aa5 152-167
+apps/science/tests/commands.test.ts
+  s_8ccd3553d86d61::t_30238e0f52c50b 50-66
+packages/domain-science/src/actions.ts
+  s_8ccd3553d86d61::t_d5186ac006df09 1466-1475,1481
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "176a0ae99fb9c5655c1e2d9a87978cf10561b738",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
