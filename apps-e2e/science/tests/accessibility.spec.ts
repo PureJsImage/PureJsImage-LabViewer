@@ -235,7 +235,7 @@ test('@a11y an image, a checked citation and a failed opening have no serious vi
       mimeType: 'application/json',
       buffer: await readFile(await saved.path()),
     })
-  await expect(inspector).toContainText('This file matches the citation', SLOW)
+  await expect(inspector.locator('[data-verdict="yes"]')).toBeVisible(SLOW)
   await checkBothThemes(page, 'the check of a citation', '.inspector-panel')
   await dropFiles(page, new File(['not a picture'], 'broken.tif'))
   await expect(page.getByRole('alert')).toContainText('Could not open broken.tif')

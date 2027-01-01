@@ -326,6 +326,8 @@ test('a wheel scrolls the page, zooms with Control, and goes on at the end', asy
 
 test('stops opening and drawing, and keeps what was there', async ({ page }) => {
   const slow = pagesPdf([slowPage(), markedPage(2)], 21_000_000)
+  // Its first page alone takes long enough to press a key.
+  const small = pagesPdf([slowPage(), markedPage(2)])
   await expect(page.getByText('The image before')).toBeVisible()
   await choose(page, 'slow.pdf', slow)
   const bar = page.locator('.paper-opening')
@@ -335,7 +337,7 @@ test('stops opening and drawing, and keeps what was there', async ({ page }) => 
   await bar.getByRole('button', { name: 'Cancel' }).click()
   await expect(bar).toHaveCount(0)
   await expect(page.getByText('The image before')).toBeVisible()
-  await choose(page, 'slow.pdf', slow)
+  await choose(page, 'slow.pdf', small)
   await expect(bar).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(bar).toHaveCount(0)
@@ -346,7 +348,7 @@ test('stops opening and drawing, and keeps what was there', async ({ page }) => 
   await page.getByRole('button', { name: /On pages 1 and 2/u }).click()
   await settled(page)
   await canvas(page).focus()
-  await choose(page, 'slow.pdf', slow)
+  await choose(page, 'slow.pdf', small)
   await expect(bar).toBeVisible()
   await canvas(page).press('Escape')
   await expect(bar).toHaveCount(0)

@@ -76,18 +76,21 @@ test('a small window keeps four tools, and the others are in More', async ({ pag
 
 test('no bar is wider than the window, from 320 to 1024 pixels', async ({ page }) => {
   const widths = [320, 390, 640, 768, 1024]
+  // The tools move into the menu More after the window has its new size.
+  const bars = (when: string) =>
+    expect.soft.poll(() => tooWide(page), { message: when }).toBeLessThanOrEqual(0)
   await page.setViewportSize({ width: 320, height: 700 })
   await openWorkbench(page)
   for (const width of widths) {
     await page.setViewportSize({ width, height: 700 })
-    expect.soft(await tooWide(page), `${width}, first screen`).toBeLessThanOrEqual(0)
+    await bars(`${width}, first screen`)
   }
   await openSample(page)
   const opens = page.getByRole('button', { name: 'Open the panel' })
   for (const width of widths) {
     await page.setViewportSize({ width, height: 700 })
     await expect(inspector(page)).toBeHidden()
-    expect.soft(await tooWide(page), `${width}, image`).toBeLessThanOrEqual(0)
+    await bars(`${width}, image`)
     const [name, open] = await Promise.all([
       page.getByText('sample-sem.gsf').boundingBox(),
       page.getByRole('banner').getByRole('button', { name: 'Open', exact: true }).boundingBox(),
@@ -95,7 +98,7 @@ test('no bar is wider than the window, from 320 to 1024 pixels', async ({ page }
     expect.soft((name?.x ?? 0) + (name?.width ?? 0), `${width}`).toBeLessThanOrEqual(open?.x ?? 0)
     await opens.click()
     await expect(inspector(page)).toBeVisible()
-    expect.soft(await tooWide(page), `${width}, panel`).toBeLessThanOrEqual(0)
+    await bars(`${width}, panel`)
     await page.keyboard.press('Escape')
   }
 })
