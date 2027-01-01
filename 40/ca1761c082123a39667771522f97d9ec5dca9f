@@ -1,0 +1,33 @@
+packages/imaging/src/index.ts
+  s_8ccd3553d86d61::t_58be2081b837c9 14
+packages/imaging/src/open-progress.ts
+  s_8ccd3553d86d61::t_700fa2252df33f 1-50
+packages/imaging/src/worker-client.ts
+  s_8ccd3553d86d61::t_d1550b61525315 54-58,132,150-158,840-853
+packages/imaging/src/worker-host.ts
+  s_8ccd3553d86d61::t_6b879fdb747d8f 66,139-144,270-271,284,313,338,360,581-584,634-637,648,652-655,678,685-686,703-705,715-720,785,809,842
+packages/imaging/src/worker-host/file-source.ts
+  s_8ccd3553d86d61::t_f10b770a1deedc 32,36-41,43,56,66,74-83,90,104-105,111,129,133-136
+packages/imaging/src/worker-readers.ts
+  s_8ccd3553d86d61::t_fb4d17c62fa24e 100-106
+packages/imaging/src/worker-scope.ts
+  s_8ccd3553d86d61::t_081d07e1ca2ac6 1,16-20
+packages/imaging/tests/open-progress.test.ts
+  s_8ccd3553d86d61::t_9e60c321d4c6a6 1-180
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "40ca1761c082123a39667771522f97d9ec5dca9f",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
