@@ -109,8 +109,19 @@ export function pointerReadout(page: Page): Locator {
   return page.getByTestId('pointer-readout')
 }
 
+/** Opens one question of the Analysis tab, by its title, and returns its section. */
+export async function openAnalysisTask(page: Page, title: string): Promise<Locator> {
+  await page.getByRole('tab', { name: 'Analysis', exact: true }).click()
+  const task = page.getByRole('region', { name: title, exact: true })
+  const heading = task.getByRole('heading', { level: 3 }).getByRole('button')
+  if ((await heading.getAttribute('aria-expanded')) !== 'true') await heading.click()
+  await expect(heading).toHaveAttribute('aria-expanded', 'true')
+  return task
+}
+
+/** The threshold of connected regions. */
 export async function openLegacyAnalysisControls(page: Page): Promise<void> {
-  await page.getByText('Operation browser and legacy threshold controls', { exact: true }).click()
+  await openAnalysisTask(page, 'Find areas past a threshold')
 }
 
 export async function centerViewportReadout(page: Page): Promise<string> {

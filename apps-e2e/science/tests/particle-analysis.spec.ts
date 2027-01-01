@@ -29,24 +29,26 @@ test('completes the keyboard-guided particle workflow with linked results and re
   await openSample(page)
   await page.getByRole('tab', { name: 'Analysis' }).focus()
   await page.keyboard.press('Enter')
-  const workflow = page.getByRole('region', { name: 'Particle analysis', exact: true })
-  await expect(workflow).toBeVisible()
-  await expect(workflow.getByLabel('Visible particle operation graph')).toContainText(
-    'Connected components',
-  )
-  const run = workflow.getByRole('button', { name: 'Run particle analysis' })
+  const workflow = page.getByRole('region', { name: 'Count particles', exact: true })
+  await workflow.getByRole('heading', { level: 3 }).getByRole('button').focus()
+  await page.keyboard.press('Enter')
+  const run = workflow.getByRole('button', { name: 'Count particles', exact: true })
+  // Nothing runs before the Worker checked the settings and said what they cost.
   await expect(run).toBeDisabled()
+  await expect(workflow).toContainText('Checking these settings…')
+  await expect(workflow).toContainText(/Needs about \S+ [kMG]?B of memory/u, { timeout: 30_000 })
+  await expect(run).toBeEnabled()
 
-  await workflow.getByRole('button', { name: 'Preview histogram and mask' }).focus()
+  await workflow.getByText('More settings', { exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(workflow.getByRole('list', { name: 'Steps of this count' })).toContainText(
+    'Find connected regions',
+  )
+
+  await workflow.getByRole('button', { name: 'Preview', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(workflow.getByText(/Preview ready in/)).toBeVisible({ timeout: 30_000 })
-  await expect(run).toBeDisabled()
-
-  await workflow.getByRole('button', { name: 'Dry-run full workflow' }).focus()
-  await page.keyboard.press('Enter')
-  await expect(workflow.getByText(/Particle workflow plan is ready/)).toBeVisible({
-    timeout: 30_000,
-  })
+  await expect(page.getByTestId('analysis-results')).toContainText('Preview, not saved.')
   await expect(run).toBeEnabled()
   await run.focus()
   await page.keyboard.press('Enter')
@@ -56,23 +58,26 @@ test('completes the keyboard-guided particle workflow with linked results and re
 
   const results = page.getByTestId('analysis-results')
   const particleTable = results
-    .getByRole('region', { name: 'Paged object measurements' })
+    .getByRole('region', { name: 'Object measurements' })
     .getByRole('table')
   await expect(particleTable).toBeVisible()
-  await expect(
-    results.getByRole('region', { name: 'Complete particle size distribution' }),
-  ).toBeVisible()
-  const firstLabel = results.getByRole('button', { name: /Select label/ }).first()
+  await expect(results.getByRole('img', { name: /^Sizes of all objects\./u })).toBeVisible()
+  await expect(results.getByRole('region', { name: 'Equivalent diameters' })).toContainText(
+    /Median diameter\d+\.\d+ nm/u,
+  )
+  const firstLabel = results
+    .getByRole('button', { name: /^Show object \d+ in the image$/u })
+    .first()
   await firstLabel.focus()
   await page.keyboard.press('Enter')
   await expect(firstLabel).toHaveAttribute('aria-pressed', 'true')
-  await workflow.getByLabel('Overlay view').selectOption('numbered')
+  await workflow.getByLabel('Draw them as').selectOption('numbered')
 
   const headers = await particleTable.locator('thead th').allTextContents()
-  const boundingXColumn = headers.findIndex((header) => header.startsWith('Bounding x'))
-  const boundingYColumn = headers.findIndex((header) => header.startsWith('Bounding y'))
-  const boundingWidthColumn = headers.findIndex((header) => header.startsWith('Bounding width'))
-  const boundingHeightColumn = headers.findIndex((header) => header.startsWith('Bounding height'))
+  const boundingXColumn = headers.findIndex((header) => header.startsWith('Box x'))
+  const boundingYColumn = headers.findIndex((header) => header.startsWith('Box y'))
+  const boundingWidthColumn = headers.findIndex((header) => header.startsWith('Box width'))
+  const boundingHeightColumn = headers.findIndex((header) => header.startsWith('Box height'))
   expect(boundingXColumn).toBeGreaterThanOrEqual(0)
   expect(boundingYColumn).toBeGreaterThanOrEqual(0)
   expect(boundingWidthColumn).toBeGreaterThanOrEqual(0)
@@ -84,7 +89,7 @@ test('completes the keyboard-guided particle workflow with linked results and re
   const boundingHeight = Number(
     await firstRow.locator('td').nth(boundingHeightColumn).textContent(),
   )
-  const targetLabel = (await firstLabel.getAttribute('aria-label'))?.replace('Select label ', '')
+  const targetLabel = /\d+/u.exec((await firstLabel.getAttribute('aria-label')) ?? '')?.[0]
   expect(targetLabel).toMatch(/^\d+$/u)
   await page.getByRole('button', { name: 'Fit', exact: true }).click()
   await waitForWorkbenchSettled(page)
@@ -139,12 +144,12 @@ test('completes the keyboard-guided particle workflow with linked results and re
   }
 
   const firstDownloadPromise = page.waitForEvent('download')
-  await results.getByRole('button', { name: 'Export all CSV' }).click()
+  await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
   const firstDownload = await firstDownloadPromise
   const firstPath = await firstDownload.path()
   expect(firstPath).not.toBeNull()
   const secondDownloadPromise = page.waitForEvent('download')
-  await results.getByRole('button', { name: 'Export all CSV' }).click()
+  await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
   const secondDownload = await secondDownloadPromise
   const secondPath = await secondDownload.path()
   expect(secondPath).not.toBeNull()
@@ -157,7 +162,7 @@ test('completes the keyboard-guided particle workflow with linked results and re
   }
 
   const recipeDownloadPromise = page.waitForEvent('download')
-  await workflow.getByRole('button', { name: 'Save recipe JSON' }).click()
+  await workflow.getByRole('button', { name: 'Save as a recipe' }).click()
   const recipeDownload = await recipeDownloadPromise
   expect(recipeDownload.suggestedFilename()).toBe('particle-analysis.recipe.json')
   const recipePath = await recipeDownload.path()
@@ -168,13 +173,16 @@ test('completes the keyboard-guided particle workflow with linked results and re
     }
     expect(recipe.operations?.[0]?.actionId).toBe('analysis.graph.request-execute')
   }
-  await workflow.getByRole('button', { name: 'Open recipe in Scripts' }).click()
+  await workflow.getByRole('button', { name: 'Open in Scripts' }).click()
   const scriptDialog = page.getByRole('dialog', { name: 'Script Studio' })
   await expect(scriptDialog).toContainText('Recipe')
   await expect(scriptDialog).toContainText('analysis.graph.request-execute')
   await expect(scriptDialog).toContainText('"actionVersion": 1')
 
-  const accessibility = await new AxeBuilder({ page }).include('.particle-workflow').analyze()
+  const accessibility = await new AxeBuilder({ page })
+    .include('.analysis-tab')
+    .include('.results')
+    .analyze()
   expect(
     accessibility.violations.filter(({ impact }) => impact === 'critical' || impact === 'serious'),
   ).toEqual([])

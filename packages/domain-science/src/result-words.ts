@@ -4,26 +4,59 @@ import { formatValue } from '@pji-workbench/contracts'
 // a person saves keep these names. The screen shows words.
 
 const WORDS: Readonly<Record<string, string>> = {
+  areaFraction: 'Covered area',
+  azimuthalMeanMagnitude: 'Mean magnitude',
   binMinimum: 'Value',
+  boundingBoxHeight: 'Box height',
+  boundingBoxWidth: 'Box width',
+  boundingBoxX: 'Box x',
+  boundingBoxY: 'Box y',
+  boundingHeight: 'Box height',
+  boundingWidth: 'Box width',
+  boundingX: 'Box x',
+  boundingY: 'Box y',
+  centroidX: 'Center x',
+  centroidY: 'Center y',
+  count: 'Samples',
   dSpacing: 'd-spacing',
   distribution: 'Size distribution',
+  edge: 'Touches the edge',
   equivalentCircularDiameter: 'Equivalent diameter',
   finiteCount: 'Samples',
+  frame: 'Plane',
+  integratedIntensity: 'Sum of values',
+  intensityMaximum: 'Maximum',
+  intensityMean: 'Mean',
+  intensityMinimum: 'Minimum',
+  intensityStandardDeviation: 'Standard deviation',
   invalidCount: 'Missing samples',
   invalidInputSamples: 'Missing samples',
+  label: 'Number',
+  majorAxisLength: 'Major axis',
+  minorAxisLength: 'Minor axis',
+  offsetX: 'Moved right',
+  offsetY: 'Moved down',
   orientationRadians: 'Orientation',
   physicalArea: 'Area',
   physicalAspectRatio: 'Aspect ratio in space',
-  physicalCentroidX: 'Centroid x',
-  physicalCentroidY: 'Centroid y',
+  physicalCentroidX: 'Center x',
+  physicalCentroidY: 'Center y',
   physicalEquivalentCircularDiameter: 'Equivalent diameter',
-  physicalMajorAxisLength: 'Major axis length',
-  physicalMinorAxisLength: 'Minor axis length',
+  physicalMajorAxisLength: 'Major axis',
+  physicalMinorAxisLength: 'Minor axis',
   physicalOrientationRadians: 'Orientation in space',
   pixelArea: 'Area',
   pixelCount: 'Pixels',
+  pixelEquivalentCircularDiameter: 'Equivalent diameter',
+  pixelMajorAxis: 'Major axis',
+  pixelMinorAxis: 'Minor axis',
+  pixelOrientationRadians: 'Orientation',
+  pixelPerimeter: 'Perimeter',
   populationStandardDeviation: 'Standard deviation',
   profile: 'Line profile',
+  radialMeanMagnitude: 'Mean magnitude',
+  x: 'x',
+  y: 'y',
 }
 // Names of the field that are right as they are.
 const SYMBOLS = new Set(['Ra', 'Rq', 'Rz'])
@@ -39,7 +72,8 @@ export function resultWord(name: string): string {
 
 /** Operations write "pixel²" and say "dataset value" when the file gives no unit. */
 export function resultUnit(unit: string | undefined): string | undefined {
-  return unit === undefined || unit === 'dataset value' ? undefined : unit.replace(/^pixel/u, 'px')
+  if (unit === undefined || unit === 'dataset value') return undefined
+  return unit === 'degrees' ? '°' : unit.replace(/^pixel/u, 'px')
 }
 
 /** "Area (px²)", for the head of a column and the axis of a plot. */

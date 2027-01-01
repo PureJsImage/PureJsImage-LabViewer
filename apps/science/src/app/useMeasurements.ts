@@ -5,7 +5,9 @@ import type {
   AnalysisOverlayView,
   AnalysisResultHandleId,
   AnalysisSeriesExport,
+  AnalysisTableFilter,
   AnalysisTablePage,
+  AnalysisTableSort,
   OpenedDatasetDescriptor,
   RpcJsonObject,
 } from '@pji-workbench/contracts'
@@ -16,6 +18,12 @@ import {
   histogramGraph,
   lineProfileGraph,
   type MaterialsPanelState,
+  operationTitle,
+  type ResultSettings,
+  resultWord,
+  runTime,
+  settingsOfGraph,
+  TABLE_PAGE_ROWS,
   toolboxOperationGraph,
 } from '@pji-workbench/domain-science'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
@@ -23,6 +31,7 @@ import type { WorkspaceSnapshot } from '@pji-workbench/workspace'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useOpenedCitation } from '../features/citation/useOpenedCitation.js'
 import { useRegionCitations } from '../features/citation/useRegionCitations.js'
+import { MAX_EXPORT_ROWS } from '../features/export.js'
 import { atLevel, inFullImage } from '../features/measure/image-level.js'
 import { nextRegionName, regionInPixels } from '../features/measure/region-shape.js'
 import { useMarkWords } from '../features/measure/useMarkWords.js'
@@ -31,7 +40,7 @@ import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceH
 import type { RoiTool, ViewportRoi } from '../ScientificViewport.js'
 import { beginUxTask, measureUxNextPaint } from '../ux-instrumentation.js'
 import { abortSignal, type ToolboxOperation } from './action-values.js'
-import { matchesRoiPlane } from './plane-regions.js'
+import { matchesRoiPlane, PARTICLE_WHOLE_PLANE_ID } from './plane-regions.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import { useEvidence } from './useEvidence.js'
 import type { Messages } from './useMessages.js'
@@ -46,12 +55,23 @@ export interface AnalysisGraphOutcome {
   readonly message: string
 }
 
-const ANALYSIS_CHART_SERIES_MAX_ROWS = 4_096
+/** The parts of a result that the Results panel shows beside its summary. */
+type ResultParts = Pick<
+  MaterialsPanelState,
+  'distribution' | 'seriesExports' | 'table' | 'tableOutput' | 'tableRows'
+>
 
-function planningAnalysisState(current: MaterialsPanelState): MaterialsPanelState {
-  const { seriesExports: _seriesExports, distribution: _distribution, ...rest } = current
-  return { ...rest, busy: true, message: 'Planning analysis…' }
-}
+// The results that have a plot of their own.
+const SERIES = new Set([
+  'sizeDistribution',
+  'distribution',
+  'radialProfile',
+  'azimuthalProfile',
+  'surfaceProfile',
+  'profile',
+  'histogram',
+  'heightHistogram',
+])
 
 export function analysisOutputLabel(
   output: string,
@@ -76,7 +96,7 @@ export function analysisOutputLabel(
     case 'grainMask':
       return 'grain mask'
     default:
-      return output
+      return resultWord(output).toLowerCase()
   }
 }
 
@@ -106,14 +126,13 @@ export function useMeasurements({
     activity,
     cancelPreview,
     discardPlaneResults,
+    markPreview,
     measuredRegion,
-    previewResult,
     releaseAnalysisHandle,
-    setAdvancedMessage,
     setAnalysisState,
-    setParticleMessage,
-    tableFilter,
-    tableSort,
+    setTableFilter,
+    setTableSort,
+    shownWithoutPreview,
   } = session
   const {
     analysisCalibration,
@@ -182,8 +201,8 @@ export function useMeasurements({
     async (
       execution: AnalysisExecutionResponse,
       offset: number,
-      filter = tableFilter,
-      sort = tableSort,
+      filter: AnalysisTableFilter | undefined,
+      sort: AnalysisTableSort | undefined,
       dataset = opened,
       workerClient = client,
     ): Promise<AnalysisTablePage | undefined> => {
@@ -197,12 +216,55 @@ export function useMeasurements({
         resultHandleId: execution.resultHandleId,
         output: output.name,
         offset,
-        limit: 50,
+        limit: TABLE_PAGE_ROWS,
         ...(filter === undefined ? {} : { filter }),
         ...(sort === undefined ? {} : { sort }),
       })
     },
-    [client, opened, tableFilter, tableSort],
+    [client, opened],
+  )
+
+  /** The first page of the table and the plots of a result. */
+  const loadResultParts = useCallback(
+    async (
+      execution: AnalysisExecutionResponse,
+      signal?: AbortSignal,
+      dataset = opened,
+      workerClient = client,
+    ): Promise<ResultParts> => {
+      if (dataset === undefined) return {}
+      const table = await loadTablePage(execution, 0, undefined, undefined, dataset, workerClient)
+      const tableOutput = execution.outputs.find(
+        (candidate) => candidate.kind === 'result' && candidate.summary['kind'] === 'table',
+      )?.name
+      const seriesExports = await Promise.all(
+        execution.outputs
+          .filter(({ kind, name }) => kind === 'result' && SERIES.has(name))
+          .map(async ({ name }) => ({
+            name,
+            data: (await workerClient.requestAnalysisSeriesExport(
+              {
+                datasetHandleId: dataset.handleId,
+                generation: dataset.generation,
+                resultHandleId: execution.resultHandleId,
+                output: name,
+                maxRows: MAX_EXPORT_ROWS,
+              },
+              signal,
+            )) as AnalysisSeriesExport,
+          })),
+      )
+      const distribution = seriesExports.find(
+        ({ name }) => name === 'sizeDistribution' || name === 'distribution',
+      )?.data
+      return {
+        ...(table === undefined ? {} : { table, tableRows: table.totalRows }),
+        ...(tableOutput === undefined ? {} : { tableOutput }),
+        ...(distribution === undefined ? {} : { distribution }),
+        ...(seriesExports.length === 0 ? {} : { seriesExports }),
+      }
+    },
+    [client, loadTablePage, opened],
   )
 
   const executeAnalysisGraph = useCallback(
@@ -216,7 +278,8 @@ export function useMeasurements({
         readonly commit?: boolean
         readonly preview?: boolean
         readonly throwOnError?: boolean
-        readonly surface?: 'general' | 'particle' | 'advanced'
+        /** The settings of the form that started this. */
+        readonly from?: ResultSettings
         readonly dataset?: OpenedDatasetDescriptor
         readonly workerClient?: ImagingWorkerClient
         readonly signal?: ActionAbortSignal
@@ -231,6 +294,7 @@ export function useMeasurements({
           throw new Error('No opened dataset is available for analysis.')
         return undefined
       }
+      const shown = shownWithoutPreview()
       const cancellation = cancelPreview()
       const controller = new AbortController()
       const externalSignal = abortSignal(options.signal)
@@ -240,21 +304,32 @@ export function useMeasurements({
       externalSignal?.addEventListener('abort', abortFromExternal, { once: true })
       activity.current.analysis = controller
       let uncommittedResult: AnalysisResultHandleId | undefined
-      const reportParticleMessage = (message: string): void => {
-        if (options.surface === 'particle') setParticleMessage(message)
-        if (options.surface === 'advanced') setAdvancedMessage(message)
+      const from = options.from ?? settingsOfGraph(graph)
+      // A run that ends without a result gives back what was on the screen.
+      const before = { ...shown, region: measuredRegion.current }
+      const endWithout = (ended: 'cancelled' | 'failed' | 'refused', message: string): void => {
+        if (options.preview !== true) {
+          measuredRegion.current = before.region
+          if (before.dataset?.resultHandleId === activeResult.current)
+            setAnalysisDataset(before.dataset)
+          if (before.overlay?.resultHandleId === activeResult.current)
+            setAnalysisOverlay(before.overlay)
+        }
+        setAnalysisState((current) => ({ ...current, busy: false, ended, message }))
       }
-      reportParticleMessage('Planning analysis…')
       if (options.preview !== true) {
         measuredRegion.current = currentSnapshot().analysis.roiSet.rois.find(
           ({ id }) => id === options.roi?.id,
         )
         setAnalysisOverlay(undefined)
         setAnalysisDataset(undefined)
-        setAnalysisState(planningAnalysisState)
-      } else {
-        setAnalysisState((current) => ({ ...current, busy: true, message: 'Planning analysis…' }))
       }
+      setAnalysisState(({ ended: _ended, task: _task, ...current }) => ({
+        ...current,
+        busy: true,
+        message: 'Checking these settings…',
+        ...(from === undefined ? {} : { task: from.task }),
+      }))
       try {
         await cancellation
         controller.signal.throwIfAborted()
@@ -269,59 +344,21 @@ export function useMeasurements({
         controller.signal.throwIfAborted()
         setAnalysisState((current) => ({ ...current, dryRun }))
         if (!dryRun.valid) {
-          const validationMessage =
-            'Analysis validation failed. The committed project is unchanged.'
-          reportParticleMessage(validationMessage)
-          setAnalysisState((current) => ({
-            ...current,
-            busy: false,
-            message: validationMessage,
-          }))
+          const validationMessage = 'These settings do not fit this image. Nothing was changed.'
+          endWithout('refused', validationMessage)
           if (options.throwOnError === true) throw new Error(validationMessage)
           return undefined
         }
+        setAnalysisState((current) => ({ ...current, message: 'Working…' }))
         const execution = await targetClient.executeAnalysis(request, controller.signal)
         uncommittedResult = execution.resultHandleId
         controller.signal.throwIfAborted()
-        const table = await loadTablePage(execution, 0, undefined, undefined, target, targetClient)
-        const tableOutput = execution.outputs.find(
-          (candidate) => candidate.kind === 'result' && candidate.summary['kind'] === 'table',
-        )?.name
-        const seriesOutputs = execution.outputs.filter(
-          ({ kind, name }) =>
-            kind === 'result' &&
-            [
-              'sizeDistribution',
-              'distribution',
-              'radialProfile',
-              'azimuthalProfile',
-              'surfaceProfile',
-              'profile',
-              'histogram',
-              'heightHistogram',
-            ].includes(name),
-        )
-        const seriesExports = await Promise.all(
-          seriesOutputs.map(async ({ name }) => ({
-            name,
-            data: (await targetClient.requestAnalysisSeriesExport(
-              {
-                datasetHandleId: target.handleId,
-                generation: target.generation,
-                resultHandleId: execution.resultHandleId,
-                output: name,
-                maxRows: ANALYSIS_CHART_SERIES_MAX_ROWS,
-              },
-              controller.signal,
-            )) as AnalysisSeriesExport,
-          })),
-        )
-        const distribution = seriesExports.find(
-          ({ name }) => name === 'sizeDistribution' || name === 'distribution',
-        )?.data
+        const parts = await loadResultParts(execution, controller.signal, target, targetClient)
+        const { table, tableOutput } = parts
         controller.signal.throwIfAborted()
-        const previous = options.preview === true ? previewResult.current : activeResult.current
-        if (options.preview === true) previewResult.current = execution.resultHandleId
+        // A preview before this one was closed above.
+        const previous = options.preview === true ? undefined : activeResult.current
+        if (options.preview === true) markPreview(from?.task, execution.resultHandleId, shown)
         else activeResult.current = execution.resultHandleId
         uncommittedResult = undefined
         if (previous !== undefined) await releaseAnalysisHandle(previous, target, targetClient)
@@ -351,26 +388,31 @@ export function useMeasurements({
         const roughness = formatRoughnessHeadline(execution)
         const completionMessage =
           options.preview === true
-            ? `Preview ready in ${execution.elapsedMilliseconds.toFixed(1)} ms. No project revision was created.`
+            ? `Preview ready in ${runTime(execution.elapsedMilliseconds)}. It is not saved.`
             : counted === undefined
               ? roughness === undefined
-                ? `Analysis completed in ${execution.elapsedMilliseconds.toFixed(1)} ms.`
-                : `Surface roughness · ${roughness} in ${execution.elapsedMilliseconds.toFixed(1)} ms.`
+                ? `Analysis completed in ${runTime(execution.elapsedMilliseconds)}.`
+                : `Surface roughness · ${roughness} in ${runTime(execution.elapsedMilliseconds)}.`
               : counted === 0
                 ? connectedRegions === undefined
-                  ? 'No particles remained. If objects touch the ROI edge, set Edge objects to Include.'
+                  ? 'No particles remained. When they touch the edge, set "Cut off by the edge" to "Count".'
                   : 'No pixel passed the threshold, so there is no region.'
-                : `Counted ${counted.toLocaleString()} ${connectedRegions === undefined ? 'particles' : 'connected regions'} in ${(execution.elapsedMilliseconds / 1_000).toFixed(1)} s.`
-        reportParticleMessage(completionMessage)
-        setAnalysisState({
+                : `Counted ${counted.toLocaleString('en-US')} ${connectedRegions === undefined ? 'particle' : 'connected region'}${counted === 1 ? '' : 's'} in ${runTime(execution.elapsedMilliseconds)}.`
+        // The next result can have other columns.
+        setTableFilter(undefined)
+        setTableSort(undefined)
+        setAnalysisState((current) => ({
           busy: false,
           execution,
           dryRun,
           tableOffset: 0,
-          ...(table === undefined ? {} : { table }),
-          ...(tableOutput === undefined ? {} : { tableOutput }),
-          ...(distribution === undefined ? {} : { distribution }),
-          ...(seriesExports.length === 0 ? {} : { seriesExports }),
+          ...parts,
+          region:
+            options.roi === undefined || options.roi.id === PARTICLE_WHOLE_PLANE_ID
+              ? 'Whole image'
+              : (options.roi.name ?? 'Region'),
+          ...(from === undefined ? {} : { from, task: from.task }),
+          ...(options.preview === true ? { preview: true, beneath: current } : {}),
           ...(connectedRegions === undefined
             ? {}
             : {
@@ -380,7 +422,7 @@ export function useMeasurements({
                 },
               }),
           message: completionMessage,
-        })
+        }))
         setAnalysisOverlay(
           options.overlay === undefined
             ? undefined
@@ -393,15 +435,11 @@ export function useMeasurements({
                   : { tableOutput: options.overlayTableOutput }),
               },
         )
-        setBottomTab(
-          graph.outputs.some(({ name }) => name === 'profile')
-            ? 'profile'
-            : table === undefined
-              ? 'results'
-              : 'results',
-        )
+        setBottomTab(graph.outputs.some(({ name }) => name === 'profile') ? 'profile' : 'results')
         appendLog(
-          `Executed ${graph.nodes.map(({ label, operation }) => label ?? operation.id).join(' → ')}`,
+          `${options.preview === true ? 'Previewed' : 'Ran'} ${graph.nodes
+            .map(({ label, operation }) => operationTitle(operation.id, label))
+            .join(' → ')}`,
         )
         return {
           dryRun,
@@ -413,15 +451,15 @@ export function useMeasurements({
       } catch (executionError) {
         if (uncommittedResult !== undefined)
           await releaseAnalysisHandle(uncommittedResult, target, targetClient)
-        if (!controller.signal.aborted) {
-          const failureMessage = `${executionError instanceof Error ? executionError.message : 'Analysis failed.'} The previous committed project remains intact.`
-          reportParticleMessage(failureMessage)
-          setAnalysisState((current) => ({
-            ...current,
-            busy: false,
-            message: failureMessage,
-          }))
-        }
+        // A newer run has a message of its own.
+        if (controller.signal.aborted) {
+          if (activity.current.analysis === controller)
+            endWithout('cancelled', 'Cancelled. Nothing was changed.')
+        } else
+          endWithout(
+            'failed',
+            `${executionError instanceof Error ? executionError.message : 'The analysis did not work.'} Nothing was changed.`,
+          )
         if (options.throwOnError === true) throw executionError
         return undefined
       } finally {
@@ -434,20 +472,21 @@ export function useMeasurements({
       cancelPreview,
       client,
       currentSnapshot,
-      loadTablePage,
+      loadResultParts,
       opened,
       releaseAnalysisHandle,
       analysisCalibration,
       activeResult,
       activity,
       measuredRegion,
-      previewResult,
-      setAdvancedMessage,
+      markPreview,
+      shownWithoutPreview,
       setAnalysisDataset,
       setAnalysisOverlay,
       setAnalysisState,
       setBottomTab,
-      setParticleMessage,
+      setTableFilter,
+      setTableSort,
     ],
   )
 
@@ -470,12 +509,14 @@ export function useMeasurements({
           preview: mode === 'preview',
           commit: mode === 'apply',
           throwOnError: true,
+          from: { task: 'operations' },
           ...(signal === undefined ? {} : { signal }),
         })
       } catch (operationError) {
         setAnalysisState((current) => ({
           ...current,
-          message: operationError instanceof Error ? operationError.message : 'Operation failed.',
+          task: 'operations',
+          message: operationError instanceof Error ? operationError.message : 'This did not work.',
         }))
         throw operationError
       }
@@ -666,13 +707,11 @@ export function useMeasurements({
           canReuseAnalysis && analysisDataset !== undefined
             ? appendDatasetAnalysisGraph(workspace.analysis.graph, graph, analysisDataset.output)
             : graph
-        void executeAnalysisGraph(activeGraph, { roi, commit: false })
+        void executeAnalysisGraph(activeGraph, { roi, commit: false, from: { task: 'values' } })
       } catch (error) {
         const message =
-          error instanceof Error
-            ? error.message
-            : 'The selected measurement could not be attached to the current analysis.'
-        setAnalysisState((current) => ({ ...current, busy: false, message }))
+          error instanceof Error ? error.message : 'This region could not be measured.'
+        setAnalysisState((current) => ({ ...current, busy: false, task: 'values', message }))
       }
     },
     [
@@ -695,6 +734,7 @@ export function useMeasurements({
     deleteRoi,
     executeAnalysisGraph,
     handleCreateRoi,
+    loadResultParts,
     loadTablePage,
     markPixel,
     measuredRegions,

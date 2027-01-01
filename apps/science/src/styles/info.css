@@ -415,6 +415,27 @@
   .spectrum-chart__across span:nth-child(even) {
     display: none;
   }
+  /* The name, the value and the close button come first, and the tools in the next line. */
+  .spectrum-head :is(h3, .spectrum-head__value) {
+    order: -3;
+  }
+  .spectrum-head > .ui-icon-button:last-child {
+    order: -2;
+  }
+  .spectrum-head::after {
+    content: "";
+    flex: 0 0 100%;
+    order: -1;
+  }
+  .spectrum-head {
+    column-gap: 0;
+  }
+  .spectrum-head__value {
+    padding-left: var(--wb-space-2);
+  }
+  .plane-navigator .spectrum-head .ui-button:not(.ui-icon-button) {
+    padding-inline: 5px;
+  }
 }
 @media (min-width: 1600px) {
   .viewer-controls {

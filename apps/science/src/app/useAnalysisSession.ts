@@ -1,17 +1,18 @@
 import type { JsonValue } from '@pji-workbench/actions'
 import type {
   AnalysisCatalog,
-  AnalysisDryRunResponse,
   AnalysisResultHandleId,
   AnalysisTableFilter,
   AnalysisTableSort,
   RpcJsonObject,
 } from '@pji-workbench/contracts'
 import {
-  type AdvancedPlanState,
   ANALYSIS_OPERATIONS,
+  type AnalysisTaskId,
   type MaterialsPanelState,
   type ParticleWorkflowSettings,
+  runTime,
+  type ThresholdSettings,
   thresholdGraph,
 } from '@pji-workbench/domain-science'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
@@ -22,6 +23,14 @@ import type { ViewportRoi } from '../ScientificViewport.js'
 import { beginUxTask, measureUxNextPaint } from '../ux-instrumentation.js'
 import type { Messages } from './useMessages.js'
 import type { View } from './useView.js'
+
+/** What the image and the table show of a result. */
+interface Shown {
+  readonly dataset?: View['analysisDataset']
+  readonly filter?: AnalysisTableFilter | undefined
+  readonly overlay?: View['analysisOverlay']
+  readonly sort?: AnalysisTableSort | undefined
+}
 
 /**
  * The results in the Worker that the screen shows, and everything that ends with them: a preview,
@@ -37,30 +46,56 @@ export function useAnalysisSession({
   readonly view: View
 }) {
   const { appendLog } = messages
-  const { analysisCalibration, component, opened, setAnalysisDataset, setAnalysisOverlay } = view
+  const {
+    analysisCalibration,
+    analysisDataset,
+    analysisOverlay,
+    component,
+    opened,
+    setAnalysisDataset,
+    setAnalysisOverlay,
+  } = view
   const [threshold, setThreshold] = useState(128)
-  const [thresholdMode, setThresholdMode] = useState<
-    'greater-than' | 'greater-than-or-equal' | 'less-than' | 'less-than-or-equal'
-  >('greater-than')
+  const [thresholdMode, setThresholdMode] = useState<ThresholdSettings['mode']>('greater-than')
   const [connectivity, setConnectivity] = useState<4 | 8>(8)
-  const [thresholdControlsOpen, setThresholdControlsOpen] = useState(false)
-  const [connectedPlanReady, setConnectedPlanReady] = useState(false)
+  /** The open question of the Analysis tab. */
+  const [analysisTask, setAnalysisTask] = useState<AnalysisTaskId | undefined>('values')
+  const setThresholdControlsOpen = useCallback((open: boolean) => {
+    if (open) setAnalysisTask('regions')
+  }, [])
   const [analysisCatalog, setAnalysisCatalog] = useState<AnalysisCatalog>()
   const [analysisState, setAnalysisState] = useState<MaterialsPanelState>({
     busy: false,
     tableOffset: 0,
   })
-  const [particleMessage, setParticleMessage] = useState<string>()
-  const [particleDryRun, setParticleDryRun] = useState<AnalysisDryRunResponse>()
-  const [particleDryRunIdentity, setParticleDryRunIdentity] = useState<string>()
-  const [advancedPlan, setAdvancedPlan] = useState<AdvancedPlanState>()
-  const [advancedMessage, setAdvancedMessage] = useState<string>()
   const [previewEnabled, setPreviewEnabled] = useState(false)
   const [tableFilter, setTableFilter] = useState<AnalysisTableFilter>()
   const [tableSort, setTableSort] = useState<AnalysisTableSort>()
   const activity = useRef(new ActivityController())
   const previewResult = useRef<AnalysisResultHandleId | undefined>(undefined)
   const activeResult = useRef<AnalysisResultHandleId | undefined>(undefined)
+  const onScreen = useRef<Shown>({})
+  useEffect(() => {
+    onScreen.current = {
+      dataset: analysisDataset,
+      filter: tableFilter,
+      overlay: analysisOverlay,
+      sort: tableSort,
+    }
+  }, [analysisDataset, analysisOverlay, tableFilter, tableSort])
+  const covered = useRef<Shown | undefined>(undefined)
+  const [previewed, setPreviewed] =
+    useState<Readonly<{ task: AnalysisTaskId | undefined; handle: AnalysisResultHandleId }>>()
+  /** What is on the screen, or what a preview covers. */
+  const shownWithoutPreview = useCallback((): Shown => covered.current ?? onScreen.current, [])
+  const markPreview = useCallback(
+    (task: AnalysisTaskId | undefined, handle: AnalysisResultHandleId, beneath: Shown): void => {
+      previewResult.current = handle
+      covered.current = beneath
+      setPreviewed({ task, handle })
+    },
+    [],
+  )
   const priorParticleRun = useRef<
     | Readonly<{
         result: JsonValue
@@ -100,6 +135,7 @@ export function useAnalysisSession({
     measuredRegion.current = undefined
     const handles = new Set([previewResult.current, activeResult.current])
     previewResult.current = undefined
+    covered.current = undefined
     activeResult.current = undefined
     for (const id of handles) if (id !== undefined) void releaseAnalysisHandle(id)
     setPreviewEnabled(false)
@@ -108,30 +144,41 @@ export function useAnalysisSession({
     setAnalysisState({ busy: false, tableOffset: 0 })
     setTableFilter(undefined)
     setTableSort(undefined)
-    setConnectedPlanReady(false)
-    setAdvancedPlan(undefined)
-    setAdvancedMessage(undefined)
-    setParticleMessage(undefined)
-    setParticleDryRun(undefined)
-    setParticleDryRunIdentity(undefined)
     priorParticleRun.current = undefined
   }, [releaseAnalysisHandle, setAnalysisDataset, setAnalysisOverlay])
+
+  /** Takes a preview off the screen. What it covered is there again. */
+  const uncover = useCallback((): AnalysisResultHandleId | undefined => {
+    const handle = previewResult.current
+    const beneath = covered.current
+    previewResult.current = undefined
+    covered.current = undefined
+    setPreviewed(undefined)
+    if (handle !== undefined && beneath !== undefined) {
+      setAnalysisOverlay(beneath.overlay)
+      setAnalysisDataset(beneath.dataset)
+      setTableFilter(beneath.filter)
+      setTableSort(beneath.sort)
+    }
+    setAnalysisState(({ task, ...current }) => ({
+      ...(current.beneath ?? current),
+      ...(task === undefined ? {} : { task }),
+      busy: false,
+    }))
+    return handle
+  }, [setAnalysisDataset, setAnalysisOverlay])
 
   const cancelPreview = useCallback(async (): Promise<void> => {
     setPreviewEnabled(false)
     activity.current.analysis?.abort(new DOMException('Threshold preview cancelled', 'AbortError'))
     activity.current.analysis = undefined
-    const handle = previewResult.current
-    previewResult.current = undefined
-    setAnalysisOverlay((current) => (current?.resultHandleId === handle ? undefined : current))
-    setAnalysisDataset((current) => (current?.resultHandleId === handle ? undefined : current))
+    const handle = uncover()
     setAnalysisState((current) => ({
       ...current,
-      busy: false,
-      message: 'Preview cancelled. The committed project is unchanged.',
+      message: 'Preview closed. Nothing was changed.',
     }))
     await releaseAnalysisHandle(handle)
-  }, [releaseAnalysisHandle, setAnalysisDataset, setAnalysisOverlay])
+  }, [releaseAnalysisHandle, uncover])
 
   const previewThreshold = useCallback(async (): Promise<void> => {
     if (opened === undefined) return
@@ -140,13 +187,14 @@ export function useAnalysisSession({
     activity.current.analysis?.abort(new DOMException('Superseded threshold preview', 'AbortError'))
     const controller = new AbortController()
     activity.current.analysis = controller
-    const previous = previewResult.current
-    previewResult.current = undefined
+    const beneath = shownWithoutPreview()
+    const previous = uncover()
     const graph = thresholdGraph({ component, threshold, mode: thresholdMode })
     setAnalysisState((current) => ({
       ...current,
       busy: true,
-      message: 'Validating a bounded threshold preview…',
+      task: 'regions',
+      message: 'Looking for the values past the threshold…',
     }))
     try {
       if (previous !== undefined) await releaseAnalysisHandle(previous)
@@ -165,7 +213,9 @@ export function useAnalysisSession({
         setAnalysisState((current) => ({
           ...current,
           busy: false,
-          message: String(normalized.issues[0]?.['message'] ?? 'Threshold parameters are invalid.'),
+          message: String(
+            normalized.issues[0]?.['message'] ?? 'This threshold does not fit the image.',
+          ),
         }))
         return
       }
@@ -184,7 +234,9 @@ export function useAnalysisSession({
         setAnalysisState((current) => ({
           ...current,
           busy: false,
-          message: 'Preview plan is invalid.',
+          message: String(
+            dryRun.issues[0]?.['message'] ?? 'This threshold does not fit the image.',
+          ),
         }))
         return
       }
@@ -201,19 +253,19 @@ export function useAnalysisSession({
         await releaseAnalysisHandle(execution.resultHandleId)
         return
       }
-      previewResult.current = execution.resultHandleId
+      markPreview('regions', execution.resultHandleId, beneath)
       setAnalysisOverlay({ resultHandleId: execution.resultHandleId, output: 'mask' })
       setAnalysisState((current) => ({
         ...current,
         busy: false,
-        message: `Preview ready in ${execution.elapsedMilliseconds.toFixed(1)} ms. No history entry was created.`,
+        message: `Preview ready in ${runTime(execution.elapsedMilliseconds)}. It is not saved.`,
       }))
     } catch (previewError) {
       if (!controller.signal.aborted) {
         setAnalysisState((current) => ({
           ...current,
           busy: false,
-          message: `${previewError instanceof Error ? previewError.message : 'Preview failed.'} The committed project is unchanged.`,
+          message: `${previewError instanceof Error ? previewError.message : 'The preview did not work.'} Nothing was changed.`,
         }))
       }
     } finally {
@@ -223,11 +275,14 @@ export function useAnalysisSession({
     analysisCalibration,
     client,
     component,
+    markPreview,
     opened,
     releaseAnalysisHandle,
+    shownWithoutPreview,
     threshold,
     thresholdMode,
     setAnalysisOverlay,
+    uncover,
   ])
 
   useEffect(() => {
@@ -262,9 +317,12 @@ export function useAnalysisSession({
       const preview = previewResult.current
       const active = activeResult.current
       previewResult.current = undefined
+      covered.current = undefined
       activeResult.current = undefined
-      if (trackedAbort !== undefined && activity.current.analysis === trackedAbort)
+      if (trackedAbort !== undefined && activity.current.analysis === trackedAbort) {
         trackedAbort.abort(new DOMException('Dataset changed', 'AbortError'))
+        activity.current.clearAnalysis()
+      }
       if (trackedOpened !== undefined) {
         for (const handle of [preview, active]) {
           if (handle !== undefined) {
@@ -281,42 +339,47 @@ export function useAnalysisSession({
     }
   }, [client, opened])
 
+  // Opening an image or a project still calls this. The forms check their settings themselves now.
+  const setConnectedPlanReady = useCallback((_ready: boolean) => undefined, [])
+
+  // Another image, a saved project or a new result can take the place of a preview.
+  const previewedTask =
+    previewed !== undefined &&
+    [analysisDataset, analysisOverlay, analysisState.execution].some(
+      (shown) => shown?.resultHandleId === previewed.handle,
+    )
+      ? previewed.task
+      : undefined
+
   return {
     activeResult,
     activity,
-    advancedMessage,
-    advancedPlan,
     analysisCatalog,
     analysisState,
+    analysisTask,
     cancelPreview,
-    connectedPlanReady,
     connectivity,
     discardPlaneResults,
+    markPreview,
     measuredRegion,
-    particleDryRun,
-    particleDryRunIdentity,
-    particleMessage,
+    previewedTask,
     previewResult,
     priorParticleRun,
     releaseAnalysisHandle,
-    setAdvancedMessage,
-    setAdvancedPlan,
     setAnalysisState,
+    setAnalysisTask,
     setConnectedPlanReady,
     setConnectivity,
-    setParticleDryRun,
-    setParticleDryRunIdentity,
-    setParticleMessage,
     setPreviewEnabled,
     setTableFilter,
     setTableSort,
     setThreshold,
     setThresholdControlsOpen,
     setThresholdMode,
+    shownWithoutPreview,
     tableFilter,
     tableSort,
     threshold,
-    thresholdControlsOpen,
     thresholdMode,
   } as const
 }

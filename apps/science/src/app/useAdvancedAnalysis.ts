@@ -1,24 +1,25 @@
 import type { ActionAbortSignal, JsonValue } from '@pji-workbench/actions'
 import type { RpcJsonObject } from '@pji-workbench/contracts'
 import {
-  type AdvancedPlanState,
   DEFAULT_FFT_WORKSPACE,
   DEFAULT_SURFACE_WORKSPACE,
+  defaultStack,
   type FftWorkspaceSettings,
   fftWorkflowGraph,
   histogramGraph,
   lineProfileGraph,
   type StackWorkspaceSettings,
   type SurfaceWorkspaceSettings,
+  stackAxesForSelection,
   stackAxisForSelection,
   stackWorkflowGraph,
   statisticsGraph,
+  surfaceProfileEndpoints,
   surfaceWorkflowGraph,
+  WHOLE_IMAGE,
 } from '@pji-workbench/domain-science'
-import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import { type BatchRecipeRow, runBatchRecipe } from '@pji-workbench/materials-analysis'
-import type { WorkspaceSnapshot } from '@pji-workbench/workspace'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import { createScienceImagingWorkerClient } from '../imaging-client.js'
 import type { ViewportRoi } from '../ScientificViewport.js'
@@ -28,15 +29,15 @@ import type { AnalysisSession } from './useAnalysisSession.js'
 import type { Measurements } from './useMeasurements.js'
 import type { View } from './useView.js'
 
+type PlaneSize = Readonly<{ width: number; height: number }>
+
 /** FFT, stack and surface workflows, batches of files, and the named analyses for actions. */
 export function useAdvancedAnalysis({
-  client,
   history,
   measurements,
   session,
   view,
 }: {
-  readonly client: ImagingWorkerClient
   readonly history: WorkspaceHistoryControls
   readonly measurements: Measurements
   readonly session: AnalysisSession
@@ -44,81 +45,62 @@ export function useAdvancedAnalysis({
 }) {
   const workspace = history.historyState.snapshot
   const { executeAnalysisGraph, planeRois } = measurements
-  const { activity, analysisState, setAdvancedMessage, setAdvancedPlan, setAnalysisState } = session
-  const { analysisCalibration, calibratedOpened, component, opened, selection } = view
+  const { analysisState, setAnalysisState } = session
+  const { calibratedOpened, component, opened, selection } = view
   const [batchRows, setBatchRows] = useState<readonly BatchRecipeRow<unknown>[]>([])
+  const [batchMessage, setBatchMessage] = useState<string>()
+  const [fftSettings, setFftSettings] = useState(DEFAULT_FFT_WORKSPACE)
+  const [chosenSurface, setChosenSurface] = useState<{
+    readonly settings: SurfaceWorkspaceSettings
+    readonly plane: PlaneSize
+  }>()
+  const [chosenStack, setStackSettings] = useState<StackWorkspaceSettings>()
   const batchCancel = useRef<(() => void) | undefined>(undefined)
   const batchCancelItem = useRef<((itemId: string) => boolean) | undefined>(undefined)
   const priorCommittedResult = useRef<JsonValue>({ available: false })
 
-  const advancedContextIdentity = JSON.stringify({
-    datasetHandleId: opened?.handleId,
-    generation: opened?.generation,
-    selection,
-    component,
-  })
-  const advancedPlanIdentity = (settings: unknown): string =>
-    JSON.stringify({ context: advancedContextIdentity, settings })
+  const plane = useMemo((): PlaneSize => {
+    const [width, height] = (selection?.displayAxes ?? []).map(
+      (axisId) => opened?.dataset.axes.find(({ id }) => id === axisId)?.length ?? 1,
+    )
+    return { width: width ?? 1, height: height ?? 1 }
+  }, [opened, selection])
+  const stackAxes = useMemo(
+    () =>
+      opened === undefined || selection === undefined
+        ? []
+        : stackAxesForSelection(opened.dataset.axes, selection.displayAxes),
+    [opened, selection],
+  )
+  // A region can be deleted, and another image has other axes. Then the usual settings are right.
+  const known = (roiId: string): string =>
+    planeRois.some(({ id }) => id === roiId) ? roiId : WHOLE_IMAGE
+  const fft = { ...fftSettings, roiId: known(fftSettings.roiId) }
+  const surface =
+    chosenSurface !== undefined &&
+    known(chosenSurface.settings.roiId) === chosenSurface.settings.roiId &&
+    chosenSurface.plane.width === plane.width &&
+    chosenSurface.plane.height === plane.height
+      ? chosenSurface.settings
+      : {
+          ...(chosenSurface?.settings ?? DEFAULT_SURFACE_WORKSPACE),
+          roiId: WHOLE_IMAGE,
+          ...surfaceProfileEndpoints(plane.width, plane.height),
+        }
+  const setSurfaceSettings = (settings: SurfaceWorkspaceSettings): void =>
+    setChosenSurface({ settings, plane })
+  const stack =
+    chosenStack !== undefined && stackAxes.some(({ id }) => id === chosenStack.stackAxis)
+      ? chosenStack
+      : defaultStack(stackAxes[0])
 
   const advancedRoi = useCallback(
     (roiId: string): ViewportRoi | undefined => {
       if (opened === undefined || selection === undefined) return undefined
-      if (roiId === 'whole-plane') return wholePlaneRoi(calibratedOpened ?? opened, selection)
+      if (roiId === WHOLE_IMAGE) return wholePlaneRoi(calibratedOpened ?? opened, selection)
       return planeRois.find(({ id }) => id === roiId)
     },
     [calibratedOpened, opened, selection, planeRois],
-  )
-
-  const planAdvanced = useCallback(
-    async (
-      kind: AdvancedPlanState['kind'],
-      identity: string,
-      graph: WorkspaceSnapshot['analysis']['graph'],
-      roi?: ViewportRoi,
-    ): Promise<void> => {
-      if (opened === undefined) return
-      activity.current.analysis?.abort(new DOMException('Superseded advanced plan', 'AbortError'))
-      const controller = new AbortController()
-      activity.current.analysis = controller
-      setAdvancedPlan(undefined)
-      setAdvancedMessage(`Planning ${kind} workflow…`)
-      setAnalysisState((current) => ({ ...current, busy: true }))
-      try {
-        const dryRun = await client.dryRunAnalysis(
-          {
-            datasetHandleId: opened.handleId,
-            generation: opened.generation,
-            graph: graph as unknown as RpcJsonObject,
-            ...(roi === undefined ? {} : { roi: roi as unknown as RpcJsonObject }),
-            ...(analysisCalibration === undefined ? {} : { calibration: analysisCalibration }),
-          },
-          controller.signal,
-        )
-        controller.signal.throwIfAborted()
-        setAdvancedPlan({ kind, identity, dryRun })
-        setAdvancedMessage(
-          dryRun.valid
-            ? `${kind.toUpperCase()} plan admitted. Review memory/work and run when ready.`
-            : `${kind.toUpperCase()} plan refused; the project is unchanged.`,
-        )
-        setAnalysisState((current) => ({ ...current, busy: false, dryRun }))
-      } catch (planError) {
-        if (!controller.signal.aborted)
-          setAdvancedMessage(
-            planError instanceof Error ? planError.message : 'Advanced planning failed.',
-          )
-        setAnalysisState((current) => ({ ...current, busy: false }))
-      }
-    },
-    [
-      analysisCalibration,
-      client,
-      opened,
-      activity,
-      setAdvancedMessage,
-      setAdvancedPlan,
-      setAnalysisState,
-    ],
   )
 
   const fftGraphFor = useCallback(
@@ -188,6 +170,39 @@ export function useAdvancedAnalysis({
     [advancedRoi, component, selection],
   )
 
+  const runFft = useCallback(
+    (settings: FftWorkspaceSettings): void => {
+      const workflow = fftGraphFor(settings)
+      if (workflow !== undefined)
+        void executeAnalysisGraph(workflow.graph, {
+          roi: workflow.roi,
+          commit: true,
+          from: { task: 'frequencies', settings },
+        })
+    },
+    [executeAnalysisGraph, fftGraphFor],
+  )
+  const runSurface = useCallback(
+    (settings: SurfaceWorkspaceSettings): void => {
+      const workflow = surfaceGraphFor(settings)
+      if (workflow !== undefined)
+        void executeAnalysisGraph(workflow.graph, {
+          roi: workflow.roi,
+          commit: true,
+          from: { task: 'surface', settings },
+        })
+    },
+    [executeAnalysisGraph, surfaceGraphFor],
+  )
+  const runStack = useCallback(
+    (settings: StackWorkspaceSettings): void => {
+      const graph = stackGraphFor(settings)
+      if (graph !== undefined)
+        void executeAnalysisGraph(graph, { commit: true, from: { task: 'stack', settings } })
+    },
+    [executeAnalysisGraph, stackGraphFor],
+  )
+
   const runNamedAnalysisForAction = useCallback(
     async (
       kind:
@@ -235,30 +250,29 @@ export function useAdvancedAnalysis({
         return boundedOutcomeSummary(outcome)
       }
       if (kind === 'fft') {
-        const workflow = fftGraphFor({ ...DEFAULT_FFT_WORKSPACE, roiId })
+        const settings = { ...DEFAULT_FFT_WORKSPACE, roiId }
+        const workflow = fftGraphFor(settings)
         if (workflow === undefined) throw new Error('FFT requires a rectangular source ROI.')
         const outcome = await executeAnalysisGraph(workflow.graph, {
           roi: workflow.roi,
           commit: false,
           throwOnError: true,
           signal: actionSignal,
-          surface: 'advanced',
+          from: { task: 'frequencies', settings },
         })
         if (outcome === undefined) throw new Error('FFT did not produce a result.')
         return boundedOutcomeSummary(outcome)
       }
       if (kind === 'surface-level') {
-        const workflow = surfaceGraphFor({
-          ...DEFAULT_SURFACE_WORKSPACE,
-          roiId,
-        })
+        const settings = { ...DEFAULT_SURFACE_WORKSPACE, roiId }
+        const workflow = surfaceGraphFor(settings)
         if (workflow === undefined) throw new Error('Surface leveling requires an area ROI.')
         const outcome = await executeAnalysisGraph(workflow.graph, {
           roi: workflow.roi,
           commit: true,
           throwOnError: true,
           signal: actionSignal,
-          surface: 'advanced',
+          from: { task: 'surface', settings },
         })
         if (outcome === undefined) throw new Error('Surface leveling did not produce a result.')
         priorCommittedResult.current = boundedResultSummary(analysisState)
@@ -266,24 +280,14 @@ export function useAdvancedAnalysis({
       }
       const stackAxis = stackAxisForSelection(opened.dataset.axes, selection.displayAxes)
       if (stackAxis === undefined) throw new Error('Stack alignment requires a stack axis.')
-      const graph = stackGraphFor({
-        stackAxis: stackAxis.id,
-        startIndex: 0,
-        endIndex: Math.max(0, stackAxis.length - 1),
-        mode: 'align',
-        columns: 4,
-        referenceIndex: 0,
-        maximumShift: 16,
-        minimumPeakRatio: 1.2,
-        edgePolicy: 'crop-overlap',
-        fillValue: 0,
-      })
+      const settings = { ...defaultStack(stackAxis), mode: 'align' } as const
+      const graph = stackGraphFor(settings)
       if (graph === undefined) throw new Error('Stack alignment could not build a workflow.')
       const outcome = await executeAnalysisGraph(graph, {
         commit: true,
         throwOnError: true,
         signal: actionSignal,
-        surface: 'advanced',
+        from: { task: 'stack', settings },
       })
       if (outcome === undefined) throw new Error('Stack alignment did not produce a result.')
       priorCommittedResult.current = boundedResultSummary(analysisState)
@@ -309,7 +313,7 @@ export function useAdvancedAnalysis({
       if (files.length === 0) return
       const graph = workspace.analysis.graph
       if (graph.nodes.length === 0) {
-        setAdvancedMessage('Commit a validated recipe graph before starting a file batch.')
+        setBatchMessage('This project has no steps yet.')
         return
       }
       const encoded = new TextEncoder().encode(JSON.stringify(graph))
@@ -324,10 +328,9 @@ export function useAdvancedAnalysis({
         input: file,
       }))
       setBatchRows([])
-      setAdvancedMessage(
-        `Running ${items.length} local batch items with concurrency ${concurrency}…`,
-      )
-      setAnalysisState((current) => ({ ...current, busy: true }))
+      const working = `The steps run on ${items.length} ${items.length === 1 ? 'file' : 'files'}…`
+      setBatchMessage(working)
+      setAnalysisState((current) => ({ ...current, busy: true, task: 'batch', message: working }))
       try {
         const runner = runBatchRecipe<
           File,
@@ -359,7 +362,7 @@ export function useAdvancedAnalysis({
                 (d) => d.capabilities.planeReads.kind !== 'none',
               )
               if (descriptor === undefined)
-                throw new Error('Batch source has no scientific dataset.')
+                throw new Error('This file has no image that the steps can read.')
               const openedDataset = await batchClient.openDataset(
                 source.documentId,
                 descriptor.id,
@@ -389,8 +392,8 @@ export function useAdvancedAnalysis({
                   .join(' ')
                 throw new Error(
                   detail.length > 0
-                    ? `Recipe is not valid for this dataset. ${detail}`
-                    : 'Recipe is not valid for this dataset.',
+                    ? `The steps do not fit this file. ${detail}`
+                    : 'The steps do not fit this file.',
                 )
               }
               const execution = await batchClient.executeAnalysis(request, signal)
@@ -415,32 +418,50 @@ export function useAdvancedAnalysis({
         const succeeded = result.rows.filter(({ status }) => status === 'succeeded').length
         const failed = result.rows.filter(({ status }) => status === 'failed').length
         const cancelled = result.rows.filter(({ status }) => status === 'cancelled').length
-        setAdvancedMessage(
-          `Batch complete: ${succeeded} succeeded, ${failed} failed, ${cancelled} cancelled. Unrelated items remained isolated.`,
+        setBatchMessage(
+          `${[
+            `${succeeded} of ${items.length} ${items.length === 1 ? 'file' : 'files'} done`,
+            ...(failed === 0 ? [] : [`${failed} failed`]),
+            ...(cancelled === 0 ? [] : [`${cancelled} cancelled`]),
+          ].join(', ')}.`,
         )
       } catch (batchError) {
-        setAdvancedMessage(batchError instanceof Error ? batchError.message : 'Batch setup failed.')
+        setBatchMessage(
+          batchError instanceof Error ? batchError.message : 'The steps could not start.',
+        )
       } finally {
         batchCancel.current = undefined
         batchCancelItem.current = undefined
-        setAnalysisState((current) => ({ ...current, busy: false }))
+        setAnalysisState(({ message: _message, task: _task, ...current }) => ({
+          ...current,
+          busy: false,
+        }))
       }
     },
-    [workspace.analysis.graph, setAdvancedMessage, setAnalysisState],
+    [workspace.analysis.graph, setAnalysisState],
   )
 
   return {
-    advancedContextIdentity,
-    advancedPlanIdentity,
     batchCancel,
     batchCancelItem,
+    batchMessage,
     batchRows,
+    fft,
     fftGraphFor,
-    planAdvanced,
+    plane,
     runBatchFiles,
+    runFft,
     runNamedAnalysisForAction,
+    runStack,
+    runSurface,
     setBatchRows,
+    setFftSettings,
+    setStackSettings,
+    setSurfaceSettings,
+    stack,
+    stackAxes,
     stackGraphFor,
+    surface,
     surfaceGraphFor,
   } as const
 }

@@ -1,6 +1,7 @@
 import { formatBytes } from '@pji-workbench/contracts'
 import { Button } from '@pji-workbench/ui'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { dateAndTime } from '../features/project/date-and-time.js'
 import { handleDialogKeyDown } from './dialog-keyboard.js'
 import type { Project } from './useProject.js'
 import type { WorkbenchServices } from './WorkbenchProviders.js'
@@ -62,17 +63,20 @@ export function ProjectDialog({
   return (
     <div className="url-dialog-backdrop">
       <section
-        aria-label="Recent projects"
+        aria-label="Saved projects"
         aria-modal="true"
         className="url-dialog"
         onKeyDown={(event) => handleDialogKeyDown(event, closeProjectDialog)}
         ref={projectDialogRoot}
         role="dialog"
       >
-        <h2>Recent projects</h2>
-        <p>Projects and bounded result artifacts are stored only in this browser profile.</p>
+        <h2>Saved projects</h2>
+        <p>
+          {recentProjects.length === 0
+            ? 'Nothing is saved yet. "Save" in the menu "Project" keeps a project in this browser.'
+            : 'They are in this browser, on this device only.'}
+        </p>
         <div className="recent-projects">
-          {recentProjects.length === 0 ? <p>No saved projects yet.</p> : null}
           {recentProjects.map((summary) => (
             <button
               className="recent-project"
@@ -83,14 +87,14 @@ export function ProjectDialog({
                   .load(summary.id)
                   .then((snapshot) => {
                     if (snapshot !== undefined) return loadProject(snapshot)
-                    throw new Error('The selected project no longer exists.')
+                    throw new Error('This project is no longer in this browser.')
                   })
                   .catch((openError: unknown) => {
                     closeProjectDialog()
                     setError(
                       openError instanceof Error
                         ? openError.message
-                        : 'Unable to open the selected project.',
+                        : 'This project could not be opened.',
                     )
                   })
               }}
@@ -98,7 +102,7 @@ export function ProjectDialog({
             >
               <strong>{summary.title}</strong>
               <span>
-                {new Date(summary.updatedAt).toLocaleString()} · {formatBytes(summary.bytes)}
+                {dateAndTime(summary.updatedAt)} · {formatBytes(summary.bytes)}
               </span>
             </button>
           ))}
@@ -108,9 +112,9 @@ export function ProjectDialog({
           <Button
             data-dialog-initial-focus={recentProjects.length === 0}
             onClick={() => projectImportInput.current?.click()}
-            variant="primary"
+            variant={recentProjects.length === 0 ? 'primary' : 'secondary'}
           >
-            Import project
+            Import a project file
           </Button>
         </div>
       </section>

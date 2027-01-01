@@ -5,6 +5,7 @@ import {
   chooseImageTool,
   openSample,
   openWorkbench,
+  panelButton,
   saveProject,
   waitForWorkbenchSettled,
 } from './support/workbench.js'
@@ -39,9 +40,16 @@ test('draws a region and pins its histogram', async ({ page }) => {
   )
   await page.getByRole('tab', { name: 'Analysis', exact: true }).click()
   await page.getByRole('button', { name: 'Histogram', exact: true }).click()
-  await expect(page.getByTestId('analysis-results')).toContainText('histogram')
-  await page.getByRole('button', { name: 'Pin result' }).click()
+  await expect(page.getByTestId('analysis-results')).toContainText('Histogram')
+  await expect(page.getByTestId('analysis-results')).toContainText('Rectangle 1')
+  const output = page.getByRole('region', { name: 'Analysis output' })
+  await output.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Keep in project', exact: true }).click()
   await expect(page.getByText('Unsaved changes', { exact: true })).toBeVisible()
+  await panelButton(page, 'Files').click()
+  await expect(page.getByRole('region', { name: 'Files', exact: true })).toContainText(
+    /Kept results.*Histogram/u,
+  )
 })
 
 test('creates every ROI geometry with calibrated measurements', async ({ page }) => {

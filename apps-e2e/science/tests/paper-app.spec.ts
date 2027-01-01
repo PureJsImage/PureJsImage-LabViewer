@@ -135,7 +135,7 @@ test('lies over the image and gives it back', async ({ page }) => {
   await expect(image(page)).toHaveCount(0)
   // No command reaches the image that nobody sees.
   await page.keyboard.press('Control+k')
-  await page.getByRole('textbox', { name: 'Search commands' }).fill('fit')
+  await page.getByRole('combobox', { name: 'Search commands' }).fill('fit')
   await expect(page.getByRole('option', { name: /fit/iu }).first()).toBeDisabled()
   await page.keyboard.press('Escape')
 

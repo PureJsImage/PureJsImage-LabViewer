@@ -89,8 +89,8 @@ for (const artifact of imageScenarios) {
         scaleText(artifact.metadata.calibration),
       )
       if (artifact.initialAnalysis !== undefined) {
-        await expect(page.locator('.analysis-message, .result-count').first()).toContainText(
-          /Analysis completed|Counted \d+|particles counted/u,
+        await expect(page.locator('.result-count')).toHaveText(
+          /^(?:\d+ connected regions|\d+ particles counted|Histogram)$/u,
         )
         await expect(page.getByRole('tab', { name: 'Results', exact: true })).toHaveAttribute(
           'aria-selected',
@@ -157,9 +157,10 @@ for (const id of [
       .getByRole('button', { name: 'Show the script' })
       .click()
     const studio = page.getByRole('dialog', { name: 'Script Studio' })
-    await expect(studio).toContainText(`Tests · ${id}`)
+    await studio.getByRole('tab', { name: 'Tests' }).click()
+    await expect(studio.getByText(id, { exact: true })).toBeVisible()
     await studio.getByRole('button', { name: 'Test', exact: true }).click()
-    await expect(studio).toContainText('1 deterministic test(s) passed.', { timeout: 15_000 })
+    await expect(studio).toContainText('1 test passed.', { timeout: 15_000 })
   })
 }
 
@@ -172,9 +173,10 @@ test('@scenario checks the HeLa height grid in Script Studio', async ({ page }, 
     const card = gallery.locator('.example-card').filter({ hasText: artifact.scenarioTitle })
     await card.getByRole('button', { name: 'Show the script' }).click()
     const studio = page.getByRole('dialog', { name: 'Script Studio' })
-    await expect(studio).toContainText('Tests · zenodo.hela-z')
+    await studio.getByRole('tab', { name: 'Tests' }).click()
+    await expect(studio.getByText('zenodo.hela-z', { exact: true })).toBeVisible()
     await studio.getByRole('button', { name: 'Test', exact: true }).click()
-    await expect(studio).toContainText('1 deterministic test(s) passed.', { timeout: 15_000 })
+    await expect(studio).toContainText('1 test passed.', { timeout: 15_000 })
   } finally {
     await attachScenarioEvidence(page, testInfo, artifact, {
       capabilities: ['scripts.sandbox-recipe-replay'],
@@ -197,9 +199,7 @@ test('replays a bundled real source and its committed analysis after reload', as
     .click()
   await expect(gallery).toBeHidden({ timeout: 30_000 })
   await waitForWorkbenchSettled(page)
-  await expect(page.locator('.analysis-message, .result-count').first()).toContainText(
-    /Analysis completed|Counted \d+|particles counted/u,
-  )
+  await expect(page.locator('.result-count')).toHaveText('152 connected regions')
   await renameProject(page, 'Reviewed real SEM')
   await saveProject(page)
 
@@ -211,13 +211,15 @@ test('replays a bundled real source and its committed analysis after reload', as
   await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText(
     'No pixel size in this file',
   )
-  await page.getByRole('tab', { name: 'Analysis' }).click()
   await openLegacyAnalysisControls(page)
-  // The card above shows the same message until the controls are open.
   await expect(page.getByTestId('analysis-inspector')).toContainText(
     'Replayed saved numerical analysis',
     { timeout: 15_000 },
   )
+  // The numbers are back too, and not only the picture.
+  await panelButton(page, 'Results').click()
+  await expect(page.locator('.result-count')).toHaveText('152 connected regions')
+  await expect(page.getByRole('region', { name: 'Object measurements' })).toBeVisible()
 })
 
 test('sets the view of an example that is opened twice', async ({ page }) => {

@@ -81,7 +81,7 @@ async function offTheScale(page: Page): Promise<readonly string[]> {
   return page.evaluate(() => {
     const found: string[] = []
     // These parts belong to other pages of the program and have cards instead of controls.
-    const others = '.analysis-surfaces, .viewport-stage:not(.viewport-stage--has-data)'
+    const others = '.viewport-stage:not(.viewport-stage--has-data)'
     for (const element of document.querySelectorAll<HTMLElement>('.workbench-theme *')) {
       const box = element.getBoundingClientRect()
       if (box.width === 0 || box.height === 0 || element.closest('.visually-hidden')) continue
@@ -137,7 +137,7 @@ test('has three heights for controls and no small text', async ({ page }) => {
   // The dialog gives the focus back before the next one opens.
   await expect(page.getByRole('button', { name: 'Project', exact: true })).toBeFocused()
   await page.keyboard.press('Control+k')
-  await expect(page.getByRole('textbox', { name: 'Search commands' })).toBeFocused()
+  await expect(page.getByRole('combobox', { name: 'Search commands' })).toBeFocused()
   expect(await offTheScale(page), 'Search commands').toEqual([])
   await page.keyboard.press('Escape')
   await panelButton(page, 'Agent').click()
@@ -285,21 +285,54 @@ test('opens, filters, closes, and restores focus around the command palette', as
   const trigger = page.getByRole('button', { name: 'Search commands' })
   await trigger.focus()
   await page.keyboard.press('Control+K')
-  const palette = page.getByRole('dialog', { name: 'Command palette' })
+  const palette = page.getByRole('dialog', { name: 'Search commands' })
   await expect(palette).toBeVisible()
-  const search = page.getByRole('textbox', { name: 'Search commands' })
+  const search = page.getByRole('combobox', { name: 'Search commands' })
+  const theme = page.getByRole('option', { name: /^Switch between dark and light/u })
   await expect(search).toBeFocused()
   await search.fill('theme')
-  await expect(page.getByRole('option', { name: /Toggle color theme/ })).toBeVisible()
+  await expect(theme).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(palette).toBeHidden()
   await expect(trigger).toBeFocused()
 
   await page.keyboard.press('Control+K')
-  await page.getByRole('textbox', { name: 'Search commands' }).fill('theme')
-  await page.getByRole('option', { name: /Toggle color theme/ }).click()
+  await search.fill('theme')
+  await theme.click()
   await expect(palette).toBeHidden()
   await expect(page.locator('.workbench-theme')).toHaveAttribute('data-theme', 'light')
+})
+
+test('runs a command from the search with the keyboard alone', async ({ page }) => {
+  await page.keyboard.press('Control+K')
+  const search = page.getByRole('combobox', { name: 'Search commands' })
+  const chosen = page.getByRole('option', { selected: true })
+  await expect(chosen).toHaveText(/^Open files/u)
+  await page.keyboard.press('ArrowDown')
+  await expect(chosen).toHaveText(/^Open a saved project|^New project/u)
+  await expect(search).toHaveAttribute('aria-activedescendant', /.+/u)
+  // The focus stays in the field, so the page behind it gets no key.
+  await page.keyboard.press('Tab')
+  await expect(search).toBeFocused()
+  await search.fill('zzz')
+  await expect(page.getByRole('option')).toHaveCount(0)
+  await expect(page.getByRole('status').filter({ hasText: 'No command' })).toBeVisible()
+  // An operation is found by its words and by the name that scripts use, and says what it needs.
+  await search.fill('unsharp')
+  await expect(page.getByRole('option')).toHaveCount(0)
+  await search.fill('light')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.workbench-theme')).toHaveAttribute('data-theme', 'light')
+
+  await openSample(page)
+  await page.keyboard.press('Control+K')
+  await search.fill('unsharp')
+  await expect(chosen).toHaveText('Sharpen (unsharp mask)Operation')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'Selected operation' })).toContainText(
+    'Sharpen (unsharp mask)',
+  )
 })
 
 test('leaves the focus where a person put it while a menu opens', async ({ page }) => {
@@ -334,7 +367,21 @@ test('persists theme, panel preferences, and source names without file contents'
     'aria-valuenow',
     width ?? '',
   )
-  await expect(page.getByRole('button', { name: 'sample-sem.gsf recent' })).toBeVisible()
+  const files = page.getByRole('region', { name: 'Files' })
+  await expect(files.getByRole('heading', { name: 'Opened before' })).toBeVisible()
+  await expect(files.getByRole('listitem').getByText('sample-sem.gsf')).toBeVisible()
+})
+
+test('moves through the tabs with the arrow keys', async ({ page }) => {
+  await openSample(page)
+  const tabs = page.getByRole('region', { name: 'Inspector' }).getByRole('tab')
+  await tabs.first().focus()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await expect(tabs.nth(2)).toBeFocused()
+  await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Home')
+  await expect(tabs.first()).toBeFocused()
 })
 
 test('closes a hint when a panel opens', async ({ page }) => {
@@ -427,7 +474,7 @@ test('lists registered formats and keeps OME-Zarr source actions keyboard access
   await page.keyboard.press('End')
   await expect(page.getByRole('menuitem', { name: 'OME-Zarr web address' })).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('dialog', { name: 'Open remote OME-Zarr store' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Open OME-Zarr from the web' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(trigger).toBeFocused()
   await expect(page.getByRole('menuitem', { name: 'OME-Zarr ZIP' })).toBeHidden()

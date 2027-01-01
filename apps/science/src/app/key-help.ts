@@ -25,7 +25,7 @@ export const KEY_HELP: readonly Readonly<{
       ['E', 'Ellipse'],
       ['G', 'Polygon'],
       ['Enter', 'Put a region in the middle, or close a polygon'],
-      ['Esc', 'Cancel drawing, reading or opening'],
+      ['Esc', 'Cancel drawing, reading, opening or a run'],
       ['Delete', 'Remove the region'],
     ],
   },

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
 import {
   centerViewportReadout,
-  openLegacyAnalysisControls,
+  openAnalysisTask,
   openSample,
   openWorkbench,
   renameProject,
@@ -25,12 +25,11 @@ test('saves and numerically replays a semantic project after a browser reload', 
   page,
 }) => {
   await openSample(page)
-  await page.getByRole('tab', { name: 'Analysis' }).click()
-  await openLegacyAnalysisControls(page)
+  const operations = await openAnalysisTask(page, 'All operations')
   await page.getByLabel('Search operations').fill('add constant')
-  await page
-    .getByRole('button', { name: /Add constant/ })
-    .first()
+  await operations
+    .getByRole('list', { name: 'Operations' })
+    .getByRole('button', { name: 'Add a number', exact: true })
     .click()
   const detail = page.getByRole('region', { name: 'Selected operation' })
   await detail.getByLabel('Constant').fill('10')
@@ -51,7 +50,6 @@ test('saves and numerically replays a semantic project after a browser reload', 
   expect(await centerViewportReadout(page)).toBe(beforeReload)
   await expect(page.getByText('Saved on this device', { exact: true })).toBeVisible()
   await page.getByRole('tab', { name: 'Analysis' }).click()
-  await openLegacyAnalysisControls(page)
   await expect(
     page.getByTestId('analysis-inspector').getByText(/Replayed saved numerical analysis/),
   ).toBeVisible({ timeout: 15_000 })

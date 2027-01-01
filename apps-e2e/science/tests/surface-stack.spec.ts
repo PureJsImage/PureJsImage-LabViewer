@@ -2,6 +2,7 @@ import { scenarioArtifact } from '@pji-workbench/test-corpus'
 import { expect, type Page, test } from '@playwright/test'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
 import {
+  openAnalysisTask,
   openWorkbench,
   panelButton,
   pointerReadout,
@@ -27,19 +28,14 @@ async function openSurface(page: Page, title: string): Promise<void> {
 }
 
 async function measureSurface(page: Page, correction: 'first-order-plane' | 'none'): Promise<void> {
-  await page.getByRole('tab', { name: 'Analysis' }).click()
-  const materials = page.getByTestId('advanced-materials')
-  const surface = materials.locator('details').filter({ hasText: 'AFM/SPM surface workspace' })
-  await surface.locator('summary').click()
-  await surface.locator('select:has(option[value="first-order-plane"])').selectOption(correction)
-  await surface.getByRole('button', { name: 'Plan AFM surface' }).click()
-  await expect(materials).toContainText('SURFACE plan admitted', { timeout: 15_000 })
-  await surface.getByRole('button', { name: 'Run AFM surface' }).click()
+  const surface = await openAnalysisTask(page, 'Surface roughness')
+  await surface.getByLabel('Subtract first').selectOption(correction)
+  await expect(surface).toContainText(/Needs about \S+ [kMG]?B of memory/u, { timeout: 15_000 })
+  await surface.getByRole('button', { name: 'Measure roughness', exact: true }).click()
   await waitForWorkbenchSettled(page)
-  await expect(page.getByTestId('analysis-results')).toContainText('Surface roughness', {
-    timeout: 15_000,
-  })
-  await expect(page.getByTestId('analysis-results')).toContainText('Surface profile: Height')
+  const results = page.getByTestId('analysis-results')
+  await expect(results.locator('.result-count')).toContainText('Rq ', { timeout: 15_000 })
+  await expect(results.getByRole('img', { name: /^Surface profile\. Height/u })).toBeVisible()
   await expect(page.locator('.dataset-breadcrumb')).toContainText(
     correction === 'none' ? 'raw surface' : 'leveled surface',
   )

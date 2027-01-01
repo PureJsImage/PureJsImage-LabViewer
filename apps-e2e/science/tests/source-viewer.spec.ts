@@ -45,8 +45,8 @@ test('rejects insecure remote URLs with range guidance and retains the workspace
 }) => {
   await openSample(page)
   await chooseFromMenu(page, 'Open', 'Web address')
-  await page.getByLabel('Source URL').fill('http://example.com/image.mrc')
-  await page.getByRole('button', { name: 'Open URL', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Address' }).fill('http://example.com/image.mrc')
+  await page.getByRole('dialog').getByRole('button', { name: 'Open', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Remote sources must use HTTPS')
   await expect(page.getByRole('alert')).toContainText('The image before is still open.')
   await expect(page.getByRole('img', { name: /Scientific image viewport/ })).toBeVisible()

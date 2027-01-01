@@ -62,12 +62,12 @@ export const SCIENCE_AGENT_COPY: AgentConversationCopy = {
   assistantName: 'Lab Assistant',
   welcomeHeading: 'What would you like to analyze?',
   welcomeBody:
-    'Ask in plain language. I can inspect metadata, run analyses, check the viewport, and help tune the result.',
+    'Ask in your own words. The assistant can read the metadata, run analyses, look at the image and change the settings of an analysis.',
   composerPlaceholder: 'Ask about this image…',
   connectLabel: 'Connect OpenRouter',
   newConversationLabel: 'New chat',
-  replayLabel: 'Replay actions',
-  grantsHeading: 'Session grants',
+  replayLabel: 'Repeat the actions',
+  grantsHeading: 'Allowed in this chat',
 }
 
 export const ATLAS_AGENT_COPY: AgentConversationCopy = {
@@ -157,7 +157,9 @@ export function AgentConversationShell({
   const canSubmit = !active && keyPresent && selectedModel.length > 0 && request.trim().length > 0
   const scrollSignal = `${snapshot.conversationTurnCount}:${snapshot.approval?.id ?? ''}:${snapshot.status}:${snapshot.trace.length}:${pendingRequest?.request ?? ''}`
   const persistenceLabel =
-    credentials.persistence === 'browser' ? 'Remembered in this browser' : 'Session only'
+    credentials.persistence === 'browser'
+      ? 'Key remembered in this browser'
+      : 'Key in this tab only'
   const selectedHistory = historySessions.find(({ id }) => id === selectedHistoryId)
 
   const persistHistory = useCallback(
@@ -364,9 +366,6 @@ export function AgentConversationShell({
     >
       <header className={`${prefix}__header`}>
         <div className={`${prefix}__identity`}>
-          <span className={`${prefix}__mark`}>
-            <Icon name="agent" size={17} />
-          </span>
           <div>
             <h3 id={`${prefix}-assistant-heading`}>{copy.assistantName}</h3>
             <div className={`${prefix}__metadata`}>
@@ -429,12 +428,14 @@ export function AgentConversationShell({
       >
         {snapshot.conversation.length === 0 && pendingRequest === undefined ? (
           <section className={`${prefix}__welcome`} aria-labelledby={`${prefix}-welcome`}>
-            <span className={`${prefix}__welcome-mark`}>
-              <Icon name="agent" size={22} />
-            </span>
             <h3 id={`${prefix}-welcome`}>{copy.welcomeHeading}</h3>
             <p>{copy.welcomeBody}</p>
             {welcomeExtras}
+            {keyPresent ? null : (
+              <Button onClick={openSettings} variant="primary">
+                {copy.connectLabel}
+              </Button>
+            )}
             <fieldset className={`${prefix}__starters`}>
               <legend className="visually-hidden">Example prompts</legend>
               {starters.map((starter) => (
@@ -447,16 +448,10 @@ export function AgentConversationShell({
                   }}
                   type="button"
                 >
-                  <strong>{starter.title}</strong>
-                  <span>{starter.prompt}</span>
+                  {starter.title}
                 </button>
               ))}
             </fieldset>
-            {keyPresent ? null : (
-              <Button onClick={openSettings} variant="primary">
-                {copy.connectLabel}
-              </Button>
-            )}
           </section>
         ) : (
           <ol className={`${prefix}__conversation`}>
@@ -527,7 +522,7 @@ export function AgentConversationShell({
               <Button onClick={() => runtime.deny(snapshot.approval?.id ?? '')}>Deny</Button>
             </div>
             <details>
-              <summary aria-label="Approval details">…</summary>
+              <summary>Details</summary>
               <pre>{JSON.stringify(snapshot.approval.call.input, null, 2)}</pre>
               {approvalExtras}
             </details>
@@ -536,7 +531,7 @@ export function AgentConversationShell({
 
         {settingsOpen || (panelError === undefined && snapshot.error === undefined) ? null : (
           <div className={`${prefix}__error`} role="alert">
-            <strong>Something needs attention</strong>
+            <strong>This did not work</strong>
             <span>{panelError ?? snapshot.error?.message}</span>
           </div>
         )}
@@ -673,8 +668,7 @@ export function AgentConversationShell({
       >
         <header>
           <div>
-            <p className="panel-kicker">Local browser history</p>
-            <h2>{copy.assistantName} sessions</h2>
+            <h2>Past chats</h2>
           </div>
           <IconButton
             label="Close agent history"
@@ -687,9 +681,9 @@ export function AgentConversationShell({
           </IconButton>
         </header>
         <p className={`${prefix}-history__intro`}>
-          Completed, failed, cancelled, and interrupted runs stay in this browser. History stores
-          bounded messages and action identities, never image bytes, tool-result payloads, or API
-          keys.
+          Every chat stays in this browser, also one that was cancelled or failed. Kept are the
+          messages, up to a limit, and the names of the actions. Images, the data that an action
+          returned and keys are never kept.
         </p>
         {historyError === undefined ? null : (
           <p className={`${prefix}-history__error`} role="alert">
@@ -697,7 +691,7 @@ export function AgentConversationShell({
           </p>
         )}
         {historySessions.length === 0 ? (
-          <p className={`${prefix}-history__empty`}>No saved agent sessions yet.</p>
+          <p className={`${prefix}-history__empty`}>No chats yet.</p>
         ) : (
           <div className={`${prefix}-history__layout`}>
             <nav aria-label="Saved agent sessions" className={`${prefix}-history__sessions`}>
@@ -712,7 +706,7 @@ export function AgentConversationShell({
                       <strong>{session.title}</strong>
                       <span>
                         {historyOutcomeLabel(session.status)} · {session.turns.length}{' '}
-                        {session.turns.length === 1 ? 'turn' : 'turns'}
+                        {session.turns.length === 1 ? 'question' : 'questions'}
                       </span>
                       <time dateTime={session.updatedAt}>{historyTime(session.updatedAt)}</time>
                     </button>
@@ -745,7 +739,7 @@ export function AgentConversationShell({
                     }}
                     variant="ghost"
                   >
-                    Delete session
+                    Delete chat
                   </Button>
                 </header>
                 <ol>
@@ -758,8 +752,7 @@ export function AgentConversationShell({
                       {turn.actions.length === 0 ? null : (
                         <details>
                           <summary>
-                            {turn.actions.length} saved{' '}
-                            {turn.actions.length === 1 ? 'action' : 'actions'}
+                            {turn.actions.length} {turn.actions.length === 1 ? 'action' : 'actions'}
                           </summary>
                           <ol className={`${prefix}__list`}>
                             {turn.actions.map((action) => (
@@ -793,7 +786,7 @@ export function AgentConversationShell({
                       )}
                       {turn.answer === undefined && turn.error === undefined ? (
                         <p className={`${prefix}-history__turn-status`}>
-                          {historyOutcomeLabel(turn.outcome)} before a final response was saved.
+                          {historyOutcomeLabel(turn.outcome)} before there was an answer.
                         </p>
                       ) : null}
                     </li>
@@ -824,7 +817,7 @@ export function AgentConversationShell({
             }}
             variant="ghost"
           >
-            {confirmClearHistory ? 'Confirm clear all history' : 'Clear all history'}
+            {confirmClearHistory ? 'Yes, delete all chats' : 'Delete all chats'}
           </Button>
           <Button
             onClick={() => {
@@ -849,7 +842,6 @@ export function AgentConversationShell({
         <form onSubmit={saveSettings}>
           <header>
             <div>
-              <p className="panel-kicker">{copy.assistantName}</p>
               <h2>{keyPresent ? 'Agent settings' : 'Connect OpenRouter'}</h2>
             </div>
             <IconButton label="Close agent settings" onClick={closeSettings}>
@@ -857,21 +849,17 @@ export function AgentConversationShell({
             </IconButton>
           </header>
           <p className={`${prefix}-settings__intro`}>
-            {keyPresent
-              ? `The key is ${persistenceLabel.toLowerCase()}. Uncheck “Remember on this browser” to keep it in this tab only.`
-              : 'Paste a key. It is remembered in this browser unless you uncheck “Remember on this browser.”'}
+            The assistant is a language model at OpenRouter, and you need a key of your own for it.
+            It gets what you write, what its actions return, and small previews of the image.
           </p>
 
-          <div className={`${prefix}-settings__status`}>
-            <span
-              aria-hidden="true"
-              className={`${prefix}-settings__status-dot${keyPresent ? ' is-connected' : ''}`}
-            />
-            <strong>{keyPresent ? 'OpenRouter connected' : 'OpenRouter key required'}</strong>
-            {keyPresent ? (
-              <span className={`${prefix}-settings__persistence`}>{persistenceLabel}</span>
-            ) : null}
-          </div>
+          {keyPresent ? (
+            <div className={`${prefix}-settings__status`}>
+              <Icon name="check" size={14} />
+              <strong>OpenRouter connected</strong>
+              <span>{persistenceLabel}</span>
+            </div>
+          ) : null}
 
           <label>
             OpenRouter API key
@@ -902,14 +890,13 @@ export function AgentConversationShell({
               id={`${prefix}-session-warning`}
               role="status"
             >
-              The key will be lost if this page refreshes. It stays only in this tab until you close
-              it.
+              The key is gone when this page loads again or closes.
             </p>
           )}
           <p className={`${prefix}-settings__privacy`}>
-            Browser localStorage is not a secret vault. Prefer a separate, low-limit OpenRouter key.
-            The key is never included in projects, conversations, analysis tools, exports, logs, or
-            reports. Unchecking this box keeps the key in this tab only.
+            A remembered key has no protection of its own in the storage of this browser, so use a
+            separate key with a low limit. Without the check mark the key stays in this tab only. It
+            is never part of projects, chats, actions, exports, logs or reports.
           </p>
 
           <label>
@@ -1077,18 +1064,18 @@ function contextUsagePresentation(
 ): Readonly<{ compact: string; description: string }> {
   if (latestPromptTokens === undefined)
     return {
-      compact: 'ctx —',
+      compact: 'context —',
       description: 'Latest request context usage is unavailable.',
     }
   if (contextLength === undefined || contextLength <= 0)
     return {
-      compact: `ctx ${compactCount(latestPromptTokens)}`,
+      compact: `context ${compactCount(latestPromptTokens)}`,
       description: `Latest request context: ${latestPromptTokens.toLocaleString('en-US')} prompt tokens; the model context-window size is unavailable.`,
     }
   const ratio = latestPromptTokens / contextLength
   const percent = ratio > 0 && ratio < 0.01 ? '<1%' : `${Math.round(ratio * 100)}%`
   return {
-    compact: `ctx ${percent}`,
+    compact: `context ${percent}`,
     description: `Latest request context: ${latestPromptTokens.toLocaleString('en-US')} of ${contextLength.toLocaleString('en-US')} tokens (${percent}).`,
   }
 }
@@ -1160,7 +1147,7 @@ function friendlyStatus(status: string, keyPresent: boolean): string {
 
 function historyOutcomeLabel(outcome: AgentHistorySession['status']): string {
   const labels: Readonly<Record<AgentHistorySession['status'], string>> = {
-    active: 'Interrupted or active',
+    active: 'Not finished',
     completed: 'Completed',
     cancelled: 'Cancelled',
     failed: 'Failed',

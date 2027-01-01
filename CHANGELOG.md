@@ -59,6 +59,15 @@ The application is not yet versioned for release (`0.0.0`).
 
 ### Changed
 
+- The Analysis tab shows one task at a time, with one main button, plain words, a unit at each
+  number and rare settings under **More settings**. It says how much memory a run needs. **Escape**
+  ends a run.
+- The results under the image have a headline, charts with units that the arrow keys can read, and a
+  table with the unit in each head. Rows and objects in the image select each other on every page of
+  the table. **Settings** leads back to the settings that made a result.
+- The Files panel, saved projects, command search, Script Studio and the agent use the same sizes,
+  colors and words. Files shows an open paper or spectrum above the image of the project.
+- A large window shows the examples with larger pictures.
 - Lab starts with 6 files in place of 63, without pictures. The panels for an open image, the results, the agent and the
   example library load after the first screen, while nobody waits for them.
 - A file or an example that takes longer than half a second to open shows how much has arrived.
@@ -85,6 +94,10 @@ The application is not yet versioned for release (`0.0.0`).
 
 ### Fixed
 
+- Clearing a filter of the object table brings back the count of the whole result.
+- The code in Script Studio is visible again. Typed text is no longer lost when another script opens.
+- **Save** and **Close** of a paper stay inside a narrow window.
+- The example library closes when another file opens before the chosen example.
 - Ctrl+O, Ctrl+Shift+O and Ctrl+S work while a slider or a field of Lab has the focus. Before, the
   browser opened the file in place of Lab.
 - A tab that is clicked right after drawing a region stays open.

@@ -30,7 +30,7 @@ describe('agent usage presentation', () => {
         costComplete: true,
       }),
     ).toMatchObject({
-      compact: 'ctx 3% · $0.037',
+      compact: 'context 3% · $0.037',
       description: expect.stringContaining('12,000 of 400,000 tokens'),
     })
   })
@@ -46,7 +46,7 @@ describe('agent usage presentation', () => {
         costUsd: 0.01,
         costComplete: false,
       }),
-    ).toMatchObject({ compact: 'ctx 900 · $0.010+' })
+    ).toMatchObject({ compact: 'context 900 · $0.010+' })
     expect(agentUsagePresentation(undefined)).toBeUndefined()
   })
 })

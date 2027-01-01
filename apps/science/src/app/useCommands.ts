@@ -4,6 +4,7 @@ import {
   type CommandContext,
   type CommandId,
   getCommandAvailability,
+  operationTitle,
   resolveShortcut,
   type WorkbenchActionId,
   workbenchActionRegistry,
@@ -19,6 +20,27 @@ import type { AnalysisSession } from './useAnalysisSession.js'
 import type { Messages } from './useMessages.js'
 import type { Panels } from './usePanels.js'
 import type { View } from './useView.js'
+
+/** The same words as in the menus and the help. */
+const COMMAND_WORDS: Readonly<Partial<Record<CommandId, string>>> = {
+  'source.open-local': 'Open files',
+  'workspace.openProject': 'Open a saved project',
+  'workspace.openSample': 'Open sample SEM image',
+  'workspace.new': 'New project',
+  'workspace.save': 'Save the project',
+  'workspace.export': 'Export the project as a file',
+  'workspace.undo': 'Undo',
+  'workspace.redo': 'Redo',
+  'viewport.fit': 'Fit the image',
+  'viewport.oneToOne': 'One image pixel on one screen pixel',
+  'panel.agent': 'Show the agent',
+  'theme.toggle': 'Switch between dark and light',
+}
+const NEEDS_IMAGE = 'Open an image first'
+const NOT_NOW: Readonly<Partial<Record<CommandId, string>>> = {
+  'workspace.undo': 'Nothing to undo',
+  'workspace.redo': 'Nothing to redo',
+}
 
 /** Every button, shortcut and palette entry runs its action through here. */
 export function useCommands({
@@ -44,7 +66,7 @@ export function useCommands({
   const { historyState } = history
   const { setError } = messages
   const { closeInspector, showInspector } = panels
-  const { activity, analysisCatalog, setAnalysisState } = session
+  const { activity, analysisCatalog, analysisState, setAnalysisState } = session
   const { hasDataset } = view
 
   const scriptInvoker = useMemo<ScriptActionInvoker>(
@@ -103,6 +125,17 @@ export function useCommands({
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent): void => {
       if (event.defaultPrevented) return
+      // A run ends first. The next Escape closes the panel.
+      if (
+        event.key === 'Escape' &&
+        analysisState.busy &&
+        event.target instanceof Element &&
+        event.target.closest('.inspector-panel, .bottom-panel')
+      ) {
+        event.preventDefault()
+        activity.current.cancelAnalysis('Cancelled')
+        return
+      }
       if (
         event.key === 'Escape' &&
         showInspector &&
@@ -128,6 +161,8 @@ export function useCommands({
     window.addEventListener('keydown', handleShortcut)
     return () => window.removeEventListener('keydown', handleShortcut)
   }, [
+    activity,
+    analysisState.busy,
     closeInspector,
     executeCommand,
     hasDataset,
@@ -144,12 +179,20 @@ export function useCommands({
       canRedo: historyState.redo.length > 0,
       isCovered,
     })
-    const commands = workbenchCommands.map((command) => ({
-      id: command.id,
-      label: command.label,
-      ...(command.shortcut === undefined ? {} : { shortcut: command.shortcut }),
-      disabled: !availability[command.id],
-    }))
+    const commands = workbenchCommands.flatMap(({ id, label, shortcut }) => {
+      const words = COMMAND_WORDS[id]
+      if (words === undefined) return []
+      const disabled = !availability[id]
+      return [
+        {
+          id,
+          label: words,
+          keywords: label,
+          ...(shortcut === undefined ? {} : { shortcut }),
+          ...(disabled ? { disabled, detail: NOT_NOW[id] ?? NEEDS_IMAGE } : {}),
+        },
+      ]
+    })
     const descriptors = analysisCatalog?.capabilities['operationDescriptors']
     const operations: PaletteCommand[] = Array.isArray(descriptors)
       ? descriptors.flatMap((candidate) => {
@@ -158,7 +201,14 @@ export function useCommands({
           const id = candidate['id']
           const title = candidate['title']
           if (typeof id !== 'string' || typeof title !== 'string') return []
-          return [{ id: `operation:${id}`, label: `Operation: ${title}`, disabled: !hasDataset }]
+          return [
+            {
+              id: `operation:${id}`,
+              label: operationTitle(id, title),
+              keywords: `operation ${title}`,
+              ...(hasDataset ? { detail: 'Operation' } : { detail: NEEDS_IMAGE, disabled: true }),
+            },
+          ]
         })
       : []
     return [...commands, ...operations]

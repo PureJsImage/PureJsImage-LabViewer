@@ -49,9 +49,9 @@ async function measure(page: Page) {
 }
 const number = (page: Page) => page.getByTestId('region-number')
 
-async function download(page: Page, name: string) {
+async function download(page: Page, name: string, role: 'button' | 'menuitem' = 'button') {
   const promise = page.waitForEvent('download', { timeout: 6000 })
-  await page.getByRole('button', { name, exact: true }).click()
+  await page.getByRole(role, { name, exact: true }).click()
   return readFile(await (await promise).path(), 'utf8')
 }
 
@@ -80,9 +80,13 @@ test('exports a histogram of a region as CSV and JSON', async ({ page }) => {
   await page.getByRole('tab', { name: 'Analysis', exact: true }).click()
   await page.getByRole('button', { name: 'Histogram', exact: true }).click()
   await expect(page.getByTestId('analysis-results')).toBeVisible()
-  const csv = await download(page, 'Export selected CSV')
-  expect(await download(page, 'Export all CSV')).toBe(csv)
-  expect(JSON.parse(await download(page, 'Export JSON'))).not.toEqual([])
+  const csv = await download(page, 'Export CSV')
+  expect(csv.trim().split('\n').length).toBeGreaterThan(2)
+  await page
+    .getByRole('region', { name: 'Analysis output' })
+    .getByRole('button', { name: 'More', exact: true })
+    .click()
+  expect(JSON.parse(await download(page, 'Export JSON', 'menuitem'))).not.toEqual([])
 })
 
 test('keeps a region on its own slice and measures a copy on another one', async ({ page }) => {

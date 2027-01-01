@@ -81,8 +81,8 @@ test('opens files that are dropped anywhere in the window', async ({ page }) => 
 
 test('opens the links below the examples and gives the focus back', async ({ page }) => {
   for (const [name, dialog] of [
-    ['Saved project', 'Recent projects'],
-    ['Web address', 'Open remote scientific source'],
+    ['Saved project', 'Saved projects'],
+    ['Web address', 'Open a web address'],
     ['Show all examples', 'Example library'],
   ] as const) {
     const button = start(page).getByRole('button', { name })

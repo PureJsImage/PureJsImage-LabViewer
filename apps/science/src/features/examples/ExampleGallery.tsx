@@ -66,9 +66,10 @@ export function ExampleGallery({
     scenario: ExampleScenarioV1,
     script?: ExampleWorkflowV1,
   ): Promise<void> => {
-    if (!(await open(scenario, script))) return
+    const outcome = await open(scenario, script)
+    if (outcome === 'not-open') return
     // The focus goes on to the image, not back to the button of the library.
-    returnFocus.current = null
+    if (outcome === 'open') returnFocus.current = null
     onClose()
   }
 
