@@ -74,7 +74,8 @@ test('gives the whole range of a histogram and the unit of a distance', async ({
   await draw(page, 'Line', [5, 20], [25, 20])
   await openAnalysisTask(page, 'Values of a region')
   await page.getByRole('button', { name: 'Line profile', exact: true }).click()
-  await expect(plot).toHaveAccessibleName(/ Distance \(px\) from 0 px to 20\.00 px\.$/u)
+  // Some browsers give the mouse in whole pixels of the window, so the line can be a little shorter.
+  await expect(plot).toHaveAccessibleName(/ Distance \(px\) from 0 px to (?:19\.9|20\.0)\d px\.$/u)
   const saving = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
   expect(await readFile(await (await saving).path(), 'utf8')).toMatch(/^"distance \(px\)",/u)
@@ -155,11 +156,12 @@ test('shows the value of a file with a scale, and its stored count beside it', a
 test('counts the pixels of an outline that crosses itself', async ({ page }) => {
   await openFiles(page, new File([gsfFile()], 'ramp.gsf'))
   await chooseImageTool(page, 'Polygon')
+  // The lines pass no middle of a pixel, so the count is the same in every browser.
   const corners = [
     [10, 5],
-    [30, 25],
-    [30, 5],
-    [10, 25],
+    [34, 21],
+    [34, 5],
+    [10, 21],
   ] as const
   // A second click that comes too soon is a double click, and that closes the outline.
   for (const { x, y } of await onScreen(page, ...corners)) {
@@ -168,11 +170,11 @@ test('counts the pixels of an outline that crosses itself', async ({ page }) => 
   }
   await page.keyboard.press('Enter')
   const outline = details(page, 'Polygon 1')
-  await expect(outline).toContainText('Samples200, none missing')
-  await expect(outline).toContainText('Area200 px²from the counted pixels')
+  await expect(outline).toContainText('Samples192, none missing')
+  await expect(outline).toContainText('Area192 px²from the counted pixels')
   const saving = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Save numbers as CSV' }).click()
-  expect(await readFile(await (await saving).path(), 'utf8')).toContain(',200,counted pixels,')
+  expect(await readFile(await (await saving).path(), 'utf8')).toContain(',192,counted pixels,')
 })
 
 test('asks before it measures a very large region, and can stop', async ({ page }) => {

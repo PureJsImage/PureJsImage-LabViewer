@@ -92,6 +92,8 @@ test('cites the gold example with the same number under every contrast, and Node
     // The panel lies over the image in a narrow window, and a button opens it.
     const panel = page.getByRole('button', { name: 'Open the panel', exact: true })
     if (await panel.isVisible()) await panel.click()
+    // The number takes its place above the button, and then the button moves.
+    await expect(region).toContainText(/Mean \d/u)
     await region.getByRole('button', { name: 'Edit position' }).click()
     for (const [label, value] of Object.entries({ x: 340, y: 560, width: 96, height: 96 }))
       await region.getByLabel(label, { exact: true }).fill(String(value))
