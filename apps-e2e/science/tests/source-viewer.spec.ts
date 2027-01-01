@@ -48,6 +48,6 @@ test('rejects insecure remote URLs with range guidance and retains the workspace
   await page.getByLabel('Source URL').fill('http://example.com/image.mrc')
   await page.getByRole('button', { name: 'Open URL', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Remote sources must use HTTPS')
-  await expect(page.getByRole('alert')).toContainText('previous workspace remains unchanged')
+  await expect(page.getByRole('alert')).toContainText('The image before is still open.')
   await expect(page.getByRole('img', { name: /Scientific image viewport/ })).toBeVisible()
 })

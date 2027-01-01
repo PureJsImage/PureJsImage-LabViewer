@@ -46,7 +46,7 @@ export function NavigatorPanel({
   const workspace = historyState.snapshot
   const { planeRois, selectRoi } = measurements
   const { openFiles, recentSources, requestOmeZarrDirectory, setInventoryFile } = opening
-  const { setBottomTab, setFilesOpen, setInspectorTab } = panels
+  const { formatsOpen, setBottomTab, setFilesOpen, setFormatsOpen, setInspectorTab } = panels
   const { projectImportInput } = project
   const { projectDialogReturnFocus } = projectDialog
   const { beginRebind } = rebind
@@ -173,6 +173,8 @@ export function NavigatorPanel({
           </>
         )}
         <ReaderPicker
+          expanded={formatsOpen}
+          onExpanded={setFormatsOpen}
           readers={readers}
           onOpen={openFiles}
           onInventory={setInventoryFile}

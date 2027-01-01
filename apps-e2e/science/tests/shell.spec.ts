@@ -105,6 +105,21 @@ test('exposes the workbench landmarks and local-first source controls', async ({
   await expect(page.getByRole('button', { name: 'Open', exact: true })).toBeFocused()
 })
 
+test('shows the results, and in one place the steps that led to them', async ({ page }) => {
+  await openSample(page)
+  await panelButton(page, 'Results').click()
+  const output = page.getByRole('region', { name: 'Analysis output' })
+  await expect(output.getByRole('tab')).toHaveText(['Results', 'Steps'])
+  await output.getByRole('tab', { name: 'Steps' }).click()
+  await expect(output.getByRole('region', { name: 'Analysis steps' })).toContainText(
+    'No steps yet. They are saved with this project.',
+  )
+  await expect(output.getByRole('region', { name: 'Changes of the project' })).toContainText(
+    'Added source',
+  )
+  await expect(output.getByRole('region', { name: 'Log' })).toContainText('Opened')
+})
+
 test('gives the image more than half of the window', async ({ page }) => {
   for (const { width, height, image } of [
     { width: 1366, height: 768, image: { x: 44, y: 80, width: 1034, height: 664 } },

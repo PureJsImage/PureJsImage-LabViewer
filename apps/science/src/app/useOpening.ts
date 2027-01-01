@@ -25,7 +25,6 @@ import {
 } from '@pji-workbench/test-corpus'
 import {
   commitOpenedSource,
-  formatOpenSourceError,
   localSourceLocator,
   sampleSourceLocator,
 } from '@pji-workbench/workbench-core'
@@ -43,6 +42,7 @@ import {
 import { RECENT_SOURCE_KEY, readRecentSources } from '../features/source/source-model.js'
 import { isCompanion } from '../features/source/spectrum.js'
 import { beginUxTask } from '../ux-instrumentation.js'
+import { openName, openProblem } from './open-problem.js'
 import { wholePlaneRoi } from './plane-regions.js'
 import type { AdvancedAnalysis } from './useAdvancedAnalysis.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
@@ -105,7 +105,7 @@ export function useOpening({
   const { setBatchRows } = advanced
   const { applyProjectMutation, currentSnapshot } = history
   const { executeAnalysisGraph } = measurements
-  const { appendLog, setError, setReaderNotice } = messages
+  const { appendLog, setError, setProblem, setReaderNotice } = messages
   const { setInspectorTab, setShowInspector, showSeveralFiles } = panels
   const { setParticleSettings } = particles
   const { setScriptArtifactId, setScriptRecipe, setScriptStudioOpen } = scripts
@@ -122,6 +122,7 @@ export function useOpening({
   } = session
   const {
     openedAt,
+    openedRef,
     setAnalysisDataset,
     setAnalysisOverlay,
     setComponent,
@@ -132,6 +133,8 @@ export function useOpening({
     viewNumber,
   } = view
   const [status, setStatus] = useState<OpenStatus>('ready')
+  // The name of the file that opens now. The image before stays on the screen until it is there.
+  const [openingName, setOpeningName] = useState<string>()
   const [workerReady, setWorkerReady] = useState(false)
   const [inventoryFile, setInventoryFile] = useState<File>()
   const [recentSources, setRecentSources] = useState(() => readRecentSources(window.localStorage))
@@ -145,7 +148,7 @@ export function useOpening({
       .then(() => setWorkerReady(true))
       .catch((initializationError: unknown) => {
         setWorkerReady(false)
-        setError(
+        appendLog(
           initializationError instanceof Error
             ? initializationError.message
             : 'Worker failed to start',
@@ -155,9 +158,9 @@ export function useOpening({
     return client.onCrash((crash) => {
       setWorkerReady(false)
       setStatus('crashed')
-      setError(`${crash.message} Your project state is unchanged; restart and reopen the source.`)
+      appendLog(crash.message)
     })
-  }, [client, setError])
+  }, [appendLog, client])
 
   useEffect(() => {
     if (environment.appEnvironment !== 'test') return
@@ -288,7 +291,9 @@ export function useOpening({
       const finishUxTask = beginUxTask('source.open')
       const { generation: nextGeneration, signal: activitySignal } = activity.current.startOpen()
       const signal = reviewSignal ? AbortSignal.any([activitySignal, reviewSignal]) : activitySignal
+      const name = openName(files, locator)
       setStatus('opening')
+      setOpeningName(name)
       setError(undefined)
       try {
         const openedResult = await opener(nextGeneration, signal)
@@ -341,24 +346,33 @@ export function useOpening({
         } else if (openError instanceof NoImagePlaneError && !throwOnError) {
           setSeriesPreview({ preview: openError.preview })
         } else if (!reviewSignal) {
-          const message = formatOpenSourceError(openError)
-          const hint =
-            files &&
-            /Scientific detection exceeds|reader detection is ambiguous|No registered scientific reader/iu.test(
-              message,
-            )
-              ? ' Choose a reader under Supported formats in the navigator.'
-              : ''
-          setError(`${message}${hint} The previous workspace remains unchanged.`)
+          setProblem(
+            openProblem(openError, {
+              files,
+              hasImage: openedRef.current !== undefined,
+              name,
+            }),
+          )
         }
         setStatus('ready')
         if (throwOnError) throw openError
         return undefined
       } finally {
+        if (activity.current.generation === nextGeneration) setOpeningName(undefined)
         finishUxTask()
       }
     },
-    [appendLog, client, finishOpen, runtime, activity, setError, setSeriesPreview],
+    [
+      appendLog,
+      client,
+      finishOpen,
+      openedRef,
+      runtime,
+      activity,
+      setError,
+      setProblem,
+      setSeriesPreview,
+    ],
   )
 
   const openSample = useCallback(
@@ -625,6 +639,7 @@ export function useOpening({
     openOmeZarrDirectoryFiles,
     openOmeZarrZipFile,
     openSample,
+    openingName,
     recentSources,
     requestOmeZarrDirectory,
     requestOmeZarrZip,

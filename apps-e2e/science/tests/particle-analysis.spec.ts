@@ -183,7 +183,7 @@ test('completes the keyboard-guided particle workflow with linked results and re
   await page.reload()
   await waitForWorkbenchSettled(page)
   await panelButton(page, 'Results').click()
-  await page.getByRole('tab', { name: 'Pipeline' }).click()
+  await page.getByRole('tab', { name: 'Steps' }).click()
   await expect(page.getByRole('region', { name: 'Analysis output' })).toContainText(
     'Filter and measure particles',
   )

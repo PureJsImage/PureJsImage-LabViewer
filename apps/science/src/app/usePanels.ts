@@ -1,7 +1,16 @@
 import type { DomainUiContributions } from '@pji-workbench/workbench-core'
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import type { InspectorTab } from '../features/inspector/inspector-tabs.js'
-import type { BottomTab } from '../features/pipeline/BottomContent.js'
+
+/**
+ * What a saved project names. The Lab shows two of them: `results` and, as "Steps", `pipeline`.
+ */
+export type BottomTab = 'pipeline' | 'history' | 'histogram' | 'profile' | 'results' | 'log'
+
+/** The tab that shows what a project of an older Lab names. */
+export function shownBottomTab(tab: BottomTab): 'results' | 'pipeline' {
+  return tab === 'pipeline' || tab === 'history' || tab === 'log' ? 'pipeline' : 'results'
+}
 
 /** Which tabs, dialogs and panels are open. The image has all the room until a panel is needed. */
 export function usePanels(
@@ -15,6 +24,7 @@ export function usePanels(
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>(defaultLayout.inspectorTab)
   const [bottomTab, chooseBottomTab] = useState<BottomTab>(defaultLayout.bottomTab)
   const [filesOpen, setFilesOpen] = useState(false)
+  const [formatsOpen, setFormatsOpen] = useState(false)
   const [bottomOpen, setBottomOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [paletteOperationId, setPaletteOperationId] = useState<string>()
@@ -31,6 +41,11 @@ export function usePanels(
   /** A file with several images shows them. In a narrow window the panel would cover the image. */
   const showSeveralFiles = useCallback(() => {
     if (!window.matchMedia('(max-width: 1100px)').matches) setFilesOpen(true)
+  }, [])
+  /** The list of all formats, at the end of the Files panel. */
+  const showFormats = useCallback(() => {
+    setFilesOpen(true)
+    setFormatsOpen(true)
   }, [])
   const openInspector = useCallback((tab: InspectorTab) => {
     setInspectorTab(tab)
@@ -73,6 +88,7 @@ export function usePanels(
     closeInspector,
     exampleGalleryReturnFocus,
     filesOpen,
+    formatsOpen,
     galleryQuery,
     inspectorTab,
     openGallery,
@@ -82,11 +98,13 @@ export function usePanels(
     setBottomOpen,
     setBottomTab,
     setFilesOpen,
+    setFormatsOpen,
     setGalleryQuery,
     setInspectorTab,
     setPaletteOpen,
     setPaletteOperationId,
     setShowInspector,
+    showFormats,
     showInspector,
     showSeveralFiles,
   } as const

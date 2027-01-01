@@ -4,19 +4,34 @@ import {
   requiresLocalFolder,
   supportsLocalFolder,
 } from '@pji-workbench/imaging'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 interface ReaderPickerProps {
   readonly readers: readonly ReaderDescriptor[]
+  readonly expanded: boolean
+  readonly onExpanded: (expanded: boolean) => void
   readonly onOpen: (files: readonly File[], selection: LocalReaderSelection) => void
   readonly onInventory: (file: File) => void
   readonly onOmeZarr: () => void
 }
 
-export function ReaderPicker({ readers, onOpen, onInventory, onOmeZarr }: ReaderPickerProps) {
-  const [expanded, setExpanded] = useState(false)
+export function ReaderPicker({
+  expanded,
+  onExpanded,
+  readers,
+  onOpen,
+  onInventory,
+  onOmeZarr,
+}: ReaderPickerProps) {
   const [query, setQuery] = useState('')
   const [arrayPath, setArrayPath] = useState('SKY')
+  const summary = useRef<HTMLElement>(null)
+  // A message can lead here. The list is long, so its head goes to the top.
+  useEffect(() => {
+    if (!expanded) return
+    summary.current?.scrollIntoView({ block: 'start' })
+    summary.current?.focus({ preventScroll: true })
+  }, [expanded])
   const files = useRef<HTMLInputElement>(null)
   const inventory = useRef<HTMLInputElement>(null)
   const folder = useRef<HTMLInputElement>(null)
@@ -43,16 +58,19 @@ export function ReaderPicker({ readers, onOpen, onInventory, onOmeZarr }: Reader
     const selection = selected.current
     if (selection && input.files?.length) {
       onOpen([...input.files], selection)
-      const list = input.closest('details')
-      if (list) list.open = false
+      onExpanded(false)
     }
     input.value = ''
     selected.current = undefined
   }
 
   return (
-    <details className="reader-list" onToggle={(event) => setExpanded(event.currentTarget.open)}>
-      <summary>Supported formats ({readers.length})</summary>
+    <details
+      className="reader-list"
+      onToggle={(event) => onExpanded(event.currentTarget.open)}
+      open={expanded}
+    >
+      <summary ref={summary}>Supported formats ({readers.length})</summary>
       <button type="button" className="reader-folder" onClick={() => inventory.current?.click()}>
         Review a scan inventory…
       </button>

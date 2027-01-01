@@ -7,7 +7,7 @@ import {
   scienceUiContributions,
 } from '@pji-workbench/domain-science'
 import { prepareInventoryFiles } from '@pji-workbench/imaging'
-import { Button, CommandPalette, Splitter, ThemeRoot } from '@pji-workbench/ui'
+import { CommandPalette, Splitter, ThemeRoot } from '@pji-workbench/ui'
 import {
   type DomainUiContributions,
   exampleScenariosForProfile,
@@ -33,6 +33,7 @@ import { CenterView } from './CenterView.js'
 import { HeaderBar } from './HeaderBar.js'
 import { IdentityMismatchDialog } from './IdentityMismatchDialog.js'
 import { InspectorPanel } from './InspectorPanel.js'
+import { CrashCard, NoticeCard, ProblemCard } from './MessageCard.js'
 import { ModeRail } from './ModeRail.js'
 import { NavigatorPanel } from './NavigatorPanel.js'
 import { ProjectDialog, useProjectDialog } from './ProjectDialog.js'
@@ -267,10 +268,12 @@ function WorkbenchRuntime({
   })
 
   const { planeRois, selectedOnPlane, selectRoi } = measurements
-  const { error, readerNotice, setError, setReaderNotice } = messages
+  const { problem, readerNotice, setError, setReaderNotice } = messages
   const {
+    fileInput,
     inventoryFile,
     openExample,
+    openFiles,
     runExampleWorkflow,
     runOpen,
     setInventoryFile,
@@ -292,6 +295,7 @@ function WorkbenchRuntime({
     setInspectorTab,
     setPaletteOpen,
     setPaletteOperationId,
+    showFormats,
   } = panels
   const { rebindSourceId, replayWorkspace } = project
   const { beginRebind, rebindFiles, rebindFolderInput, rebindInput } = rebind
@@ -370,6 +374,32 @@ function WorkbenchRuntime({
   })
   const analysisSettled = !analysisState.busy && !eds.busy
 
+  const message =
+    status === 'crashed' ? (
+      <CrashCard
+        onRestart={() =>
+          void client.restart().then(async () => {
+            setWorkerReady(true)
+            runtime.clearRuntime()
+            await replayWorkspace(workspace, undefined)
+          })
+        }
+      />
+    ) : problem !== undefined ? (
+      <ProblemCard
+        onChooseAgain={() => fileInput.current?.click()}
+        onClose={() => setError(undefined)}
+        onFiles={openFiles}
+        onRebind={
+          hasView || rebindSourceId === undefined ? undefined : () => beginRebind(rebindSourceId)
+        }
+        onShowFormats={showFormats}
+        problem={problem}
+      />
+    ) : readerNotice !== undefined ? (
+      <NoticeCard onClose={() => setReaderNotice(undefined)} text={readerNotice} />
+    ) : null
+
   return (
     <ThemeRoot className="workbench-theme" theme={preferences.theme}>
       <WorkbenchShell
@@ -394,42 +424,6 @@ function WorkbenchRuntime({
           urlDialog={urlDialog}
           view={view}
         />
-
-        {error === undefined ? null : (
-          <div className="source-error" role="alert">
-            <span>{error}</span>
-            {status === 'crashed' ? (
-              <Button
-                onClick={() =>
-                  void client.restart().then(async () => {
-                    setWorkerReady(true)
-                    runtime.clearRuntime()
-                    await replayWorkspace(workspace, undefined)
-                  })
-                }
-              >
-                Restart imaging Worker
-              </Button>
-            ) : rebindSourceId === undefined ? (
-              <Button onClick={() => setError(undefined)}>Dismiss</Button>
-            ) : (
-              <Button
-                onClick={() =>
-                  rebindSourceId === undefined ? undefined : beginRebind(rebindSourceId)
-                }
-              >
-                Choose source files
-              </Button>
-            )}
-          </div>
-        )}
-
-        {error !== undefined || readerNotice === undefined ? null : (
-          <div className="source-error" data-testid="reader-update" role="status">
-            <span>{readerNotice}</span>
-            <Button onClick={() => setReaderNotice(undefined)}>Dismiss</Button>
-          </div>
-        )}
 
         <input
           aria-label="Rebind local source files"
@@ -491,6 +485,7 @@ function WorkbenchRuntime({
               eds={eds}
               history={history}
               measurements={measurements}
+              message={message}
               navigatorReady={navigatorReady}
               onRenderSettled={setRenderSettled}
               opening={opening}
@@ -563,7 +558,6 @@ function WorkbenchRuntime({
                 results={results}
                 session={session}
                 settings={settings}
-                view={view}
               />
             </>
           ) : null}

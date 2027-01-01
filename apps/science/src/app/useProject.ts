@@ -151,10 +151,8 @@ export function useProject({
           setSource(undefined)
           setOpened(undefined)
           setSelection(undefined)
+          // The image area asks for the file.
           setRebindSourceId(result.source?.id)
-          setError(
-            `${result.source?.label ?? 'The local source'} must be rebound. Select the original file; its identity will be checked before replay.`,
-          )
         } else if (result.status === 'identity-mismatch') {
           setSource(undefined)
           setOpened(undefined)

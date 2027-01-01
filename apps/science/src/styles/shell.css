@@ -183,6 +183,12 @@
   flex-direction: column;
   background: var(--wb-canvas);
 }
+.viewport-frame {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
 .viewport-stage {
   flex: 1;
 }
@@ -276,28 +282,90 @@
 }
 
 /* A message stands at the bottom left. There it covers no tool and no scale. */
-.source-error {
+/* A failed step, at the bottom left of the image. The scale is at the bottom right. */
+.message-card {
   position: absolute;
-  z-index: 40;
-  bottom: 36px;
-  left: 56px;
-  display: flex;
-  max-width: min(480px, calc(100vw - 72px));
-  align-items: center;
-  gap: 12px;
+  z-index: 5;
+  bottom: 12px;
+  left: 12px;
+  display: grid;
+  width: min(360px, calc(100% - 24px));
+  gap: 4px;
   padding: 12px;
-  border: 1px solid var(--wb-danger);
+  border: 1px solid var(--wb-border-strong);
   border-radius: var(--wb-radius-md);
   background: var(--wb-surface-raised);
   box-shadow: var(--wb-elevation-dialog);
   color: var(--wb-text);
   font: var(--wb-type-body);
+  overflow-wrap: anywhere;
 }
-.source-error[role="status"] {
-  border-color: var(--wb-border-strong);
+.message-card[role="alert"] {
+  border-left: 3px solid var(--wb-danger);
 }
-.source-error .ui-button {
-  flex: none;
+.message-card strong {
+  font: var(--wb-type-title);
+}
+.message-card p {
+  margin: 0;
+}
+.message-card .button-row {
+  margin-top: 4px;
+  justify-content: space-between;
+}
+.message-card .ui-icon-button {
+  margin-left: auto;
+}
+
+@container center (max-width: 540px) {
+  .message-card {
+    /* Above the scale. */
+    bottom: 44px;
+  }
+}
+
+/* A file that opens. Most files are there before a person could read this. */
+.opening-notice {
+  position: absolute;
+  z-index: 5;
+  top: 12px;
+  left: 50%;
+  display: flex;
+  max-width: calc(100% - 24px);
+  align-items: center;
+  gap: 12px;
+  padding: 4px 4px 4px 12px;
+  overflow: hidden;
+  border: 1px solid var(--wb-border-strong);
+  border-radius: var(--wb-radius-md);
+  animation: opening-notice 0s 300ms both;
+  background: var(--wb-surface-raised);
+  box-shadow: var(--wb-elevation-dialog);
+  color: var(--wb-text);
+  font: var(--wb-type-body);
+  transform: translateX(-50%);
+}
+@keyframes opening-notice {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+.opening-notice__bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 42%;
+  height: 2px;
+  animation: source-progress 1.2s ease-in-out infinite alternate;
+  background: var(--wb-accent);
+}
+@keyframes source-progress {
+  to {
+    width: 100%;
+  }
 }
 
 .status-bar,
@@ -383,16 +451,51 @@
   }
 }
 
+/* The steps behind the results: three lists side by side. */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  padding: 12px;
+}
+.steps h3 {
+  margin: 0 0 8px;
+  color: var(--wb-text-muted);
+  font: var(--wb-type-label);
+}
+.steps :is(ol, ul) {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0 0 0 20px;
+}
+.steps ul {
+  padding: 0;
+  color: var(--wb-text-muted);
+  font: var(--wb-type-small);
+  list-style: none;
+}
+.steps p {
+  margin: 0;
+  color: var(--wb-text-muted);
+  font: var(--wb-type-readout);
+  overflow-wrap: anywhere;
+}
+.steps p.panel-note {
+  font: var(--wb-type-body);
+}
+.steps .button-row {
+  margin-top: 4px;
+}
+
 /* Dialogs, lists and controls that the panels share. */
 .viewport-stage--has-data::before {
   display: none;
 }
 
 .panel-kicker,
-.history-list code,
 .form-stack label,
-table,
-.log-list {
+table {
   font-size: 11px;
 }
 
@@ -1151,13 +1254,6 @@ table,
 .panel-placeholder {
   min-width: 0;
   padding: 14px;
-}
-
-.form-stack label,
-.history-list code,
-table,
-.log-list {
-  font-size: 11px;
 }
 
 .form-stack input,
