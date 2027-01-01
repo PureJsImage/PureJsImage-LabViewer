@@ -93,6 +93,7 @@ test('draws, moves and removes a region without a mouse', async ({ page }) => {
   await page.keyboard.press('Enter')
   const undo = page.getByRole('button', { name: 'Undo', exact: true })
   await expect(undo).toBeEnabled()
+  await expect(page.getByRole('region', { name: 'Rectangle 1', exact: true })).toBeVisible()
 
   await image(page).focus()
   const project = async (): Promise<unknown> => {

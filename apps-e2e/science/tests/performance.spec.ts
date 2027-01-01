@@ -51,13 +51,19 @@ test('@performance transfers bounded tiles rather than a whole plane', async ({ 
   expect(metrics.sourceBytes).toBeGreaterThan(0)
 })
 
-test('@performance reaches an interactive shell within the warm budget', async ({ page }) => {
+test('@performance reaches an interactive shell within the warm budget', async ({ browser }) => {
+  // The page before this one has warmed up the server and the browser, also when this is the first
+  // test of a CI job. The cache of the new page is empty, so it loads every file.
+  const context = await browser.newContext()
+  const page = await context.newPage()
+  await openWorkbench(page)
   const interactiveMilliseconds = await page.evaluate(() => {
     const navigation = performance.getEntriesByType('navigation')[0]
     return navigation instanceof PerformanceNavigationTiming
       ? navigation.domInteractive
       : Number.POSITIVE_INFINITY
   })
+  await context.close()
   expect(interactiveMilliseconds).toBeLessThan(budgets.warmShellInteractiveMilliseconds)
 })
 

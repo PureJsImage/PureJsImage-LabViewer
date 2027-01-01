@@ -170,6 +170,7 @@ for (const { by, person, size, theme } of WAYS)
         await page.keyboard.press('r')
         await page.keyboard.press('Enter')
         await place(page, { x: '340', y: '560', width: '96', height: '96' }, 'Move region')
+        await expect(panel(page)).toContainText('96 × 96 px')
       }
       await expect(panel(page)).toContainText(/Mean \d/u)
       await press(button(panel(page), 'Edit position'))

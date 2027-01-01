@@ -103,8 +103,12 @@ test('sorts and filters the whole table, and keeps the count of the result', asy
   await expect(area).toHaveAttribute('aria-sort', /^(?:ascending|descending)$/u)
   if ((await area.getAttribute('aria-sort')) === 'ascending') await area.getByRole('button').click()
   await expect(area).toHaveAttribute('aria-sort', 'descending')
+  // The rows come from the Worker, a moment after the header.
+  await expect(async () => {
+    const rows = await column(page, 'Area')
+    expect(rows).toEqual(rows.toSorted((a, b) => b - a))
+  }).toPass({ timeout: 10_000 })
   const sorted = await column(page, 'Area')
-  expect(sorted).toEqual(sorted.toSorted((a, b) => b - a))
 
   const limit = Math.round(sorted[9] ?? 0)
   const field = page.getByLabel('Area at least, in pixels')

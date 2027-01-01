@@ -135,6 +135,7 @@ test('shows the limits of an older project in the values of the file', async ({ 
   await writeFile(project, await exported())
   await chooseFromMenu(page, 'Project', 'New')
   await page.getByLabel('Import PureJsImage Lab project').setInputFiles(project)
+  await expect(page.getByRole('heading', { name: /^This project needs /u })).toBeVisible()
   await page.getByLabel('Rebind local source files').setInputFiles(file)
   await waitForImage(page)
   await expect(page.getByTestId('reader-update')).toHaveCount(0)

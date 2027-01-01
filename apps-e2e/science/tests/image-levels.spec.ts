@@ -3,7 +3,7 @@ import {
   twoLevelOmeZarrStore,
   zipStore,
 } from '../../../packages/imaging/tests/ome-zarr-fixtures.js'
-import { draw, onScreen, openMeasureTab } from './support/regions.js'
+import { draw, onScreen, openMeasureTab, type Tool } from './support/regions.js'
 import {
   chooseImageTool,
   openWorkbench,
@@ -23,6 +23,18 @@ async function openStore(page: Page, translation: boolean): Promise<void> {
   })
   await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
   await waitForWorkbenchSettled(page)
+}
+
+/** Draws a new region, and waits until it is saved. It is in front in Measure then. */
+async function drawNew(
+  page: Page,
+  tool: Exclude<Tool, 'Move'>,
+  number: number,
+  from: readonly [x: number, y: number],
+  to = from,
+): Promise<void> {
+  await draw(page, tool, from, to)
+  await expect(details(page, `${tool} ${number}`)).toBeVisible()
 }
 
 async function showLevel(page: Page, level: 0 | 1): Promise<void> {
@@ -47,16 +59,16 @@ for (const translation of [true, false])
     const status = page.getByRole('status', { name: 'Workbench status' })
     await expect(status).toContainText('500 nm per pixel, from the file')
     // The object is 4 x 2 µm. It starts 2 µm from the left and the top edge.
-    await draw(page, 'Rectangle', [4, 4], [12, 8])
-    await draw(page, 'Line', [4, 6], [12, 6])
-    await draw(page, 'Ellipse', [4, 4], [12, 8])
-    await draw(page, 'Point', [8.5, 6.5])
+    await drawNew(page, 'Rectangle', 1, [4, 4], [12, 8])
+    await drawNew(page, 'Line', 1, [4, 6], [12, 6])
+    await drawNew(page, 'Ellipse', 1, [4, 4], [12, 8])
+    await drawNew(page, 'Point', 1, [8.5, 6.5])
 
     await showLevel(page, 1)
     await expect(status).toContainText('1 µm per pixel, from the file')
-    await draw(page, 'Rectangle', [2, 2], [6, 4])
-    await draw(page, 'Line', [2, 3], [6, 3])
-    await draw(page, 'Ellipse', [2, 2], [6, 4])
+    await drawNew(page, 'Rectangle', 2, [2, 2], [6, 4])
+    await drawNew(page, 'Line', 2, [2, 3], [6, 3])
+    await drawNew(page, 'Ellipse', 2, [2, 2], [6, 4])
 
     const list = page.getByRole('list', { name: 'Regions of interest' })
     const facts = async (name: string): Promise<string> => {
@@ -107,7 +119,7 @@ test('keeps the edges of a region that are not moved, also at a smaller level', 
   page,
 }) => {
   await openStore(page, true)
-  await draw(page, 'Rectangle', [3, 3], [11, 9])
+  await drawNew(page, 'Rectangle', 1, [3, 3], [11, 9])
   await showLevel(page, 1)
   await openMeasureTab(page)
   await expect(details(page, 'Rectangle 1')).toContainText('Top left corner1.50, 1.50 µm')
@@ -119,7 +131,7 @@ test('keeps the edges of a region that are not moved, also at a smaller level', 
 
 test('a pixel size of a person holds for every level', async ({ page }) => {
   await openStore(page, true)
-  await draw(page, 'Rectangle', [4, 4], [12, 8])
+  await drawNew(page, 'Rectangle', 1, [4, 4], [12, 8])
   await showLevel(page, 1)
   await openMeasureTab(page)
   const scale = page.getByRole('region', { name: 'Pixel size', exact: true })
@@ -152,13 +164,13 @@ test('cites the same place and number at two levels', async ({ page }) => {
     for await (const part of stream) parts.push(Buffer.from(part as Uint8Array))
     return Buffer.concat(parts).toString('utf8')
   }
-  await draw(page, 'Rectangle', [4, 4], [12, 8])
+  await drawNew(page, 'Rectangle', 1, [4, 4], [12, 8])
   const full = await cite()
   expect(JSON.parse(full)).toMatchObject({ value: { kind: 'mean', value: 200 } })
   await page.reload()
   await waitForWorkbenchSettled(page)
   await openStore(page, true)
   await showLevel(page, 1)
-  await draw(page, 'Rectangle', [2, 2], [6, 4])
+  await drawNew(page, 'Rectangle', 1, [2, 2], [6, 4])
   expect(await cite()).toBe(full)
 })
