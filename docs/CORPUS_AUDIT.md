@@ -22,7 +22,7 @@ enabled examples.
 | `sytwu.gold-hrtem` | enabled | ready | [Sytwu and others](https://zenodo.org/records/8201849), CC0 1.0. Crop of a gold micrograph as GSF. |
 | `rankl.keysight-grid` | enabled | ready | [Christian Rankl](https://zenodo.org/records/60434), CC BY 4.0. Unchanged MI height map. Needs purejsimage 0.34.0. |
 | `cordiner.titan-ch3cn` | enabled | ready | [Cordiner and Garcia-Berrios](https://zenodo.org/records/3965930), CC BY 4.0, with ALMA data 2015.1.01023.S. Unchanged FITS cube. |
-| `takehara.plos-0232992` | enabled | ready | [Takehara and others](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0232992), CC BY 4.0. Unchanged PDF. It has no script. The browser test `paper-app.spec.ts` cites panel C of Figure 2. |
+| `takehara.plos-0232992` | enabled | ready | [Takehara and others](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0232992), CC BY 4.0. Unchanged PDF. It has no script. The browser test `paper-app.spec.ts` cites panel C of Figure 2 and shows it beside its original file `j_petal_3.tif`. That TIFF is a sixth corpus file, served unchanged and no example of its own: [Takehara and others](https://doi.org/10.6084/m9.figshare.7477886.v2), CC BY 4.0, 1,338,252 bytes, SHA-256 `a4b3d8cc7edff0e629cd9f24075296cefb424584ab98cc5da63a0f67df4ed83b`. |
 | `morone.tubulin` | enabled | ready | [Diego Morone](https://zenodo.org/records/17736039), CC BY 4.0. Unchanged ImageJ TIFF stack. |
 | `generated.calibrated-particles` | enabled | ready | Deterministic GSF generator, CC0, offline open, bounded particle recipe, structural oracle. |
 | `generated.touching-particles` | enabled | ready | Deterministic overlapping disks, CC0, offline open, bounded watershed script. |

@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import AxeBuilder from '@axe-core/playwright'
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
@@ -240,6 +241,84 @@ test('reaches the panel in a narrow window', async ({ page }) => {
   await page.getByRole('button', { name: 'Close panel' }).click()
   await expect(panel).toBeHidden()
   await expect(page.getByRole('button', { name: 'Open the panel' })).toBeFocused()
+})
+
+test('shows a panel beside its original file, and beside a file of a person', async ({ page }) => {
+  await openSample(page)
+  const before = (await openFile(page).textContent()) ?? ''
+  await choose(page, pdf('figure paper.pdf', await readFile(PLOS)))
+  await showsPaper(page, 'figure paper.pdf')
+  await page.getByRole('button', { name: 'Page 4, 1 picture' }).click()
+  await expect(page.getByRole('textbox', { name: 'Page' })).toHaveValue('4')
+  await expect(room(page)).toHaveAttribute('data-settled', 'true', { timeout: 20_000 })
+  await drawRegion(page, 612, [446.2, 285.5], [571.7, 458])
+  const panel = page.getByRole('region', { name: 'Inspector' })
+  await page.getByRole('button', { name: 'Open the original, 1.3 MB' }).focus()
+  await page.keyboard.press('Enter')
+
+  const sides = page.locator('.paper-compared__name')
+  await expect(sides).toHaveText([
+    'Panel C of the paper figure paper.pdf',
+    'Original file j_petal_3.tif',
+  ])
+  const second = page.locator('.paper-second')
+  await expect(second).toHaveAccessibleName('j_petal_3.tif, 1280 × 1024 px')
+  // Gray values of the file, from another decoder. 511 and 512 lie in two tiles.
+  const grays = await second.locator('canvas').evaluate((canvas) => {
+    if (!(canvas instanceof HTMLCanvasElement)) throw new Error('no canvas')
+    const context = canvas.getContext('2d')
+    return [
+      [0, 0],
+      [511, 511],
+      [512, 512],
+      [640, 300],
+      [1279, 959],
+    ].map(([x = 0, y = 0]) => context?.getImageData(x, y, 1, 1).data[0])
+  })
+  expect(grays).toEqual([121, 97, 99, 93, 117])
+  await expect(panel).toContainText('The new bar is 3.6 % too short for 10 µm.')
+  await expect(panel).toContainText('The Lab did not measure it.')
+  // The focus stays where the person works.
+  await expect(page.getByRole('button', { name: 'Stop comparing' })).toBeFocused()
+  const { violations } = await new AxeBuilder({ page })
+    .include('.paper-compared')
+    .include('.inspector-panel')
+    .analyze()
+  expect(violations).toEqual([])
+  await expect(panel).toContainText('CC BY 4.0')
+
+  // The panel fills the left side, and the page is still a page.
+  await expect(room(page)).toHaveAttribute('data-settled', 'true', { timeout: 20_000 })
+  const [place, left] = [
+    await page.locator('.paper-region').boundingBox(),
+    await room(page).boundingBox(),
+  ]
+  if (!place || !left) throw new Error('no region')
+  expect(place.x).toBeGreaterThanOrEqual(left.x)
+  expect(place.x + place.width).toBeLessThanOrEqual(left.x + left.width)
+  expect(Math.max(place.width / left.width, place.height / left.height)).toBeGreaterThan(0.7)
+
+  await page.keyboard.press('Escape')
+  await expect(sides).toHaveCount(0)
+  await expect(panel.locator('.paper-chip')).toHaveText('Page region')
+
+  // Any other file is only a chosen file. Nothing says that it belongs to the panel.
+  const chooser = panel.getByLabel('Choose a file to compare')
+  await chooser.setInputFiles('apps/science/public/examples/corpus/gold-hrtem-crop.gsf')
+  await expect(sides).toHaveText([
+    'Region of page 4 figure paper.pdf',
+    'Chosen file gold-hrtem-crop.gsf',
+  ])
+  await expect(panel).toContainText('It does not check if they belong together.')
+  await expect(panel).not.toContainText('scale bar')
+  await chooser.setInputFiles(pdf('notes.txt', Buffer.from('no image')))
+  await expect(panel.getByRole('alert')).toContainText('Could not open notes.txt.')
+  await expect(sides).toHaveCount(0)
+
+  // All of this left the image alone.
+  await page.getByRole('button', { name: 'Close paper' }).click()
+  await expect(image(page)).toBeVisible()
+  await expect(openFile(page)).toHaveText(before)
 })
 
 test('a new project starts without the paper', async ({ page }) => {

@@ -1,7 +1,7 @@
 import type { ExampleScenarioV1 } from '@pji-workbench/test-corpus'
 import { type RefObject, useCallback, useEffect, useRef } from 'react'
 
-import { creditOf, loadExamplePaper, paperOf } from '../features/paper/example-paper.js'
+import { creditOf, loadExample, paperOf } from '../features/paper/example-paper.js'
 import { usePaper } from '../features/paper/usePaper.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import { useEvidence } from './useEvidence.js'
@@ -124,7 +124,7 @@ export function usePapers({
     async (scenario: ExampleScenarioV1, signal: AbortSignal): Promise<boolean> => {
       const example = paperOf(scenario)
       if (!example) return false
-      const file = await loadExamplePaper(example, signal)
+      const file = await loadExample(example, signal)
       const shown = await show(file, { credit: creditOf(scenario), signal })
       signal.throwIfAborted()
       if (!shown) throw new DOMException('Another file was opened.', 'AbortError')

@@ -3,6 +3,7 @@ import { Tabs } from '@pji-workbench/ui'
 import { PaperInfoTab } from './PaperInfoTab.js'
 import { PicturesTab } from './PicturesTab.js'
 import { PlaceTab } from './PlaceTab.js'
+import type { PaperComparison } from './paper-comparison.js'
 import type { PaperSession, PaperTab } from './paper-session.js'
 import type { PaperCredit } from './paper-view-types.js'
 import { usePaperState } from './usePaperState.js'
@@ -14,6 +15,7 @@ const TABS: readonly { readonly id: PaperTab; readonly label: string }[] = [
 ]
 
 export interface PaperPanelProps {
+  readonly comparison: PaperComparison
   readonly credit: PaperCredit | undefined
   /** Opens the file dialog, for a citation that does not match. */
   readonly onChooseFile: (() => void) | undefined
@@ -22,7 +24,13 @@ export interface PaperPanelProps {
 }
 
 /** The panel at the right of a paper. */
-export function PaperPanel({ credit, onChooseFile, onClose, session }: PaperPanelProps) {
+export function PaperPanel({
+  comparison,
+  credit,
+  onChooseFile,
+  onClose,
+  session,
+}: PaperPanelProps) {
   const tab = usePaperState(session, (state) => state.tab)
   return (
     <>
@@ -37,7 +45,12 @@ export function PaperPanel({ credit, onChooseFile, onClose, session }: PaperPane
       </div>
       <div className="paper-scroll" key={tab}>
         {tab === 'place' ? (
-          <PlaceTab credit={credit} onChooseFile={onChooseFile} session={session} />
+          <PlaceTab
+            comparison={comparison}
+            credit={credit}
+            onChooseFile={onChooseFile}
+            session={session}
+          />
         ) : tab === 'pictures' ? (
           <PicturesTab session={session} />
         ) : (

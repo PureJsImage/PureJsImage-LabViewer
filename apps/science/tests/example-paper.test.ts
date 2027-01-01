@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { corpusManifest } from '@pji-workbench/test-corpus'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { creditOf, loadExamplePaper, paperOf } from '../src/features/paper/example-paper.js'
+import { creditOf, loadExample, paperOf } from '../src/features/paper/example-paper.js'
 
 const scenarioOf = (id: string) => {
   const scenario = corpusManifest.scenarios.find((candidate) => candidate.id === id)
@@ -37,14 +37,14 @@ describe('the example paper', () => {
     const bytes = new Uint8Array(await readFile(`apps/science/public/${file.path}`))
     const { signal } = new AbortController()
     answer(bytes)
-    const loaded = await loadExamplePaper(file, signal)
+    const loaded = await loadExample(file, signal)
     expect([loaded.name, loaded.blob.size]).toEqual(['plos-0232992.pdf', 2_427_455])
 
     const other = bytes.slice()
     other[1_000_000] = (other[1_000_000] ?? 0) ^ 1
     answer(other)
-    await expect(loadExamplePaper(file, signal)).rejects.toThrow('not the reviewed file')
+    await expect(loadExample(file, signal)).rejects.toThrow('not the reviewed file')
     answer(new Uint8Array(0), 404)
-    await expect(loadExamplePaper(file, signal)).rejects.toThrow('did not give the example (404)')
+    await expect(loadExample(file, signal)).rejects.toThrow('did not give the example (404)')
   })
 })

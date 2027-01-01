@@ -3,7 +3,9 @@ import { Button, CopyButton, Icon } from '@pji-workbench/ui'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 
 import { CitationBlock } from './CitationBlock.js'
+import { CompareBlock } from './CompareBlock.js'
 import { PaperThumbnail } from './PaperThumbnail.js'
+import type { PaperComparison } from './paper-comparison.js'
 import { PaperIcon } from './paper-icons.js'
 import { citationFile, pngOf, saveFile } from './paper-output.js'
 import { type Choice, codeOf, type PaperSession, pageOf, sheetOf } from './paper-session.js'
@@ -295,10 +297,12 @@ function Words({ label, text }: { readonly label: string; readonly text: string 
 
 function ChosenPlace({
   choice,
+  comparison,
   credit,
   session,
 }: {
   readonly choice: Choice
+  readonly comparison: PaperComparison
   readonly credit: PaperCredit | undefined
   readonly session: PaperSession
 }) {
@@ -438,6 +442,7 @@ function ChosenPlace({
           <p className="paper-note">{NOT_THE_INSTRUMENT_FILE}</p>
         </div>
       ) : null}
+      <CompareBlock choice={choice} comparison={comparison} />
       {text && choice.kind === 'page-region' ? (
         <Words label="Words in this region" text={wordsIn(text, choice.area)} />
       ) : null}
@@ -457,10 +462,12 @@ function ChosenPlace({
 
 /** The chosen place, its citation, and a citation that was opened. */
 export function PlaceTab({
+  comparison,
   credit,
   onChooseFile,
   session,
 }: {
+  readonly comparison: PaperComparison
   readonly credit: PaperCredit | undefined
   readonly onChooseFile: (() => void) | undefined
   readonly session: PaperSession
@@ -476,7 +483,7 @@ export function PlaceTab({
         <CitationBlock citation={citation} onChooseFile={onChooseFile} session={session} />
       ) : null}
       {choice ? (
-        <ChosenPlace choice={choice} credit={credit} session={session} />
+        <ChosenPlace choice={choice} comparison={comparison} credit={credit} session={session} />
       ) : citation ? null : (
         <div className="paper-block">
           <p>{NOTHING_CHOSEN}</p>

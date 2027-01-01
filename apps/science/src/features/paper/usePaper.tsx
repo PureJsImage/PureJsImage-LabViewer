@@ -122,7 +122,7 @@ export function usePaper({
           ratio,
         })
         started = session
-        await session.start(signal)
+        const [panels] = await Promise.all([parts.knownPanels(file.blob), session.start(signal)])
         const before = current.current
         // Not when the person closed the citation in the meantime.
         const asked = citation ?? (before?.getState().citation ? wanted.current : undefined)
@@ -138,6 +138,7 @@ export function usePaper({
             },
             onClose: close,
             onShowPanel: () => latest.current.onShowPanel?.(),
+            panels,
             session,
           }),
         )

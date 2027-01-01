@@ -1,13 +1,18 @@
 import type { OpenedPaper } from '@pji-workbench/contracts'
 
 import type { PaperView } from '../../app/center-slots.js'
-import { PageCanvas } from './PageCanvas.js'
+import { ComparedStage } from './ComparedStage.js'
+import type { KnownPanel } from './known-panels.js'
 import { PageStrip } from './PageStrip.js'
 import { PaperPanel, type PaperPanelProps } from './PaperPanel.js'
 import { PaperStatus } from './PaperStatus.js'
 import { PaperTools } from './PaperTools.js'
+import { PaperComparison } from './paper-comparison.js'
 import { type EvidenceCalls, PaperSession } from './paper-session.js'
+import { readSecondImage } from './second-image.js'
 import type { Screen } from './sheet.js'
+
+export { knownPanels } from './known-panels.js'
 
 function canvasOf(
   rgba: Uint8ClampedArray<ArrayBuffer>,
@@ -30,16 +35,22 @@ export function viewOf({
   onChooseFile,
   onClose,
   onShowPanel,
+  panels,
   session,
-}: PaperPanelProps & { readonly onShowPanel: () => void }): PaperView {
+}: Omit<PaperPanelProps, 'comparison'> & {
+  readonly onShowPanel: () => void
+  readonly panels: readonly KnownPanel[]
+}): PaperView {
   const key = session.paper.paperId
+  const comparison = new PaperComparison(session, panels, readSecondImage)
   return {
     name: session.paper.name,
     pages: <PageStrip key={key} session={session} />,
     viewBar: <PaperTools key={key} onClose={onClose} onShowPanel={onShowPanel} session={session} />,
-    page: <PageCanvas key={key} session={session} />,
+    page: <ComparedStage comparison={comparison} key={key} />,
     panel: (
       <PaperPanel
+        comparison={comparison}
         credit={credit}
         key={key}
         onChooseFile={onChooseFile}
