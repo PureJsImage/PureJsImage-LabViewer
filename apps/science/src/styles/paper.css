@@ -383,6 +383,7 @@
   flex-wrap: wrap;
   gap: 4px 16px;
 }
+.paper-buttons:empty,
 .paper-links:empty {
   display: none;
 }

@@ -5,6 +5,7 @@ import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef } from 
 import { attachPaperInput } from './paper-input.js'
 import { type PaperSession, type PaperState, type SheetImage, sheetOf } from './paper-session.js'
 import {
+  canTryAgain,
   PAGE_REGION,
   pageProblemText,
   pixelsText,
@@ -289,9 +290,16 @@ export function PageCanvas({ session }: { readonly session: PaperSession }) {
       {problem === undefined ? null : (
         <div className="paper-problem" role="alert">
           <p>{pageProblemText(problem)}</p>
-          {stage.kind === 'picture' ? (
-            <Button onClick={() => session.backToPage()}>Back to page {stage.page.page}</Button>
-          ) : null}
+          <div className="paper-buttons">
+            {canTryAgain(problem) ? (
+              <Button onClick={() => session.drawAgain()} variant="primary">
+                Try again
+              </Button>
+            ) : null}
+            {stage.kind === 'picture' ? (
+              <Button onClick={() => session.backToPage()}>Back to page {stage.page.page}</Button>
+            ) : null}
+          </div>
         </div>
       )}
       <p className="visually-hidden" role="status">

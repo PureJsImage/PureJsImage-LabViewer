@@ -113,6 +113,10 @@ const PROBLEMS: Partial<Record<EvidenceErrorCode, string>> = {
 export const problemText = (code: EvidenceErrorCode): string =>
   PROBLEMS[code] ?? 'This did not work. Try again, or open the paper again.'
 
+/** What is wrong with the file stays wrong. Everything else can pass. */
+export const canTryAgain = (code: EvidenceErrorCode): boolean =>
+  !['PAPER_DAMAGED', 'PAGE_TOO_COMPLEX', 'LIMIT_EXCEEDED', 'UNSUPPORTED'].includes(code)
+
 /** A page that cannot be drawn. The rest of the paper still works. */
 export const pageProblemText = (code: EvidenceErrorCode): string =>
   code === 'PAPER_DAMAGED'

@@ -331,6 +331,15 @@ export class PaperSession {
     this.#settle(0)
   }
 
+  /** After a failure that can have passed, for example when the Worker stopped. */
+  drawAgain(): void {
+    const { stage, view, mode, choice, contentsFailed, problem } = this.#state
+    if (problem) this.#enter(stage, view, mode, choice)
+    if (!contentsFailed) return
+    this.#set({ contentsFailed: undefined })
+    void this.#list()
+  }
+
   /** One stored picture alone, with its own pixels. */
   showPicture(entry: PaperPicture, copy: number): void {
     const { stage, screen } = this.#state
@@ -832,9 +841,9 @@ export class PaperSession {
               ? await this.#smallPicture(picture ?? 0, side.signal)
               : await this.#smallPage(page, side.signal)
           this.#keep(key, image)
-        } catch {
+        } catch (error) {
           // Cancelled for a page: it is read later. Anything else would fail again.
-          if (!side.signal.aborted) this.#keep(key, null)
+          if (!side.signal.aborted && codeOf(error) !== 'WORKER_RESTARTED') this.#keep(key, null)
         }
       }
     } finally {

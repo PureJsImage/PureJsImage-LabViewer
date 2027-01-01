@@ -341,6 +341,19 @@ test('stops opening and drawing, and keeps what was there', async ({ page }) => 
   expect(await differenceFromLibrary(page, 1)).toMatchObject({ largest: 0 })
 })
 
+test('draws again after the Worker stopped', async ({ page }) => {
+  await open(page, 'pages.pdf', pagesPdf([markedPage(1), slowPage(20_000)]))
+  await page.getByRole('button', { name: 'Page 2' }).click()
+  await expect(page.locator('.status-bar')).toContainText('Drawing page 2…')
+  await page.evaluate(() => window.evidence.restart())
+  const problem = page.locator('.paper-problem')
+  await expect(problem).toBeVisible()
+  await problem.getByRole('button', { name: 'Try again' }).click()
+  await settled(page)
+  await expect(problem).toHaveCount(0)
+  expect(await differenceFromLibrary(page, 2)).toMatchObject({ largest: 0 })
+})
+
 test('says why a file does not open and keeps the paper before', async ({ page }) => {
   await open(page, 'paper.pdf', paperPdf())
   await goTo(page, 2)

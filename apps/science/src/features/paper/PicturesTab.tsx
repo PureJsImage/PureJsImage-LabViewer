@@ -1,10 +1,11 @@
 import type { PaperPicture } from '@pji-workbench/contracts'
 import { formatCount } from '@pji-workbench/contracts'
+import { Button } from '@pji-workbench/ui'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { PaperThumbnail } from './PaperThumbnail.js'
 import type { PaperSession } from './paper-session.js'
-import { NO_PICTURES, pagesText, pictureText, problemText } from './paper-words.js'
+import { canTryAgain, NO_PICTURES, pagesText, pictureText, problemText } from './paper-words.js'
 import { usePaperState } from './usePaperState.js'
 
 const ROW = 64
@@ -58,6 +59,11 @@ export function PicturesTab({ session }: { readonly session: PaperSession }) {
       <div className="paper-block">
         <p>The list of stored pictures could not be made.</p>
         <p className="paper-note">{problemText(failed)}</p>
+        {canTryAgain(failed) ? (
+          <div className="paper-buttons">
+            <Button onClick={() => session.drawAgain()}>Try again</Button>
+          </div>
+        ) : null}
       </div>
     )
   if (!contents)

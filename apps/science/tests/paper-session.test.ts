@@ -227,6 +227,23 @@ describe('pages', () => {
     expect(session.getState()).toMatchObject({ problem: undefined, stage: { page: { page: 3 } } })
   })
 
+  it('draws a page again when a person asks for it', async () => {
+    const { session, evidence, draw } = await openSession()
+    await vi.advanceTimersByTimeAsync(500)
+    session.showPage(2)
+    await turn()
+    evidence.draws.at(-1)?.fail(new EvidenceError('WORKER_CRASHED', 'gone'))
+    await turn()
+    expect(session.getState()).toMatchObject({ waiting: false, problem: 'WORKER_CRASHED' })
+    await vi.advanceTimersByTimeAsync(500)
+    session.drawAgain()
+    await turn()
+    expect(session.getState()).toMatchObject({ waiting: true, problem: undefined })
+    await draw()
+    expect(session.getState()).toMatchObject({ waiting: false, stage: { page: { page: 2 } } })
+    expect(session.getState().whole).toBeDefined()
+  })
+
   it('keeps the zoom from page to page and starts each page at its top', async () => {
     const { session, goTo } = await openSession()
     session.zoomBy(3)
