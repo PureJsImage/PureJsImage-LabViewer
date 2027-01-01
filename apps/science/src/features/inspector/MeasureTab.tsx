@@ -108,14 +108,14 @@ export function MeasureTab({
 
   const displayAxes = selection?.displayAxes ?? opened.selection.displayAxes
   const { axes } = (fullImage ?? opened).dataset
-  const size = pixelSize(axes, displayAxes)
+  const from = activeCalibration === undefined ? 'file' : 'person'
+  const size = pixelSize(axes, displayAxes, from)
   // One axis alone gives no length, so half a size is no size.
   const sizeText = size && pixelSizeText(axes, displayAxes)
   const fileSize =
     activeCalibration === undefined
       ? size
       : pixelSize(withoutPrintResolution(opened.dataset).axes, displayAxes)
-  const from = activeCalibration === undefined ? 'file' : 'person'
   const length = (id: string) => opened.dataset.axes.find((axis) => axis.id === id)?.length ?? 1
   const { components } = opened.dataset
 

@@ -188,6 +188,12 @@ describe('formatPosition', () => {
     expect(formatPosition(1.944e-9, 20.25e-12, 'm')).toBe('1.944 nm')
     expect(formatPosition(-3.5e-6, -1e-6, 'm')).toBe('−3.5 µm')
   })
+
+  it('gives small angles in seconds of arc, and all places of an image in one unit', () => {
+    expect(formatPosition(-0.0000139, 0.025 / 3600, 'deg')).toBe('−0.050″')
+    expect(formatPosition(0.5, 5 / 3600, 'degree')).toBe(`1800.0″`)
+    expect(formatPosition(12.5, 0.5, 'deg')).toBe('12.50°')
+  })
 })
 
 describe('counts and bytes', () => {

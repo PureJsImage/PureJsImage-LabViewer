@@ -90,6 +90,7 @@ export function CenterView({
     hasDataset,
     onTile,
     opened,
+    placeOf,
     pointerReadout,
     selection,
     setViewportApi,
@@ -171,6 +172,7 @@ export function CenterView({
             onSelectLabel={selectAnalysisLabel}
             onTile={onTile}
             opened={calibratedOpened ?? opened}
+            placeOf={placeOf}
             pointerReadout={pointerReadout}
             roiTool={roiTool}
             rois={visibleRois}

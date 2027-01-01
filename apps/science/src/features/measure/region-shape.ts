@@ -8,6 +8,7 @@ import {
 } from '@pji-workbench/contracts'
 import type { RegionGeometry } from '../../region-editing.js'
 import type { ViewportRoi } from '../../ScientificViewport.js'
+import { type ImagePlaces, imagePlaces } from './image-places.js'
 
 interface Point {
   readonly x: number
@@ -43,20 +44,28 @@ export function nextRegionName(
 export interface PixelSize {
   readonly across: Readonly<{ step: number; unit: string }>
   readonly down: Readonly<{ step: number; unit: string }>
+  readonly places: ImagePlaces
 }
 
 type Axes = readonly AxisDescriptor[]
 type DisplayAxes = readonly [string, string]
 
 /** Pass the axes without a resolution for printing. That one is no size of the object. */
-export function pixelSize(axes: Axes, displayAxes: DisplayAxes): PixelSize | undefined {
+export function pixelSize(
+  axes: Axes,
+  displayAxes: DisplayAxes,
+  sizeFrom: 'file' | 'person' = 'file',
+): PixelSize | undefined {
   const [across, down] = displayAxes.map((displayed) => {
     const axis = axes.find(({ id }) => id === displayed)
     return axis?.coordinates.type === 'linear' && axis.unit !== undefined
       ? { step: Math.abs(axis.coordinates.step), unit: axis.unit }
       : undefined
   })
-  return across === undefined || down === undefined ? undefined : { across, down }
+  const places = imagePlaces(axes, displayAxes, sizeFrom)
+  return across === undefined || down === undefined || places === undefined
+    ? undefined
+    : { across, down, places }
 }
 
 /**
@@ -208,30 +217,20 @@ function pixelText(value: number): string {
     : formatPosition(tenth, 1, 'px').replace(/ px$/u, '')
 }
 
-/** A place counted from the corner of the image. The file can name another zero, which is not used. */
+/** A place in the units of the file, as the line at the bottom gives it. */
 function placeFact(label: string, point: Point, size: PixelSize | undefined): ShapeFact {
   if (size === undefined) {
     const text = [point.x, point.y].map(pixelText).join(', ')
     return { label, value: `${text} px`, detail: 'from the image corner' }
   }
-  const { across, down } = size
-  const x = point.x * across.step
-  const y = point.y * down.step
-  if (across.unit !== down.unit)
-    return {
-      label,
-      value: `${formatPosition(x, across.step, across.unit)}, ${formatPosition(y, down.step, down.unit)}`,
-      detail: 'from the image corner',
-    }
-  const larger = Math.max(Math.abs(x), Math.abs(y))
-  const first = formatPosition(x, across.step, across.unit, larger)
-  const second = formatPosition(y, down.step, down.unit, larger)
+  const [first, second] = size.places.texts(point)
   // "6.883, 11.337 nm": one unit behind both numbers.
   const unit = second.slice(second.lastIndexOf(' '))
+  const isShared = unit.startsWith(' ') && first.endsWith(unit)
   return {
     label,
-    value: `${unit.startsWith(' ') && first.endsWith(unit) ? first.slice(0, -unit.length) : first}, ${second}`,
-    detail: 'from the image corner',
+    value: `${isShared ? first.slice(0, -unit.length) : first}, ${second}`,
+    detail: size.places.from,
   }
 }
 

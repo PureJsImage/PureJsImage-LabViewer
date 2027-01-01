@@ -2,7 +2,6 @@ import {
   type AnalysisOverlayTile,
   type DisplayMapping,
   formatCount,
-  formatLength,
   formatValue,
   type OpenedDatasetDescriptor,
   type PlaneSelection,
@@ -29,7 +28,7 @@ import {
 } from '@pji-workbench/viewport'
 import { type RefObject, useEffect, useRef } from 'react'
 import { type CitationView, citedMark } from './app/center-slots.js'
-import { placeText, type ReadoutItem, writeReadout } from './app/pointer-readout.js'
+import { type ReadoutItem, writeReadout } from './app/pointer-readout.js'
 import { TILE_SIZE } from './display-range.js'
 import {
   type AnalysisDatasetSelection,
@@ -90,6 +89,8 @@ interface ScientificViewportProps {
   readonly analysisBoundary?: readonly Point[] | undefined
   /** An opened citation. Its place is drawn and is no region. */
   readonly citation?: CitationView | undefined
+  /** A place in the units of the file. `at` is in pixels of the image on the screen. */
+  readonly placeOf?: ((at: Point) => readonly ReadoutItem[]) | undefined
   /** Gets the place and the value under the pointer. */
   readonly pointerReadout: RefObject<HTMLElement | null>
   readonly zoomReadout: RefObject<HTMLElement | null>
@@ -411,6 +412,7 @@ export function ScientificViewport({
   analysisPoints = [],
   analysisBoundary,
   citation,
+  placeOf,
   pointerReadout,
   zoomReadout,
   selectedLabel,
@@ -442,6 +444,8 @@ export function ScientificViewport({
   const scheduleTilesRef = useRef<() => void>(() => undefined)
   const problemRef = useRef<HTMLParagraphElement>(null)
   const pointerAt = useRef<Point | undefined>(undefined)
+  const placeOfRef = useRef(placeOf)
+  placeOfRef.current = placeOf
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -572,16 +576,7 @@ export function ScientificViewport({
       if (world.x < 0 || world.y < 0 || world.x >= bounds.width || world.y >= bounds.height)
         return []
       const items: ReadoutItem[] = []
-      const position = calibration?.position(world)
-      if (calibration && position) {
-        const { stepX, stepY, unit } = calibration
-        items.push(['x', placeText(position.x, stepX, unit)])
-        items.push(['y', placeText(position.y, stepY, unit)])
-        // The distance of planes that belongs to a place in a Fourier transform.
-        const frequency = Math.hypot(position.x, position.y)
-        if (unit.startsWith('1/') && frequency > 0)
-          items.push(['d', formatLength(1 / frequency, unit.slice(2))])
-      }
+      items.push(...(placeOfRef.current?.(world) ?? []))
       items.push(['Pixel', `${Math.floor(world.x)}, ${Math.floor(world.y)}`])
       for (const { axisId, index } of plane.selection.fixedIndices) {
         const axis = plane.dataset.axes.find(({ id }) => id === axisId)

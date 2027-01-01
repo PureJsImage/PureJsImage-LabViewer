@@ -192,6 +192,13 @@ function spectralQuantity({ id, name, unit = '' }: AxisDescriptor): SpectralQuan
   )
 }
 
+/** The coordinates are distances from the reference pixel of the file, not sky coordinates. */
+export function countsFromReferencePixel({
+  calibration,
+}: Pick<AxisDescriptor, 'calibration'>): boolean {
+  return [calibration ?? []].flat().some(({ formula }) => formula === 'fits-pixel-scale-v1')
+}
+
 export interface AxisDescription {
   readonly id: string
   /** The name that the reader gives, such as "X offset" or "FREQ". */
@@ -324,7 +331,7 @@ function describeAxis(
     ...(last === first ? {} : { direction: last > first ? 'increasing' : 'decreasing' }),
     ...(heading === undefined ? {} : { heading }),
     ...(dpi === undefined ? {} : { dpi }),
-    ...(evidence.some(({ formula }) => formula === 'fits-pixel-scale-v1')
+    ...(scale !== 'user' && countsFromReferencePixel(axis)
       ? { offsetFrom: 'reference-pixel' }
       : {}),
   }

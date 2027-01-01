@@ -243,6 +243,15 @@ export function formatArea(value: number, sideUnit?: string): string {
   return `${plainNumber(scaled)} ${PREFIX_SYMBOLS[exponent] ?? ''}m²`
 }
 
+/** An angle on an axis with small steps is given in seconds of arc, and in degrees otherwise. */
+function angleScale(step: number, degreesPerUnit: number): Scale {
+  const factor = degreesPerUnit * (step * degreesPerUnit < 1 / 60 ? 3600 : 1)
+  return {
+    apply: (value) => value * factor,
+    suffix: step * degreesPerUnit < 1 / 60 ? '″' : '°',
+  }
+}
+
 function fixedToStep(
   value: number,
   step: number,
@@ -257,7 +266,11 @@ function fixedToStep(
   // What is left over from origin + index * step is zero.
   const snapped = Math.abs(value) <= size * 1e-6 ? 0 : value
   const basis = reference === value ? snapped : reference
-  const scale = scaleFor(unit, largestMagnitude([basis]) || size)
+  const angle = ANGLE_UNITS[unit]
+  const scale =
+    angle === undefined
+      ? scaleFor(unit, largestMagnitude([basis]) || size)
+      : angleScale(size, angle)
   const scaled = scale.apply(snapped)
   const stepPlace = Math.floor(Math.log10(Math.abs(scale.apply(size))))
   const largest = Math.abs(scale.apply(basis))

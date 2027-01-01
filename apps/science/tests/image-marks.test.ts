@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { citedMark } from '../src/app/center-slots.js'
-import { placeText } from '../src/app/pointer-readout.js'
 import { drawMark, drawScaleBar, type ImageMark } from '../src/image-marks.js'
 
 const AREA = { width: 400, height: 300 }
@@ -116,13 +115,5 @@ describe('the place of a citation', () => {
     expect(citedMark({ state: 'yes', place })).toMatchObject({ ...place, confirmed: true })
     expect(citedMark({ state: 'unclear', place })).toMatchObject({ confirmed: false })
     expect(citedMark({ state: 'no', place })).toMatchObject({ confirmed: false })
-  })
-})
-
-describe('the place under the pointer', () => {
-  it('gives small angles in seconds of arc', () => {
-    expect(placeText(-0.0000139, 0.025 / 3600, 'deg')).toBe('−0.050″')
-    expect(placeText(12.5, 0.5, 'deg')).toBe('12.50 deg')
-    expect(placeText(7.926, 0.02, 'nm')).toBe('7.926 nm')
   })
 })
