@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_8ccd3553d86d61::t_2dacbd5ac778cb 13-17,26-27
+README.md
+  s_8ccd3553d86d61::t_7c896eb86c1b0a 96
+docs/EXAMPLE_LIBRARY_AND_CORPUS.md
+  s_8ccd3553d86d61::t_c87b85d02e3051 17,37-38,49-52,55
+docs/UX_SYSTEM.md
+  s_8ccd3553d86d61::t_0c17d8c22fb5dd 36-38,136-148
+docs/registered-scientific-measurements.md
+  s_8ccd3553d86d61::t_60170fe259223b 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8a0e7963ba10ec5519eef149301e7b2a14314208",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
