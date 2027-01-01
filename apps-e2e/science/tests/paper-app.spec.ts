@@ -253,6 +253,19 @@ test('reaches the panel in a narrow window', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Open the panel' })).toBeFocused()
 })
 
+test('shows the whole label of a region at the right edge of a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await choose(page, pdf('paper.pdf', paperPdf()))
+  await showsPaper(page, 'paper.pdf')
+  await drawRegion(page, 612, [420, 300], [590, 420])
+  const label = page.locator('.paper-tag')
+  await expect(label).toContainText(/Page region.*mm/u)
+  const box = await label.boundingBox()
+  if (box === null) throw new Error('The label is on the screen.')
+  expect(box.x).toBeGreaterThan(44)
+  expect(box.x + box.width).toBeLessThanOrEqual(390)
+})
+
 test('shows a panel beside its original file, and beside a file of a person', async ({ page }) => {
   await openSample(page)
   const before = (await openFile(page).textContent()) ?? ''
