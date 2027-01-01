@@ -28,6 +28,7 @@ import { beginUxTask, measureUxNextPaint } from '../ux-instrumentation.js'
 import { abortSignal, type ToolboxOperation } from './action-values.js'
 import { matchesRoiPlane } from './plane-regions.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
+import { useEvidence } from './useEvidence.js'
 import type { Messages } from './useMessages.js'
 import type { Panels } from './usePanels.js'
 import type { View } from './useView.js'
@@ -90,6 +91,7 @@ export function useMeasurements({
   readonly session: AnalysisSession
   readonly view: View
 }) {
+  const evidence = useEvidence()
   const { applyProjectMutation, currentSnapshot, historyState } = history
   const workspace = historyState.snapshot
   const { appendLog, setError } = messages
@@ -610,6 +612,7 @@ export function useMeasurements({
   return {
     createRoi,
     deleteRoi,
+    evidence,
     executeAnalysisGraph,
     handleCreateRoi,
     loadTablePage,
