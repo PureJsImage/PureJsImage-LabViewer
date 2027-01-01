@@ -7,7 +7,7 @@ import { Button, Icon, IconButton, Menu, Panel, type TabItem, Tabs } from '@pji-
 import { Steps } from '../features/pipeline/Steps.js'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import type { WorkbenchSettings } from '../features/settings/useWorkbenchPreferences.js'
-import { DEFAULT_PREFERENCES, maximumBottomPanelHeight } from '../preferences.js'
+import { maximumBottomPanelHeight } from '../preferences.js'
 import '../styles/results.css'
 import type { AdvancedAnalysis } from './useAdvancedAnalysis.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
@@ -120,7 +120,7 @@ export function BottomPanel({
   const { openInspector, setBottomOpen, setBottomTab } = panels
   const shownTab = shownBottomTab(panels.bottomTab)
   const { activity, analysisState } = session
-  const { preferences, updatePreferences } = settings
+  const { preferences, updatePreferences, usualHeight } = settings
   const highest = maximumBottomPanelHeight(window.innerHeight)
   const tall = preferences.bottomPanelHeight >= highest
 
@@ -176,7 +176,7 @@ export function BottomPanel({
           label={tall ? 'Make results smaller' : 'Make results larger'}
           onClick={() =>
             updatePreferences({
-              bottomPanelHeight: tall ? DEFAULT_PREFERENCES.bottomPanelHeight : highest,
+              bottomPanelHeight: tall ? usualHeight : highest,
             })
           }
         >

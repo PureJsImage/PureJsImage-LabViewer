@@ -362,6 +362,11 @@
   .bottom-content .results {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Only the rows move then, and not the whole panel around them. */
+  .bottom-content .results:not(:has(.results-plots)) {
+    height: 100%;
+    grid-template-rows: auto minmax(160px, 1fr);
+  }
   .results > * + * {
     border-top: 1px solid var(--wb-border);
     border-left: 0;

@@ -532,3 +532,36 @@ test('shows all source actions and a dismissible inspector at phone width', asyn
   await page.getByRole('button', { name: 'Close panel' }).click()
   await expect(inspector).toBeHidden()
 })
+
+test('shows rows of a result at phone width, and only they scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openSample(page)
+  const inspector = page.getByRole('region', { name: 'Inspector' })
+  await page.getByRole('button', { name: 'Open the panel' }).click()
+  const task = await openAnalysisTask(page, 'Find areas past a threshold')
+  await task.getByRole('button', { name: 'Find connected regions' }).click()
+  const output = page.getByRole('region', { name: 'Analysis output' })
+  await expect(output.getByRole('region', { name: 'Object measurements' })).toBeVisible()
+  await inspector.getByRole('button', { name: 'Close panel' }).click()
+
+  // The names of the columns and three rows. A row is wider than the screen.
+  const third = await output.getByRole('row').nth(3).boundingBox()
+  const panel = await output.boundingBox()
+  if (third === null || panel === null) throw new Error('The result has three rows.')
+  expect(third.y + third.height).toBeLessThanOrEqual(panel.y + panel.height)
+  const scrolled = await output.evaluate((part) =>
+    [...part.querySelectorAll('*')]
+      .filter((element) => {
+        const { overflowY } = getComputedStyle(element)
+        return overflowY === 'auto' && element.scrollHeight > element.clientHeight
+      })
+      .map(({ className }) => className),
+  )
+  expect(scrolled).toEqual(['result-table'])
+  // The image is still the largest part.
+  const image = await page.getByRole('img', { name: /Scientific image viewport/u }).boundingBox()
+  expect(image?.height).toBeGreaterThan(400)
+  await output.getByRole('button', { name: 'Make results larger' }).click()
+  await output.getByRole('button', { name: 'Make results smaller' }).click()
+  await expect.poll(async () => (await output.boundingBox())?.height).toBe(338)
+})
