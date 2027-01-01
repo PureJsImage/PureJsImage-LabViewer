@@ -1,0 +1,21 @@
+apps/science/src/features/examples/example-tile.css
+  s_8ccd3553d86d61::t_89b1f59bfdb989 163-184
+apps/science/src/styles/start.css
+  s_8ccd3553d86d61::t_c6312d871b27ee 123-128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6d3c6b78a2228b8aad1a6adb4094bd790e8416c4",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
