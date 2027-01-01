@@ -98,6 +98,13 @@ interface OpenDocument {
   shown?: true
 }
 
+/** The Worker reads only parts of a file from the network. This reads all of it. */
+async function download(url: string, name: string): Promise<File> {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`The file could not be loaded (${response.status}).`)
+  return new File([await response.blob()], name)
+}
+
 export class ImagingWorkerClient {
   #worker: Worker
   readonly #workerFactory: () => Worker
@@ -113,6 +120,8 @@ export class ImagingWorkerClient {
       readonly reject: (error: Error) => void
     }
   >()
+  /** Open sources that are one file. A source has no entry when it is made or has several files. */
+  readonly #files = new WeakMap<OpenedSourceDescriptor, () => Promise<File>>()
   #nextRequest = 1
   #crashListeners = new Set<CrashListener>()
 
@@ -130,6 +139,16 @@ export class ImagingWorkerClient {
   onCrash(listener: CrashListener): () => void {
     this.#crashListeners.add(listener)
     return () => this.#crashListeners.delete(listener)
+  }
+
+  /** False for a source that is made, or that has several files. */
+  isOneFile(source: OpenedSourceDescriptor): boolean {
+    return this.#files.has(source)
+  }
+
+  /** The whole file of an open source, or nothing when the source is not exactly one file. */
+  async fileOf(source: OpenedSourceDescriptor): Promise<File | undefined> {
+    return this.#files.get(source)?.()
   }
 
   async initialize(
@@ -254,7 +273,7 @@ export class ImagingWorkerClient {
     })
     const index = files.indexOf(primary)
     if (index < 0) throw new Error('The primary file must be present in the file list')
-    return this.#payload(
+    const source = this.#payload(
       await this.#call(
         'source.open-local',
         { generation, primaryId: `file-${index}`, files: attachments, ...selection },
@@ -262,6 +281,8 @@ export class ImagingWorkerClient {
       ),
       'source.opened',
     )
+    if (files.length === 1) this.#files.set(source, async () => primary)
+    return source
   }
 
   async openBundled(
@@ -279,6 +300,7 @@ export class ImagingWorkerClient {
       await this.#call('source.open-bundled', { generation, ...locator }, signal),
       'source-bundled.opened',
     )
+    this.#files.set(opened.source, () => download(locator.path, locator.name))
     await this.#replacePreviousSource(opened.source, true)
     return opened
   }
@@ -289,13 +311,12 @@ export class ImagingWorkerClient {
     signal?: AbortSignal,
     seriesMode?: 'paged',
   ): Promise<OpenedSourceDescriptor> {
-    return this.#opened(
-      this.#payload(
-        await this.#call('source.open-remote', { generation, url }, signal),
-        'source.opened',
-      ),
-      seriesMode,
+    const source = this.#payload(
+      await this.#call('source.open-remote', { generation, url }, signal),
+      'source.opened',
     )
+    this.#files.set(source, () => download(url, source.source.name))
+    return this.#opened(source, seriesMode)
   }
 
   async openOmeZarrRemote(

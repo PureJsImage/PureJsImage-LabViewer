@@ -3,6 +3,7 @@ import {
   type CitationContent,
   type CitationJson,
   type CiteAnswer,
+  type CitedPlane,
   type DataPlace,
   EvidenceError,
   type EvidenceNumber,
@@ -103,6 +104,54 @@ export async function checkCitation(
       ? { area: areaOf(content.place, width / content.size.width) }
       : {}),
     notes: answer.notes,
+  }
+}
+
+/** The check, and the plane that the Lab must show to draw the cited place. */
+export async function checkFile(
+  given: unknown,
+  file: CitedFile,
+  signal: AbortSignal,
+): Promise<CitationCheck> {
+  const check = await checkCitation(given, file, signal)
+  if (!check.placeFound) {
+    // To the library a file without an image is another file. For a person nothing was checked.
+    const { inspect } = await load(loadInspect, signal)
+    const { message, status } = await during('check', signal, () =>
+      inspect(file.input, { name: file.name, signal }),
+    )
+    const isClosed = status === 'malformed' || status === 'unsupported'
+    return isClosed ? { ...check, problem: message ?? 'No reader knows this file.' } : check
+  }
+  if (check.content.page !== undefined) return check
+  const plane = await citedPlane(given, file, signal)
+  return plane === undefined ? check : { ...check, plane }
+}
+
+async function citedPlane(
+  given: unknown,
+  file: CitedFile,
+  signal: AbortSignal,
+): Promise<CitedPlane | undefined> {
+  const { checkCitation: read } = await load(loadCite, signal)
+  const { dataset: position = 0, axes: shown, at = {}, component = 0 } = read(given).picture
+  const { inspect } = await load(loadInspect, signal)
+  const found = await during('check', signal, () =>
+    inspect(file.input, { name: file.name, dataset: position, signal }),
+  )
+  const dataset = found.datasets?.find(({ index }) => index === position)
+  const [across, down] = shown ?? dataset?.plane ?? []
+  if (!dataset || across === undefined || down === undefined) return undefined
+  const positionOf = (id: string) => dataset.axes.findIndex((axis) => axis.id === id)
+  const displayAxes = [positionOf(across), positionOf(down)] as const
+  if (displayAxes.includes(-1)) return undefined
+  return {
+    dataset: position,
+    displayAxes,
+    fixedIndices: dataset.axes.flatMap(({ id }, axis) =>
+      displayAxes.includes(axis) ? [] : [{ axis, index: at[id] ?? 0 }],
+    ),
+    component,
   }
 }
 

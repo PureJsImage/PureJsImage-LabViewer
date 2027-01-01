@@ -246,6 +246,15 @@ export interface CheckRequest {
   readonly source: CheckSource
 }
 
+/** A plane by the order of the axes in the file, because the library can use other names for them. */
+export interface CitedPlane {
+  /** Position in the list `datasets` of the opened source. */
+  readonly dataset: number
+  readonly displayAxes: readonly [across: number, down: number]
+  readonly fixedIndices: readonly Readonly<{ axis: number; index: number }>[]
+  readonly component: number
+}
+
 /** The answer of the library about a citation and a file. */
 export interface CitationCheck {
   /** The verdict of the library, never a softer one. */
@@ -269,6 +278,10 @@ export interface CitationCheck {
   readonly content: CitationContent
   /** The cited page region in points. Only for a paper that is open. */
   readonly area?: PageArea
+  /** The cited plane of measured data. Left out for a paper and for an ordinary picture. */
+  readonly plane?: CitedPlane
+  /** Why the file has no image at all, so that nothing was compared. */
+  readonly problem?: string
   readonly notes: readonly string[]
 }
 
