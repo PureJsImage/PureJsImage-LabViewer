@@ -40,7 +40,7 @@ test.afterEach(() => {
 
 const choose = (page: Page, name: string, bytes: FileBytes | Buffer) =>
   page
-    .locator('input[type="file"]')
+    .getByLabel('Choose local scientific files')
     .setInputFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(bytes) })
 
 const settled = (page: Page) =>
@@ -119,7 +119,9 @@ const differenceFromLibrary = (page: Page, number: number) =>
   page.evaluate(async (pageNumber) => {
     const room = document.querySelector('.paper-room')
     const shown = document.querySelector<HTMLCanvasElement>('.paper-room > canvas')
-    const [file] = document.querySelector<HTMLInputElement>('input[type="file"]')?.files ?? []
+    const [file] =
+      document.querySelector<HTMLInputElement>('input[aria-label="Choose local scientific files"]')
+        ?.files ?? []
     if (!room || !shown || !file) throw new Error('no page')
     const context = new OffscreenCanvas(shown.width, shown.height).getContext('2d', {
       willReadFrequently: true,

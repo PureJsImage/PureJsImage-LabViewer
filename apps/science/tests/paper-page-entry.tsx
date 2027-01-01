@@ -29,7 +29,7 @@ function PaperPage() {
     room: () => ({ width: window.innerWidth - 44 - 160 - 288, height: window.innerHeight - 104 }),
   })
   useEffect(() => {
-    const input = document.querySelector('input[type="file"]')
+    const input = document.querySelector('input[aria-label="Choose local scientific files"]')
     if (!(input instanceof HTMLInputElement)) return
     const choose = async (): Promise<void> => {
       setProblem(undefined)

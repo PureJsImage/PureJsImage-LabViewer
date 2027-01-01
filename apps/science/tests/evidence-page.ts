@@ -65,7 +65,7 @@ async function servePage(entry: string): Promise<ServedPage> {
       .map((path) => `<link rel="stylesheet" href="${path}">`)
       .join(
         '',
-      )}<div id="root"></div><input type="file" multiple><script type="module" src="/page.js"></script></html>`,
+      )}<div id="root"></div><input aria-label="Choose local scientific files" type="file" multiple><script type="module" src="/page.js"></script></html>`,
   )
   const headers = await publishedHeaders()
   const server = createServer((request, response) => {
