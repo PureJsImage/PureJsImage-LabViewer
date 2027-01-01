@@ -1,0 +1,29 @@
+docs/CORPUS_AUDIT.md
+  s_8ccd3553d86d61::t_fe35274d10936f 69-74
+packages/imaging/scripts/make-example-thumbnails.ts
+  s_8ccd3553d86d61::t_05d1776c8d4fbc 1-3,6,20-36,40-43,86-92,112-139,196,199-200,225-312
+packages/test-corpus/src/manifest.ts
+  s_8ccd3553d86d61::t_48a548ec942691 9,398,439-442,444,460-470,481,488,517-522,524,578,625,707,763-769,805-809,849-853,889-893,934-938,953,959-963,973,978,984,994,999,1005,1015,1020,1026,1036,1041,1047,1057,1062,1068,1078,1083,1106-1107,1132-1136,1153,1170,1194-1198,1218,1241-1242,1261-1265,1303,1319-1323,1338,1355-1356,1375-1379,1384,1406,1424-1428,1433,1449,1467-1471,1481,1503,1527-1531
+packages/test-corpus/src/types.ts
+  s_8ccd3553d86d61::t_8980102175d40c 98-107,211
+packages/test-corpus/src/validation.ts
+  s_8ccd3553d86d61::t_c493d98aa05115 401,478-483
+packages/test-corpus/tests/corpus-examples.test.ts
+  s_8ccd3553d86d61::t_4c3af70750ee40 48-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3e615c3929931c271e11d2cc9b28f81470ef2655",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
