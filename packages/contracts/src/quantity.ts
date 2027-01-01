@@ -323,8 +323,12 @@ export function formatTicks(
     texts: values.map((value) => {
       const number = Math.abs(value) <= size * 1e-6 ? 0 : scale.apply(value)
       if (number === 0) return '0'
-      return !Number.isFinite(place) || decimals > 6 || Math.abs(number) >= 1e7
-        ? plainNumber(number)
+      if (!Number.isFinite(place)) return plainNumber(number)
+      // The digits that tell this number from the next one.
+      const digits = decimalExponent(number) - place + (round ? 1 : 2)
+      const isShort = digits <= SIGNIFICANT_DIGITS
+      return decimals > 6 || (isShort && Math.abs(number) >= 1e6)
+        ? trimZeros(scientific(number, Math.min(17, Math.max(SIGNIFICANT_DIGITS, digits))))
         : typeset(number.toFixed(decimals))
     }),
     suffix: scale.suffix,
@@ -369,14 +373,6 @@ export function displayScale(unit: string, largest: number): DisplayScale {
 /** A number without its unit, for a cell of a table whose head names the unit. */
 export function formatNumber(value: number): string {
   return plainNumber(value)
-}
-
-/** A number beside a mark of an axis, with the digits that tell two marks apart. */
-export function formatTick(value: number, step: number): string {
-  if (Math.abs(value) >= 1e6 || (step !== 0 && Math.abs(step) < 1e-4))
-    return value === 0 ? '0' : trimZeros(scientific(value))
-  const leading = Number(Math.abs(step).toExponential(3).split('e')[0])
-  return fixedToStep(value, step, '', Number.isInteger(leading) ? 0 : 1, value)
 }
 
 /** An exact number of things. All digits are kept. */

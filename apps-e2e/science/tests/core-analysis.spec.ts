@@ -1,11 +1,13 @@
 import { readFile } from 'node:fs/promises'
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
 import { expect, test } from '@playwright/test'
+import { draw } from './support/regions.js'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
 import {
   openAnalysisTask,
   openSample,
   openWorkbench,
+  panelButton,
   waitForWorkbenchSettled,
 } from './support/workbench.js'
 
@@ -178,4 +180,22 @@ test('chains crop and filtering into a line profile and bounded CSV export', asy
     expect(csv).toContain('distance')
     expect(csv.trim().split('\n').length).toBeGreaterThan(2)
   }
+})
+
+test('gives the histogram of a region the unit of its mean', async ({ page }) => {
+  await panelButton(page, 'Examples').click()
+  await page
+    .getByRole('article', { name: 'Step height grid' })
+    .getByRole('button', { name: 'Open example', exact: true })
+    .click()
+  await waitForWorkbenchSettled(page)
+  // The heights go from about 760 nm to more than 1000 nm.
+  await draw(page, 'Rectangle', [66, 88], [169, 155])
+  await expect(page.getByTestId('roi-inspector')).toContainText(/Mean 82\d\.\d nm/u)
+  const task = await openAnalysisTask(page, 'Values of a region')
+  await task.getByRole('button', { name: 'Histogram', exact: true }).click()
+  const plot = page.getByTestId('analysis-results').getByRole('figure')
+  await expect(plot).toContainText('(nm)')
+  await expect(plot).toContainText('1000')
+  await expect(plot).not.toContainText('(µm)')
 })
