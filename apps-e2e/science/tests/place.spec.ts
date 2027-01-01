@@ -17,7 +17,7 @@ for (const { at, file, from, place, title } of [
     file: example('titan-ch3cn.fits'),
     at: [24.5, 38.5],
     place: /^−?0\.0\d\d″, 0\.27\d″$/u,
-    from: 'from the reference pixel',
+    from: 'from the reference pixel, positive to the right and down',
   },
   {
     title: 'an image that starts at zero',

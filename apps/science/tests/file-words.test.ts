@@ -133,7 +133,7 @@ describe('the words of the Info tab', () => {
       ],
       axisNotes: [
         '349.45587 to 349.42413 GHz.',
-        'Offsets are distances from the reference pixel of the file. They are not sky coordinates.',
+        'Offsets are distances from the reference pixel of the file, positive to the right and down. They are not sky coordinates.',
         'First row at the top, as in the file.',
       ],
       values: [

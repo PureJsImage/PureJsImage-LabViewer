@@ -117,6 +117,7 @@ test('saves the page on the screen, and all rows', async ({ page }) => {
     await page.getByRole('menuitem', { name: 'Export this page as CSV' }).click()
   })
   expect(all).toHaveLength(153)
+  expect(all[0]).toContain(',pixelArea (pixel²),')
   expect(one).toEqual(all.slice(0, 51))
 })
 

@@ -102,7 +102,7 @@ function axisNotes({ axes, firstRow }: FileDescription): readonly string[] {
     ...ranges,
     ...(axes.some(({ offsetFrom }) => offsetFrom === 'reference-pixel')
       ? [
-          'Offsets are distances from the reference pixel of the file. They are not sky coordinates.',
+          'Offsets are distances from the reference pixel of the file, positive to the right and down. They are not sky coordinates.',
         ]
       : []),
     ...axes.flatMap((axis) =>

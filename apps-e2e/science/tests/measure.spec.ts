@@ -5,6 +5,7 @@ import { grayTiff } from '../../../packages/imaging/tests/open-files.js'
 import { chooseFiles, draw, onScreen, openFiles, openMeasureTab } from './support/regions.js'
 import {
   chooseImageTool,
+  openAnalysisTask,
   openSample,
   openWorkbench,
   waitForWorkbenchSettled,
@@ -58,6 +59,25 @@ test('reads the numbers of every shape right after drawing', async ({ page }) =>
     /^Rectangle 1,Rectangle,9\.9375,5,14\.875,\d\.\d+,80,0,,,4,8,10,8,80,outline,number of samples,ramp\.gsf,/u,
   )
   expect(second).toMatch(/^Point 1,Point,21,,,,1,0,,,20,8,1,1,,,,ramp\.gsf,/u)
+})
+
+test('gives the whole range of a histogram and the unit of a distance', async ({ page }) => {
+  await openFiles(page, new File([gsfFile()], 'ramp.gsf'))
+  await draw(page, 'Rectangle', [4, 8], [14, 16])
+  await expect(details(page, 'Rectangle 1')).toContainText('Minimum to maximum5 to 14.88')
+  await openAnalysisTask(page, 'Values of a region')
+  await page.getByRole('button', { name: 'Histogram', exact: true }).click()
+  const plot = page.getByTestId('analysis-results').getByRole('img')
+  // The last bar ends at the largest value, and does not start there.
+  await expect(plot).toHaveAccessibleName(/ Value from 5 to 14\.88\.$/u)
+
+  await draw(page, 'Line', [5, 20], [25, 20])
+  await openAnalysisTask(page, 'Values of a region')
+  await page.getByRole('button', { name: 'Line profile', exact: true }).click()
+  await expect(plot).toHaveAccessibleName(/ Distance \(px\) from 0 px to 20\.00 px\.$/u)
+  const saving = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export CSV', exact: true }).click()
+  expect(await readFile(await (await saving).path(), 'utf8')).toMatch(/^"distance \(px\)",/u)
 })
 
 test('moves a region to an exact place, hides it, renames it and deletes it', async ({ page }) => {

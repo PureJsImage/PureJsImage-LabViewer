@@ -87,11 +87,7 @@ function numbersOf(series: AnalysisSeriesExport, name: string): readonly (number
 }
 
 function axisOf(column: Readonly<{ name: string; unit?: string }> | undefined): PlotAxis {
-  return {
-    name: resultWord(column?.name ?? ''),
-    // Without a pixel size, a way through the image is as long as its pixels.
-    unit: resultUnit(column?.unit) ?? (column?.name === 'distance' ? 'px' : undefined),
-  }
+  return { name: resultWord(column?.name ?? ''), unit: resultUnit(column?.unit) }
 }
 
 function cutNote(series: AnalysisSeriesExport, things: string): string | undefined {
