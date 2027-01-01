@@ -1,0 +1,21 @@
+apps-e2e/science/tests/support/late-answers.ts
+  s_8ccd3553d86d61::t_a1d80ac6c3e789 13-14,57-59
+apps-e2e/science/tests/worker-life.spec.ts
+  s_8ccd3553d86d61::t_b0896284d6a332 1-250
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "31b0e91b29dbe0e76b3552ed0b5f4dc99cf9f6e2",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
