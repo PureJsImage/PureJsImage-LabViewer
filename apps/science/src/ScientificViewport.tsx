@@ -28,6 +28,7 @@ import {
 } from '@pji-workbench/viewport'
 import { type RefObject, useEffect, useRef } from 'react'
 import { type CitationView, citedMark } from './app/center-slots.js'
+import { tileProblem } from './app/open-problem.js'
 import { type ReadoutItem, writeReadout } from './app/pointer-readout.js'
 import { TILE_SIZE } from './display-range.js'
 import {
@@ -657,7 +658,12 @@ export function ScientificViewport({
       }, 0)
     }
 
-    const reportFailure = (id: string, signal: AbortSignal, error: unknown): void => {
+    const reportFailure = (
+      id: string,
+      signal: AbortSignal,
+      error: unknown,
+      what: 'image' | 'result' = 'image',
+    ): void => {
       if (signal.aborted) return
       if (canRetryTile(error)) {
         retryWhenIdle = true
@@ -665,8 +671,7 @@ export function ScientificViewport({
       }
       failedIds.add(id)
       if (problemRef.current !== null)
-        problemRef.current.textContent =
-          error instanceof Error ? error.message : 'A part of the image could not be read.'
+        problemRef.current.textContent = tileProblem(error, renderer.tileCount, what)
       draw()
     }
 
@@ -754,7 +759,9 @@ export function ScientificViewport({
                 renderer.uploadOverlay(tile)
                 draw()
               })
-              .catch((error: unknown) => reportFailure(overlayTileId, overlaySignal, error))
+              .catch((error: unknown) =>
+                reportFailure(overlayTileId, overlaySignal, error, 'result'),
+              )
               .finally(() => finishRequest(overlayTileId, overlaySignal))
           }
         }
@@ -1208,7 +1215,12 @@ export function ScientificViewport({
         <span className="probe-marker probe-marker--pinned" aria-hidden="true" ref={pinnedMarker} />
       ) : null}
       {probe ? <span className="probe-marker" aria-hidden="true" ref={probeMarker} /> : null}
-      <p className="viewport-problem" ref={problemRef} role="status" />
+      <p
+        className="viewport-problem"
+        data-testid="viewport-problem"
+        ref={problemRef}
+        role="status"
+      />
     </div>
   )
 }

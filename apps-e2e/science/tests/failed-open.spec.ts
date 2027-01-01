@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { openSample, openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
 
@@ -107,4 +108,34 @@ test('an unknown file leads to the list of formats', async ({ page }) => {
   await expect(list.getByText(/^Supported formats/u)).toBeInViewport()
   await expect(list.getByRole('searchbox', { name: 'Search readers' })).toBeVisible()
   await expect(list.getByRole('button', { name: 'Open files as ENVI' })).toBeAttached()
+})
+
+test('a file without any bytes is called empty', async ({ page }) => {
+  await open(page, file('scan.tif', Buffer.alloc(0)))
+  const card = page.getByRole('alert')
+  await expect(card).toContainText('Could not open scan.tif')
+  await expect(card).toContainText('This file is empty.')
+  await expect(card.getByRole('button', { name: 'Choose another file' })).toBeVisible()
+})
+
+test('a picture that breaks off says in plain words that it cannot be drawn', async ({ page }) => {
+  const picture = await readFile('apps/science/public/examples/real/e-coli-sem.jpg')
+  // The head of the file is whole, so the picture opens. Its pixels are not there.
+  await open(page, file('photo.jpg', picture.subarray(0, 3_000)))
+  await expect(page.getByTestId('viewport-problem')).toContainText(
+    'The image cannot be drawn. This file is incomplete. It ends before its data does.',
+  )
+})
+
+test('a paper that does not open has the same card as an image', async ({ page }) => {
+  await openSample(page)
+  await open(page, file('broken.pdf', Buffer.from('%PDF-1.7\nnothing else')))
+  const card = page.getByRole('alert')
+  await expect(card.getByText('Could not open broken.pdf', { exact: true })).toBeVisible()
+  await expect(card).toContainText(
+    'This PDF is damaged and cannot be opened. The image before is still open.',
+  )
+  await expect(card.getByRole('button', { name: 'Choose another file' })).toBeVisible()
+  await card.getByRole('button', { name: 'Close message' }).click()
+  await expect(card).toHaveCount(0)
 })

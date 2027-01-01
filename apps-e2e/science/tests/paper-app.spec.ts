@@ -182,9 +182,8 @@ test('keeps the image when a paper does not open', async ({ page }) => {
   await openSample(page)
   const name = (await openFile(page).textContent()) ?? ''
   await choose(page, pdf('broken.pdf', Buffer.from('%PDF-1.7\nnothing else')))
-  await expect(page.getByRole('alert')).toContainText(
-    'Could not open broken.pdf. This PDF is damaged and cannot be opened.',
-  )
+  await expect(page.getByRole('alert')).toContainText('Could not open broken.pdf')
+  await expect(page.getByRole('alert')).toContainText('This PDF is damaged and cannot be opened.')
   await expect(openFile(page)).toHaveText(name)
   await expect(image(page)).toBeVisible()
 })

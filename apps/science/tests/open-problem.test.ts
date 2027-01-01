@@ -1,7 +1,7 @@
 import { formatBytes, formatCount, type OpenFailure, openFailureOf } from '@pji-workbench/contracts'
 import { ImagingRpcError } from '@pji-workbench/imaging'
 import { describe, expect, it } from 'vitest'
-import { openName, openProblem } from '../src/app/open-problem.js'
+import { openName, openProblem, paperProblem, tileProblem } from '../src/app/open-problem.js'
 
 /** An error of the imaging Worker with the details that `openFailureOf` reads. */
 function failed(failure: OpenFailure): ImagingRpcError {
@@ -14,7 +14,7 @@ function failed(failure: OpenFailure): ImagingRpcError {
   return error
 }
 
-const files = [new File([], 'scan.hdr')]
+const files = [new File(['ENVI'], 'scan.hdr')]
 const opened = { files, hasImage: false, name: 'scan.hdr' }
 
 describe('the words for a file that did not open', () => {
@@ -100,6 +100,16 @@ describe('the words for a file that did not open', () => {
     })
   })
 
+  it('says that a file without any bytes is empty', () => {
+    expect(openProblem(failed({ code: 'unknown-kind' }), opened).text).toContain('does not know')
+    const empty = { ...opened, files: [new File([], 'scan.tif')], name: 'scan.tif' }
+    expect(openProblem(failed({ code: 'unknown-kind' }), empty)).toEqual({
+      title: 'Could not open scan.tif',
+      text: 'This file is empty.',
+      action: { kind: 'choose-again' },
+    })
+  })
+
   it('offers no file dialog for an address on the web', () => {
     const problem = openProblem(new Error('Remote sources must use HTTPS'), {
       hasImage: false,
@@ -135,5 +145,48 @@ describe('the words for a file that did not open', () => {
         mediaType: 'application/octet-stream',
       }),
     ).toBe('gold.gsf')
+  })
+})
+
+describe('the words for a paper that did not open', () => {
+  it('has the same form as for an image, and says what is still open', () => {
+    expect(paperProblem('broken.pdf', 'This PDF is damaged and cannot be opened.')).toEqual({
+      title: 'Could not open broken.pdf',
+      text: 'This PDF is damaged and cannot be opened.',
+      action: { kind: 'choose-again' },
+    })
+    expect(paperProblem('broken.pdf', 'This PDF is damaged.', 'paper').text).toBe(
+      'This PDF is damaged. The paper before is still open.',
+    )
+    expect(paperProblem('broken.pdf', 'This PDF is damaged.', 'image').text).toBe(
+      'This PDF is damaged. The image before is still open.',
+    )
+  })
+})
+
+describe('the words for an image that opened and cannot be drawn', () => {
+  it('says that the file is incomplete, and how much of the image is missing', () => {
+    const error = failed({ code: 'cut-off' })
+    expect(tileProblem(error, 0)).toBe(
+      'The image cannot be drawn. This file is incomplete. It ends before its data does.',
+    )
+    expect(tileProblem(error, 3)).toBe(
+      'A part of the image cannot be drawn. This file is incomplete. It ends before its data does.',
+    )
+  })
+
+  it('blames the file only when its bytes are wrong', () => {
+    const wrong = new ImagingRpcError({
+      code: 'MALFORMED_METADATA',
+      message: 'Unknown marker',
+      retryable: false,
+    })
+    expect(tileProblem(wrong, 1)).toBe(
+      'A part of the image cannot be drawn. This file is damaged. Unknown marker.',
+    )
+    expect(tileProblem(new Error('The server is away'), 1)).toBe(
+      'A part of the image cannot be drawn. The server is away.',
+    )
+    expect(tileProblem('nothing', 0, 'result')).toBe('The result cannot be drawn.')
   })
 })

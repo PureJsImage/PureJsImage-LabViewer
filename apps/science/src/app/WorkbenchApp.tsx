@@ -182,6 +182,7 @@ function WorkbenchRuntime({
   const advanced = useAdvancedAnalysis({ history, measurements, session, view })
   const results = useResults({ client, history, measurements, messages, session, view })
   const papers = usePapers({
+    hasImage: hasDataset,
     messages,
     onChooseFile: () => opening.fileInput.current?.click(),
     panels,
