@@ -1,0 +1,19 @@
+apps-e2e/science/tests/paper.spec.ts
+  s_8ccd3553d86d61::t_5e9707bcc7715c 164-166,241-253,255-277,362,378-382,453-455
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "67524a3a21d8760e66089f74cf26e61b79a11e24",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
