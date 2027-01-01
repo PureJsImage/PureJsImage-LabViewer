@@ -275,10 +275,10 @@ The output includes one JSON record per case and a summary. A missing file,
 wrong reader, failed sample or drop in numerical coverage fails the full run.
 
 The check takes scientific cases that need no privacy review, or passed it and hold no
-human data, with at most 150 MB and 256 files. On 2027-01-01 it ran 523 cases with
+human data, with at most 150 MB and 256 files. On 2027-01-01 it ran 525 cases with
 `purejsimage@0.34.0` in Chrome, Firefox and WebKit, with the same result in each.
-467 cases gave a tile and 47 a series preview. It compared 7,545,475 samples across
-595 regions in 491 cases. The checks use the reference axis lengths, calibration and
+469 cases gave a tile and 47 a series preview. It compared 10,167,179 samples across
+605 regions in 493 cases. The checks use the reference axis lengths, calibration and
 sample types where specified, with exact digests or the corpus tolerance for native values.
 
 Nine cases are known gaps of the library, listed with their reason in the test. They must
@@ -290,6 +290,12 @@ reads them in a different, documented way. Scans of probe microscopes start with
 line, DM3 and DM4 color pictures have three components, large values of MAR345 scanner files
 lie one pixel later, and a missing GRIB sample is NaN. The test turns these references with a
 named rule for each case and then compares exactly.
+
+Four cases have a known difference in pixel size. The test expects the exact size that the
+library reports and prints the reason. Two are wrong: the TIFF micrographs `lavender-petal-3`
+and `-13` hold 271 dots per inch for printing, and the library reports that as 93.7 µm for
+each pixel. The scale bar in the picture gives about 0.093 µm. In the other two, a FITS and
+an IMS file, the library reads a size that the reference leaves out.
 
 The spectrum API also checks the central pixel of 30 spectral regions against the same
 references. Those probes are counted separately. Twenty-three cases are open checks only,

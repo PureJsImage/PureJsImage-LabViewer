@@ -17,13 +17,14 @@ const filter = process.env.PJI_CASE ?? ''
 const engine = process.env.PJI_BROWSER ?? 'chromium'
 // The reviewed corpus. A new commit changes only these values.
 const pinned = {
-  commit: 'c81085c7',
-  index: 'f66e1ba6bc992abd3bfe1d120836445b9df98d328160ad8150dc4de0aeeb1e6e',
-  cases: 523,
+  commit: 'e8d202a1',
+  index: '7d4ce84b60c43b6b43fd7bd3b33f4f0d6024357cd6e60b707d8881decdcedc17',
+  cases: 525,
   gaps: 9,
-  verified: 491,
-  regions: 595,
-  samples: 7545475,
+  sizes: 4,
+  verified: 493,
+  regions: 605,
+  samples: 10167179,
   probes: 30,
 }
 const index = readFileSync(join(corpus, 'generated/cases.jsonl'))
@@ -83,6 +84,7 @@ function parseRegion(value: unknown) {
           unit: a.unit === 'um' || a.unit === 'micrometer' ? 'µm' : a.unit,
           step: a.step,
           origin: a.origin,
+          type: a.coordinateType,
         }
       }),
       displayAxes: list(s.displayAxes).map(string),
@@ -111,7 +113,10 @@ const topLineFirst = (rows: number) => (r: Region) => {
   const row = r.values.length / r.region.height
   return {
     ...r,
-    axes: [...r.axes, { id: y, length: rows, unit: undefined, step: undefined, origin: undefined }],
+    axes: [
+      ...r.axes,
+      { id: y, length: rows, unit: undefined, step: undefined, origin: undefined, type: undefined },
+    ],
     region: { ...r.region, y: rows - r.region.y - r.region.height },
     values: Array.from({ length: r.region.height }, (_, i) =>
       r.values.slice((r.region.height - 1 - i) * row, (r.region.height - i) * row),
@@ -187,6 +192,49 @@ const gaps = new Map([
   ['scientific/sdf/hecn-indent-gwyddion', 'No registered scientific reader matched the resource'],
   ['scientific/x3p/mahr-ps10-profile', 'X3P support is limited to surface records'],
 ])
+// The index says that these files give no pixel size, and the library reports one.
+// This is a known difference, not a match. The test expects exactly this size and
+// place in the file, and prints the reason, so a change in the library is noticed.
+interface KnownSize {
+  reason: string
+  locators: Readonly<Record<string, string>>
+  unit: string
+  steps: Readonly<Record<string, number>>
+}
+const knownSizes = new Map<string, KnownSize>([
+  ...['3', '13'].map(
+    (n) =>
+      [
+        `scientific/tiff/lavender-petal-${n}`,
+        {
+          reason:
+            'Wrong as a pixel size: 271 dpi is the size on paper. The scale bar gives 0.093 µm',
+          locators: { x: 'tiff:ifd:0/tags:282,296', y: 'tiff:ifd:0/tags:283,296' },
+          unit: 'µm',
+          steps: { x: 93.7269372693727, y: 93.7269372693727 },
+        },
+      ] as const,
+  ),
+  [
+    'scientific/fits/eagle-f656n',
+    {
+      reason:
+        'The library applies the sky coordinates of the header, the reference leaves them out',
+      locators: {},
+      unit: 'deg',
+      steps: { x: 0.00002765000311090941, y: 0.00002767500396887054 },
+    },
+  ],
+  [
+    'scientific/ims/mouse-pyramid',
+    {
+      reason: 'The library reads the extents of the image, the reference leaves them out',
+      locators: {},
+      unit: 'µm',
+      steps: { x: 0.20716037735849055, y: 0.20716029510395706, z: 0.20716 },
+    },
+  ],
+])
 function parseCase(line: string) {
   const c = record(JSON.parse(line))
   const id = string(c.id)
@@ -222,6 +270,7 @@ function parseCase(line: string) {
       entry: string(layout.entrypoint),
       directory: layout.kind === 'directory-tree',
       regions,
+      knownSize: knownSizes.get(id),
     },
   ]
 }
@@ -346,6 +395,20 @@ async function checkCase(c: Case) {
         const a = summary.axes.find((v) => v.id === axis.id)
         if (!a || a.length !== axis.length || (axis.unit !== undefined && a.unit !== axis.unit))
           throw Error(`Shape or unit mismatch: ${axis.id}`)
+        if (c.knownSize) {
+          const step = c.knownSize.steps[axis.id]
+          const locator = c.knownSize.locators[axis.id]
+          const from = [a.calibration ?? []].flat().map((v) => v.locator)
+          if (
+            axis.type !== 'index' ||
+            a.coordinates.type !== 'linear' ||
+            a.coordinates.step !== step ||
+            a.unit !== c.knownSize.unit ||
+            (locator !== undefined && !from.some((v) => v === locator))
+          )
+            throw Error(`The known pixel size changed: ${axis.id}`)
+        } else if (axis.type !== undefined && axis.type !== a.coordinates.type)
+          throw Error(`Coordinate type mismatch: ${axis.id} ${axis.type} ${a.coordinates.type}`)
         for (const key of ['step', 'origin'] as const)
           if (
             axis[key] !== undefined &&
@@ -587,6 +650,7 @@ const browser = await browserType.launch(
 )
 let failures = 0,
   known = 0,
+  sizes = 0,
   probes = 0,
   regions = 0,
   samples = 0,
@@ -631,7 +695,9 @@ async function run(page: Page) {
         samples += result.samples
         regions += result.regions
         if (result.samples) verified++
-        console.log(JSON.stringify({ id: c.id, reader: c.readerId, ...result }))
+        const knownDifference = c.knownSize?.reason
+        if (knownDifference) sizes++
+        console.log(JSON.stringify({ id: c.id, reader: c.readerId, ...result, knownDifference }))
       } catch (error) {
         failures++
         console.error(
@@ -655,6 +721,7 @@ try {
       cases: cases.length,
       failures,
       gaps: known,
+      sizes,
       verified,
       regions,
       samples,
@@ -664,6 +731,7 @@ try {
   if (failures) process.exitCode = 1
   else if (!filter) {
     assert.equal(known, pinned.gaps)
+    assert.equal(sizes, pinned.sizes)
     // Do not count a missing series preview or a newly skipped region as a pass.
     assert(
       verified >= pinned.verified &&

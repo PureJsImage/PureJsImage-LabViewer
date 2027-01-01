@@ -119,7 +119,7 @@ purejsimage/spe	2	0	0	scientific/spe/lightfield-demo-spe	x=1024,y=77,frame=10
 purejsimage/spx	0	2	0	scientific/spx/bruker-bruker-nano-spx	energy=4096
 purejsimage/tia-emi	2	0	0	scientific/tia-emi/tem-search-pair	x=128,y=128
 purejsimage/tia-ser	2	0	0	scientific/tia-ser/tem-search	x=128,y=128
-purejsimage/tiff	2	0	0	PureJsImage/tests/fixtures/scientific-containers/imagej.tif	x=2,y=2,channel=2,z=3,time=2
+purejsimage/tiff	4	0	0	PureJsImage/tests/fixtures/scientific-containers/imagej.tif	x=2,y=2,channel=2,z=3,time=2
 purejsimage/trivista	4	5	0	scientific/trivista/trivista-linescan-tvf	wavelength=97,x=21
 purejsimage/tvips	2	0	0	scientific/tvips/tvips-test-tvips-2233-000-tvips	dx=3,dy=3,time=4
 purejsimage/velox-emd	8	0	0	scientific/velox-emd/emd-fei-example-complex-fft-emd	x=3,y=4,frame=1
