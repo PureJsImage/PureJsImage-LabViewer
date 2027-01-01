@@ -18,17 +18,15 @@ import {
 } from '@pji-workbench/workbench-core'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import type { PublicEnvironment } from '../environment.js'
+import { useCitation } from '../features/citation/useCitation.js'
 import { ExampleGallery } from '../features/examples/ExampleGallery.js'
 import { type ResizeConfig, startPanelResize } from '../features/layout/panel-resize.js'
+import { usePaperView } from '../features/paper/usePaperView.js'
 import { createProject } from '../features/project/project-actions.js'
 import { useWorkspaceHistory } from '../features/project/useWorkspaceHistory.js'
 import { useScriptStudio } from '../features/scripts/useScriptStudio.js'
 import { useWorkbenchPreferences } from '../features/settings/useWorkbenchPreferences.js'
-import {
-  COLLAPSED_BOTTOM_PANEL_HEIGHT,
-  DEFAULT_PREFERENCES,
-  PREFERENCE_BOUNDS,
-} from '../preferences.js'
+import { maximumBottomPanelHeight, PREFERENCE_BOUNDS } from '../preferences.js'
 import { initializeUxInstrumentation } from '../ux-instrumentation.js'
 import { BottomPanel } from './BottomPanel.js'
 import { CenterView } from './CenterView.js'
@@ -276,9 +274,11 @@ function WorkbenchRuntime({
     workerReady,
   } = opening
   const {
-    bottomTab,
+    bottomOpen,
     exampleGalleryReturnFocus,
+    filesOpen,
     galleryQuery,
+    inspectorTab,
     openGallery,
     openInspector,
     paletteOpen,
@@ -287,8 +287,6 @@ function WorkbenchRuntime({
     setInspectorTab,
     setPaletteOpen,
     setPaletteOperationId,
-    setShowEmptyHistogram,
-    showEmptyHistogram,
   } = panels
   const { rebindSourceId, replayWorkspace } = project
   const { beginRebind, rebindFiles, rebindFolderInput, rebindInput } = rebind
@@ -312,8 +310,12 @@ function WorkbenchRuntime({
     ),
   ]
 
-  const compactOutput = !hasDataset && bottomTab === 'histogram' && !showEmptyHistogram
-  const outputHeight = compactOutput ? COLLAPSED_BOTTOM_PANEL_HEIGHT : preferences.bottomPanelHeight
+  const paper = usePaperView()
+  const citation = useCitation()
+  const hasView = hasDataset || paper !== undefined
+  const hasProject = hasView || workspace.sources.length > 0
+  const bottomShown = bottomOpen && hasProject
+  const highest = maximumBottomPanelHeight(window.innerHeight)
   const navigatorReady = useCallback(
     () => workbenchRoot.current?.getAttribute('data-render-settled') === 'true',
     [],
@@ -359,11 +361,7 @@ function WorkbenchRuntime({
     },
     inspect: () => openInspector('analysis'),
     draw: () => openInspector('roi'),
-    show: () => {
-      setBottomTab('results')
-      if (outputHeight <= COLLAPSED_BOTTOM_PANEL_HEIGHT)
-        updatePreferences({ bottomPanelHeight: DEFAULT_PREFERENCES.bottomPanelHeight })
-    },
+    show: () => setBottomTab('results'),
   })
   const analysisSettled = !analysisState.busy && !eds.busy
 
@@ -382,11 +380,14 @@ function WorkbenchRuntime({
           heading={ui.shellHeading}
           history={history}
           opening={opening}
+          panels={panels}
+          paper={paper}
           project={project}
           projectDialog={projectDialog}
           rebind={rebind}
           theme={preferences.theme}
           urlDialog={urlDialog}
+          view={view}
         />
 
         {error === undefined ? null : (
@@ -446,38 +447,40 @@ function WorkbenchRuntime({
           }}
         />
 
-        <main
-          className="workbench-main"
-          style={
-            compactOutput ? { gridTemplateRows: `minmax(0, 1fr) 5px ${outputHeight}px` } : undefined
-          }
-        >
+        <main className="workbench-main">
           <div className="workbench-primary">
-            <ModeRail hasDataset={hasDataset} panels={panels} scripts={scripts} />
-            <NavigatorPanel
-              commands={commands}
-              history={history}
-              measurements={measurements}
-              opening={opening}
-              panels={panels}
-              project={project}
-              projectDialog={projectDialog}
-              readers={readers}
-              rebind={rebind}
-              viewChanges={viewChanges}
-            />
-            <Splitter
-              label="Resize navigator"
-              minimum={PREFERENCE_BOUNDS.leftPanelWidth.minimum}
-              maximum={PREFERENCE_BOUNDS.leftPanelWidth.maximum}
-              onChange={(value) => updatePreferences({ leftPanelWidth: value })}
-              onPointerDown={(event) =>
-                startResize({ key: 'leftPanelWidth', axis: 'x', direction: 1 }, event)
-              }
-              value={preferences.leftPanelWidth}
-            />
+            <ModeRail hasProject={hasProject} panels={panels} scripts={scripts} />
+            {filesOpen ? (
+              <>
+                <NavigatorPanel
+                  commands={commands}
+                  history={history}
+                  measurements={measurements}
+                  opening={opening}
+                  panels={panels}
+                  project={project}
+                  projectDialog={projectDialog}
+                  readers={readers}
+                  rebind={rebind}
+                  viewChanges={viewChanges}
+                />
+                <Splitter
+                  label="Resize files"
+                  minimum={PREFERENCE_BOUNDS.leftPanelWidth.minimum}
+                  maximum={PREFERENCE_BOUNDS.leftPanelWidth.maximum}
+                  onChange={(value) => updatePreferences({ leftPanelWidth: value })}
+                  onPointerDown={(event) =>
+                    startResize({ key: 'leftPanelWidth', axis: 'x', direction: 1 }, event)
+                  }
+                  value={preferences.leftPanelWidth}
+                />
+              </>
+            ) : paper === undefined ? null : (
+              <div className="page-strip">{paper.pages}</div>
+            )}
 
             <CenterView
+              citation={citation}
               client={client}
               commands={commands}
               eds={eds}
@@ -487,6 +490,7 @@ function WorkbenchRuntime({
               onRenderSettled={setRenderSettled}
               opening={opening}
               panels={panels}
+              paper={paper}
               rebind={rebind}
               results={results}
               session={session}
@@ -503,68 +507,64 @@ function WorkbenchRuntime({
               viewChanges={viewChanges}
             />
 
-            <Splitter
-              label="Resize inspector"
-              minimum={PREFERENCE_BOUNDS.rightPanelWidth.minimum}
-              maximum={PREFERENCE_BOUNDS.rightPanelWidth.maximum}
-              onChange={(value) => updatePreferences({ rightPanelWidth: value })}
-              onPointerDown={(event) =>
-                startResize({ key: 'rightPanelWidth', axis: 'x', direction: -1 }, event)
-              }
-              value={preferences.rightPanelWidth}
-            />
-            <InspectorPanel
-              advanced={advanced}
-              agent={agent}
-              commands={commands}
-              eds={eds}
-              history={history}
-              measurements={measurements}
-              panels={panels}
-              particles={particles}
-              session={session}
-              view={view}
-              viewChanges={viewChanges}
-            />
+            {hasView || inspectorTab === 'agent' ? (
+              <>
+                <Splitter
+                  label="Resize inspector"
+                  minimum={PREFERENCE_BOUNDS.rightPanelWidth.minimum}
+                  maximum={PREFERENCE_BOUNDS.rightPanelWidth.maximum}
+                  onChange={(value) => updatePreferences({ rightPanelWidth: value })}
+                  onPointerDown={(event) =>
+                    startResize({ key: 'rightPanelWidth', axis: 'x', direction: -1 }, event)
+                  }
+                  value={preferences.rightPanelWidth}
+                />
+                <InspectorPanel
+                  advanced={advanced}
+                  agent={agent}
+                  commands={commands}
+                  eds={eds}
+                  history={history}
+                  measurements={measurements}
+                  panels={panels}
+                  paper={paper}
+                  particles={particles}
+                  session={session}
+                  view={view}
+                  viewChanges={viewChanges}
+                />
+              </>
+            ) : null}
           </div>
 
-          <Splitter
-            label="Resize results panel"
-            maximum={PREFERENCE_BOUNDS.bottomPanelHeight.maximum}
-            minimum={PREFERENCE_BOUNDS.bottomPanelHeight.minimum}
-            onChange={(value) => {
-              setShowEmptyHistogram(true)
-              updatePreferences({ bottomPanelHeight: value })
-            }}
-            onPointerDown={(event) =>
-              startPanelResize(
-                { key: 'bottomPanelHeight', axis: 'y', direction: -1 },
-                event,
-                { ...preferences, bottomPanelHeight: outputHeight },
-                (update, persist) => {
-                  setShowEmptyHistogram(true)
-                  updatePreferences(update, persist)
-                },
-              )
-            }
-            orientation="horizontal"
-            value={outputHeight}
-          />
-          <BottomPanel
-            compactOutput={compactOutput}
-            eds={eds}
-            history={history}
-            messages={messages}
-            outputHeight={outputHeight}
-            panels={panels}
-            results={results}
-            session={session}
-            settings={settings}
-            view={view}
-          />
+          {bottomShown ? (
+            <>
+              <Splitter
+                label="Resize results panel"
+                maximum={highest}
+                minimum={PREFERENCE_BOUNDS.bottomPanelHeight.minimum}
+                onChange={(value) => updatePreferences({ bottomPanelHeight: value })}
+                onPointerDown={(event) =>
+                  startResize({ key: 'bottomPanelHeight', axis: 'y', direction: -1 }, event)
+                }
+                orientation="horizontal"
+                value={Math.min(highest, preferences.bottomPanelHeight)}
+              />
+              <BottomPanel
+                eds={eds}
+                history={history}
+                messages={messages}
+                panels={panels}
+                results={results}
+                session={session}
+                settings={settings}
+                view={view}
+              />
+            </>
+          ) : null}
         </main>
 
-        <StatusBar status={status} view={view} />
+        <StatusBar paper={paper} status={status} view={view} />
       </WorkbenchShell>
 
       {inventoryFile ? (

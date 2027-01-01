@@ -78,7 +78,7 @@ export function useProject({
   const workspace = historyState.snapshot
   const { appendLog, setError, setReaderNotice } = messages
   const { setStatus } = opening
-  const { bottomTab, inspectorTab, setBottomTab, setInspectorTab } = panels
+  const { bottomTab, inspectorTab, chooseBottomTab, setInspectorTab } = panels
   const {
     activeResult,
     activity,
@@ -274,7 +274,7 @@ export function useProject({
       setSavedProjectJson(serializeWorkspaceProject(snapshot))
       window.localStorage.setItem(LAST_PROJECT_KEY, snapshot.project.id)
       setInspectorTab(snapshot.workflow.inspector)
-      setBottomTab(snapshot.workflow.bottom)
+      chooseBottomTab(snapshot.workflow.bottom)
       setProjectDialog(false)
       await replayWorkspace(snapshot, previous)
     },
@@ -282,7 +282,7 @@ export function useProject({
       currentSnapshot,
       replaceWorkspace,
       replayWorkspace,
-      setBottomTab,
+      chooseBottomTab,
       setInspectorTab,
       setProjectDialog,
     ],

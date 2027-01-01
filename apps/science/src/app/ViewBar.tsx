@@ -1,67 +1,103 @@
-import { Icon, IconButton, Toolbar } from '@pji-workbench/ui'
-import { calibrationLabel } from '../features/source/source-model.js'
+import type { RoiTool } from '@pji-workbench/domain-science'
+import { Button, Icon, IconButton, type IconName, Menu, Toolbar } from '@pji-workbench/ui'
 import type { Commands } from './useCommands.js'
+import type { Measurements } from './useMeasurements.js'
+import type { Panels } from './usePanels.js'
 import type { View } from './useView.js'
 
-/** The line above the image: what it shows, its scale, and the tools for the whole image. */
-export function ViewBar({ commands, view }: { readonly commands: Commands; readonly view: View }) {
+interface Tool {
+  readonly id: RoiTool
+  readonly label: string
+  readonly icon: IconName
+}
+
+const TOOLS: readonly Tool[] = [
+  { id: 'select', label: 'Move', icon: 'pointer' },
+  { id: 'point', label: 'Point', icon: 'point' },
+  { id: 'line', label: 'Line', icon: 'line' },
+  { id: 'rectangle', label: 'Rectangle', icon: 'rectangle' },
+]
+const MORE_TOOLS: readonly Tool[] = [
+  { id: 'ellipse', label: 'Ellipse', icon: 'ellipse' },
+  { id: 'polygon', label: 'Polygon', icon: 'polygon' },
+  { id: 'polyline', label: 'Polyline', icon: 'polyline' },
+]
+
+/** The line above the image: the tools at the left, and what belongs to the whole view. */
+export function ViewBar({
+  commands,
+  measurements,
+  panels,
+  view,
+}: {
+  readonly commands: Commands
+  readonly measurements: Measurements
+  readonly panels: Panels
+  readonly view: View
+}) {
   const { executeCommand } = commands
-  const {
-    analysisDataset,
-    calibratedOpened,
-    datasetName,
-    exportViewportPng,
-    hasDataset,
-    opened,
-    source,
-  } = view
+  const { roiTool, setRoiTool } = measurements
+  const { inspectorTab, openInspector } = panels
+  const { exportViewportPng, zoomReadout } = view
+  const further = MORE_TOOLS.find(({ id }) => id === roiTool)
   return (
     <div className="viewport-toolbar">
-      <div className="dataset-breadcrumb">
-        {hasDataset ? (
-          <>
-            <span>{source?.source.name}</span>
-            <span aria-hidden="true">/</span>
-            <strong>{datasetName}</strong>
-            {analysisDataset === undefined ? null : (
-              <>
-                <span aria-hidden="true">/</span>
-                <strong>{analysisDataset.label}</strong>
-              </>
-            )}
-          </>
-        ) : (
-          <span>Image viewport</span>
-        )}
-      </div>
-      <Toolbar label="Viewport tools">
-        {hasDataset ? (
-          <>
-            <span className="tool-hint">Wheel to zoom · Space + drag to pan</span>
-            <span className="context-chip">{calibrationLabel(calibratedOpened ?? opened)}</span>
-          </>
-        ) : null}
-        <IconButton
-          disabled={!hasDataset}
-          label="Fit image"
-          onClick={() => executeCommand('viewport.fit')}
+      <Toolbar label="Image tools">
+        {TOOLS.map(({ id, label, icon }) => (
+          <Button
+            aria-pressed={roiTool === id}
+            key={id}
+            onClick={() => setRoiTool(id)}
+            variant="ghost"
+          >
+            <Icon name={icon} size={16} /> <span>{label}</span>
+          </Button>
+        ))}
+        <Menu
+          icon={further?.icon ?? 'shapes'}
+          items={MORE_TOOLS.map(({ id, label, icon }) => ({
+            id,
+            label,
+            icon,
+            checked: roiTool === id,
+            onSelect: () => setRoiTool(id),
+          }))}
+          label={further?.label ?? 'More'}
+          pressed={further !== undefined}
+        />
+      </Toolbar>
+      <span className="bar-space" />
+      <Toolbar label="View">
+        <Button
+          aria-pressed={inspectorTab === 'display'}
+          onClick={() => openInspector('display')}
+          variant="ghost"
         >
-          <Icon name="fit" />
+          <Icon name="contrast" size={16} /> <span>Contrast</span>
+        </Button>
+        <span aria-hidden="true" className="toolbar-divider" />
+        <span className="zoom-readout" data-testid="zoom" ref={zoomReadout} />
+        <IconButton label="Fit" onClick={() => executeCommand('viewport.fit')} tooltip="Fit, F">
+          <Icon name="fit" size={16} />
         </IconButton>
         <IconButton
-          disabled={!hasDataset}
           label="Actual pixels"
           onClick={() => executeCommand('viewport.oneToOne')}
+          tooltip="One image pixel on one screen pixel, 1"
         >
           <span className="one-to-one">1:1</span>
         </IconButton>
-        <IconButton
-          disabled={!hasDataset}
-          label="Export rendered PNG"
-          onClick={() => void exportViewportPng()}
-        >
-          <Icon name="download" />
+        <IconButton label="Save this view as PNG" onClick={() => void exportViewportPng()}>
+          <Icon name="download" size={16} />
         </IconButton>
+        <span className="viewport-toolbar__panel">
+          <IconButton
+            label="Open the panel"
+            onClick={() => openInspector(inspectorTab === 'agent' ? 'info' : inspectorTab)}
+          >
+            <Icon name="panel" size={16} />
+          </IconButton>
+        </span>
       </Toolbar>
     </div>
   )

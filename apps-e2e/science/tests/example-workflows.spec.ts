@@ -1,6 +1,12 @@
 import { scenarioTestArtifacts } from '@pji-workbench/test-corpus'
 import { expect, test } from '@playwright/test'
-import { openWorkbench } from './support/workbench.js'
+import {
+  chooseFromMenu,
+  openWorkbench,
+  panelButton,
+  renameProject,
+  saveProject,
+} from './support/workbench.js'
 
 const prScenarios = scenarioTestArtifacts(['pr'])
 
@@ -11,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 test('browses, filters, opens, and prepares verified example workflows without network', async ({
   page,
 }) => {
-  await page.getByRole('button', { name: 'Examples mode' }).click()
+  await panelButton(page, 'Examples').click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
   await expect(gallery).toContainText(`${prScenarios.length} ready`)
   await expect(gallery.locator('.example-card')).toHaveCount(prScenarios.length)
@@ -33,19 +39,19 @@ test('browses, filters, opens, and prepares verified example workflows without n
   }
   await openExample.click()
   await expect(gallery).toBeHidden()
-  await expect(page.getByRole('button', { name: 'afm-tilted-surface.gsf generated' })).toBeVisible()
-  await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText('2 nm/px')
-  await page.getByLabel('Project title').fill('AFM corpus replay')
-  await page.getByLabel('Project title').blur()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.locator('.dataset-breadcrumb')).toContainText('afm-tilted-surface.gsf')
+  await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText(
+    '2 nm per pixel, from the file',
+  )
+  await renameProject(page, 'AFM corpus replay')
   // The project is written after the click. A reload before that loses it.
-  await expect(page.getByText('Saved locally', { exact: true })).toBeVisible()
+  await saveProject(page)
   await page.reload()
-  await expect(page.getByRole('button', { name: 'afm-tilted-surface.gsf generated' })).toBeVisible()
+  await expect(page.locator('.dataset-breadcrumb')).toContainText('afm-tilted-surface.gsf')
   await expect(page.getByRole('img', { name: /Scientific image viewport/ })).toBeVisible()
-  await page.getByRole('button', { name: 'New', exact: true }).click()
+  await chooseFromMenu(page, 'Project', 'New')
 
-  await page.getByRole('button', { name: 'Examples mode' }).click()
+  await panelButton(page, 'Examples').click()
   await expect(
     gallery.locator('.example-card').filter({ hasText: 'Tilted AFM surface' }),
   ).toContainText('Recent')
@@ -60,7 +66,7 @@ test('browses, filters, opens, and prepares verified example workflows without n
   await expect(studio.getByLabel('Test fixture')).toHaveValue('generated.periodic-lattice')
   await studio.getByRole('button', { name: 'Close Script Studio' }).click()
 
-  await page.getByRole('button', { name: 'Examples mode' }).click()
+  await panelButton(page, 'Examples').click()
   // Planned datasets and the paper, which has no view yet, are not offered.
   await expect(gallery.getByRole('tab')).toHaveCount(0)
   await gallery.getByRole('searchbox', { name: 'Search' }).fill('Aperio')
@@ -70,7 +76,7 @@ test('browses, filters, opens, and prepares verified example workflows without n
 })
 
 test('prepares the NIH original with its own Script Studio fixture', async ({ page }) => {
-  await page.getByRole('button', { name: 'Examples mode' }).click()
+  await panelButton(page, 'Examples').click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
   await gallery.getByRole('searchbox', { name: 'Search' }).fill('HeLa')
   const original = gallery

@@ -1,26 +1,25 @@
-import { readFileSync } from 'node:fs'
 import { scenarioArtifact, scenarioTestArtifacts } from '@pji-workbench/test-corpus'
 import { expect, test } from '@playwright/test'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
 import {
   openLegacyAnalysisControls,
   openWorkbench,
+  panelButton,
+  renameProject,
+  saveProject,
   waitForWorkbenchSettled,
 } from './support/workbench.js'
 
 const prScenarios = scenarioTestArtifacts(['pr'])
-const imagingPackage = JSON.parse(
-  readFileSync(new URL('../../../packages/imaging/package.json', import.meta.url), 'utf8'),
-) as { readonly dependencies: { readonly purejsimage: string } }
-// Before 0.34.0 the library refuses the MI height map and gives the FITS sky axes no step.
-const newLibrary = Number(imagingPackage.dependencies.purejsimage.split('.')[1]) >= 34
 
-/** What the status bar says about pixel size for the files from the corpus. */
-const corpusStatus: Readonly<Record<string, string>> = {
-  'sytwu.gold-hrtem': '20.2455148101 pm/px',
-  'rankl.keysight-grid': 'Uncalibrated',
-  'cordiner.titan-ch3cn': newLibrary ? '0.000006944444444444 deg/px' : 'Uncalibrated',
-  'morone.tubulin': '0.03422835811939953 µm/px',
+/** What the status bar says about the size of a pixel. Older records write "0.42 nm/px". */
+function scaleText(calibration: string): string {
+  if (/no machine-readable calibration/iu.test(calibration)) return 'No pixel size in this file'
+  const first = calibration.split(' · ')[0] ?? calibration
+  const size = /^([\d.]+) nm\/px$/u.exec(first)?.[1]
+  if (size === undefined) return `${first}, from the file`
+  const [value, unit] = Number(size) < 1 ? [Number(size) * 1000, 'pm'] : [Number(size), 'nm']
+  return `${Number(value.toPrecision(4))} ${unit} per pixel, from the file`
 }
 
 test.beforeEach(async ({ page }) => {
@@ -30,7 +29,7 @@ test.beforeEach(async ({ page }) => {
 test('the validated PR scenario artifact set exactly drives the enabled gallery', async ({
   page,
 }) => {
-  await page.getByRole('button', { name: 'Examples mode' }).click()
+  await panelButton(page, 'Examples').click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
   await expect(gallery).toContainText(`${prScenarios.length} ready`)
   await expect(gallery.locator('.example-card')).toHaveCount(prScenarios.length)
@@ -51,16 +50,12 @@ for (const artifact of prScenarios) {
     page,
   }, testInfo) => {
     test.skip(
-      artifact.scenarioId === 'rankl.keysight-grid' && !newLibrary,
-      'purejsimage before 0.34.0 cannot open this MI file.',
-    )
-    test.skip(
       browserName === 'webkit' && artifact.scenarioId === 'cdc.staph-aureus-sem',
       'WebKit hangs applying the committed JPEG connected-components preset; Chromium and Firefox still cover this scenario.',
     )
     test.setTimeout(90_000)
     try {
-      await page.getByRole('button', { name: 'Examples mode' }).click()
+      await panelButton(page, 'Examples').click()
       const gallery = page.getByRole('dialog', { name: 'Example library' })
       await gallery.getByRole('searchbox', { name: 'Search' }).fill(artifact.scenarioTitle)
       const card = gallery.locator('.example-card').filter({ hasText: artifact.scenarioTitle })
@@ -74,11 +69,9 @@ for (const artifact of prScenarios) {
       const sourceName = artifact.fixture.files[0]?.split('/').at(-1)
       // The dialog closes before the file is here. Wait for the source, then for its tiles.
       if (sourceName !== undefined)
-        await expect(
-          page.getByRole('button', {
-            name: `${sourceName} ${artifact.fixture.kind === 'bundled' ? 'example' : 'generated'}`,
-          }),
-        ).toBeVisible({ timeout: 30_000 })
+        await expect(page.locator('.dataset-breadcrumb')).toContainText(sourceName, {
+          timeout: 30_000,
+        })
       // The 3260 x 2646 JPEG needs more than 5 s in Firefox under load to draw all its tiles.
       // It was quicker only while the start page had loaded the same file before the click.
       await expect(page.locator('[data-workbench-ready]')).toHaveAttribute(
@@ -89,10 +82,7 @@ for (const artifact of prScenarios) {
       await waitForWorkbenchSettled(page)
       await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
       await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText(
-        corpusStatus[artifact.scenarioId] ??
-          (/no machine-readable calibration/iu.test(artifact.metadata.calibration)
-            ? 'Uncalibrated'
-            : (artifact.metadata.calibration.split(' · ')[0] ?? artifact.metadata.calibration)),
+        scaleText(artifact.metadata.calibration),
       )
       if (artifact.initialAnalysis !== undefined) {
         await expect(page.locator('.analysis-message, .result-count').first()).toContainText(
@@ -136,7 +126,7 @@ test('loads only thumbnails of the examples before a click', async ({ page }) =>
   const requested: string[] = []
   page.on('request', (request) => requested.push(new URL(request.url()).pathname))
   await page.reload()
-  await page.getByRole('button', { name: 'Examples mode' }).click()
+  await panelButton(page, 'Examples').click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
   await expect(gallery.locator('.example-card').first()).toContainText('Gold nanoparticles')
   await expect(
@@ -146,11 +136,15 @@ test('loads only thumbnails of the examples before a click', async ({ page }) =>
   expect(requested.filter((path) => /\.(gsf|mi|fits|tif|pdf|nrrd)$/u.test(path))).toEqual([])
 })
 
-for (const id of Object.keys(corpusStatus)) {
+for (const id of [
+  'sytwu.gold-hrtem',
+  'rankl.keysight-grid',
+  'cordiner.titan-ch3cn',
+  'morone.tubulin',
+]) {
   test(`@scenario runs the file check of ${id} against the opened file`, async ({ page }) => {
-    test.skip(id === 'rankl.keysight-grid' && !newLibrary, 'Needs purejsimage 0.34.0.')
     const artifact = scenarioArtifact(id)
-    await page.getByRole('button', { name: 'Examples mode' }).click()
+    await panelButton(page, 'Examples').click()
     const gallery = page.getByRole('dialog', { name: 'Example library' })
     await gallery.getByRole('searchbox', { name: 'Search' }).fill(artifact.scenarioTitle)
     await gallery
@@ -168,7 +162,7 @@ for (const id of Object.keys(corpusStatus)) {
 test('@scenario checks the HeLa height grid in Script Studio', async ({ page }, testInfo) => {
   const artifact = scenarioArtifact('zenodo.hela-z')
   try {
-    await page.getByRole('button', { name: 'Examples mode' }).click()
+    await panelButton(page, 'Examples').click()
     const gallery = page.getByRole('dialog', { name: 'Example library' })
     await gallery.getByRole('searchbox', { name: 'Search' }).fill('topography')
     const card = gallery.locator('.example-card').filter({ hasText: artifact.scenarioTitle })
@@ -189,7 +183,7 @@ test('replays a bundled real source and its committed analysis after reload', as
   expect(artifact).toBeDefined()
   if (artifact === undefined) return
 
-  await page.getByRole('button', { name: 'Examples mode' }).click()
+  await panelButton(page, 'Examples').click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
   await gallery.getByRole('searchbox', { name: 'Search' }).fill(artifact.scenarioTitle)
   await gallery
@@ -202,17 +196,17 @@ test('replays a bundled real source and its committed analysis after reload', as
   await expect(page.locator('.analysis-message, .result-count').first()).toContainText(
     /Analysis completed|Counted \d+|particles counted/u,
   )
-  await page.getByLabel('Project title').fill('Reviewed real SEM')
-  await page.getByLabel('Project title').blur()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved locally', { exact: true })).toBeVisible()
+  await renameProject(page, 'Reviewed real SEM')
+  await saveProject(page)
 
   await page.reload()
 
-  await expect(page.getByLabel('Project title')).toHaveValue('Reviewed real SEM')
-  await expect(page.getByRole('button', { name: 'e-coli-sem.gsf example' })).toBeVisible()
+  await expect(page.getByLabel('Project name')).toHaveValue('Reviewed real SEM')
+  await expect(page.locator('.dataset-breadcrumb')).toContainText('e-coli-sem.gsf')
   await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
-  await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText('Uncalibrated')
+  await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText(
+    'No pixel size in this file',
+  )
   await page.getByRole('tab', { name: 'Analysis' }).click()
   await openLegacyAnalysisControls(page)
   await expect(page.getByText(/Replayed saved numerical analysis/u)).toBeVisible({

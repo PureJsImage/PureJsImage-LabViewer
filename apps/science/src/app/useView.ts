@@ -73,6 +73,9 @@ export function useView({
   >()
   const openedRef = useRef<OpenedDatasetDescriptor | undefined>(undefined)
   const viewportApi = useRef<ScientificViewportApi | null>(null)
+  // The image writes these two texts itself. They change with each movement of the pointer.
+  const pointerReadout = useRef<HTMLSpanElement>(null)
+  const zoomReadout = useRef<HTMLSpanElement>(null)
   const openedAt = useRef(0)
   const displayedRasterKey =
     analysisDataset === undefined
@@ -165,6 +168,7 @@ export function useView({
     opened,
     openedAt,
     openedRef,
+    pointerReadout,
     selection,
     setAnalysisDataset,
     setAnalysisOverlay,
@@ -178,6 +182,7 @@ export function useView({
     source,
     viewNumber,
     viewportApi,
+    zoomReadout,
   } as const
 }
 

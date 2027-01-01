@@ -1,0 +1,176 @@
+import { workbenchTokens } from '@pji-workbench/ui'
+import type { OverlayDescriptor, Point, ScaleBarDescriptor, Size } from '@pji-workbench/viewport'
+
+/**
+ * `region` belongs to the project. `result` comes from an analysis. A cited place is no region:
+ * `cited` when the file matches the citation, `mismatch` when it does not.
+ */
+export type MarkStyle = 'region' | 'result' | 'cited' | 'mismatch'
+
+export interface ImageMark extends OverlayDescriptor {
+  readonly style: MarkStyle
+  /** Stands behind the name, for example a number. */
+  readonly note?: string
+}
+
+type Context = Pick<
+  CanvasRenderingContext2D,
+  | 'arc'
+  | 'beginPath'
+  | 'closePath'
+  | 'ellipse'
+  | 'fill'
+  | 'fillRect'
+  | 'fillStyle'
+  | 'fillText'
+  | 'font'
+  | 'lineTo'
+  | 'lineWidth'
+  | 'measureText'
+  | 'moveTo'
+  | 'rect'
+  | 'restore'
+  | 'roundRect'
+  | 'save'
+  | 'setLineDash'
+  | 'stroke'
+  | 'strokeStyle'
+  | 'textAlign'
+  | 'textBaseline'
+>
+
+// The image area is dark in both themes, so these colors are the same in both.
+const INK = '#f4f6fc'
+/** One step beside the color around the image, so that a mark is never taken for a missing part. */
+const SHADE = '#040507'
+const HALO = 'rgb(0 0 0 / 60%)'
+const COLORS: Readonly<Record<MarkStyle, string>> = {
+  region: '#55b7ef',
+  result: '#35d6c3',
+  cited: '#55b7ef',
+  mismatch: '#f1bb58',
+}
+const FONT = `600 11px ${workbenchTokens.typography.ui}`
+const TAG_HEIGHT = 20
+const HANDLE_SIZE = 8
+
+function outline(context: Context, mark: ImageMark, points: readonly Point[]): void {
+  const [first, second, third, fourth] = points
+  context.beginPath()
+  if (first === undefined) return
+  if (mark.kind === 'ellipse' && second && third && fourth) {
+    context.ellipse(
+      (first.x + third.x) / 2,
+      (second.y + fourth.y) / 2,
+      Math.abs(third.x - first.x) / 2,
+      Math.abs(fourth.y - second.y) / 2,
+      0,
+      0,
+      Math.PI * 2,
+    )
+    return
+  }
+  context.moveTo(first.x, first.y)
+  for (const point of points.slice(1)) context.lineTo(point.x, point.y)
+  if (mark.kind !== 'line') context.closePath()
+}
+
+function handle(context: Context, at: Point, round: boolean): void {
+  const half = HANDLE_SIZE / 2
+  context.beginPath()
+  if (round) context.arc(at.x, at.y, half, 0, Math.PI * 2)
+  else context.rect(at.x - half, at.y - half, HANDLE_SIZE, HANDLE_SIZE)
+  context.fill()
+  context.stroke()
+}
+
+/** The name of a mark, and a number behind it. It stays inside the image area. */
+function tag(context: Context, mark: ImageMark, points: readonly Point[], area: Size): void {
+  if (mark.label === undefined) return
+  context.font = FONT
+  context.textAlign = 'left'
+  context.textBaseline = 'middle'
+  const nameWidth = context.measureText(mark.label).width
+  const noteWidth = mark.note === undefined ? 0 : context.measureText(mark.note).width + 6
+  const width = nameWidth + noteWidth + 12
+  const left = Math.min(...points.map(({ x }) => x))
+  const top = Math.min(...points.map(({ y }) => y)) - TAG_HEIGHT - 6
+  const x = Math.max(4, Math.min(area.width - width - 4, left))
+  const y = Math.max(4, Math.min(area.height - TAG_HEIGHT - 4, top))
+  context.fillStyle = `${SHADE}e0`
+  context.beginPath()
+  context.roundRect(x, y, width, TAG_HEIGHT, 6)
+  context.fill()
+  context.fillStyle = COLORS[mark.style]
+  context.fillText(mark.label, x + 6, y + TAG_HEIGHT / 2 + 0.5)
+  if (mark.note === undefined) return
+  context.fillStyle = INK
+  context.fillText(mark.note, x + 12 + nameWidth, y + TAG_HEIGHT / 2 + 0.5)
+}
+
+/** Draw one mark over the image. `points` are its points on the screen. */
+export function drawMark(
+  context: Context,
+  mark: ImageMark,
+  points: readonly Point[],
+  area: Size,
+): void {
+  const [first] = points
+  if (first === undefined) return
+  context.save()
+  outline(context, mark, points)
+  // A dark line below the colored one keeps it visible on a light image.
+  context.setLineDash([])
+  context.strokeStyle = HALO
+  context.lineWidth = 4
+  context.stroke()
+  context.strokeStyle = COLORS[mark.style]
+  context.lineWidth = mark.selected || mark.style === 'mismatch' ? 1.75 : 1.25
+  context.setLineDash(mark.style === 'mismatch' || mark.style === 'result' ? [6, 4] : [])
+  context.stroke()
+  context.setLineDash([])
+  if (mark.style === 'region') {
+    context.fillStyle = mark.selected ? SHADE : COLORS.region
+    context.lineWidth = 1.75
+    const round = mark.kind === 'line' || mark.kind === 'polygon'
+    for (const point of points) handle(context, point, round || points.length === 1)
+  }
+  tag(context, mark, points, area)
+  context.restore()
+}
+
+/** The scale bar stands alone in the corner at the bottom right. */
+export function drawScaleBar(context: Context, scale: ScaleBarDescriptor, area: Size): void {
+  const right = area.width - 14
+  const left = Math.max(14, right - scale.screenLength)
+  const bottom = area.height - 12
+  context.save()
+  for (const [color, width] of [
+    [HALO, 4],
+    [INK, 1.5],
+  ] as const) {
+    context.strokeStyle = color
+    context.lineWidth = width
+    context.beginPath()
+    context.moveTo(left, bottom - 7)
+    context.lineTo(left, bottom)
+    context.lineTo(right, bottom)
+    context.lineTo(right, bottom - 7)
+    context.stroke()
+  }
+  cornerText(context, scale.label, (left + right) / 2, bottom - 17)
+  context.restore()
+}
+
+function cornerText(context: Context, text: string, x: number, y: number): void {
+  context.font = FONT
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  const width = context.measureText(text).width + 8
+  context.fillStyle = 'rgb(3 4 6 / 55%)'
+  context.beginPath()
+  context.roundRect(x - width / 2, y - 8, width, 16, 4)
+  context.fill()
+  context.fillStyle = INK
+  context.fillText(text, x, y + 0.5)
+}

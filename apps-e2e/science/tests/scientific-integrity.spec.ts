@@ -5,6 +5,8 @@ import {
   centerViewportReadout,
   openSample,
   openWorkbench,
+  panelButton,
+  pointerReadout,
   waitForWorkbenchSettled,
 } from './support/workbench.js'
 
@@ -35,7 +37,7 @@ async function measure(page: Page) {
     page,
     [11, 117, 221].map((n) => Buffer.alloc(128 * 96, n)),
   )
-  await page.getByRole('tab', { name: 'ROI' }).click()
+  await page.getByRole('tab', { name: 'Measure' }).click()
   await page.getByRole('button', { name: 'Rectangle', exact: true }).click()
   const box = await page.locator('.scientific-viewport canvas').boundingBox()
   if (!box) throw Error('Missing viewport')
@@ -107,6 +109,8 @@ test('includes both intensity extremes and refreshes the tile histogram under ma
     Buffer.from(Array.from({ length: n }, (_, i) => (i % 2 ? 11 : 221))),
     Buffer.from(Array.from({ length: n }, (_, i) => i % 256)),
   ])
+  await panelButton(page, 'Results').click()
+  await page.getByRole('tab', { name: 'Histogram', exact: true }).click()
   const bins = page.locator('.mock-histogram span')
   const nonzero = () =>
     bins.evaluateAll(
@@ -134,7 +138,7 @@ test('allows manual display on a flat plane without changing native samples', as
   const maximum = page.getByLabel('Maximum', { exact: true })
   expect(Number(await maximum.inputValue())).toBeGreaterThan(Number(await minimum.inputValue()))
   await page.locator('.scientific-viewport canvas').hover()
-  await expect(page.locator('.mock-viewport__readout span').first()).toHaveText(/px · 11\.000$/)
+  await expect(pointerReadout(page)).toHaveText(/Value 11$/u)
 })
 
 // Synthetic HDF5 files made with h5py. /Experiments/Energy test/data contains
@@ -182,6 +186,7 @@ test('keeps generic HDF5 for other experiments and explicit reader choices', asy
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
 
+  await panelButton(page, 'Files').click()
   await page.getByText('Supported formats (140)').click()
   await page.getByRole('searchbox', { name: 'Search readers' }).fill('hdf5')
   const chooser = page.waitForEvent('filechooser')

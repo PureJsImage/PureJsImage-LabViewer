@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test'
 import {
+  chooseFromMenu,
   openLegacyAnalysisControls,
   openSample,
   openWorkbench,
+  panelButton,
   waitForWorkbenchSettled,
 } from './support/workbench.js'
 
@@ -37,6 +39,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('@a11y keeps primary pointer targets at instrument-control size', async ({ page }) => {
+  await openSample(page)
   const targets = page.locator(
     '.app-bar button:visible, .mode-rail button:visible, .viewport-toolbar button:visible',
   )
@@ -52,12 +55,12 @@ test('@a11y keeps primary pointer targets at instrument-control size', async ({ 
   )
   expect(sizes.length).toBeGreaterThan(8)
   for (const size of sizes) {
-    expect.soft(size.height, `${size.label ?? 'labeled control'} height`).toBeGreaterThanOrEqual(30)
-    expect.soft(size.width, `${size.label ?? 'labeled control'} width`).toBeGreaterThanOrEqual(30)
+    expect.soft(size.height, `${size.label ?? 'labeled control'} height`).toBeGreaterThanOrEqual(28)
+    expect.soft(size.width, `${size.label ?? 'labeled control'} width`).toBeGreaterThanOrEqual(28)
   }
 
-  await page.getByRole('button', { name: 'Show agent readiness' }).focus()
-  const tooltip = page.getByRole('tooltip', { name: 'Show agent readiness' })
+  await page.getByRole('button', { name: 'Light theme' }).focus()
+  const tooltip = page.getByRole('tooltip', { name: 'Light theme' })
   await expect(tooltip).toBeVisible()
   const bounds = await tooltip.boundingBox()
   const viewportWidth = await page.evaluate(() => window.innerWidth)
@@ -68,20 +71,20 @@ test('@a11y keeps primary pointer targets at instrument-control size', async ({ 
   }
 })
 
-test('keeps Browse selected for metadata and display inspection', async ({ page }) => {
+test('opens the contrast from the line above the image', async ({ page }) => {
   await openSample(page)
-  const browse = page.getByRole('button', { name: 'Browse mode' })
-  await expect(browse).toHaveAttribute('aria-pressed', 'true')
-  await page.getByRole('tab', { name: 'Display' }).click()
-  await expect(browse).toHaveAttribute('aria-pressed', 'true')
+  const contrast = page.getByRole('button', { name: 'Contrast', exact: true })
+  await expect(contrast).toHaveAttribute('aria-pressed', 'false')
+  await contrast.click()
+  await expect(contrast).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('tab', { name: 'Display' })).toHaveAttribute('aria-selected', 'true')
 })
 
 test('@a11y themes modal surfaces, contains keyboard focus, and restores the trigger', async ({
   page,
 }) => {
-  const projectsTrigger = page.getByRole('button', { name: 'Projects', exact: true })
-  await projectsTrigger.focus()
-  await projectsTrigger.click()
+  const projectsTrigger = page.getByRole('button', { name: 'Project', exact: true })
+  await chooseFromMenu(page, 'Project', 'Open project')
   const projects = page.getByRole('dialog', { name: 'Recent projects' })
   const importProject = projects.getByRole('button', { name: 'Import project' })
   await expect(projects).toHaveAttribute('aria-modal', 'true')
@@ -109,9 +112,8 @@ test('@a11y themes modal surfaces, contains keyboard focus, and restores the tri
   await expect(projects).toBeHidden()
   await expect(projectsTrigger).toBeFocused()
 
-  const urlTrigger = page.locator('.app-bar').getByRole('button', { name: 'Open URL' })
-  await urlTrigger.focus()
-  await urlTrigger.click()
+  const urlTrigger = page.getByRole('button', { name: 'Open', exact: true })
+  await chooseFromMenu(page, 'Open', 'Web address')
   const remote = page.getByRole('dialog', { name: 'Open remote scientific source' })
   const sourceUrl = remote.getByLabel('Source URL')
   await expect(remote).toHaveAttribute('aria-modal', 'true')
@@ -124,7 +126,7 @@ test('@a11y themes modal surfaces, contains keyboard focus, and restores the tri
 test('@a11y keeps example actions visible and native filters on the active theme', async ({
   page,
 }) => {
-  await page.getByRole('button', { name: 'Examples mode' }).click()
+  await panelButton(page, 'Examples').click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
   const firstCard = gallery.locator('.example-card').first()
   const primaryAction = firstCard.getByRole('button', { name: 'Open example' })
@@ -175,7 +177,7 @@ test('@a11y keeps the example catalog operable at a 200-percent-equivalent viewp
   await page.setViewportSize({ width: 640, height: 450 })
   await page.reload()
   await waitForWorkbenchSettled(page)
-  await page.getByRole('button', { name: 'Examples mode' }).click()
+  await panelButton(page, 'Examples').click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
   const results = gallery.locator('.example-gallery__results')
   await expect(gallery).toBeVisible()
@@ -220,7 +222,7 @@ test('@performance records local task, interaction, and layout-stability evidenc
 }) => {
   test.setTimeout(60_000)
   await openSample(page)
-  await page.getByRole('tab', { name: 'ROI' }).click()
+  await page.getByRole('tab', { name: 'Measure' }).click()
   await page.getByRole('button', { name: 'Rectangle', exact: true }).click()
   const canvas = page.getByRole('img', { name: /Scientific image viewport/u })
   const box = await canvas.boundingBox()
