@@ -1,0 +1,37 @@
+apps-e2e/science/tests/measure.spec.ts
+  s_8ccd3553d86d61::t_9dd5a3c2bcfc39 1-26
+apps-e2e/science/tests/support/regions.ts
+  s_8ccd3553d86d61::t_c466fd14456f2f 1-62
+apps/science/src/app/useView.ts
+  s_8ccd3553d86d61::t_fcbbf66e6a938e 1-7,21-22,26-28,32-33,104
+apps/science/src/features/source/source-model.ts
+  s_8ccd3553d86d61::t_448980ae1518c8 1-6,84-86,89-90
+apps/science/tests/pixel-size.test.ts
+  s_8ccd3553d86d61::t_7943bb5c5fd48b 1-74
+packages/contracts/src/file-description.ts
+  s_8ccd3553d86d61::t_8b0a35f04b5d0b 136-164,316,326
+packages/contracts/tests/file-description.test.ts
+  s_8ccd3553d86d61::t_38696250ce8e39 11,13,238,243-256
+packages/imaging/src/worker-host/analysis-rpc.ts
+  s_8ccd3553d86d61::t_f885eabb0076dc 1,27,29,33-35
+packages/imaging/tests/describe-file.test.ts
+  s_8ccd3553d86d61::t_da029f06ec494b 7,35,38
+packages/imaging/tests/open-files.ts
+  s_8ccd3553d86d61::t_195d1774b5049a 71-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5d10515e0c5d8c982dd835833f331e99e5b5199b",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
