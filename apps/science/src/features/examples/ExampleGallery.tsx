@@ -1,9 +1,11 @@
 import { formatBytes } from '@pji-workbench/contracts'
+import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import type { ExampleScenarioV1, ExampleWorkflowV1 } from '@pji-workbench/test-corpus'
 import { Button, Icon, IconButton } from '@pji-workbench/ui'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 
 import { handleDialogKeyDown } from '../../app/dialog-keyboard.js'
+import { progressText, useOpenProgress } from '../../app/open-progress.js'
 import {
   downloadSize,
   exampleGroup,
@@ -19,12 +21,14 @@ import './example-gallery.css'
 
 /** All examples in groups, with a search, their credits and what one learns. */
 export function ExampleGallery({
+  client,
   examples,
   initialQuery,
   onClose,
   onOpenLinkedEds,
   returnFocusTo,
 }: {
+  readonly client: ImagingWorkerClient
   readonly examples: Examples
   readonly initialQuery: string
   readonly onClose: () => void
@@ -124,6 +128,7 @@ export function ExampleGallery({
                 {scenarios.map((scenario) => (
                   <ScenarioCard
                     attempt={attempt?.id === scenario.id ? attempt : undefined}
+                    client={client}
                     key={scenario.id}
                     onCancel={cancel}
                     onOpen={(script) => void openAndClose(scenario, script)}
@@ -203,12 +208,14 @@ function Card({
 
 function ScenarioCard({
   attempt,
+  client,
   onCancel,
   onOpen,
   recent,
   scenario,
 }: {
   readonly attempt: ExampleAttempt | undefined
+  readonly client: ImagingWorkerClient
   readonly onCancel: () => void
   /** With a script the script opens too, next to the image. */
   readonly onOpen: (script?: ExampleWorkflowV1) => void
@@ -220,6 +227,7 @@ function ScenarioCard({
   const [before, words, after] = splitCredit(scenario)
   const workflow = scenario.workflows[0]
   const size = downloadSize(scenario)
+  const progress = useOpenProgress(client, attempt?.failed === false)
   return (
     <Card
       actions={
@@ -250,7 +258,14 @@ function ScenarioCard({
           </strong>
         ) : (
           <div className="example-card__opening" role="status">
-            <span>{size === 0 ? 'Opening' : `Opening, ${formatBytes(size)}`}</span>
+            <span>
+              {size === 0 ? 'Opening' : 'Opening, '}
+              {size === 0 ? null : (
+                <span aria-hidden={progress !== undefined}>
+                  {progress === undefined ? formatBytes(size) : progressText(progress)}
+                </span>
+              )}
+            </span>
             <Button onClick={onCancel}>Cancel</Button>
           </div>
         )

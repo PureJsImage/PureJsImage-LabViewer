@@ -2,6 +2,7 @@ import { Button } from '@pji-workbench/ui'
 import { type ComponentType, useEffect, useState } from 'react'
 
 const loads = new Set<() => Promise<unknown>>()
+let isIdle = false
 
 /**
  * A part of the page that is not in the first load. It comes with its first use, or earlier with
@@ -17,6 +18,8 @@ export function later<Props extends object>(
     Part ??= await load()
   }
   loads.add(fetchPart)
+  // A part inside another part is known only when the outer one is there.
+  if (isIdle) void fetchPart().catch(() => undefined)
   return function Later(props: Props) {
     const [state, setState] = useState<'loading' | 'ready' | 'failed'>(
       Part === undefined ? 'loading' : 'ready',
@@ -41,5 +44,6 @@ export function later<Props extends object>(
 
 /** Fetches all these parts while nobody waits for them. A part that fails is tried again on use. */
 export function loadLaterParts(): void {
+  isIdle = true
   for (const load of loads) void load().catch(() => undefined)
 }

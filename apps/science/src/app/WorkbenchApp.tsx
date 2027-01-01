@@ -32,7 +32,6 @@ import { CenterView } from './CenterView.js'
 import { handleDialogKeyDown } from './dialog-keyboard.js'
 import { HeaderBar } from './HeaderBar.js'
 import { IdentityMismatchDialog } from './IdentityMismatchDialog.js'
-import { InspectorPanel } from './InspectorPanel.js'
 import { later, loadLaterParts } from './later.js'
 import { CrashCard, NoticeCard, ProblemCard } from './MessageCard.js'
 import { ModeRail } from './ModeRail.js'
@@ -66,6 +65,9 @@ import { WorkbenchShell } from './WorkbenchShell.js'
 
 const ExampleGallery = later(() =>
   import('../features/examples/ExampleGallery.js').then(({ ExampleGallery }) => ExampleGallery),
+)
+const InspectorPanel = later(() =>
+  import('./InspectorPanel.js').then(({ InspectorPanel }) => InspectorPanel),
 )
 const BottomPanel = later(() => import('./BottomPanel.js').then(({ BottomPanel }) => BottomPanel))
 const KeysDialog = lazy(() =>
@@ -569,6 +571,7 @@ function WorkbenchRuntime({
               session={session}
               start={
                 <StartPage
+                  client={client}
                   content={ui.emptyState}
                   examples={examples}
                   onAction={executeAction}
@@ -696,6 +699,7 @@ function WorkbenchRuntime({
       <IdentityMismatchDialog history={history} rebind={rebind} session={session} />
       {galleryQuery !== undefined ? (
         <ExampleGallery
+          client={client}
           examples={examples}
           initialQuery={galleryQuery}
           onClose={() => setGalleryQuery(undefined)}

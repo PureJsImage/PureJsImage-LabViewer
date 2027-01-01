@@ -17,18 +17,20 @@ test('a part that does not load says so and comes with the next try', async ({ p
 })
 
 test('the first screen does not wait for the parts of an open image', async ({ page }) => {
-  const late = /\/(?:AnalysisTab|BottomPanel|ExampleGallery|ScienceAgentPanel)-[^/]+\.js$/u
+  const names = ['AnalysisTab', 'BottomPanel', 'ExampleGallery', 'InspectorPanel'] as const
+  const asked = new Set<string>()
   let free = (): void => undefined
   const held = new Promise<void>((resolve) => {
     free = resolve
   })
-  await page.route(late, async (route) => {
+  await page.route(/\/assets\/[A-Z][A-Za-z]+-[^/]+\.js$/u, async (route) => {
+    asked.add(new URL(route.request().url()).pathname.replace(/^\/assets\/|-.{8}\.js$/gu, ''))
     await held
     await route.continue().catch(() => undefined)
   })
-  const asked = page.waitForRequest(late)
   await openWorkbench(page)
-  // Nobody clicked. The parts are asked for while the page is idle.
-  await asked
+  // Nobody clicked. The parts are asked for while the page is idle, also a part inside a part.
+  await expect.poll(() => asked.has('InspectorPanel')).toBe(true)
   free()
+  await expect.poll(() => names.filter((name) => !asked.has(name))).toEqual([])
 })
