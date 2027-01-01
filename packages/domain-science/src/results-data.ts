@@ -30,6 +30,8 @@ export interface MaterialsPanelState {
   readonly selectedLabel?: number | undefined
   /** Set when the objects are all regions past a threshold, so they are not counted particles. */
   readonly connectedRegions?: Readonly<{ rule: string; note?: string }>
+  /** What the counted objects are, and that a person must look at them. */
+  readonly objectsNote?: string
   /** The question that the message is about. */
   readonly task?: AnalysisTaskId
   /** The settings that made the result. */
@@ -193,7 +195,7 @@ export function analysisResultHeadline(state: MaterialsPanelState): string {
   const objectTable = state.tableOutput === undefined || state.tableOutput === 'objects'
   if (table !== undefined && objectTable)
     return state.connectedRegions === undefined
-      ? `${formatCount(rows)} ${rows === 1 ? 'particle' : 'particles'} counted`
+      ? `${formatCount(rows)} ${rows === 1 ? 'object' : 'objects'} found`
       : `${formatCount(rows)} connected ${rows === 1 ? 'region' : 'regions'}`
   if (table !== undefined && state.tableOutput === 'peaks')
     return `${formatCount(rows)} ${rows === 1 ? 'peak' : 'peaks'}`

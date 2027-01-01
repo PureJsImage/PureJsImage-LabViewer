@@ -11,10 +11,12 @@ import type {
   OpenedDatasetDescriptor,
   RpcJsonObject,
 } from '@pji-workbench/contracts'
+import { formatCount } from '@pji-workbench/contracts'
 import {
   appendDatasetAnalysisGraph,
   connectedRegionRule,
   formatRoughnessHeadline,
+  foundObjectsNote,
   histogramGraph,
   lineProfileGraph,
   type MaterialsPanelState,
@@ -385,6 +387,7 @@ export function useMeasurements({
             ? table.totalRows
             : undefined
         const connectedRegions = connectedRegionRule(graph)
+        const objectsNote = counted === 0 ? undefined : foundObjectsNote(graph)
         const roughness = formatRoughnessHeadline(execution)
         const completionMessage =
           options.preview === true
@@ -395,9 +398,9 @@ export function useMeasurements({
                 : `Surface roughness · ${roughness} in ${runTime(execution.elapsedMilliseconds)}.`
               : counted === 0
                 ? connectedRegions === undefined
-                  ? 'No particles remained. When they touch the edge, set "Cut off by the edge" to "Count".'
+                  ? 'No objects were found. When they touch the edge, set "Cut off by the edge" to "Count".'
                   : 'No pixel passed the threshold, so there is no region.'
-                : `Counted ${counted.toLocaleString('en-US')} ${connectedRegions === undefined ? 'particle' : 'connected region'}${counted === 1 ? '' : 's'} in ${runTime(execution.elapsedMilliseconds)}.`
+                : `Found ${formatCount(counted)} ${connectedRegions === undefined ? 'object' : 'connected region'}${counted === 1 ? '' : 's'} in ${runTime(execution.elapsedMilliseconds)}.`
         // The next result can have other columns.
         setTableFilter(undefined)
         setTableSort(undefined)
@@ -413,6 +416,7 @@ export function useMeasurements({
               : (options.roi.name ?? 'Region'),
           ...(from === undefined ? {} : { from, task: from.task }),
           ...(options.preview === true ? { preview: true, beneath: current } : {}),
+          ...(objectsNote === undefined ? {} : { objectsNote }),
           ...(connectedRegions === undefined
             ? {}
             : {

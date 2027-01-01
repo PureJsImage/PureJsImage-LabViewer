@@ -1211,6 +1211,8 @@ const scenarios: readonly ExampleScenarioV1[] = [
       mode: 'greater-than',
       connectivity: 8,
       overlay: 'labels',
+      resultNote:
+        'Connected bright pixels above the threshold. Look at the image to see if each one is a cell.',
     },
     {
       ...BUNDLED_BUDGETS,

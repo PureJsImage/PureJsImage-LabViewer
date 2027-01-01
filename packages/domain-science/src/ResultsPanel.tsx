@@ -388,6 +388,9 @@ export function AnalysisResults({
             A new result is on its way. This is the last one.
           </p>
         ) : null}
+        {state.objectsNote === undefined ? null : (
+          <p className="results-line">{state.objectsNote}</p>
+        )}
         {state.connectedRegions === undefined ? null : (
           <p className="results-line">
             {state.connectedRegions.note ??

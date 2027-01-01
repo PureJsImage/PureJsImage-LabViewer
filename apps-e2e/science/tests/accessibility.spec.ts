@@ -145,7 +145,7 @@ test('@a11y results, steps and files have no serious violations in both themes',
   await openSample(page)
   await openAnalysisTask(page, 'Count particles')
   await page.getByRole('button', { name: 'Count particles', exact: true }).last().click()
-  await expect(page.locator('.result-count')).toHaveText('10 particles counted', {
+  await expect(page.locator('.result-count')).toHaveText('10 objects found', {
     timeout: 30_000,
   })
   await panelButton(page, 'Files').click()

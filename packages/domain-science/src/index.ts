@@ -45,6 +45,7 @@ export {
   connectedComponentsGraph,
   connectedRegionRule,
   fftWorkflowGraph,
+  foundObjectsNote,
   histogramGraph,
   lineProfileGraph,
   type ParticleAnalysisGraphOptions,

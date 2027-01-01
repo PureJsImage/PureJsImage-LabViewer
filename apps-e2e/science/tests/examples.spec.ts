@@ -90,7 +90,7 @@ for (const artifact of imageScenarios) {
       )
       if (artifact.initialAnalysis !== undefined) {
         await expect(page.locator('.result-count')).toHaveText(
-          /^(?:\d+ connected regions|\d+ particles counted|Histogram)$/u,
+          /^(?:\d+ connected regions|\d+ objects found|Histogram)$/u,
         )
         await expect(page.getByRole('tab', { name: 'Results', exact: true })).toHaveAttribute(
           'aria-selected',

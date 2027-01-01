@@ -10,10 +10,13 @@ import {
   appendDatasetAnalysisGraph,
   connectedComponentsGraph,
   connectedRegionRule,
+  DEFAULT_PARTICLE_WORKFLOW,
   formatBatchSourceIdentity,
   formatRoughnessHeadline,
+  foundObjectsNote,
   frequencyPeakAnnotations,
   lineProfileGraph,
+  particleAnalysisGraph,
   shouldShowResultPreview,
   statisticsGraph,
   surfaceProfileEndpoints,
@@ -231,6 +234,50 @@ describe('materials analysis UI contracts', () => {
       }),
     ).toBeUndefined()
     expect(connectedRegionRule(statisticsGraph(selection, 0))).toBeUndefined()
+  })
+
+  it('says what the objects of a count are, and never that they are particles', () => {
+    const note = (settings: Partial<typeof DEFAULT_PARTICLE_WORKFLOW>) =>
+      foundObjectsNote(
+        particleAnalysisGraph({
+          ...DEFAULT_PARTICLE_WORKFLOW,
+          ...settings,
+          component: 0,
+          selection,
+        }),
+      )
+    const look = 'Look at the image to see if each one is a particle.'
+    expect(note({})).toBe(`Connected bright pixels above the threshold. ${look}`)
+    expect(note({ polarity: 'dark' })).toBe(`Connected dark pixels below the threshold. ${look}`)
+    expect(note({ watershed: true })).toBe(
+      `Connected bright pixels above the threshold, split where two seem to touch. ${look}`,
+    )
+    // "My own values" are two limits, and bright means between them.
+    expect(note({ thresholdMethod: 'manual' })).toBe(
+      `Connected pixels between the two values. ${look}`,
+    )
+    expect(note({ thresholdMethod: 'manual', polarity: 'dark' })).toBe(
+      `Connected pixels outside of the two values. ${look}`,
+    )
+    expect(foundObjectsNote(statisticsGraph(selection, 0))).toBeUndefined()
+
+    const table = {
+      columns: [],
+      rowCount: 0,
+      totalRows: 571,
+      offset: 0,
+    } as unknown as AnalysisTablePage
+    const execution = { resultHandleId: 'r', outputs: [], warnings: [], elapsedMilliseconds: 8 }
+    const headline = (tableRows: number) =>
+      analysisResultHeadline({
+        busy: false,
+        tableOffset: 0,
+        execution: execution as unknown as AnalysisExecutionResponse,
+        table,
+        tableRows,
+      })
+    expect(headline(571)).toBe('571 objects found')
+    expect(headline(1)).toBe('1 object found')
   })
 
   it('shortens batch source identities to a filename or reader label', () => {
