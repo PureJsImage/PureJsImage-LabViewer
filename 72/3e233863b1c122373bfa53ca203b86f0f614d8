@@ -1,0 +1,33 @@
+packages/materials-analysis/src/advanced-provider.ts
+  s_8ccd3553d86d61::t_dd8b6f5dccfc78 44,140,157-162,200,214-216,225-227
+packages/materials-analysis/src/definitions.ts
+  s_8ccd3553d86d61::t_ef95a57c3e0bbf 20,235-242,248-251
+packages/materials-analysis/src/index.ts
+  s_8ccd3553d86d61::t_f5622096dc7063 20
+packages/materials-analysis/src/missing.ts
+  s_8ccd3553d86d61::t_474e6e8c2f0cc5 1-57
+packages/materials-analysis/src/provider.ts
+  s_8ccd3553d86d61::t_dc26094c62bb2a 40,117-118,125-127,144,146,437-447,457-476,502-515
+packages/materials-analysis/src/segmentation-definitions.ts
+  s_8ccd3553d86d61::t_3868662ddba9e9 27,110
+packages/materials-analysis/src/segmentation-provider.ts
+  s_8ccd3553d86d61::t_c63fb36e169867 31,170,187-190
+packages/materials-analysis/tests/missing-samples.test.ts
+  s_8ccd3553d86d61::t_a05099956a9bcb 1-235
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "723e233863b1c122373bfa53ca203b86f0f614d8",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
