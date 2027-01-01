@@ -36,11 +36,22 @@ export async function installDeterministicBrowserState(page: Page): Promise<void
   })
 }
 
+/**
+ * Waits until nothing is loading, drawing or calculating. It looks at every frame. An assertion
+ * looks again after up to a second, and nearly every test waits here several times.
+ */
 export async function waitForWorkbenchSettled(page: Page): Promise<void> {
-  const workbench = page.locator('[data-workbench-ready]')
-  await expect(workbench).toHaveAttribute('data-workbench-ready', 'true', { timeout: 30_000 })
-  await expect(workbench).toHaveAttribute('data-render-settled', 'true')
-  await expect(workbench).toHaveAttribute('data-analysis-settled', 'true', { timeout: 30_000 })
+  for (const [name, timeout] of [
+    ['data-workbench-ready', 30_000],
+    ['data-render-settled', 5_000],
+    ['data-analysis-settled', 30_000],
+  ] as const)
+    await page.waitForFunction(
+      (attribute) =>
+        document.querySelector('[data-workbench-ready]')?.getAttribute(attribute) === 'true',
+      name,
+      { timeout },
+    )
   await page.evaluate(() => document.fonts.ready)
 }
 
