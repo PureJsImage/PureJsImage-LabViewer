@@ -97,6 +97,27 @@ export function atPlane(
   return sample === undefined || sample === index(before) ? spectrum : { ...spectrum, sample }
 }
 
+/** The samples of a spectrum that the file holds by itself. */
+export function seriesPageRequest(
+  { datasets, documentId, generation, sourceId }: OpenedSourceDescriptor,
+  { datasetId, sample }: Extract<SpectrumSelection, { kind: 'series' }>,
+): SeriesReadRequest | undefined {
+  const series = datasets.find((dataset) => dataset.id === datasetId && isCompanion(dataset))
+  const axis = series?.axes[0]
+  if (!series || !axis) return
+  const start = Math.floor(sample / SERIES_PAGE_SIZE) * SERIES_PAGE_SIZE
+  return {
+    sourceId,
+    documentId,
+    generation,
+    start,
+    datasetId,
+    axisId: axis.id,
+    component: 0,
+    fixedIndices: [],
+  }
+}
+
 export function seriesRequest(
   source: OpenedSourceDescriptor,
   image: DatasetDescriptor,
@@ -104,19 +125,16 @@ export function seriesRequest(
   component: number,
   spectrum: SpectrumSelection,
 ): SeriesReadRequest | undefined {
+  if (spectrum.kind === 'series') return seriesPageRequest(source, spectrum)
   const { sourceId, documentId, generation } = source
   const start = Math.floor(spectrum.sample / SERIES_PAGE_SIZE) * SERIES_PAGE_SIZE
-  const base = { sourceId, documentId, generation, start }
-  if (spectrum.kind === 'series') {
-    const series = source.datasets.find((d) => d.id === spectrum.datasetId && isCompanion(d))
-    const axis = series?.axes[0]
-    if (!series || !axis) return
-    return { ...base, datasetId: series.id, axisId: axis.id, component: 0, fixedIndices: [] }
-  }
   const { axisId, x, y } = spectrum
   if (!spectralAxes(image, plane).some((a) => a.id === axisId)) return
   return {
-    ...base,
+    sourceId,
+    documentId,
+    generation,
+    start,
     datasetId: image.id,
     axisId,
     component,

@@ -7,7 +7,7 @@ import {
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import { Button, Icon } from '@pji-workbench/ui'
 import type { SpectrumSelection } from '@pji-workbench/workspace'
-import { useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { axisName, planeText, stepNames } from '../features/source/axis-words.js'
 import { PlaneStepper } from '../features/source/PlaneStepper.js'
 import { SpectrumChart, type SpectrumCursor } from '../features/source/SpectrumChart.js'
@@ -71,6 +71,7 @@ function Comparison({
 export function SpectrumPanel({
   axis,
   client,
+  first,
   keys,
   name,
   onChange,
@@ -80,10 +81,13 @@ export function SpectrumPanel({
   request,
   selection,
   throughPlanes,
+  tools,
 }: {
   /** The axis of the spectrum. */
   readonly axis: AxisDescriptor
   readonly client: ImagingWorkerClient
+  /** Samples that are read already. */
+  readonly first?: SpectrumPage | undefined
   /** The keys [ and ] move along this spectrum. */
   readonly keys: boolean
   /** The name of a spectrum beside the image. */
@@ -92,17 +96,21 @@ export function SpectrumPanel({
   readonly onCite: ((x: number, y: number) => void) | undefined
   readonly pinnedRequest: SeriesReadRequest | undefined
   readonly plane: SpectrumPlane | undefined
-  readonly request: SeriesReadRequest
+  /** Missing when no more samples can be read. */
+  readonly request: SeriesReadRequest | undefined
   readonly selection: SpectrumSelection
   /** Each sample is read from its own plane. */
   readonly throughPlanes: boolean
+  /** More buttons for the head. */
+  readonly tools?: ReactNode
 }) {
   // Keyed by both requests. Moving the marked sample inside a page reads nothing.
-  const [inputs] = useState({ request, pinnedRequest })
-  const [page, setPage] = useState<SpectrumPage>()
+  const [inputs] = useState({ first, pinnedRequest, request })
+  const [page, setPage] = useState(first)
   const [error, setError] = useState<string>()
   const [progress, setProgress] = useState<readonly [done: number, total: number]>()
   useEffect(() => {
+    if (inputs.first !== undefined || inputs.request === undefined) return
     const controller = new AbortController()
     const { signal } = controller
     readSpectrumPage(client, inputs.request, inputs.pinnedRequest, signal, (done, total) => {
@@ -117,7 +125,7 @@ export function SpectrumPanel({
       })
     return () => controller.abort()
   }, [client, inputs])
-  const { start } = inputs.request
+  const start = inputs.request?.start ?? 0
   const scale = useMemo(
     () => page && spectrumScale(page.current, page.pinned, start),
     [page, start],
@@ -189,6 +197,7 @@ export function SpectrumPanel({
             <span>Cite</span>
           </Button>
         ) : null}
+        {tools}
         <Button
           aria-label="Close spectrum"
           className="ui-icon-button"
@@ -218,12 +227,14 @@ export function SpectrumPanel({
             scale={scale}
             start={start}
           />
-          <SamplePages
-            count={page.current.x.length}
-            length={count}
-            onPage={showPage}
-            start={start}
-          />
+          {request === undefined ? null : (
+            <SamplePages
+              count={page.current.x.length}
+              length={count}
+              onPage={showPage}
+              start={start}
+            />
+          )}
         </>
       ) : error ? (
         <p className="spectrum-state" role="alert">

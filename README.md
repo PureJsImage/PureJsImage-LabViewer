@@ -48,7 +48,7 @@ Lab uses all [140 scientific browser readers](docs/IMAGING_WORKER.md#scientific-
 
 - For a Zarr array, N5 dataset or Neuroglancer volume, choose the reader and select the folder that contains its root metadata. For Astronomy Zarr, enter the array path first. It defaults to `SKY`.
 - For a file pair such as `.imzML` and `.ibd`, choose both together. Lab accepts up to 256 local files. The dedicated **OME-Zarr** directory picker accepts up to 4,096.
-- For a file with only spectra, Lab opens the first readable series. Use **Next samples** and **Previous samples** to move through 4,096 samples at a time. Closing the preview returns to your image.
+- A file with only spectra or curves shows a graph in place of the image. Use **Next samples** and **Previous samples** to move through 4,096 samples at a time. Closing the spectrum returns to your image.
 
 Each reader supports specific data types, layouts and compression methods. See the [browser checks and known limits](docs/IMAGING_WORKER.md#browser-checks).
 

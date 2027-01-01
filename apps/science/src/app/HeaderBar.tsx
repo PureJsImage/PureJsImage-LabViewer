@@ -76,7 +76,7 @@ export function HeaderBar({
       : 'Unsaved changes'
   const file =
     paper !== undefined
-      ? { name: paper.name, kind: 'Paper' }
+      ? { name: paper.name, kind: paper.kind ?? 'Paper' }
       : source === undefined
         ? undefined
         : { name: source.source.name, kind: fileKind(source) }

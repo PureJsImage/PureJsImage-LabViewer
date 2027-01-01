@@ -214,6 +214,10 @@ export function fileWords({
           `On the screen: ${imageTitle(content.shown, names).toLowerCase()}, ${dataset.name ?? dataset.id}.`,
         ]
       : []),
+    ...((content.kind === 'spectrum-only' && content.spectra > 1) ||
+    (content.kind === 'curve-only' && content.curves > 1)
+      ? [`On the screen: ${dataset.name ?? dataset.id}.`]
+      : []),
     ...(content.kind === 'curve-only' ? ['The Lab shows it as a graph.'] : []),
   ].join(' ')
   const missing = values.missing && missingText(values.missing)

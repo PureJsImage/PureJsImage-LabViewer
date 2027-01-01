@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
-import { onScreen, openFiles } from './support/regions.js'
+import { gsfFile, paperPdf } from '../../../packages/imaging/tests/evidence-files.js'
+import { onScreen, openFiles, selectFiles } from './support/regions.js'
 import { openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
 
 const titan = join(
@@ -113,4 +114,49 @@ test('compares two pixels and hands one over to Measure', async ({ page }) => {
   // The same pixel again uses the same point.
   await panel.getByRole('button', { name: 'Cite' }).click()
   await expect(page.getByRole('region', { name: 'Point 2', exact: true })).toHaveCount(0)
+})
+
+/** 512 numbers in one row, as NumPy saves them: the square of their place. */
+function curveFile(): File {
+  const header = "{'descr': '<f4', 'fortran_order': False, 'shape': (512,), }".padEnd(117)
+  return new File(
+    [
+      new Uint8Array([0x93, 0x4e, 0x55, 0x4d, 0x50, 0x59, 1, 0, 118, 0]),
+      `${header}\n`,
+      Float32Array.from({ length: 512 }, (_, at) => at * at),
+    ],
+    'profile.npy',
+  )
+}
+
+test('shows a curve without an image in the image area, and one file at a time', async ({
+  page,
+}) => {
+  await openWorkbench(page)
+  await selectFiles(page, curveFile())
+  const info = page.getByTestId('file-info')
+  await expect(info).toContainText('One curve with 512 values')
+  await expect(info).toContainText('The Lab shows it as a graph.')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const chart = spectrum(page).getByRole('img')
+  const stage = await page.locator('.viewport-stage').boundingBox()
+  const box = await chart.boundingBox()
+  expect(box?.height).toBeGreaterThan((stage?.height ?? 0) * 0.7)
+  await spectrum(page).getByRole('slider').fill('11')
+  await expect(spectrum(page)).toContainText('11 of 512')
+  await expect(spectrum(page).locator('.spectrum-head__value')).toHaveText('100')
+
+  // An image takes the place of the curve, a curve the place of a paper, and a paper that of both.
+  await openFiles(page, new File([gsfFile()], 'image.gsf'))
+  await expect(page.locator('.scientific-viewport canvas')).toBeVisible()
+  await expect(spectrum(page)).toHaveCount(0)
+  await selectFiles(page, new File([paperPdf()], 'paper.pdf'))
+  await expect(page.locator('.page-strip')).toBeVisible()
+  await selectFiles(page, curveFile())
+  await expect(spectrum(page)).toBeVisible()
+  await expect(page.locator('.page-strip')).toHaveCount(0)
+  await selectFiles(page, new File([paperPdf()], 'paper.pdf'))
+  await expect(page.locator('.page-strip')).toBeVisible()
+  await expect(spectrum(page)).toHaveCount(0)
+  await expect(page.getByRole('banner')).toContainText('paper.pdf')
 })

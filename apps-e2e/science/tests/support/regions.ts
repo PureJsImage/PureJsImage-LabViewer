@@ -11,6 +11,13 @@ export async function openFiles(page: Page, ...files: readonly File[]): Promise<
 export async function chooseFiles(page: Page, ...files: readonly File[]): Promise<void> {
   const [first] = files
   if (first === undefined) throw new Error('No file to open')
+  await selectFiles(page, ...files)
+  await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
+  await expect(page.getByText(first.name).first()).toBeVisible()
+}
+
+/** Chooses any files and waits for nothing. */
+export async function selectFiles(page: Page, ...files: readonly File[]): Promise<void> {
   await page.getByLabel('Choose local scientific files').setInputFiles(
     await Promise.all(
       files.map(async (file) => ({
@@ -20,8 +27,6 @@ export async function chooseFiles(page: Page, ...files: readonly File[]): Promis
       })),
     ),
   )
-  await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
-  await expect(page.getByText(first.name).first()).toBeVisible()
 }
 
 /** Where pixels of the image lie in the window. A whole number is the corner of a pixel. */

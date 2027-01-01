@@ -35,7 +35,6 @@ import { InspectorPanel } from './InspectorPanel.js'
 import { ModeRail } from './ModeRail.js'
 import { NavigatorPanel } from './NavigatorPanel.js'
 import { ProjectDialog, useProjectDialog } from './ProjectDialog.js'
-import { SeriesPreviewDialog } from './SeriesPreviewDialog.js'
 import { StartPage } from './StartPage.js'
 import { StatusBar } from './StatusBar.js'
 import { UrlDialog, useUrlDialog } from './UrlDialog.js'
@@ -45,7 +44,7 @@ import { useAnalysisSession } from './useAnalysisSession.js'
 import { useCommands } from './useCommands.js'
 import { useMeasurements } from './useMeasurements.js'
 import { useMessages } from './useMessages.js'
-import { useOpening, useSeriesPreview } from './useOpening.js'
+import { useOpening } from './useOpening.js'
 import { usePanels } from './usePanels.js'
 import { usePapers } from './usePapers.js'
 import { useParticleAnalysis } from './useParticleAnalysis.js'
@@ -54,6 +53,7 @@ import { useRebind } from './useRebind.js'
 import { useRegisteredMeasurement } from './useRegisteredMeasurement.js'
 import { useResults } from './useResults.js'
 import { useScienceAgent } from './useScienceAgent.js'
+import { useSpectrumFile } from './useSpectrumFile.js'
 import { useThreshold } from './useThreshold.js'
 import { useView } from './useView.js'
 import { useViewChanges } from './useViewChanges.js'
@@ -141,8 +141,8 @@ function WorkbenchRuntime({
 
   // React runs the effects of these hooks in the order of the calls, and some of them rely on it.
   // Add a hook where its effect belongs, and do not sort this list.
-  const [seriesPreview, setSeriesPreview] = useSeriesPreview(client)
   const panels = usePanels(ui.defaultLayout, workbenchRoot)
+  const spectrumFile = useSpectrumFile(client, workspace.project.id, panels.openInspector)
   const messages = useMessages()
   const scripts = useScriptStudio()
   const view = useView({
@@ -185,9 +185,11 @@ function WorkbenchRuntime({
     panelWidth: preferences.rightPanelWidth,
     projectId: workspace.project.id,
     session,
+    spectrumFile,
     workbenchRoot,
   })
-  const paper = papers.view
+  // One view at a time covers the image: a paper, or a file with only spectra.
+  const paper = papers.view ?? spectrumFile.view
   const opening = useOpening({
     advanced,
     client,
@@ -201,7 +203,7 @@ function WorkbenchRuntime({
     runtime,
     scripts,
     session,
-    setSeriesPreview,
+    spectrumFile,
     view,
   })
   const project = useProject({
@@ -492,7 +494,7 @@ function WorkbenchRuntime({
                   value={preferences.leftPanelWidth}
                 />
               </>
-            ) : paper === undefined ? null : (
+            ) : paper?.pages === undefined ? null : (
               <div className="page-strip">{paper.pages}</div>
             )}
 
@@ -606,13 +608,6 @@ function WorkbenchRuntime({
             }}
           />
         </Suspense>
-      ) : null}
-      {seriesPreview ? (
-        <SeriesPreviewDialog
-          client={client}
-          {...seriesPreview}
-          onClose={() => setSeriesPreview(undefined)}
-        />
       ) : null}
       {urlDialog.urlDialog ? (
         <UrlDialog client={client} dialog={urlDialog} onOpen={runOpen} />

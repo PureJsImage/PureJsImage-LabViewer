@@ -143,7 +143,7 @@ Lab and Atlas [install one handler per Worker](../packages/imaging/src/worker-sc
 In WebKit a lazy reader can load shared exports from the entry module and run its
 initialization again. A second host would answer the same requests without the
 original dataset handles. The browser tests check the value under the cursor
-after loading a reader and after closing a series preview.
+after loading a reader and after closing a spectrum.
 
 Use **Supported formats** to select a specific local reader when a shared container such as
 HDF5 reaches the probe limit. The Worker checks the ID against the catalog. It passes the
@@ -189,11 +189,12 @@ The project stores the dataset or probe coordinates and a sample index. Along
 the planes that index only names the page. The saved plane gives the mark.
 Lab reads the values again after the original source passes its identity check.
 
-If a document has no image plane, Lab previews the first component of the first
-readable one-axis series. Linear and lookup coordinates retain the axis units.
-Other axes show the sample index. The Worker closes the source after reading a
-single-page spectrum. For longer spectra it keeps a separate handle until the
-dialog closes. The current image stays open throughout. Projects omit the preview.
+If a document has no image plane, Lab shows the first component of its first
+readable one-axis series in the image area, and the other series in a list.
+Linear and lookup coordinates retain the axis units. Other axes show the sample
+number. The Worker keeps a separate handle for the file until its spectrum
+closes, or until another file takes its place. The image before stays open and
+comes back. Projects omit such a file.
 
 **Page peak** searches the visible page. **CSV** reads all pages in order
 for spectra of up to 100,000 samples. Above that limit, **Page CSV** exports

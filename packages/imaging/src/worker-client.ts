@@ -85,7 +85,11 @@ export interface ImagingWorkerClientOptions {
 }
 
 export class NoImagePlaneError extends Error {
-  constructor(readonly preview: SeriesPreview) {
+  constructor(
+    readonly preview: SeriesPreview,
+    /** What the file holds. It is closed already. */
+    readonly source: OpenedSourceDescriptor,
+  ) {
     super('This source contains a one-dimensional series without an image plane.')
   }
 }
@@ -766,7 +770,7 @@ export class ImagingWorkerClient {
       !source.datasets.some(({ capabilities }) => capabilities.planeReads.kind !== 'none')
     ) {
       await this.closeSource(source.sourceId, source.generation)
-      if (source.seriesPreview) throw new NoImagePlaneError(source.seriesPreview)
+      if (source.seriesPreview) throw new NoImagePlaneError(source.seriesPreview, source)
       throw new Error(
         source.datasets.length === 0
           ? 'The document contains no scientific datasets.'

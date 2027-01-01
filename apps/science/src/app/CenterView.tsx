@@ -122,7 +122,9 @@ export function CenterView({
       }}
     >
       {paper !== undefined ? (
-        <div className="viewport-toolbar">{paper.viewBar}</div>
+        paper.viewBar === undefined ? null : (
+          <div className="viewport-toolbar">{paper.viewBar}</div>
+        )
       ) : hasDataset ? (
         <ViewBar commands={commands} measurements={measurements} panels={panels} view={view} />
       ) : null}

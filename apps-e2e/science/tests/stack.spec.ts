@@ -109,7 +109,10 @@ test('compares pinned Raman samples, exports aligned values and restores both po
   const file = info.outputPath('comparison.wdf')
   await writeFile(file, ramanMap(4))
   await page.getByLabel('Choose local scientific files').setInputFiles(file)
-  await page.getByRole('button', { name: 'Read a spectrum' }).click()
+  await page
+    .getByRole('region', { name: 'Dataset navigation' })
+    .getByRole('button', { name: 'Read a spectrum' })
+    .click()
   const panel = page.getByRole('region', { name: 'Spectrum', exact: true })
   const canvas = page.locator('.scientific-viewport canvas')
   await expect(panel).toContainText('5 counts')
@@ -229,7 +232,10 @@ test('pages through long spectra while keeping the current plane', async ({ page
     mimeType: 'application/octet-stream',
     buffer: ramanMap(4100),
   })
-  await page.getByRole('button', { name: 'Read a spectrum' }).click()
+  await page
+    .getByRole('region', { name: 'Dataset navigation' })
+    .getByRole('button', { name: 'Read a spectrum' })
+    .click()
   const panel = page.getByRole('region', { name: 'Spectrum', exact: true })
   await panel.getByRole('button', { name: 'Next samples' }).click()
   const plane = page.getByRole('region', { name: 'Dataset navigation' }).getByRole('slider')

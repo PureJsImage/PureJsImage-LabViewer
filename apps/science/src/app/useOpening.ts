@@ -1,9 +1,4 @@
-import type {
-  OpenedDatasetDescriptor,
-  OpenedSourceDescriptor,
-  SeriesPreview,
-  SeriesReadRequest,
-} from '@pji-workbench/contracts'
+import type { OpenedDatasetDescriptor, OpenedSourceDescriptor } from '@pji-workbench/contracts'
 import {
   connectedComponentsGraph,
   DEFAULT_PARTICLE_WORKFLOW,
@@ -52,27 +47,11 @@ import type { Messages } from './useMessages.js'
 import type { Panels } from './usePanels.js'
 import type { Papers } from './usePapers.js'
 import type { ParticleAnalysis } from './useParticleAnalysis.js'
+import type { SpectrumFiles } from './useSpectrumFile.js'
 import type { View } from './useView.js'
 import type { WorkbenchServices } from './WorkbenchProviders.js'
 
 export type OpenStatus = 'ready' | 'opening' | 'crashed'
-
-/** A file with only spectra. Its source stays open until the dialog closes. */
-export function useSeriesPreview(client: ImagingWorkerClient) {
-  const [seriesPreview, setSeriesPreview] = useState<{
-    preview: SeriesPreview
-    request?: SeriesReadRequest
-  }>()
-  useEffect(() => {
-    const request = seriesPreview?.request
-    return () => {
-      if (request)
-        void client.closeSource(request.sourceId, request.generation).catch(() => undefined)
-    }
-  }, [client, seriesPreview])
-
-  return [seriesPreview, setSeriesPreview] as const
-}
 
 /** Opening files, folders, web addresses and examples. A failed open keeps the image before. */
 export function useOpening({
@@ -88,7 +67,7 @@ export function useOpening({
   runtime,
   scripts,
   session,
-  setSeriesPreview,
+  spectrumFile,
   view,
 }: {
   readonly advanced: AdvancedAnalysis
@@ -103,7 +82,7 @@ export function useOpening({
   readonly runtime: WorkbenchServices['runtime']
   readonly scripts: ScriptStudioState
   readonly session: AnalysisSession
-  readonly setSeriesPreview: ReturnType<typeof useSeriesPreview>[1]
+  readonly spectrumFile: SpectrumFiles
   readonly view: View
 }) {
   const { setBatchRows } = advanced
@@ -118,6 +97,7 @@ export function useOpening({
     openFiles: openPaperFiles,
     openPaper,
   } = papers
+  const { close: closeSpectrum, show: showSpectrum } = spectrumFile
   const { setParticleSettings } = particles
   const { setScriptArtifactId, setScriptRecipe, setScriptStudioOpen } = scripts
   const {
@@ -223,6 +203,7 @@ export function useOpening({
       runtime.adopt(sourceMutation.source.id, nextSource, nextDataset)
       viewNumber.raise()
       closePaper()
+      closeSpectrum()
       setReaderNotice(undefined)
       setShowInspector(false)
       setSource(nextSource)
@@ -257,6 +238,7 @@ export function useOpening({
       appendLog,
       applyProjectMutation,
       closePaper,
+      closeSpectrum,
       currentSnapshot,
       rememberSource,
       runtime,
@@ -308,28 +290,19 @@ export function useOpening({
         const openedResult = await opener(nextGeneration, signal)
         const nextSource = 'dataset' in openedResult ? openedResult.source : openedResult
         if (nextSource.seriesPreview) {
-          const { sourceId, documentId, generation, seriesPreview: preview } = nextSource
-          const series = nextSource.datasets.find(isCompanion)
-          const axis = series?.axes[0]
-          if (signal.aborted || !series || !axis || preview.x.length === preview.length) {
-            await workerClient.closeSource(sourceId, generation)
+          if (signal.aborted) {
+            await workerClient.closeSource(nextSource.sourceId, nextSource.generation)
             signal.throwIfAborted()
-            setSeriesPreview({ preview })
-          } else {
-            setSeriesPreview({
-              preview,
-              request: {
-                sourceId,
-                documentId,
-                generation,
-                datasetId: series.id,
-                axisId: axis.id,
-                component: 0,
-                fixedIndices: [],
-                start: 0,
-              },
-            })
           }
+          closePaper()
+          showSpectrum({
+            source: nextSource,
+            locator: typeof locator === 'function' ? locator(nextSource) : locator,
+            preview: nextSource.seriesPreview,
+            isOpen: true,
+          })
+          setReaderNotice(undefined)
+          appendLog(`Opened ${nextSource.source.name} with ${nextSource.reader.id}`)
           setStatus('ready')
           return undefined
         }
@@ -353,7 +326,9 @@ export function useOpening({
         if (signal.aborted) {
           appendLog('Source opening cancelled; the previous workspace was retained')
         } else if (openError instanceof NoImagePlaneError && !throwOnError) {
-          setSeriesPreview({ preview: openError.preview })
+          const { preview, source: closed } = openError
+          closePaper()
+          showSpectrum({ source: closed, preview, isOpen: false })
         } else if (!reviewSignal) {
           const message = formatOpenSourceError(openError)
           const hint =
@@ -372,7 +347,18 @@ export function useOpening({
         finishUxTask()
       }
     },
-    [appendLog, cancelPaper, client, finishOpen, runtime, activity, setError, setSeriesPreview],
+    [
+      activity,
+      appendLog,
+      cancelPaper,
+      client,
+      closePaper,
+      finishOpen,
+      runtime,
+      setError,
+      setReaderNotice,
+      showSpectrum,
+    ],
   )
 
   const openSample = useCallback(

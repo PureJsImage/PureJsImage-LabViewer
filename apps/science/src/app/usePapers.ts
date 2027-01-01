@@ -7,6 +7,7 @@ import type { AnalysisSession } from './useAnalysisSession.js'
 import { useEvidence } from './useEvidence.js'
 import type { Messages } from './useMessages.js'
 import type { Panels } from './usePanels.js'
+import type { SpectrumFiles } from './useSpectrumFile.js'
 
 /** A citation is a small text. A larger JSON file is something else. */
 const LARGEST_CITATION = 1_000_000
@@ -25,6 +26,7 @@ export function usePapers({
   panelWidth,
   projectId,
   session,
+  spectrumFile,
   workbenchRoot,
 }: {
   readonly messages: Messages
@@ -33,11 +35,13 @@ export function usePapers({
   readonly panelWidth: number
   readonly projectId: string
   readonly session: AnalysisSession
+  readonly spectrumFile: SpectrumFiles
   readonly workbenchRoot: RefObject<HTMLDivElement | null>
 }) {
   const { appendLog, setError, setReaderNotice } = messages
   const { openInspector, setFilesOpen, setInspectorTab, setShowInspector } = panels
   const { activity } = session
+  const { close: closeSpectrum } = spectrumFile
   const evidence = useEvidence()
   const { cancel, check, close, open, opening, view } = usePaper({
     evidence,
@@ -56,6 +60,7 @@ export function usePapers({
       activity.current.cancelOpen()
       setError(undefined)
       if (!(await open(file, options))) return false
+      closeSpectrum()
       setReaderNotice(undefined)
       setInspectorTab('info')
       setShowInspector(false)
@@ -66,6 +71,7 @@ export function usePapers({
     [
       activity,
       appendLog,
+      closeSpectrum,
       open,
       setError,
       setFilesOpen,
