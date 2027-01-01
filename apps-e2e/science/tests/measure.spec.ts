@@ -70,6 +70,9 @@ test('gives a region its place with the keyboard alone', async ({ page }) => {
   await expect(rectangle).toContainText('Mean 1')
   await expect(rectangle).toContainText('Size3 × 1 px')
   await expect(edit).toBeFocused()
+  // The ring is around the words and not on them.
+  await expect(edit).toHaveCSS('outline', /2px/u)
+  await expect(edit).toHaveCSS('outline-offset', '2px')
   await page.keyboard.press('Enter')
   await expect(x).toBeFocused()
   await rectangle.getByRole('button', { name: 'Cancel' }).press('Enter')
