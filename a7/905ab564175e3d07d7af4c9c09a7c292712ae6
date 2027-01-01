@@ -1,0 +1,29 @@
+apps-e2e/science/tests/analysis-results.spec.ts
+  s_8ccd3553d86d61::t_0aaadb338ee935 106-110
+apps-e2e/science/tests/image-levels.spec.ts
+  s_8ccd3553d86d61::t_1694d4bdfa289e 6,28-39,62-65,69-71,122,134,167,174
+apps-e2e/science/tests/journeys.spec.ts
+  s_8ccd3553d86d61::t_484d865e702a62 173
+apps-e2e/science/tests/keyboard.spec.ts
+  s_8ccd3553d86d61::t_f8804fbab7b696 96
+apps-e2e/science/tests/performance.spec.ts
+  s_8ccd3553d86d61::t_e25b9b0f468814 54-59,66
+apps-e2e/science/tests/project-identity.spec.ts
+  s_8ccd3553d86d61::t_d047af38ee85ae 138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a7905ab564175e3d07d7af4c9c09a7c292712ae6",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
