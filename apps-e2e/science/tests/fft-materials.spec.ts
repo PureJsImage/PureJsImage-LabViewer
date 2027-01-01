@@ -10,6 +10,7 @@ import {
   panelButton,
   pointerReadout,
   saveProject,
+  waitForImage,
   waitForWorkbenchSettled,
 } from './support/workbench.js'
 
@@ -104,7 +105,7 @@ test('finds the waves that the lattice example promises, and does not count the 
   // steps of the transform.
   await expect(card).toContainText('Waves of 32, 48 and 67.9 pixels')
   await card.getByRole('button', { name: 'Open example', exact: true }).click()
-  await waitForWorkbenchSettled(page)
+  await waitForImage(page)
 
   const task = await openAnalysisTask(page, 'Spatial frequencies (FFT)')
   const headline = page.locator('.result-count')

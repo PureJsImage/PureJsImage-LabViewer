@@ -8,6 +8,7 @@ import {
   openWorkbench,
   panelButton,
   saveProject,
+  waitForImage,
   waitForWorkbenchSettled,
 } from './support/workbench.js'
 
@@ -50,7 +51,7 @@ test('runs the steps of an older project after its file was chosen again', async
 }, info) => {
   await openWorkbench(page)
   await page.getByLabel('Choose local scientific files').setInputFiles(HEIGHTS)
-  await waitForWorkbenchSettled(page)
+  await waitForImage(page)
   const task = await openAnalysisTask(page, 'Find areas past a threshold')
   await task.getByLabel('Threshold value').fill('0.5')
   await task.getByLabel('Comparison').selectOption({ label: 'Less than' })
@@ -129,7 +130,7 @@ test('counts again in the region that was saved with the steps', async ({ page }
     .filter({ hasText: 'Calibrated particle field' })
     .getByRole('button', { name: 'Open example', exact: true })
     .click()
-  await waitForWorkbenchSettled(page)
+  await waitForImage(page)
   await count(page)
   await expect(headline(page)).toHaveText('10 objects found')
   // A new region is the place for the next count.

@@ -8,6 +8,7 @@ import {
   openSample,
   openWorkbench,
   panelButton,
+  waitForImage,
   waitForWorkbenchSettled,
 } from './support/workbench.js'
 
@@ -188,7 +189,7 @@ test('gives the histogram of a region the unit of its mean', async ({ page }) =>
     .getByRole('article', { name: 'Step height grid' })
     .getByRole('button', { name: 'Open example', exact: true })
     .click()
-  await waitForWorkbenchSettled(page)
+  await waitForImage(page)
   // The heights go from about 760 nm to more than 1000 nm.
   await draw(page, 'Rectangle', [66, 88], [169, 155])
   await expect(page.getByTestId('roi-inspector')).toContainText(/Mean 82\d\.\d nm/u)

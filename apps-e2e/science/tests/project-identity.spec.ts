@@ -2,7 +2,12 @@ import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { scaledCube } from '../../../packages/imaging/tests/evidence-files.js'
-import { chooseFromMenu, openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
+import {
+  chooseFromMenu,
+  openWorkbench,
+  waitForImage,
+  waitForWorkbenchSettled,
+} from './support/workbench.js'
 
 const HEIGHTS = resolve('apps/science/public/registered-control/image.gsf')
 const OTHER_HEIGHTS = resolve('apps-e2e/science/tests/fixtures/registered-b/image.gsf')
@@ -101,7 +106,7 @@ test('shows the limits of an older project in the values of the file', async ({ 
   await writeFile(file, scaledCube())
   await openWorkbench(page)
   await page.getByLabel('Choose local scientific files').setInputFiles(file)
-  await waitForWorkbenchSettled(page)
+  await waitForImage(page)
   const exported = async (): Promise<string> => {
     const downloading = page.waitForEvent('download')
     await chooseFromMenu(page, 'Project', 'Export')
@@ -131,7 +136,7 @@ test('shows the limits of an older project in the values of the file', async ({ 
   await chooseFromMenu(page, 'Project', 'New')
   await page.getByLabel('Import PureJsImage Lab project').setInputFiles(project)
   await page.getByLabel('Rebind local source files').setInputFiles(file)
-  await waitForWorkbenchSettled(page)
+  await waitForImage(page)
   await expect(page.getByTestId('reader-update')).toHaveCount(0)
   expect(await limits()).toEqual(values)
 })
@@ -141,7 +146,7 @@ test('says which file a project needs, and that another one is not it', async ({
   await copyFile(HEIGHTS, file)
   await openWorkbench(page)
   await page.getByLabel('Choose local scientific files').setInputFiles(file)
-  await waitForWorkbenchSettled(page)
+  await waitForImage(page)
   const downloading = page.waitForEvent('download')
   await chooseFromMenu(page, 'Project', 'Export')
   const project = info.outputPath('heights.pji-lab.json')

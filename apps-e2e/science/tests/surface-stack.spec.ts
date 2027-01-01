@@ -6,6 +6,7 @@ import {
   openWorkbench,
   panelButton,
   pointerReadout,
+  waitForImage,
   waitForWorkbenchSettled,
 } from './support/workbench.js'
 
@@ -24,7 +25,7 @@ async function openSurface(page: Page, title: string): Promise<void> {
     .filter({ hasText: title })
     .getByRole('button', { name: 'Open example', exact: true })
     .click()
-  await waitForWorkbenchSettled(page)
+  await waitForImage(page)
 }
 
 async function measureSurface(page: Page, correction: 'first-order-plane' | 'none'): Promise<void> {

@@ -10,6 +10,7 @@ import {
   openSample,
   openWorkbench,
   panelButton,
+  waitForImage,
   waitForWorkbenchSettled,
 } from './support/workbench.js'
 
@@ -236,7 +237,7 @@ test('the citation of an example can be cancelled while its file loads again', a
     .filter({ hasText: 'Titan, seen by ALMA' })
     .getByRole('button', { name: 'Open example', exact: true })
     .click()
-  await waitForWorkbenchSettled(page)
+  await waitForImage(page)
   await draw(page, 'Rectangle', [20, 20], [40, 40])
   let asked = 0
   // Nothing of the file arrives.

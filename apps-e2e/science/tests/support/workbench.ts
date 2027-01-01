@@ -57,6 +57,14 @@ export async function waitForWorkbenchSettled(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready)
 }
 
+/** An empty Lab is settled too. After a file was chosen, this waits for its image first. */
+export async function waitForImage(page: Page): Promise<void> {
+  await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible({
+    timeout: 30_000,
+  })
+  await waitForWorkbenchSettled(page)
+}
+
 /**
  * Catches every file dialog from now on. A test that only starts to wait when it presses a key can
  * come too late on a busy computer, and then the dialog is lost.

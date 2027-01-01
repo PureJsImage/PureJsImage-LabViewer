@@ -7,6 +7,7 @@ import {
   openSample,
   openWorkbench,
   panelButton,
+  waitForImage,
   waitForWorkbenchSettled,
 } from './support/workbench.js'
 
@@ -261,7 +262,7 @@ test('does not show the resolution for printing as the size of a pixel', async (
   await page
     .getByLabel('Choose local scientific files')
     .setInputFiles({ name: 'scan.tif', mimeType: 'image/tiff', buffer: scannedTiff() })
-  await waitForWorkbenchSettled(page)
+  await waitForImage(page)
   const status = page.getByRole('status', { name: 'Workbench status' })
   await expect(status).toContainText('Print resolution 300 dpi')
   await expect(status).not.toContainText('per pixel')
