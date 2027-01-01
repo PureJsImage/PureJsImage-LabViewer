@@ -157,6 +157,32 @@ test('opens an image with its other file, and an inventory, chosen and dropped',
   await page.keyboard.press('Escape')
 })
 
+test('a list stays open when it is chosen right after the one before was closed', async ({
+  page,
+}) => {
+  const inventory = await readFile('packages/imaging/tests/fixtures/scan-control.json', 'utf8')
+  await selectFiles(page, new File([inventory], 'inventory.json'))
+  const review = page.getByRole('dialog', { name: 'Review scan inventory' })
+  await expect(review).toContainText('image.gsf')
+  // The browser sends the event of the closed dialog after this function.
+  await page.evaluate((text) => {
+    document.querySelector<HTMLDialogElement>('dialog[open]')?.close()
+    const input = document.querySelector<HTMLInputElement>(
+      'input[aria-label="Choose local scientific files"]',
+    )
+    if (input === null) throw new Error('The page has no input for files')
+    const next = new DataTransfer()
+    next.items.add(new File([text], 'inventory.json'))
+    input.files = next.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }, inventory)
+  // Long enough for the late event to arrive.
+  await page.waitForTimeout(300)
+  await expect(review).toContainText('image.gsf')
+  await page.keyboard.press('Escape')
+  await expect(review).toBeHidden()
+})
+
 test('says so when data and a citation do not belong together', async ({ page }) => {
   await selectFiles(page, await ofData(), new File([gsfFile(50)], 'ramp.gsf'))
   await expect(opened(page)).toContainText('This file does not match the citation', CHECKED)

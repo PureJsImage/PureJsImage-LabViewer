@@ -676,7 +676,7 @@ function WorkbenchRuntime({
           <InventoryDialog
             file={inventoryFile}
             client={client}
-            onClose={() => setInventoryFile(undefined)}
+            onClose={() => setInventoryFile((now) => (now === inventoryFile ? undefined : now))}
             onReplace={setInventoryFile}
             onOpen={async (input, group, index, signal) => {
               const files = prepareInventoryFiles(input, group)

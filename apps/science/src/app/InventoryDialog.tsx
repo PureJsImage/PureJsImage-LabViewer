@@ -2,7 +2,7 @@ import type { InventoryGroup, InventoryPlane, InventoryReview } from '@pji-workb
 import { displayCalibration } from '@pji-workbench/domain-science'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import { Button } from '@pji-workbench/ui'
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import './inventory.css'
 
 interface Props {
@@ -52,7 +52,8 @@ export default function InventoryDialog({ file, client, onReplace, onOpen, onClo
   const group = groups.find((g) => g.primary === primary) ?? groups[0]
   const plane = group?.planes.find((p) => p.index === dataset) ?? group?.planes[0]
 
-  useEffect(() => {
+  // A later effect could run after the event that the dialog before was closed.
+  useLayoutEffect(() => {
     dialog.current?.showModal()
     const task = new AbortController()
     attempt.current = task
@@ -98,7 +99,10 @@ export default function InventoryDialog({ file, client, onReplace, onOpen, onClo
       aria-labelledby="scan-title"
       onKeyDown={(e) => e.stopPropagation()}
       onCancel={() => attempt.current?.abort()}
-      onClose={onClose}
+      onClose={(event) => {
+        // The browser tells it late. The next list can be open in this dialog already.
+        if (!event.currentTarget.open) onClose()
+      }}
     >
       <header>
         <div>
