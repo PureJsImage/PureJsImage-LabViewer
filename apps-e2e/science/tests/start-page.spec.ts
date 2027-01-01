@@ -206,6 +206,25 @@ test('shows the way of an example on its card and stops it there', async ({ page
   await expect(page.locator('.dataset-breadcrumb')).toContainText('image_7.mi')
 })
 
+test('@a11y keeps the line of a card still for a person who wants less motion', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await hold(page, '**/examples/corpus/gold-hrtem-crop.gsf')
+  const moving = () =>
+    page.evaluate(
+      () => document.getAnimations().filter(({ playState }) => playState === 'running').length,
+    )
+  await start(page)
+    .getByRole('button', { name: /^Gold nanoparticles/ })
+    .click()
+  await expect(card(page, 'Gold nanoparticles')).toContainText('Opening')
+  await expect.poll(moving).toBe(0)
+  await page.getByRole('button', { name: 'Show all examples' }).click()
+  await expect(page.getByRole('dialog', { name: 'Example library' })).toContainText('Opening')
+  await expect.poll(moving).toBe(0)
+})
+
 test('says at the card that an example did not load, and tries again', async ({ page }) => {
   await page.route('**/examples/corpus/titan-ch3cn.fits', (route) => route.abort())
   const titan = card(page, 'Titan, seen by ALMA')

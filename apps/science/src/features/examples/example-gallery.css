@@ -156,9 +156,13 @@
   left: 0;
   width: 42%;
   height: 2px;
-  animation: example-opening 1.2s ease-in-out infinite alternate;
   background: var(--wb-accent);
   content: "";
+}
+@media (prefers-reduced-motion: no-preference) {
+  .example-card__opening::after {
+    animation: example-opening 1.2s ease-in-out infinite alternate;
+  }
 }
 .example-card__problem {
   color: var(--wb-danger);
