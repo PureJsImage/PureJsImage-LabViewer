@@ -1,0 +1,201 @@
+README.md
+  s_8ccd3553d86d61::t_a6448de13bf088 51-52,60,65-69
+apps-e2e/science/tests/citation.spec.ts
+  s_8ccd3553d86d61::t_f88af9599798f0 247-248,255-256,261
+apps-e2e/science/tests/examples.spec.ts
+  s_8ccd3553d86d61::t_049a379fae89ab 222-238
+apps-e2e/science/tests/image-levels.spec.ts
+  s_8ccd3553d86d61::t_c11deb11856bf6 88-89,91,93
+apps-e2e/science/tests/info.spec.ts
+  s_8ccd3553d86d61::t_f3deb184173aa4 1-97
+apps-e2e/science/tests/open-files.spec.ts
+  s_8ccd3553d86d61::t_8275db080a15bd 1-168
+apps-e2e/science/tests/paper-project.spec.ts
+  s_8ccd3553d86d61::t_701c320ad66472 1-158
+apps-e2e/science/tests/place.spec.ts
+  s_8ccd3553d86d61::t_af38567b57dff9 1-66
+apps-e2e/science/tests/project-identity.spec.ts
+  s_8ccd3553d86d61::t_3e3f537cb601af 4,72-137
+apps-e2e/science/tests/readers.spec.ts
+  s_8ccd3553d86d61::t_040aa31434326d 30,69,105-112
+apps-e2e/science/tests/registered.spec.ts
+  s_8ccd3553d86d61::t_b2b76f3f2503ec 3-4,7-8,32,42-46,49-65,95-96
+apps-e2e/science/tests/scientific-integrity.spec.ts
+  s_8ccd3553d86d61::t_56075a11554f05 95,102,135,174-176,180-181,193-195,198-199,207-208,231-234,236,238-240,246-247,249-251,255-258
+apps-e2e/science/tests/shell.spec.ts
+  s_8ccd3553d86d61::t_1edf60eed856a5 241-245,438-440,448-449
+apps-e2e/science/tests/source-viewer.spec.ts
+  s_8ccd3553d86d61::t_e5bf46efa0f080 24-26
+apps-e2e/science/tests/spectrum.spec.ts
+  s_8ccd3553d86d61::t_7bdfc8b458443f 1-168
+apps-e2e/science/tests/stack.spec.ts
+  s_8ccd3553d86d61::t_27e4d17e9e1c55 68,70,80-84,86-87,89,95-100,103,113-116,119-123,125-129,131,142-146,199,218-221,224-227,229,236-246
+apps-e2e/science/tests/support/curve.ts
+  s_8ccd3553d86d61::t_4ef588393762e6 1-12
+apps-e2e/science/tests/support/fits.ts
+  s_8ccd3553d86d61::t_9181f5e9ecffff 23-44
+apps-e2e/science/tests/support/late-answers.ts
+  s_8ccd3553d86d61::t_8f8edb61dbb254 1-61
+apps-e2e/science/tests/support/regions.ts
+  s_8ccd3553d86d61::t_22a65001387a8b 14-20,30-48
+apps-e2e/science/tests/switching.spec.ts
+  s_8ccd3553d86d61::t_68f6e772863c8f 1-179
+apps-e2e/science/tests/view-number.spec.ts
+  s_8ccd3553d86d61::t_30ce9f1aa45fe1 4-5,136-149
+apps/science/src/ScientificViewport.tsx
+  s_8ccd3553d86d61::t_b0a814d029b8fa 31,106-107,431,463-464,604
+apps/science/src/app/CenterView.tsx
+  s_8ccd3553d86d61::t_2d31f11a52a17b 36,62-63,84,107,142-144,186,198-203,237-240
+apps/science/src/app/HeaderBar.tsx
+  s_8ccd3553d86d61::t_20450246299101 70-71,81,172,174,180,182
+apps/science/src/app/PlaneNavigator.tsx
+  s_8ccd3553d86d61::t_6b6b0a318b6bfa 1-8,10-11,14-25,27,29,31-32,34-35,37,39-44,46-47,49-51,53,55-60,64,66-77,82-83,88-89,94-95,99-110,113,119,121,124-126,135,137-139,144,148,150-151,156-160,167,169-239,241-244,247-270
+apps/science/src/app/RegisteredResults.tsx
+  s_8ccd3553d86d61::t_2b2de52e3b7b3c 7-9,75-78,108-122
+apps/science/src/app/SpectrumPanel.tsx
+  s_8ccd3553d86d61::t_14f55b6ab02604 1-6,8,10-21,23-70,72,74-78,80-81,83-84,86-87,89-96,98-100,102-105,107-109,113,115-118,120,122-124,128-142,144-151,154-187,189-194,196-198,200-201,203,205-206,208-209,211-241,243-252
+apps/science/src/app/StartPage.tsx
+  s_8ccd3553d86d61::t_b9145c1525089b 4-8,164-165,169-171,175-189
+apps/science/src/app/WorkbenchApp.tsx
+  s_8ccd3553d86d61::t_3807e50a70d97d 52,61,143,185,188-197,211,226,238,265,295,532,551,586-588
+apps/science/src/app/center-slots.ts
+  s_8ccd3553d86d61::t_e252d33fe66a8c 3,6-7,12-13,15,17,26,28
+apps/science/src/app/chosen-files.ts
+  s_8ccd3553d86d61::t_05387709f42aaf 1-59
+apps/science/src/app/open-problem.ts
+  s_8ccd3553d86d61::t_170ada41129bf5 1,33-51,103-112,134-140
+apps/science/src/app/registered.css
+  s_8ccd3553d86d61::t_a0a9b7f36e9657 138-139,141-142
+apps/science/src/app/saved-counts.ts
+  s_8ccd3553d86d61::t_2735c4103d5121 1-155
+apps/science/src/app/useActionHost.ts
+  s_8ccd3553d86d61::t_b9e150afc5a0d3 54,74-75,188,193
+apps/science/src/app/useCommands.ts
+  s_8ccd3553d86d61::t_96918fc6b219cc 50,59-60,153,169,180,215
+apps/science/src/app/useKeyboard.ts
+  s_8ccd3553d86d61::t_395582bdfd4d85 55-56
+apps/science/src/app/useMeasurements.ts
+  s_8ccd3553d86d61::t_31993767512cb7 145,158-159,537-547,569,572-581,649-663,737,749-753
+apps/science/src/app/useOpening.ts
+  s_8ccd3553d86d61::t_79f2fdf602c567 1,41,51,71,86,91-92,97,102,134-135,206,241,280,286,294-295,298-306,330-332,352,356,358,363-364,402-405,444-445,519,560,572-573,578,580-634
+apps/science/src/app/usePapers.ts
+  s_8ccd3553d86d61::t_f815d1518e4145 1,3,5,7,13,19-23,32,40,46,65,76,86-94,96,98-99,102,105,108,110-111,114-115,118,121,126,129,131-135,140,143
+apps/science/src/app/useProject.ts
+  s_8ccd3553d86d61::t_b9a57ce23c2e27 2-3,27,64,78,85,118-171,175-187,191,221-222,224,228-232,240-246,253-256,258-259,261,268-269,273,298,314,369,384,406,444-446,460
+apps/science/src/app/useRebind.ts
+  s_8ccd3553d86d61::t_5f11686bd8e3f4 13,27,46,57,60,85,92-94,99,117,128,134,140,257-263
+apps/science/src/app/useSpectrumFile.tsx
+  s_8ccd3553d86d61::t_46a6d6bbeb9f67 1-177
+apps/science/src/app/useView.ts
+  s_8ccd3553d86d61::t_59a68b1cfa4d8d 12-13,19,129-142,207
+apps/science/src/app/useViewChanges.ts
+  s_8ccd3553d86d61::t_2c9d4a820c2dec 11-18,214-218,266,269-275,277
+apps/science/src/features/citation/useOpenedCitation.ts
+  s_8ccd3553d86d61::t_b10e2dc563cedf 13-14,20,22-25,80-81,138-141,148,168-171,183,185,187,193-195,212-229,237-242,245,247,253,255-261,266,273,287-289,349,355
+apps/science/src/features/examples/useExamples.ts
+  s_8ccd3553d86d61::t_b27b2103d3b946 71-72,107
+apps/science/src/features/inspector/Details.tsx
+  s_8ccd3553d86d61::t_ea09799f21c80c 1-18
+apps/science/src/features/inspector/InfoTab.tsx
+  s_8ccd3553d86d61::t_c46ba813c79185 2,8-177,179-180,182-186,190-193,195-200,204-233,235-244
+apps/science/src/features/inspector/InspectorContent.tsx
+  s_8ccd3553d86d61::t_316b51806dc552 15,119-122,125,127-149
+apps/science/src/features/inspector/MeasureTab.tsx
+  s_8ccd3553d86d61::t_3eef9d7e3e538d 90,112-113,289,302
+apps/science/src/features/inspector/file-words.ts
+  s_8ccd3553d86d61::t_3e9a409b5ef35a 1-279
+apps/science/src/features/inspector/header-fields.ts
+  s_8ccd3553d86d61::t_d904c3557e9b1f 1-102
+apps/science/src/features/inspector/technical-facts.ts
+  s_8ccd3553d86d61::t_4a7851f27b5f97 1-110
+apps/science/src/features/measure/PixelSizeEditor.tsx
+  s_8ccd3553d86d61::t_332b18e0d33927 9,56-57,71,135,138,148,151,172,189
+apps/science/src/features/measure/image-places.ts
+  s_8ccd3553d86d61::t_b2ff0e64b275a7 1-109
+apps/science/src/features/measure/region-shape.ts
+  s_8ccd3553d86d61::t_8ca5d74bb4bac7 11,47,54-58,65-68,220,226,229,232-233
+apps/science/src/features/source/PlaneStepper.tsx
+  s_8ccd3553d86d61::t_7489eb5e477596 1-60
+apps/science/src/features/source/SpectrumChart.tsx
+  s_8ccd3553d86d61::t_d544d1cc78c953 1-169
+apps/science/src/features/source/SpectrumTools.tsx
+  s_8ccd3553d86d61::t_fc7e5a4372b44c 1,3-7,9-34,37,39,41,44-46,50,52-56,58,62,65-68,72,74-76,79,82-83,86-87,90,92-93,95-112,115,117,119-120
+apps/science/src/features/source/axis-words.ts
+  s_8ccd3553d86d61::t_0e965973e1b944 1-125
+apps/science/src/features/source/source-icons.tsx
+  s_8ccd3553d86d61::t_fb38bab0f9ed0e 1-44
+apps/science/src/features/source/source-model.ts
+  s_8ccd3553d86d61::t_7a6c7fbe4088ba 1
+apps/science/src/features/source/spectrum-scale.ts
+  s_8ccd3553d86d61::t_cdf131946ec171 1-137
+apps/science/src/features/source/spectrum.ts
+  s_8ccd3553d86d61::t_7743961cdd7c32 2,22-53,68,74-120,128,134-137
+apps/science/src/project-runtime.ts
+  s_8ccd3553d86d61::t_c79379db790499 136
+apps/science/src/styles/info.css
+  s_8ccd3553d86d61::t_59658fb0702ee4 3,5-11,13-16,18,20-24,26-53,55-57,59,61-92,130,132-134,137,141,143-161,165-171,173-181,183-184,187-189,191-192,194-197,200,203,205,207,209-210,212-214,216-218,220,222-237,240-242,244-247,249-260,262-275,278-283,285-292,294-297,299-304,306-318,321-424,444-450,452-456,458-463,465-469
+apps/science/src/styles/measure.css
+  s_8ccd3553d86d61::t_a5c68d5f902635 75,165
+apps/science/tests/axis-words.test.ts
+  s_8ccd3553d86d61::t_6971efd72a0646 1-56
+apps/science/tests/chosen-files.test.ts
+  s_8ccd3553d86d61::t_fc867bc3a8db86 1-39
+apps/science/tests/file-words.test.ts
+  s_8ccd3553d86d61::t_bb2efaae3fcda9 1-270
+apps/science/tests/image-places.test.ts
+  s_8ccd3553d86d61::t_e83476b1ba6395 1-119
+apps/science/tests/open-problem.test.ts
+  s_8ccd3553d86d61::t_135bacc9896e05 1,35-75
+apps/science/tests/pixel-size.test.ts
+  s_8ccd3553d86d61::t_8bed79941da7a9 1,6-7,47-49,51-61,71-75,82
+apps/science/tests/region-citation.test.ts
+  s_8ccd3553d86d61::t_2fd11c6d26f9fb 13,175-184
+apps/science/tests/region-shape.test.ts
+  s_8ccd3553d86d61::t_f33f9fcef0b9d6 22
+apps/science/tests/saved-counts.test.ts
+  s_8ccd3553d86d61::t_adf7e973959c0c 1-112
+apps/science/tests/spectrum-scale.test.ts
+  s_8ccd3553d86d61::t_668c1ac78bf729 1-91
+docs/IMAGING_WORKER.md
+  s_8ccd3553d86d61::t_6729ff9bbc7933 50,146,176-182,188-189,192-197,199,237,243,245,250
+docs/registered-scientific-measurements.md
+  s_8ccd3553d86d61::t_eb5cc0bd6a19cf 45
+packages/contracts/src/file-description.ts
+  s_8ccd3553d86d61::t_314a3898cb89e7 184-188,200-206,255-259,342,415-417,420-425
+packages/contracts/src/quantity.ts
+  s_8ccd3553d86d61::t_f1c1d30c730d44 47-49,199,201,204,250-258,273-277,307-333
+packages/contracts/tests/file-description.test.ts
+  s_8ccd3553d86d61::t_9a3647fa43f6c6 206-212
+packages/contracts/tests/quantity.test.ts
+  s_8ccd3553d86d61::t_ec43ef24ab81b8 16,140,190-221,228-233
+packages/domain-science/src/actions.ts
+  s_8ccd3553d86d61::t_a53abe334b89a9 93-94,243-255
+packages/imaging/src/worker-client.ts
+  s_8ccd3553d86d61::t_bcf33d2d6b26cd 88-92,773
+packages/imaging/tests/cited-by-library.ts
+  s_8ccd3553d86d61::t_69a7e213ad00e5 1-8
+packages/imaging/tests/open-files.ts
+  s_8ccd3553d86d61::t_84fb6a03b0f958 107-134
+packages/workbench-core/src/source-lifecycle.ts
+  s_8ccd3553d86d61::t_5265b377feb5f1 101-102,120-121,123,125-127,137
+packages/workbench-core/tests/source-lifecycle.test.ts
+  s_8ccd3553d86d61::t_e8a511d328aaf3 152,200,202,236,238-239
+packages/workspace/src/runtime.ts
+  s_8ccd3553d86d61::t_6519ac9b0f0177 77,81,105-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cc4a712dc43fb9e7d24dd34b15ae9d00fee50a7a",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
