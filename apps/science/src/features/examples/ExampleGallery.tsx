@@ -362,22 +362,26 @@ export function ExampleGallery({
                         >
                           {analyzed ? 'Open analyzed example' : 'Open example'}
                         </Button>
-                        <Button
-                          disabled={activity !== undefined}
-                          onClick={() =>
-                            void run(scenario, 'Preparing workflow', (signal) =>
-                              onRunWorkflow(scenario, workflow, signal),
-                            )
-                          }
-                        >
-                          Run workflow
-                        </Button>
-                        <Button
-                          disabled={activity !== undefined}
-                          onClick={() => onInspectWorkflow(workflow)}
-                        >
-                          Inspect {workflow.artifactKind}
-                        </Button>
+                        {workflow.artifactKind === 'steps' ? null : (
+                          <>
+                            <Button
+                              disabled={activity !== undefined}
+                              onClick={() =>
+                                void run(scenario, 'Preparing workflow', (signal) =>
+                                  onRunWorkflow(scenario, workflow, signal),
+                                )
+                              }
+                            >
+                              Run workflow
+                            </Button>
+                            <Button
+                              disabled={activity !== undefined}
+                              onClick={() => onInspectWorkflow(workflow)}
+                            >
+                              Inspect {workflow.artifactKind}
+                            </Button>
+                          </>
+                        )}
                         {busy ? (
                           <Button onClick={() => activity?.controller.abort()}>Cancel</Button>
                         ) : null}
@@ -387,6 +391,11 @@ export function ExampleGallery({
                         <strong>Not available:</strong> {scenario.statusReason}
                       </p>
                     )}
+                    {workflow?.artifactKind === 'steps' ? (
+                      <p className="example-card__analysis">
+                        <strong>Try this:</strong> {workflow.summary}
+                      </p>
+                    ) : null}
                     {scenario.initialAnalysis === undefined ? null : (
                       <p className="example-card__analysis">
                         <strong>Opens analyzed:</strong> {scenario.initialAnalysis.title}.{' '}

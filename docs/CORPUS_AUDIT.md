@@ -10,11 +10,10 @@ enabled examples.
 
 | Status | Count | Meaning |
 | --- | ---: | --- |
-| Enabled | 18 | Four files from PureJsImage-corpus, six generated fixtures, a CC BY 4.0 Leica slice and HeLa height field, and six scenarios from four public-domain micrographs. E. coli and HeLa each have a JPEG and a grayscale GSF intensity entry. |
+| Enabled | 19 | Five files from PureJsImage-corpus, six generated fixtures, a CC BY 4.0 Leica slice and HeLa height field, and six scenarios from four public-domain micrographs. E. coli and HeLa each have a JPEG and a grayscale GSF intensity entry. |
 | Candidate | 5 | Scientifically useful record, but at least one identity, license, subset, or oracle gate remains. |
 | Scheduled | 3 | Exact upstream entry is known; large-data qualification belongs in controlled scheduled tests. |
 | Excluded | 1 | Capability or licensed exact-scenario boundary is not yet ready. |
-| Disabled | 1 | The paper from PureJsImage-corpus is served and hashed, and stays out of the gallery until the paper view exists. |
 
 ## Entry audit
 
@@ -23,7 +22,7 @@ enabled examples.
 | `sytwu.gold-hrtem` | enabled | ready | [Sytwu and others](https://zenodo.org/records/8201849), CC0 1.0. Crop of a gold micrograph as GSF. |
 | `rankl.keysight-grid` | enabled | ready | [Christian Rankl](https://zenodo.org/records/60434), CC BY 4.0. Unchanged MI height map. Needs purejsimage 0.34.0. |
 | `cordiner.titan-ch3cn` | enabled | ready | [Cordiner and Garcia-Berrios](https://zenodo.org/records/3965930), CC BY 4.0, with ALMA data 2015.1.01023.S. Unchanged FITS cube. |
-| `takehara.plos-0232992` | disabled | not ready | [Takehara and others](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0232992), CC BY 4.0. Unchanged PDF. Waits for the paper view. |
+| `takehara.plos-0232992` | enabled | ready | [Takehara and others](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0232992), CC BY 4.0. Unchanged PDF. It has no script. The browser test `paper-app.spec.ts` cites panel C of Figure 2. |
 | `morone.tubulin` | enabled | ready | [Diego Morone](https://zenodo.org/records/17736039), CC BY 4.0. Unchanged ImageJ TIFF stack. |
 | `generated.calibrated-particles` | enabled | ready | Deterministic GSF generator, CC0, offline open, bounded particle recipe, structural oracle. |
 | `generated.touching-particles` | enabled | ready | Deterministic overlapping disks, CC0, offline open, bounded watershed script. |

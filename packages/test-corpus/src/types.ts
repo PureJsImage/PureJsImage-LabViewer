@@ -31,6 +31,7 @@ export type ScenarioCapability =
   | 'accessibility.keyboard'
   | 'results.linked-selection'
   | 'export.bounded'
+  | 'paper.cite-and-check'
 
 export type ExampleWorkflowStepAction =
   | 'gallery.open'
@@ -49,6 +50,8 @@ export type ExampleWorkflowStepAction =
   | 'lifecycle.hostile'
   | 'accessibility.scan'
   | 'visual.capture'
+  | 'paper.region'
+  | 'paper.cite'
 
 export interface CorpusLicenseV1 {
   readonly id: string
@@ -139,7 +142,8 @@ export interface ExampleWorkflowV1 {
   readonly title: string
   readonly summary: string
   readonly artifactId: string
-  readonly artifactKind: 'recipe' | 'script'
+  /** `steps`: a person does them in the Lab. There is no script to show or to run. */
+  readonly artifactKind: 'recipe' | 'script' | 'steps'
   readonly steps: readonly ExampleWorkflowStepV1[]
   readonly oracle: ExampleOracleReferenceV1
   readonly expected: readonly ExampleExpectedAssertionV1[]

@@ -45,6 +45,8 @@ const STEP_ACTIONS = new Set<ExampleWorkflowStepAction>([
   'lifecycle.hostile',
   'accessibility.scan',
   'visual.capture',
+  'paper.region',
+  'paper.cite',
 ])
 const CAPABILITIES = new Set<ScenarioCapability>([
   'source.reader-dataset',
@@ -67,6 +69,7 @@ const CAPABILITIES = new Set<ScenarioCapability>([
   'accessibility.keyboard',
   'results.linked-selection',
   'export.bounded',
+  'paper.cite-and-check',
 ])
 
 function rejectUnknownKeys(
@@ -180,7 +183,7 @@ function validateWorkflows(value: unknown, path: string, issues: CorpusValidatio
       issues.push({ path: `${workflowPath}/id`, message: 'Workflow ID is malformed.' })
     for (const key of ['title', 'summary', 'artifactId'])
       text(workflow[key], `${workflowPath}/${key}`, issues)
-    if (!['recipe', 'script'].includes(String(workflow['artifactKind'])))
+    if (!['recipe', 'script', 'steps'].includes(String(workflow['artifactKind'])))
       issues.push({ path: `${workflowPath}/artifactKind`, message: 'Invalid artifact kind.' })
     if (!Array.isArray(workflow['steps']) || workflow['steps'].length === 0)
       issues.push({ path: `${workflowPath}/steps`, message: 'Workflow steps are required.' })
