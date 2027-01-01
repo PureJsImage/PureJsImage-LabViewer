@@ -74,11 +74,11 @@ export function AgentActionTrail({
           <span className={`${prefix}__trail-hint`}>{actions.length - 1} done</span>
         ) : null}
         {status === 'complete' && actions.length > 0 ? (
-          <span className={`${prefix}__trail-hint`}>Show work</span>
+          <span className={`${prefix}__trail-hint`}>Show</span>
         ) : null}
       </summary>
       <h3 className="visually-hidden" id={headingId}>
-        Action trace
+        Actions
       </h3>
       {listed.length === 0 ? (
         <p className={`${prefix}__trail-empty`}>Reading the workspace…</p>
@@ -104,7 +104,7 @@ export function AgentActionTrail({
         <div className={`${prefix}__trail-previews`}>
           {previews.map((artifact) => (
             <figure key={artifact.id}>
-              <img alt="Bounded workbench preview shared with the model" src={artifact.dataUrl} />
+              <img alt="Small preview that the model got" src={artifact.dataUrl} />
             </figure>
           ))}
         </div>
