@@ -120,7 +120,7 @@ export function MeasureTab({
       ? size
       : pixelSize(withoutPrintResolution(opened.dataset).axes, displayAxes)
   const length = (id: string) => opened.dataset.axes.find((axis) => axis.id === id)?.length ?? 1
-  const { components } = opened.dataset
+  const channel = image && view.channels[image.component]
 
   const selected = measuredRegions.find(({ id }) => id === selectedOnPlane?.id)
   const reading = selected && readingOf(selected)
@@ -143,9 +143,7 @@ export function MeasureTab({
       plane: [
         ...((source?.datasets.length ?? 0) > 1 ? [opened.dataset.name ?? opened.dataset.id] : []),
         ...(selection === undefined ? [] : planeText(opened.dataset.axes, selection)),
-        ...(components.length > 1 && image !== undefined
-          ? [components[image.component]?.name ?? `channel ${image.component + 1}`]
-          : []),
+        ...(channel === undefined ? [] : [channel]),
       ],
       file:
         file === undefined || source === undefined
@@ -251,11 +249,7 @@ export function MeasureTab({
       </VisuallyHidden>
       {selected === undefined ? null : (
         <RegionDetails
-          channel={
-            components.length > 1 && image !== undefined
-              ? (components[image.component]?.name ?? String(image.component + 1))
-              : undefined
-          }
+          channel={channel}
           image={image}
           key={selected.id}
           onCancel={() => values.cancel(selected)}

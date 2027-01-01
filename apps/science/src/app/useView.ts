@@ -1,4 +1,5 @@
 import {
+  channelNames,
   type DisplayMapping,
   type OpenedDatasetDescriptor,
   type OpenedSourceDescriptor,
@@ -106,6 +107,10 @@ export function useView({
   )
   openedRef.current = opened
   const hasDataset = opened !== undefined && selection !== undefined
+  const channels = useMemo(
+    () => (source && opened ? channelNames(source, opened.dataset) : []),
+    [opened, source],
+  )
   const datasetName = opened?.dataset.name ?? opened?.dataset.id
   const activeCalibration = workspace.calibrations.find(
     ({ datasetReferenceId: id }) => id === workspace.active?.datasetReferenceId,
@@ -195,6 +200,7 @@ export function useView({
     analysisDataset,
     analysisOverlay,
     calibratedOpened,
+    channels,
     component,
     datasetName,
     displayMapping,

@@ -7,8 +7,9 @@ import type { PlaneSample } from '../../display-range.js'
 import { axisPairOptions } from '../source/source-model.js'
 import { contrastText, ValueHistogram } from './ValueHistogram.js'
 
-/** Component, plane axes, level and contrast. Nothing here changes a source pixel. */
+/** Channel, plane axes, level and contrast. Nothing here changes a source pixel. */
 export function DisplayTab({
+  channels,
   component,
   mapping,
   onComponent,
@@ -19,6 +20,8 @@ export function DisplayTab({
   selection,
   unit,
 }: {
+  /** Their names. Empty when there is only one. */
+  readonly channels: readonly string[]
   readonly component: number
   readonly mapping: DisplayMapping
   readonly onComponent: (component: number) => void
@@ -90,13 +93,13 @@ export function DisplayTab({
         <p className="panel-note">{contrastText(sample, unit)}</p>
       ) : null}
       <p className="panel-note">Contrast never changes the values of the image.</p>
-      {opened.dataset.components.length > 1 ? (
+      {channels.length > 0 ? (
         <label>
-          Component
+          Channel
           <select value={component} onChange={(event) => onComponent(Number(event.target.value))}>
-            {opened.dataset.components.map((candidate, index) => (
-              <option key={candidate.id} value={index}>
-                {candidate.name ?? candidate.id}
+            {channels.map((name, index) => (
+              <option key={opened.dataset.components[index]?.id} value={index}>
+                {name}
               </option>
             ))}
           </select>
