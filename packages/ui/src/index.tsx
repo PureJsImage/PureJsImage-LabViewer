@@ -619,7 +619,9 @@ export function Menu({
           if (event.newState === 'open') place()
         }}
         onToggle={(event) => {
-          if (event.newState === 'open') enabledItems()[0]?.focus()
+          // The browser tells this a moment later. A person can be in the menu already.
+          if (event.newState === 'open' && !event.currentTarget.contains(document.activeElement))
+            enabledItems()[0]?.focus()
         }}
         popover="auto"
         ref={surface}

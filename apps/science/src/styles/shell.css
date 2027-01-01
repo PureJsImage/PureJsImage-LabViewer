@@ -391,10 +391,6 @@
 
 .panel-kicker,
 .history-list code,
-.mock-profile {
-  font-size: 11px;
-}
-
 .form-stack label,
 table,
 .log-list {
@@ -1032,20 +1028,7 @@ table,
 .ui-tree-row[aria-current="true"] .ui-tree-row__marker {
   background: currentcolor;
 }
-.workbench .ui-tabs__tab {
-  font: 600 13px / 1 var(--wb-font-ui);
-  letter-spacing: 0;
-}
-.workbench .ui-tabs__tab:hover {
-  color: var(--wb-text);
-}
-.workbench .ui-tabs__tab[aria-selected="true"] {
-  color: var(--wb-accent-strong);
-}
-.workbench .ui-tabs__tab[aria-selected="true"]::after {
-  bottom: 0;
-  border-radius: 3px;
-}
+
 .workbench-theme
   :is(
     input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], .project-title),
@@ -1175,7 +1158,6 @@ table,
 
 .form-stack label,
 .history-list code,
-.mock-profile,
 table,
 .log-list {
   font-size: 11px;
