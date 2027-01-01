@@ -1,0 +1,29 @@
+apps-e2e/science/agent-evals/agent-live.spec.ts
+  s_8ccd3553d86d61::t_e3334e89b40455 735
+apps-e2e/science/tests/agent.spec.ts
+  s_8ccd3553d86d61::t_6e979a0f08ac17 208
+packages/ui/src/styles.css
+  s_8ccd3553d86d61::t_b2568aac732f15 522-524,526,531-532,544-549,559-560,567,581,584-586,604-605,610,617-618,623-625,638,644-646,650-651,659,662,666-670,672-673,678,710,737,790,835,871,873-877,880,882-883,886,894,898-900,903,905-906,911,927,930,944,957,975-976,978-979,982-983,987,989,994-1000,1003,1007,1011,1016,1050,1062,1067-1069,1105,1149,1158,1177,1184,1186,1200-1203,1218,1229,1234,1239-1241,1245,1247,1261-1263,1272-1273,1277,1291
+packages/workbench-react/src/AgentActionTrail.tsx
+  s_8ccd3553d86d61::t_56215284632530 77,81,107
+packages/workbench-react/src/AgentConversationShell.tsx
+  s_8ccd3553d86d61::t_1181e9d6f95ee7 65,69-70,160-162,434-438,451,525,534,671,684-686,694,709,742,755,789,820,852-853,856-862,893,897-899,1067,1072,1078,1150
+packages/workbench-react/tests/agent-conversation-shell.test.ts
+  s_8ccd3553d86d61::t_5b6dc3f95e25b1 33,49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "396787a6ed2da66655ab8d9e0300c7f4d5609320",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
