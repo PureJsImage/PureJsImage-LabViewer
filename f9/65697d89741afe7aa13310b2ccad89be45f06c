@@ -1,0 +1,57 @@
+README.md
+  s_8ccd3553d86d61::t_642c2d2a70e413 41,47
+apps-e2e/science/tests/readers.spec.ts
+  s_8ccd3553d86d61::t_ed8b91190147ad 13,55,78
+apps-e2e/science/tests/scientific-integrity.spec.ts
+  s_8ccd3553d86d61::t_e05a852a439648 185
+apps-e2e/science/tests/shell.spec.ts
+  s_8ccd3553d86d61::t_65cfb66557c435 152
+docs/ARCHITECTURE.md
+  s_8ccd3553d86d61::t_2f76a3965f3b99 119
+docs/registered-scientific-measurements.md
+  s_8ccd3553d86d61::t_b446b352fa3b23 20,108
+packages/contracts/src/index.ts
+  s_8ccd3553d86d61::t_d66968298df5c4 162
+packages/contracts/src/spatial-reference.ts
+  s_8ccd3553d86d61::t_e05c649c5f9f4e 35
+packages/imaging/package.json
+  s_8ccd3553d86d61::t_a7078a13d9faa4 24
+packages/imaging/src/package-version.ts
+  s_8ccd3553d86d61::t_e832f9c2635f3e 8
+packages/imaging/tests/cog-atlas.test.ts
+  s_8ccd3553d86d61::t_553aa76fbac470 98,287
+packages/imaging/tests/derived-raster.test.ts
+  s_8ccd3553d86d61::t_0a8480e340c9b2 726
+packages/imaging/tests/fixtures/characterization/science-reader-registry.json
+  s_8ccd3553d86d61::t_6ee460d33f1765 2,4,6-19,32,39,46,60,67,116,123,133,136-137,144,151,158,165,176,212,233,254,261,275,296,303,310,317,324,331,338,345,352,373,387,394,401,408,443,450,478,506,562,611,639,646,653,692,727,734,853,916,923,930,937,979,986,993
+packages/imaging/tests/index.test.ts
+  s_8ccd3553d86d61::t_53617514c9f061 969
+packages/imaging/tests/ome-zarr.test.ts
+  s_8ccd3553d86d61::t_27a685aca2059f 420,425-426
+packages/imaging/tests/readers.test.ts
+  s_8ccd3553d86d61::t_8d5edfd67b13c4 460
+packages/materials-analysis/package.json
+  s_8ccd3553d86d61::t_c2f2340ff5e7fd 23
+packages/workspace/package.json
+  s_8ccd3553d86d61::t_93d5c94ccdb3dd 24
+packages/workspace/src/model.ts
+  s_8ccd3553d86d61::t_3e1f997ff2e06c 234
+pnpm-lock.yaml
+  s_8ccd3553d86d61::t_d95dc6999c567e 377-378,396-397,551-552,1592-1593,2570
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f965697d89741afe7aa13310b2ccad89be45f06c",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
