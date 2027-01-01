@@ -504,6 +504,35 @@ describe('multi-source imaging Worker', () => {
     client.dispose()
   })
 
+  it('gives the next image without waiting for the close of the one before', async () => {
+    const host = new ImagingWorkerHost()
+    const worker = new HostBackedWorker(host)
+    const client = new ImagingWorkerClient({
+      sourcePolicy: 'replace-one',
+      workerFactory: () => worker as unknown as Worker,
+    })
+    await client.initialize()
+    await client.openSample(1, undefined, 'generated.calibrated-particles')
+    const post = worker.postMessage.bind(worker)
+    let close: (() => void) | undefined
+    worker.postMessage = (message) => {
+      const isClose =
+        typeof message === 'object' &&
+        message !== null &&
+        'kind' in message &&
+        message.kind === 'source.close'
+      if (isClose) close = () => post(message)
+      else post(message)
+    }
+    const second = await client.openSample(2, undefined, 'generated.touching-particles')
+    // The Worker has not closed the first one yet.
+    expect(host.diagnostics().aggregate.openSources).toBe(2)
+    close?.()
+    await expect.poll(() => host.diagnostics().aggregate.openSources).toBe(1)
+    expect(host.diagnostics().sources[0]?.id).toBe(second.sourceId)
+    client.dispose()
+  })
+
   it.each([
     ['double', 0.44062142953],
     ['uint32', 16777217],

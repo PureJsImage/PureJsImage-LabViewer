@@ -281,7 +281,7 @@ export class ImagingWorkerClient {
         source.sourceId,
       )
       signal.throwIfAborted()
-      await this.#replacePreviousSource(source, true)
+      this.#replacePreviousSource(source, true)
       return { source, dataset }
     } catch (error) {
       await this.closeSource(source.sourceId, generation)
@@ -339,7 +339,7 @@ export class ImagingWorkerClient {
       'source-bundled.opened',
     )
     this.#files.set(opened.source, () => download(locator.path, locator.name))
-    await this.#replacePreviousSource(opened.source, true)
+    this.#replacePreviousSource(opened.source, true)
     return opened
   }
 
@@ -509,7 +509,7 @@ export class ImagingWorkerClient {
         ),
         'dataset.opened',
       )
-      if (candidate) await this.#replacePreviousSource(candidate)
+      if (candidate) this.#replacePreviousSource(candidate)
       if (this.#retained?.documentId === documentId) this.#retained.shown = true
       return dataset
     } catch (error) {
@@ -822,21 +822,26 @@ export class ImagingWorkerClient {
       const { sourceId, documentId, generation } = source
       const previous = this.#candidate
       this.#candidate = { sourceId, documentId, generation }
-      if (previous) await this.#closeDocument(previous)
-    } else await this.#replacePreviousSource(source)
+      if (previous) this.#leaveDocument(previous)
+    } else this.#replacePreviousSource(source)
     return source
   }
 
-  async #replacePreviousSource(
-    { sourceId, documentId, generation }: OpenDocument,
-    shown = false,
-  ): Promise<void> {
+  #replacePreviousSource({ sourceId, documentId, generation }: OpenDocument, shown = false): void {
     if (this.#sourcePolicy !== 'replace-one') return
     const previous = [this.#retained, this.#candidate]
     this.#retained = { sourceId, documentId, generation, ...(shown ? { shown } : {}) }
     this.#candidate = undefined
     for (const document of previous)
-      if (document && document.sourceId !== sourceId) await this.#closeDocument(document)
+      if (document && document.sourceId !== sourceId) this.#leaveDocument(document)
+  }
+
+  /**
+   * Closes a document that another one replaced. Nobody waits for it: until the caller shows the
+   * new one, a person works with an image whose handles are gone.
+   */
+  #leaveDocument(document: OpenDocument): void {
+    void this.#closeDocument(document).catch(() => undefined)
   }
 
   async #closeDocument({ sourceId, generation }: OpenDocument): Promise<void> {

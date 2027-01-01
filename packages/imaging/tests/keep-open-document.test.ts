@@ -93,7 +93,10 @@ describe('an open that fails or is cancelled', () => {
 
     const third = await client.openLocal([file], file, 3)
     await client.openDataset(third.documentId, third.datasets[0]?.id ?? '', 3)
-    expect(host.diagnostics().sources.map(({ id }) => id)).toEqual([third.sourceId])
+    // The image is there before the Worker has closed the one before.
+    await expect
+      .poll(() => host.diagnostics().sources.map(({ id }) => id))
+      .toEqual([third.sourceId])
     expect(host.diagnostics().aggregate.openDatasets).toBe(1)
   })
 
