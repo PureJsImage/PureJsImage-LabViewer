@@ -1,0 +1,35 @@
+apps-e2e/science/tests/accessibility.spec.ts
+  s_8ccd3553d86d61::t_3bfffb0074cfac 26-32,36-42,45-53,55,146-158
+apps-e2e/science/tests/examples.spec.ts
+  s_8ccd3553d86d61::t_1940748ff5f85b 143-146,148-171,173
+apps-e2e/science/tests/journeys.spec.ts
+  s_8ccd3553d86d61::t_f099b436ca0ab8 32-35,123-124,224-231,247,359,374
+apps-e2e/science/tests/narrow.spec.ts
+  s_8ccd3553d86d61::t_ba1cb040fd0b62 77-87,89-90,95-96,98-101
+apps-e2e/science/tests/particle-analysis.spec.ts
+  s_8ccd3553d86d61::t_2e73aa0371a2d5 125-132
+apps-e2e/science/tests/registered.spec.ts
+  s_8ccd3553d86d61::t_b8b2646e434df9 49-50,58-59
+apps-e2e/science/tests/start-page.spec.ts
+  s_8ccd3553d86d61::t_53358581f11aa2 148-150,170,173-176,315-320,322-323,326-328,331-336
+apps-e2e/science/tests/support/person.ts
+  s_8ccd3553d86d61::t_1ffa8620c514d3 39-49
+apps-e2e/science/tests/ux-validation.spec.ts
+  s_8ccd3553d86d61::t_123c0d7d1c290f 191,219-221
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "85d036796f15e7854e36a4a65959d0acde525265",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
