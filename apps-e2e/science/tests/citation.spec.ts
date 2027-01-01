@@ -241,7 +241,8 @@ test('asks for the cited file, and says what is wrong with other files', async (
   // A citation of the library alone, and one with a block that is not right, open as well.
   for (const lab of [undefined, { kind: '<b>', pixelSize: { across: -1 } }]) {
     await openCitation(page, JSON.stringify({ ...library, lab }))
-    await expect(citation).toContainText('This citation needs ramp.gsf')
+    // The file that was chosen above is the open image now.
+    await expect(citation).toContainText('This file matches the citation')
     await expect(citation).not.toContainText('Written by the Lab')
   }
 })

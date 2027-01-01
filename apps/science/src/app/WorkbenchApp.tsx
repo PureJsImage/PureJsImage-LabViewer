@@ -527,7 +527,9 @@ function WorkbenchRuntime({
               viewChanges={viewChanges}
             />
 
-            {hasView || inspectorTab === 'agent' ? (
+            {hasView ||
+            inspectorTab === 'agent' ||
+            measurements.openedCitation.citation !== undefined ? (
               <>
                 <Splitter
                   label="Resize inspector"

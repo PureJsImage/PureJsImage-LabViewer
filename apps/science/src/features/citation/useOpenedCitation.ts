@@ -10,16 +10,19 @@ import { type ExampleScenarioV1, enabledExampleScenarios } from '@pji-workbench/
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { View } from '../../app/useView.js'
 import { placeAtLevel } from '../measure/image-level.js'
+import { paperOf } from '../paper/example-paper.js'
+import { isPaper } from '../paper/usePaper.js'
 import { presentText } from './citation-words.js'
 import { isPlaneShown, planeTarget } from './cited-plane.js'
 import { sha256Of } from './file-hash.js'
 import { showCitation } from './useCitation.js'
 
-/** How the page opens a file as an image. The citation itself opens nothing. */
+/** How the page opens a file. The citation itself opens nothing. */
 export interface FileOpener {
-  readonly openFiles: (files: readonly File[]) => void
-  /** Only its file, without an analysis. */
-  readonly openExample: (scenario: ExampleScenarioV1) => Promise<unknown>
+  readonly openImages: (files: readonly File[]) => void
+  /** A paper shows its own citation. False when it did not open. */
+  readonly openPaper: (file: File, citation: File) => Promise<boolean>
+  readonly openExample: (scenario: ExampleScenarioV1, citation: File) => Promise<unknown>
 }
 
 interface CheckedFile {
@@ -167,15 +170,18 @@ export function useOpenedCitation({
     [client, compare],
   )
 
+  /** With the cited file when it was chosen together with its citation. */
   const open = useCallback(
-    async (file: File): Promise<void> => {
+    async (file: File, cited?: File): Promise<void> => {
       const signal = start()
       const base = { savedAs: file.name, json: '' }
       setCitation({ ...base, state: 'reading' })
       try {
         const json = await file.text()
         const content = await evidence.readCitation(json, { signal })
-        if (!signal.aborted) await look({ ...base, json }, content, shownSource.current, signal)
+        if (signal.aborted) return
+        if (cited === undefined) await look({ ...base, json }, content, shownSource.current, signal)
+        else await compare({ ...base, json }, content, cited, signal)
       } catch (error) {
         if (signal.aborted) return
         const code = error instanceof EvidenceError ? error.code : undefined
@@ -192,32 +198,43 @@ export function useOpenedCitation({
         )
       }
     },
-    [evidence, look, start],
+    [compare, evidence, look, start],
   )
+
+  const close = useCallback((): void => {
+    running.current?.abort()
+    setCitation(undefined)
+  }, [])
 
   const chooseFile = useCallback(
     async (file: File): Promise<void> => {
       const current = present.current
       if (current === undefined || !('content' in current)) return
       const { content, json, savedAs } = current
+      if (await isPaper(file)) {
+        const isOpen = await opener.current?.openPaper(file, new File([json], savedAs))
+        if (isOpen === true && present.current === current) close()
+        return
+      }
       // A file that cannot be read changes nothing: the image before stays.
       if (await compare({ json, savedAs }, content, file, start()))
-        opener.current?.openFiles([file])
+        opener.current?.openImages([file])
     },
-    [compare, start],
+    [close, compare, start],
   )
 
   const openExample = useCallback((): void => {
     const current = present.current
     if (current?.state !== 'file-needed' || current.example === undefined) return
+    const { example, json, savedAs } = current
     // The check starts when the image of the example is there. The page says why one did not open.
-    opener.current?.openExample(current.example).catch(() => undefined)
-  }, [])
-
-  const close = useCallback((): void => {
-    running.current?.abort()
-    setCitation(undefined)
-  }, [])
+    opener.current
+      ?.openExample(example, new File([json], savedAs))
+      .then(() => {
+        if (paperOf(example) !== undefined && present.current === current) close()
+      })
+      .catch(() => undefined)
+  }, [close])
 
   // Another image is another question, unless it is the file that was just checked.
   useEffect(() => {

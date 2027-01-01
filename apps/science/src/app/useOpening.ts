@@ -27,7 +27,6 @@ import {
 import type { WorkspaceSourceReference } from '@pji-workbench/workspace'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PublicEnvironment } from '../environment.js'
-import { isPaper } from '../features/paper/usePaper.js'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import type { ScriptStudioState } from '../features/scripts/useScriptStudio.js'
 import {
@@ -39,6 +38,7 @@ import {
 import { RECENT_SOURCE_KEY, readRecentSources } from '../features/source/source-model.js'
 import { isCompanion } from '../features/source/spectrum.js'
 import { beginUxTask } from '../ux-instrumentation.js'
+import { sortChosenFiles } from './chosen-files.js'
 import { wholePlaneRoi } from './plane-regions.js'
 import type { AdvancedAnalysis } from './useAdvancedAnalysis.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
@@ -87,14 +87,15 @@ export function useOpening({
 }) {
   const { setBatchRows } = advanced
   const { applyProjectMutation, currentSnapshot } = history
-  const { executeAnalysisGraph } = measurements
+  const { executeAnalysisGraph, openedCitation } = measurements
+  const { connect: connectCitation, open: readCitation } = openedCitation
   const { appendLog, setError, setReaderNotice } = messages
   const { setInspectorTab, setShowInspector, showSeveralFiles } = panels
   const {
     cancel: cancelPaper,
+    checkCitation: checkPaperCitation,
     close: closePaper,
     openExample: openPaperExample,
-    openFiles: openPaperFiles,
     openPaper,
   } = papers
   const { close: closeSpectrum, show: showSpectrum } = spectrumFile
@@ -129,6 +130,8 @@ export function useOpening({
   const fileInput = useRef<HTMLInputElement>(null)
   const omeZarrZipInput = useRef<HTMLInputElement>(null)
   const omeZarrDirectoryInput = useRef<HTMLInputElement>(null)
+  /** Counts what a person asked to open. Files that were chosen before the last one do not open. */
+  const asked = useRef(0)
 
   useEffect(() => {
     void client
@@ -281,6 +284,7 @@ export function useOpening({
       reviewSignal?: AbortSignal,
     ): Promise<OpenedDatasetDescriptor | undefined> => {
       const finishUxTask = beginUxTask('source.open')
+      asked.current += 1
       const { generation: nextGeneration, signal: activitySignal } = activity.current.startOpen()
       const signal = reviewSignal ? AbortSignal.any([activitySignal, reviewSignal]) : activitySignal
       cancelPaper()
@@ -395,8 +399,9 @@ export function useOpening({
   }, [])
 
   const openExample = useCallback(
-    async (scenario: ExampleScenarioV1, signal: AbortSignal): Promise<void> => {
-      if (await openPaperExample(scenario, signal)) return
+    async (scenario: ExampleScenarioV1, signal: AbortSignal, citation?: File): Promise<void> => {
+      asked.current += 1
+      if (await openPaperExample(scenario, signal, citation)) return
       const fixture = resolveExampleFixture(scenario.id)
       const cancel = (): void => {
         activity.current.cancelOpen()
@@ -427,7 +432,8 @@ export function useOpening({
             ? { ...DEFAULT_PARTICLE_WORKFLOW, watershed: true }
             : DEFAULT_PARTICLE_WORKFLOW,
         )
-        const preset = scenario.initialAnalysis
+        // A prepared analysis would hide the cited place.
+        const preset = citation === undefined ? scenario.initialAnalysis : undefined
         if (preset !== undefined) {
           // Let React commit the opened dataset and run its lifecycle effects before tracking the
           // preset analysis. Otherwise cleanup for the previous dataset can cancel the new run.
@@ -541,13 +547,8 @@ export function useOpening({
     ],
   )
 
-  const openFiles = useCallback(
+  const openImages = useCallback(
     (input: readonly File[], selection?: LocalReaderSelection): void => {
-      if (!selection && input.length === 1 && input[0]?.name === 'inventory.json') {
-        setInventoryFile(input[0])
-        return
-      }
-      if (!selection && openPaperFiles(input)) return
       let files: readonly File[]
       try {
         files = prepareLocalFiles(input, selection?.readerId)
@@ -557,24 +558,68 @@ export function useOpening({
       }
       const primary = files[0]
       if (primary === undefined) return
-      let paper = false
       void runOpen(
-        async (nextGeneration, signal) => {
-          // A PDF can have any name. Its first bytes tell.
-          paper = !selection && (await isPaper(primary))
-          if (paper) activity.current.cancelOpen()
-          signal.throwIfAborted()
-          return client.openLocal(files, primary, nextGeneration, signal, selection, 'paged')
-        },
+        (nextGeneration, signal) =>
+          client.openLocal(files, primary, nextGeneration, signal, selection, 'paged'),
         localSourceLocator(files),
         false,
         client,
         files,
-      ).then(() => {
-        if (paper) void openPaper(primary)
-      })
+      )
     },
-    [activity, client, openPaper, openPaperFiles, runOpen, setError],
+    [client, runOpen, setError],
+  )
+
+  /** The open paper checks a citation about a paper. All others need the image area. */
+  const openCitation = useCallback(
+    async (citation: File, cited?: File): Promise<void> => {
+      if (cited === undefined && (await checkPaperCitation(citation))) return
+      closePaper()
+      closeSpectrum()
+      await readCitation(citation, cited)
+    },
+    [checkPaperCitation, closePaper, closeSpectrum, readCitation],
+  )
+
+  /** Every file that a person chooses or drops comes here. Its content decides, not its name. */
+  const openFiles = useCallback(
+    (input: readonly File[], selection?: LocalReaderSelection): void => {
+      // Files for a chosen reader are what the person says they are.
+      if (selection !== undefined) {
+        openImages(input, selection)
+        return
+      }
+      asked.current += 1
+      const turn = asked.current
+      const open = async (): Promise<void> => {
+        const chosen = await sortChosenFiles(input)
+        if (turn !== asked.current) return
+        if (chosen.kind === 'inventory') setInventoryFile(chosen.file)
+        else if (chosen.kind === 'citation') await openCitation(chosen.citation)
+        else if (chosen.kind === 'paper') await openPaper(chosen.paper, chosen.citation)
+        else if (chosen.citation === undefined) openImages(chosen.files)
+        else {
+          // Only one file can be cited. It is checked first, and then it opens as the checked one.
+          await openCitation(
+            chosen.citation,
+            chosen.files.length === 1 ? chosen.files[0] : undefined,
+          )
+          if (turn === asked.current) openImages(chosen.files)
+        }
+      }
+      void open()
+    },
+    [openCitation, openImages, openPaper],
+  )
+  useEffect(
+    () =>
+      connectCitation({
+        openImages,
+        openPaper,
+        openExample: (scenario, citation) =>
+          openExample(scenario, new AbortController().signal, citation),
+      }),
+    [connectCitation, openExample, openImages, openPaper],
   )
 
   const openOmeZarrDirectoryFiles = useCallback(
