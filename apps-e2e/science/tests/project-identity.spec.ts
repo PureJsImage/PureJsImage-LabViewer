@@ -1,6 +1,7 @@
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { scaledCube } from '../../../packages/imaging/tests/evidence-files.js'
 import { chooseFromMenu, openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
 
 const HEIGHTS = resolve('apps/science/public/registered-control/image.gsf')
@@ -67,4 +68,70 @@ test('opens a project from an older reader version and still refuses another fil
   await expect(mismatch).toBeVisible()
   await expect(image).toHaveCount(0)
   await expect(note).toHaveCount(0)
+})
+
+/** A project of the time when the Lab showed counts: no scale, and contrast and threshold in counts. */
+function inCounts(project: string): string {
+  const root = JSON.parse(project)
+  const workspace = root.workspace ?? root
+  const [{ descriptor }] = workspace.datasets
+  descriptor.sampleType = 'int16'
+  for (const component of descriptor.components) delete component.storedCounts
+  workspace.layers[0].mapping = { mode: 'linear', range: 'manual', minimum: 2, maximum: 20 }
+  workspace.analysis.graph = {
+    schemaVersion: 1,
+    inputs: [{ name: 'source', valueType: { id: 'purejsimage.scientific.dataset', version: 1 } }],
+    nodes: [
+      {
+        id: 'threshold',
+        label: 'Threshold',
+        operation: { id: 'purejsimage.analysis.threshold', version: 1 },
+        inputs: [{ port: 'dataset', source: { kind: 'input', input: 'source' } }],
+        parameters: { mode: 'greater-than', component: 0, threshold: 9 },
+      },
+    ],
+    outputs: [{ name: 'mask', source: { kind: 'node', nodeId: 'threshold', output: 'dataset' } }],
+  }
+  return JSON.stringify(root)
+}
+
+test('shows the limits of an older project in the values of the file', async ({ page }, info) => {
+  // Counts from 0 to 29, and a value is a count times 0.5 plus 10.
+  const file = info.outputPath('counts.cub')
+  await writeFile(file, scaledCube())
+  await openWorkbench(page)
+  await page.getByLabel('Choose local scientific files').setInputFiles(file)
+  await waitForWorkbenchSettled(page)
+  const exported = async (): Promise<string> => {
+    const downloading = page.waitForEvent('download')
+    await chooseFromMenu(page, 'Project', 'Export')
+    return readFile(await (await downloading).path(), 'utf8')
+  }
+  const project = info.outputPath('counts.pji-lab.json')
+  await writeFile(project, inCounts(await exported()))
+  await chooseFromMenu(page, 'Project', 'New')
+  await page.getByLabel('Import PureJsImage Lab project').setInputFiles(project)
+  await expect(page.getByRole('heading', { name: /must be rebound/u })).toBeVisible()
+  await page.getByLabel('Rebind local source files').setInputFiles(file)
+
+  await expect(page.getByTestId('reader-update')).toContainText(
+    'The saved contrast and threshold were converted to values.',
+  )
+  const limits = async (): Promise<unknown> => {
+    const root = JSON.parse(await exported())
+    const { analysis, layers } = root.workspace ?? root
+    const { maximum, minimum } = layers[0].mapping
+    return { maximum, minimum, threshold: analysis.graph.nodes[0].parameters.threshold }
+  }
+  const values = { maximum: 20, minimum: 11, threshold: 14.5 }
+  expect(await limits()).toEqual(values)
+
+  // A project that was saved after that is not converted again.
+  await writeFile(project, await exported())
+  await chooseFromMenu(page, 'Project', 'New')
+  await page.getByLabel('Import PureJsImage Lab project').setInputFiles(project)
+  await page.getByLabel('Rebind local source files').setInputFiles(file)
+  await waitForWorkbenchSettled(page)
+  await expect(page.getByTestId('reader-update')).toHaveCount(0)
+  expect(await limits()).toEqual(values)
 })

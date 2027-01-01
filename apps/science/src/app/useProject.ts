@@ -24,6 +24,7 @@ import {
 } from '../features/project/project-actions.js'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import type { ProjectDialogState } from './ProjectDialog.js'
+import { openedAgainNote, projectWithValues } from './saved-counts.js'
 import type { AdvancedAnalysis } from './useAdvancedAnalysis.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import { analysisOutputLabel } from './useMeasurements.js'
@@ -236,21 +237,22 @@ export function useProject({
             throw new Error('The imaging runtime was not materialized.')
           setSource(materialized.source)
           setOpened(materialized.dataset)
-          setSelection(snapshot.active?.plane)
-          setComponent(snapshot.active?.component ?? 0)
-          const layer = snapshot.layers.find(
-            ({ datasetReferenceId }) => datasetReferenceId === snapshot.active?.datasetReferenceId,
+          const inValues = projectWithValues(snapshot, materialized.dataset.dataset)
+          const shown = inValues?.snapshot ?? snapshot
+          if (inValues !== undefined) replaceWorkspace(shown)
+          setSelection(shown.active?.plane)
+          setComponent(shown.active?.component ?? 0)
+          const layer = shown.layers.find(
+            ({ datasetReferenceId }) => datasetReferenceId === shown.active?.datasetReferenceId,
           )
           setMapping(layer?.mapping ?? { mode: 'linear', range: 'auto' })
           activity.current.syncGeneration(materialized.source.generation)
           appendLog(
             `Replayed ${materialized.source.source.name} from project revision ${snapshot.revision}`,
           )
-          setReaderNotice(
-            result.identity?.kind === 'reader-updated' ? result.identity.message : undefined,
-          )
-          if (snapshot.analysis.graph.nodes.length > 0)
-            await replayAnalysis(snapshot, materialized.dataset)
+          setReaderNotice(openedAgainNote(result.identity, inValues))
+          if (shown.analysis.graph.nodes.length > 0)
+            await replayAnalysis(shown, materialized.dataset)
         } else showNothing()
       } catch (replayError) {
         if (signal.aborted) showNothing()
@@ -263,6 +265,7 @@ export function useProject({
       appendLog,
       client,
       reconciler,
+      replaceWorkspace,
       replayAnalysis,
       runtime,
       activeResult,

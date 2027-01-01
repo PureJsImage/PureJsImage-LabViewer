@@ -10,6 +10,7 @@ import {
 import { localSourceLocator, sourceRebindMutation } from '@pji-workbench/workbench-core'
 import {
   type SemanticSourceId,
+  type SourceIdentityDecision,
   sourceIdentityDecision,
   validateSemanticIdentity,
   type WorkspaceSourceReference,
@@ -23,6 +24,7 @@ import {
   pickOmeZarrDirectoryFiles,
   withOmeZarrOpenError,
 } from '../features/source/ome-zarr-open.js'
+import { openedAgainNote, projectWithValues } from './saved-counts.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import type { Messages } from './useMessages.js'
 import type { Opening } from './useOpening.js'
@@ -55,7 +57,7 @@ export function useRebind({
   readonly uncover: () => void
   readonly view: View
 }) {
-  const { applyProjectMutation, currentSnapshot, historyState } = history
+  const { applyProjectMutation, currentSnapshot, historyState, replaceWorkspace } = history
   const workspace = historyState.snapshot
   const { appendLog, setError, setReaderNotice } = messages
   const { lastOpen, omeZarrDirectoryInput, omeZarrZipInput, setStatus } = opening
@@ -80,12 +82,16 @@ export function useRebind({
       files: readonly File[],
       nextSource: OpenedSourceDescriptor,
       nextDataset: OpenedDatasetDescriptor,
+      identity?: SourceIdentityDecision,
     ): void => {
       const primary = files[0]
       if (primary === undefined) return
       const reboundLocator = nextSource.source.kind.startsWith('ome-zarr')
         ? locatorForOpenedOmeZarr(nextSource, files)
         : localSourceLocator(files)
+      // The next change replaces the saved description of the file, which shows what has to change.
+      const inValues = projectWithValues(currentSnapshot(), nextDataset.dataset)
+      if (inValues !== undefined) replaceWorkspace(inValues.snapshot)
       applyProjectMutation(sourceRebindMutation(sourceId, files, nextSource, reboundLocator))
       runtime.bindLocalFiles(sourceId, files)
       runtime.adopt(sourceId, nextSource, nextDataset)
@@ -108,6 +114,7 @@ export function useRebind({
             range: 'auto',
           },
       )
+      setReaderNotice(openedAgainNote(identity, inValues))
       setRebindSourceId(undefined)
       setIdentityMismatch(undefined)
       setError(undefined)
@@ -118,11 +125,13 @@ export function useRebind({
       appendLog,
       applyProjectMutation,
       currentSnapshot,
+      replaceWorkspace,
       runtime,
       setComponent,
       setError,
       setMapping,
       setOpened,
+      setReaderNotice,
       setRebindSourceId,
       setSelection,
       setShowInspector,
@@ -245,11 +254,13 @@ export function useRebind({
         await client.setPlane(nextDataset.handleId, nextGeneration, saved.plane)
         signal.throwIfAborted()
         activity.current.completeOpen(nextGeneration)
-        applyRebind(sourceReference.id, files, nextSource, {
-          ...nextDataset,
-          selection: saved.plane,
-        })
-        setReaderNotice(identity.kind === 'reader-updated' ? identity.message : undefined)
+        applyRebind(
+          sourceReference.id,
+          files,
+          nextSource,
+          { ...nextDataset, selection: saved.plane },
+          identity,
+        )
       } catch (rebindError) {
         if (turn === lastOpen.current) setStatus('ready')
         if (signal.aborted) return
@@ -274,7 +285,6 @@ export function useRebind({
       setError,
       lastOpen,
       setStatus,
-      setReaderNotice,
     ],
   )
 
