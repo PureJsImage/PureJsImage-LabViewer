@@ -10,9 +10,11 @@ The application is not yet versioned for release (`0.0.0`).
 ### Added
 
 - Five example files from PureJsImage-corpus with thumbnails and full credits: a gold
-  micrograph, a step height grid, an ALMA cube of Titan, a confocal stack and a paper. The
-  first four open from the start page and the library, which lists them first. The paper waits
-  for the paper view. The library no longer has a tab for planned datasets.
+  micrograph, a step height grid, an ALMA cube of Titan, a confocal stack and a paper.
+- The first screen opens each of them with one click, at the right plane or page and with the right
+  tool, and keeps the first task on the image until it is done. Files can be dropped anywhere.
+- The example library has groups, a search, small pictures made from the files, and a card for the
+  linked EDS files. It no longer has a tab for planned datasets.
 - Lab links local GSF images to EDAX maps. Inspect a pair, measure a region,
   save the detector counts as a job ZIP and verify it with the original files.
 - Lab loads all 140 scientific browser readers from PureJsImage 0.34.0 on demand.
@@ -21,8 +23,8 @@ The application is not yet versioned for release (`0.0.0`).
   while keeping the active image open.
 - Lab keeps double precision for float64 and wide integer tiles, cursor samples and
   display statistics. This fixes images that failed during conversion to float32.
-- The welcome screen links to NIH HeLa and CDC E. coli examples with original and
-  grayscale variants. The inspector can open over the viewport on small screens.
+- The library has NIH HeLa and CDC E. coli examples with original and grayscale variants.
+  The inspector can open over the viewport on small screens.
 
 - Shared `AgentConversationShell` for Science and Atlas, restricted Markdown answers, OpenRouter
   keys remembered in this browser unless the user unchecks that option, visible revocable

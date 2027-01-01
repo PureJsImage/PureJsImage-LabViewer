@@ -1,6 +1,6 @@
 # Link a microscope region to an EDS map
 
-Choose **Open linked EDS example** in Lab.
+Open **Examples** in Lab and choose **Open example** on the card **Linked EDS counts**.
 Select **Inspect pair**, then **Measure counts**. Four detector pixels contribute
 704 counts at 1 keV and 44 at 1.5 keV. Each sum uses the original detector samples.
 Changing the display contrast cannot change either sum.
