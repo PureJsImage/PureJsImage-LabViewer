@@ -1,0 +1,25 @@
+apps/science/src/project-runtime.ts
+  s_8ccd3553d86d61::t_65b9763eb80407 10,56
+packages/workspace/src/runtime.ts
+  s_8ccd3553d86d61::t_f535366413ef1a 15-21,29-54,104-108
+packages/workspace/src/validation.ts
+  s_8ccd3553d86d61::t_84300f6a98df8f 999-1015,1018-1022
+packages/workspace/tests/index.test.ts
+  s_8ccd3553d86d61::t_f6d02b0a1497f6 730-810
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "16b3c72bd4eef04a2d4121d1f68cc85d5646f892",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
