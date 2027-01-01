@@ -43,6 +43,7 @@ import type { RoiTool, ViewportRoi } from '../ScientificViewport.js'
 import { beginUxTask, measureUxNextPaint } from '../ux-instrumentation.js'
 import { abortSignal, type ToolboxOperation } from './action-values.js'
 import { matchesRoiPlane, PARTICLE_WHOLE_PLANE_ID } from './plane-regions.js'
+import { stepsMutations } from './saved-steps.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import { useEvidence } from './useEvidence.js'
 import type { Messages } from './useMessages.js'
@@ -365,7 +366,12 @@ export function useMeasurements({
         uncommittedResult = undefined
         if (previous !== undefined) await releaseAnalysisHandle(previous, target, targetClient)
         controller.signal.throwIfAborted()
-        if (options.commit === true) applyProjectMutation({ kind: 'analysis.set-graph', graph })
+        if (options.commit === true) {
+          // One step of Undo.
+          const gesture = Symbol('steps')
+          for (const mutation of stepsMutations(graph, options.roi))
+            applyProjectMutation(mutation, gesture)
+        }
         const derivedDataset =
           options.overlay === undefined
             ? execution.outputs.find(({ kind }) => kind === 'dataset')

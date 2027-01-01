@@ -24,7 +24,7 @@ import {
   pickOmeZarrDirectoryFiles,
   withOmeZarrOpenError,
 } from '../features/source/ome-zarr-open.js'
-import { openedAgainNote, projectWithValues } from './saved-counts.js'
+import { projectWithValues } from './saved-counts.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import type { Messages } from './useMessages.js'
 import type { Opening } from './useOpening.js'
@@ -59,10 +59,10 @@ export function useRebind({
 }) {
   const { applyProjectMutation, currentSnapshot, historyState, replaceWorkspace } = history
   const workspace = historyState.snapshot
-  const { appendLog, setError, setReaderNotice } = messages
+  const { appendLog, setError } = messages
   const { lastOpen, omeZarrDirectoryInput, omeZarrZipInput, setStatus } = opening
   const { setShowInspector } = panels
-  const { rebindSourceId, setRebindSourceId } = project
+  const { openAgain, rebindSourceId, setRebindSourceId } = project
   const { activity } = session
   const { setComponent, setMapping, setOpened, setSelection, setSource, viewNumber } = view
   const [identityMismatch, setIdentityMismatch] = useState<{
@@ -114,24 +114,24 @@ export function useRebind({
             range: 'auto',
           },
       )
-      setReaderNotice(openedAgainNote(identity, inValues))
       setRebindSourceId(undefined)
       setIdentityMismatch(undefined)
       setError(undefined)
       setStatus('ready')
       appendLog(`Rebound ${primary.name} after identity approval`)
+      void openAgain(snapshot, nextDataset, identity, inValues)
     },
     [
       appendLog,
       applyProjectMutation,
       currentSnapshot,
+      openAgain,
       replaceWorkspace,
       runtime,
       setComponent,
       setError,
       setMapping,
       setOpened,
-      setReaderNotice,
       setRebindSourceId,
       setSelection,
       setShowInspector,

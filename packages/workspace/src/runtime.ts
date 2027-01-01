@@ -42,7 +42,7 @@ export function sourceIdentityDecision(
       kind: 'reader-updated',
       expected,
       actual,
-      message: `This project was saved with version ${expected.reader.version} of the reader ${expected.reader.id}. Version ${actual.reader.version} reads the file now. Results are calculated again. Regions keep their pixel positions, so check them against the image.`,
+      message: `This project was saved with version ${expected.reader.version} of the reader ${expected.reader.id}. Version ${actual.reader.version} reads the file now.`,
     }
   return {
     kind: 'mismatch',

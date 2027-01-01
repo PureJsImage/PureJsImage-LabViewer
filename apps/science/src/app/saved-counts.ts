@@ -1,6 +1,7 @@
 import { type DatasetDescriptor, type DisplayMapping, isRecord } from '@pji-workbench/contracts'
 import { ANALYSIS_OPERATIONS } from '@pji-workbench/domain-science'
 import type { SourceIdentityDecision, WorkspaceSnapshot } from '@pji-workbench/workspace'
+import type { SavedSteps } from './saved-steps.js'
 
 type AnalysisGraph = WorkspaceSnapshot['analysis']['graph']
 type Rule = Readonly<{ scale: number; offset: number }>
@@ -91,14 +92,30 @@ export function projectWithValues(
   }
 }
 
-/** What a person must know when a saved project is not read as it was saved. */
+/**
+ * What a person must know when a saved project is not read as it was saved. `steps` is missing while
+ * they run, and when the project has none.
+ */
 export function openedAgainNote(
   identity: SourceIdentityDecision | undefined,
   inValues: ReturnType<typeof projectWithValues>,
+  { analysis }: WorkspaceSnapshot,
+  steps?: SavedSteps,
 ): string | undefined {
+  const isUpdated = identity?.kind === 'reader-updated'
   const notes = [
-    ...(identity?.kind === 'reader-updated' ? [identity.message] : []),
+    ...(isUpdated ? [identity.message] : []),
+    ...(isUpdated && analysis.roiSet.rois.length > 0
+      ? ['Regions keep their pixel positions, so check them against the image.']
+      : []),
     ...(inValues === undefined ? [] : [inValues.text]),
+    ...(steps === undefined
+      ? []
+      : !steps.ran
+        ? [steps.text]
+        : isUpdated || inValues !== undefined
+          ? ['The saved steps ran again.']
+          : []),
   ]
   return notes.length === 0 ? undefined : notes.join(' ')
 }
