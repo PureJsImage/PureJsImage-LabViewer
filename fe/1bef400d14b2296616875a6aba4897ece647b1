@@ -1,0 +1,31 @@
+apps/science/src/features/citation/cited-plane.ts
+  s_8ccd3553d86d61::t_7e90b26c49035a 9
+apps/science/src/features/citation/lab-block.ts
+  s_8ccd3553d86d61::t_782b58dee60ff1 5-6
+apps/science/src/features/citation/region-text.ts
+  s_8ccd3553d86d61::t_3e7032d381962a 6,14
+apps/science/src/features/citation/useOpenedCitation.ts
+  s_8ccd3553d86d61::t_0632c5cca8967e 33
+apps/science/src/features/citation/useRegionCitations.ts
+  s_8ccd3553d86d61::t_7246946012e4f8 16,32-33
+apps/science/src/features/measure/PixelSizeEditor.tsx
+  s_8ccd3553d86d61::t_f24d7498194d91 16
+apps/science/src/features/measure/region-shape.ts
+  s_8ccd3553d86d61::t_5cb1f5871716ac 192
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fe1bef400d14b2296616875a6aba4897ece647b1",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
