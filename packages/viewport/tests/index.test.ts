@@ -63,7 +63,15 @@ describe('camera math', () => {
     ).toEqual({ worldLength: 40, screenLength: 80, label: '20 nm' })
     expect(
       calculateScaleBar({ center: { x: 0, y: 0 }, zoom: 64 }, { unitsPerPixel: 1e-6, unit: 'm' }),
-    ).toEqual({ worldLength: 1, screenLength: 64, label: '1e-6 m' })
+    ).toEqual({ worldLength: 1, screenLength: 64, label: '1 µm' })
+    const label = (unitsPerPixel: number, unit: string) =>
+      calculateScaleBar({ center: { x: 0, y: 0 }, zoom: 1 }, { unitsPerPixel, unit }).label
+    expect(label(50, 'nm')).toBe('5 µm')
+    expect(label(5e-8, 'm')).toBe('5 µm')
+    expect(label(1000, 'nm')).toBe('100 µm')
+    expect(label(1e-12, 'm')).toBe('100 pm')
+    expect(label(0.01, '1/nm')).toBe('1 1/nm')
+    expect(label(1e-5, 'degree')).toBe('3.6″')
   })
 
   it('hit tests the highest priority overlapping overlay', () => {

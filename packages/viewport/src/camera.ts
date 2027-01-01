@@ -1,3 +1,4 @@
+import { formatLength } from '@pji-workbench/contracts'
 import { assertPositive } from './assert.js'
 import type {
   Bounds,
@@ -186,13 +187,6 @@ export function cameraLimitsForWorldLayer(
   }
 }
 
-function formatMeasurement(value: number): string {
-  if (value < 0.01) return value.toExponential(0)
-  if (value >= 100) return value.toFixed(0)
-  if (value >= 10) return value.toFixed(1).replace(/\.0$/, '')
-  return value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')
-}
-
 export function calculateScaleBar(
   camera: Camera,
   calibration: Calibration,
@@ -210,7 +204,7 @@ export function calculateScaleBar(
   return {
     worldLength,
     screenLength: worldLength * camera.zoom,
-    label: `${formatMeasurement(physicalLength)} ${calibration.unit}`,
+    label: formatLength(physicalLength, calibration.unit),
   }
 }
 
