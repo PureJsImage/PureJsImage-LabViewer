@@ -1,0 +1,43 @@
+apps-e2e/science/agent-evals/agent-live.spec.ts
+  s_8ccd3553d86d61::t_051fdb895329f5 336,407,512,617,665,709,728
+apps-e2e/science/tests/accessibility.spec.ts
+  s_8ccd3553d86d61::t_d419ff25e638e8 148
+apps-e2e/science/tests/agent.spec.ts
+  s_8ccd3553d86d61::t_3494d80edde8bd 656
+apps-e2e/science/tests/examples.spec.ts
+  s_8ccd3553d86d61::t_b06b0c256e4d82 93
+apps-e2e/science/tests/particle-analysis.spec.ts
+  s_8ccd3553d86d61::t_72a936cd6db2aa 55,60-64
+apps-e2e/science/tests/trust.spec.ts
+  s_8ccd3553d86d61::t_9ec2e9394950e8 604
+apps/science/src/app/useMeasurements.ts
+  s_8ccd3553d86d61::t_f79d6a7af4df78 14,19,390,401,403,419
+apps/science/tests/materials-analysis.test.ts
+  s_8ccd3553d86d61::t_b4b65cab163133 13,16,19,239-282
+packages/domain-science/src/ResultsPanel.tsx
+  s_8ccd3553d86d61::t_5e0f87f4297ce3 391-393
+packages/domain-science/src/analysis-workflows.ts
+  s_8ccd3553d86d61::t_619e336292cffd 373-393
+packages/domain-science/src/index.ts
+  s_8ccd3553d86d61::t_3dc955ec46f435 48
+packages/domain-science/src/results-data.ts
+  s_8ccd3553d86d61::t_482cf0c31efcbd 33-34,198
+packages/test-corpus/src/manifest.ts
+  s_8ccd3553d86d61::t_9dcfb7140d38a2 1214-1215
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ff2f8595e95abeb6ed8b4777c771e4260a9a6c19",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
