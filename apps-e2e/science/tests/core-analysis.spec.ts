@@ -101,6 +101,38 @@ test('searches, favorites, previews, cancels, and applies a toolbox operation', 
   }
 })
 
+test('puts operations that cannot run here last, and says where to find them', async ({ page }) => {
+  await openSample(page)
+  const task = await openAnalysisTask(page, 'All operations')
+  const detail = page.getByRole('region', { name: 'Selected operation' })
+  await expect(detail).toHaveCount(0)
+  const items = task.getByRole('list', { name: 'Operations' }).getByRole('listitem')
+  await expect(items.first()).toBeVisible()
+  const refused: number[] = []
+  const count = await items.count()
+  for (let index = 0; index < count; index += 1) {
+    await items.nth(index).getByRole('button').first().click()
+    const reason = detail.locator('.task-refused')
+    if ((await reason.count()) === 0) {
+      await expect(detail.getByRole('button', { name: 'Apply', exact: true })).toBeEnabled()
+      continue
+    }
+    refused.push(index)
+    const form = /“(.+)”/u.exec(await reason.innerText())?.[1]
+    if (form !== undefined)
+      await expect(
+        page
+          .getByRole('region', { name: 'Inspector' })
+          .getByRole('heading', { level: 3, name: form }),
+      ).toBeVisible()
+  }
+  expect(refused.length).toBeGreaterThan(0)
+  expect(refused[0]).toBe(count - refused.length)
+  await page.getByLabel('Search operations').fill('two images')
+  await items.first().getByRole('button').first().click()
+  await expect(detail).toContainText('This needs two images.')
+})
+
 test('chains crop and filtering into a line profile and bounded CSV export', async ({ page }) => {
   test.setTimeout(60_000)
   await openSample(page)

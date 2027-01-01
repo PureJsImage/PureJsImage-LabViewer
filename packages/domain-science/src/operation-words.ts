@@ -62,6 +62,25 @@ const TITLES: Readonly<Record<string, string>> = {
   'purejsimage.analysis.threshold': 'Threshold',
 }
 
+/** Operations on a region have a form of their own in the Analysis tab. */
+const FORMS: Readonly<Record<string, string>> = {
+  'pji-workbench.materials.frequency.fft-2d': 'Spatial frequencies (FFT)',
+  'pji-workbench.materials.particles.analyze': 'Count particles',
+  'pji-workbench.materials.segmentation.threshold-reference': 'Find areas past a threshold',
+  'pji-workbench.materials.surface.analyze': 'Surface roughness',
+  'pji-workbench.materials.surface.correct': 'Surface roughness',
+  'purejsimage.analysis.histogram': 'Values of a region',
+  'purejsimage.analysis.line-profile': 'Values of a region',
+}
+
+/** Where an operation is that the list cannot run, because it works on a region. */
+export function operationPlace(id: string): string {
+  const form = FORMS[id]
+  return form === undefined
+    ? 'Draw a region. Its numbers are in the Measure tab.'
+    : `This has a form of its own in the list above: “${form}”.`
+}
+
 const CATEGORIES: Readonly<Record<string, string>> = {
   'scientific-analysis': 'Basics',
   arithmetic: 'Values',
