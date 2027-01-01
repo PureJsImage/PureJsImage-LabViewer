@@ -265,6 +265,12 @@ export function PageCanvas({ session }: { readonly session: PaperSession }) {
     return undefined
   }, [session])
 
+  useEffect(() => {
+    // The button that changed between page and picture is gone. The keys go on here.
+    if (stage.kind && document.activeElement === document.body)
+      canvas.current?.focus({ preventScroll: true })
+  }, [stage.kind])
+
   const name =
     stage.kind === 'page'
       ? `Page ${stage.page.page} of ${session.pageCount}`
