@@ -1,0 +1,23 @@
+apps/science/src/features/source/spectrum.ts
+  s_8ccd3553d86d61::t_e3dda4eedf9e35 7,12,16-18
+apps/science/tests/spectrum.test.ts
+  s_8ccd3553d86d61::t_d5136ee7396df8 56-60
+packages/workspace/src/validation.ts
+  s_8ccd3553d86d61::t_3243dcfcc0cd11 6,516,550,563-571
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dd2f14fb083f826cd879131179305790ad20d734",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "unknown"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
