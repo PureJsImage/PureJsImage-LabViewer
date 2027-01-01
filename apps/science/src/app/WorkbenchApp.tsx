@@ -703,8 +703,8 @@ function WorkbenchRuntime({
       {scriptStudioOpen ? (
         <Suspense
           fallback={
-            <div className="script-studio-backdrop" role="status">
-              Loading sandbox tools…
+            <div className="url-dialog-backdrop" role="status">
+              <p className="url-dialog">Loading the scripts…</p>
             </div>
           }
         >

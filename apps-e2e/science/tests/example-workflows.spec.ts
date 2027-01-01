@@ -63,7 +63,8 @@ test('browses, filters, opens, and prepares verified example workflows without n
   await expect(studio.locator('.script-studio__artifact[aria-pressed="true"]')).toContainText(
     'FFT radial-profile script',
   )
-  await expect(studio.getByLabel('Test fixture')).toHaveValue('generated.periodic-lattice')
+  await studio.getByRole('tab', { name: 'Tests' }).click()
+  await expect(studio.getByText('generated.periodic-lattice', { exact: true })).toBeVisible()
   await studio.getByRole('button', { name: 'Close Script Studio' }).click()
 
   await panelButton(page, 'Examples').click()
@@ -88,7 +89,8 @@ test('prepares the NIH original with its own Script Studio fixture', async ({ pa
     .filter({ hasText: 'Dividing HeLa cells (original JPEG)' })
   await original.getByRole('button', { name: 'Show the script' }).click()
   const studio = page.getByRole('dialog', { name: 'Script Studio' })
-  await expect(studio.getByLabel('Test fixture')).toHaveValue('nih.hela-cells-3709-jpeg')
+  await studio.getByRole('tab', { name: 'Tests' }).click()
+  await expect(studio.getByText('nih.hela-cells-3709-jpeg', { exact: true })).toBeVisible()
   await expect(studio.locator('.script-studio__artifact[aria-pressed="true"]')).toContainText(
     'HeLa JPEG inspection',
   )

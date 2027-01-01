@@ -157,9 +157,10 @@ for (const id of [
       .getByRole('button', { name: 'Show the script' })
       .click()
     const studio = page.getByRole('dialog', { name: 'Script Studio' })
-    await expect(studio).toContainText(`Tests · ${id}`)
+    await studio.getByRole('tab', { name: 'Tests' }).click()
+    await expect(studio.getByText(id, { exact: true })).toBeVisible()
     await studio.getByRole('button', { name: 'Test', exact: true }).click()
-    await expect(studio).toContainText('1 deterministic test(s) passed.', { timeout: 15_000 })
+    await expect(studio).toContainText('1 test passed.', { timeout: 15_000 })
   })
 }
 
@@ -172,9 +173,10 @@ test('@scenario checks the HeLa height grid in Script Studio', async ({ page }, 
     const card = gallery.locator('.example-card').filter({ hasText: artifact.scenarioTitle })
     await card.getByRole('button', { name: 'Show the script' }).click()
     const studio = page.getByRole('dialog', { name: 'Script Studio' })
-    await expect(studio).toContainText('Tests · zenodo.hela-z')
+    await studio.getByRole('tab', { name: 'Tests' }).click()
+    await expect(studio.getByText('zenodo.hela-z', { exact: true })).toBeVisible()
     await studio.getByRole('button', { name: 'Test', exact: true }).click()
-    await expect(studio).toContainText('1 deterministic test(s) passed.', { timeout: 15_000 })
+    await expect(studio).toContainText('1 test passed.', { timeout: 15_000 })
   } finally {
     await attachScenarioEvidence(page, testInfo, artifact, {
       capabilities: ['scripts.sandbox-recipe-replay'],

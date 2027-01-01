@@ -63,7 +63,7 @@ export function approvedExecutionApi(api: GeneratedScriptApiV1): GeneratedScript
 }
 
 export function boundedLineDiff(before: string, after: string): readonly string[] {
-  if (before === after) return ['No changes from the saved snapshot.']
+  if (before === after) return ['No changes.']
   const left = before.split('\n').slice(0, 2_000)
   const right = after.split('\n').slice(0, 2_000)
   const output: string[] = []
