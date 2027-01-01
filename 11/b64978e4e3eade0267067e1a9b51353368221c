@@ -1,0 +1,29 @@
+apps/science/src/app/saved-counts.ts
+  s_8ccd3553d86d61::t_490e281ad15038 4,77-79,99-135,141,145,150
+apps/science/src/app/saved-rows.ts
+  s_8ccd3553d86d61::t_17e9117105e061 1-123
+apps/science/src/app/useProject.ts
+  s_8ccd3553d86d61::t_2ffecf5acd0a50 34,259,262,337-342,353
+apps/science/src/app/useRebind.ts
+  s_8ccd3553d86d61::t_97ba15293e82f5 27,93-95,123
+apps/science/tests/saved-counts.test.ts
+  s_8ccd3553d86d61::t_7215d093263c30 90-92
+apps/science/tests/saved-rows.test.ts
+  s_8ccd3553d86d61::t_b11c8fdf80238a 1-178
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "11b64978e4e3eade0267067e1a9b51353368221c",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
