@@ -45,3 +45,5 @@ export function useWorkspaceHistory(initial: WorkspaceSnapshot) {
     stepHistory,
   } as const
 }
+
+export type WorkspaceHistoryControls = ReturnType<typeof useWorkspaceHistory>

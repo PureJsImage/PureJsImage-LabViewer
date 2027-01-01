@@ -194,6 +194,24 @@ the preference, persistence, imaging, runtime, and reconciliation services, whil
 bounded view models and callbacks for source, project, inspector, pipeline, layout, and examples.
 High-frequency camera, pointer, and render-settled updates remain outside broad React state.
 
+`app/WorkbenchApp.tsx` calls one hook for each part of the state and places the parts of the page:
+
+- `HeaderBar`, `ModeRail`, `NavigatorPanel`, `CenterView` with `ViewBar` and `StartPage`,
+  `InspectorPanel`, `BottomPanel`, `StatusBar` and the dialogs draw. They get the objects of the
+  hooks as props.
+- `useView` holds what the image area shows, `useViewChanges` changes it, `useAnalysisSession` holds
+  the results in the Worker, and `useMeasurements` holds the regions and runs the analyses.
+- React runs effects in the order of the hook calls, and some effects rely on that order. Do not sort
+  the calls.
+- `useView` also holds one view number. Opening, closing, switching or reopening a file and changing
+  the plane raise it. Wrap the handler of an answer in `viewNumber.only(...)`, and an answer for an
+  older view is dropped.
+- `features/inspector` has one file for each tab. `InspectorContent.tsx` only picks the tab.
+
+Styles load in the order of `src/main.tsx`. `styles.css` and `styles/shell.css` hold the grid and the
+shared rules. `styles/header.css`, `start.css`, `measure.css`, `paper.css` and `info.css` hold the rules
+of one part each. A later file wins over an earlier one at the same specificity.
+
 Current semantic UI commands and the command palette execute through one `WorkbenchActionHost`.
 The same registry provides deterministic capability enumeration, exact version lookup, input
 validation, availability reasons, permission metadata, and future script/agent manifests.

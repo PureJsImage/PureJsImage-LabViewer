@@ -1,0 +1,241 @@
+/* What the file says about itself: facts, planes, pixel spectra and series. */
+
+.inspector-facts {
+  margin: 6px 14px;
+}
+.inspector-facts div {
+  display: grid;
+  grid-template-columns: 34% minmax(0, 1fr);
+  gap: 7px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--wb-border);
+}
+.inspector-facts dt {
+  color: var(--wb-text-muted);
+}
+.inspector-facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--wb-font-mono);
+  font-size: 11px;
+  text-align: right;
+}
+
+.inspector-facts dd {
+  font-size: 11px;
+}
+.inspector-guide h3 {
+  font-weight: 700;
+}
+.inspector-guide .ui-icon {
+  color: var(--wb-text-muted);
+}
+.inspector-guide {
+  padding: 20px 17px;
+  display: grid;
+  gap: 20px;
+  color: var(--wb-text-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.inspector-guide div {
+  display: flex;
+  gap: 12px;
+}
+.inspector-guide .ui-icon {
+  margin-top: 2px;
+}
+.inspector-guide p,
+.inspector-guide h3 {
+  margin: 0;
+}
+.inspector-guide strong {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--wb-text);
+}
+.inspector-guide h3 {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.viewer-controls {
+  z-index: 1;
+  min-width: 0;
+  max-height: min(44vh, 310px);
+  overflow: auto;
+  background: var(--wb-surface);
+  color: var(--wb-text);
+  font: var(--wb-type-label);
+}
+
+.plane-navigator,
+.spectrum-panel {
+  display: grid;
+  gap: 6px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--wb-border);
+}
+
+.series-preview .url-dialog__actions {
+  flex-wrap: wrap;
+}
+.series-preview .url-dialog__actions > button[type="button"]:not(.ui-button),
+.viewer-controls :is(button, select) {
+  border-radius: 5px;
+  border: 1px solid var(--wb-border);
+  background: var(--wb-surface-raised);
+  font: inherit;
+  color: inherit;
+  height: 27px;
+  min-width: 28px;
+  max-width: 100%;
+  padding: 0 7px;
+  cursor: pointer;
+}
+
+.viewer-controls button[aria-pressed="true"],
+.viewer-controls button:enabled:hover {
+  color: var(--wb-accent);
+  border-color: var(--wb-accent);
+}
+.viewer-controls button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.viewer-controls input[type="range"] {
+  accent-color: var(--wb-accent);
+  flex: 1;
+  width: auto;
+  min-width: 66px;
+  cursor: pointer;
+}
+.plane-track,
+.plane-sources,
+.spectrum-heading,
+.series-chart label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.plane-sources select {
+  flex: 1;
+}
+.plane-track select:first-child {
+  max-width: 35%;
+}
+.plane-track output,
+.spectrum-panel output {
+  font: var(--wb-type-readout);
+  font-variant-numeric: tabular-nums;
+}
+.plane-sources span,
+.spectrum-heading span {
+  color: var(--wb-text-muted);
+  min-width: 0;
+  flex: 1;
+}
+.spectrum-heading span,
+.plane-track strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.plane-track strong {
+  max-width: 30%;
+}
+.series-scale {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--wb-text-muted);
+  font: var(--wb-type-readout);
+}
+.spectrum-panel .series-chart {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(42%, 240px)), 1fr));
+  align-items: center;
+}
+.spectrum-panel svg {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: clamp(70px, 12vh, 138px);
+  cursor: crosshair;
+  color: var(--wb-accent);
+  border-radius: 5px;
+  border: 1px solid var(--wb-border);
+  background:
+    repeating-linear-gradient(0deg, transparent 0 calc(25% - 1px), var(--wb-border) 25%),
+    var(--wb-canvas);
+}
+.series-chart path {
+  vector-effect: non-scaling-stroke;
+}
+.probe-marker {
+  position: absolute;
+  pointer-events: none;
+  top: 0;
+  left: 0;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow:
+    0 0 0 1px black,
+    inset 0 0 0 1px black;
+}
+.viewer-controls:has(.spectrum-pinned) {
+  max-height: min(48vh, 360px);
+}
+.spectrum-panel .spectrum-pinned {
+  color: var(--wb-warning);
+}
+.spectrum-heading strong:first-child {
+  color: var(--wb-accent);
+}
+.spectrum-heading .spectrum-pinned::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 16px;
+  border-top: 2px dashed currentColor;
+  margin-right: 5px;
+}
+.probe-marker--pinned {
+  width: 21px;
+  height: 21px;
+  border-radius: 3px;
+  border-color: var(--wb-warning);
+}
+.spectrum-panel output {
+  overflow-wrap: anywhere;
+}
+.spectrum-panel [role="alert"] {
+  color: var(--wb-warning);
+  margin: 0;
+}
+.series-preview {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.series-preview::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+.series-preview svg {
+  width: 100%;
+  color: var(--wb-accent);
+  background: var(--wb-surface-raised);
+  border: 1px solid var(--wb-border);
+  border-radius: 6px;
+}
+.series-preview output {
+  font: var(--wb-type-readout);
+}

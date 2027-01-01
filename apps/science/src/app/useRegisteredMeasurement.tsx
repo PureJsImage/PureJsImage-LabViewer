@@ -388,3 +388,5 @@ export function useRegisteredMeasurement(ctx: Context) {
     marker: results && pixel ? { x: pixel.x - 0.5, y: pixel.y - 0.5 } : undefined,
   }
 }
+
+export type RegisteredMeasurement = ReturnType<typeof useRegisteredMeasurement>

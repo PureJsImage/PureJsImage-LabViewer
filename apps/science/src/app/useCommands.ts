@@ -1,0 +1,183 @@
+import type { WorkbenchActionHost } from '@pji-workbench/actions'
+import type { RpcJsonObject } from '@pji-workbench/contracts'
+import {
+  type CommandContext,
+  type CommandId,
+  getCommandAvailability,
+  resolveShortcut,
+  type WorkbenchActionId,
+  workbenchActionRegistry,
+  workbenchCommands,
+} from '@pji-workbench/domain-science'
+import type { ScriptActionInvoker } from '@pji-workbench/scripts'
+import type { PaletteCommand } from '@pji-workbench/ui'
+import { useCallback, useEffect, useMemo } from 'react'
+import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
+import { ACTIVE_ACTION_SIGNAL, type ToolboxOperation } from './action-values.js'
+import type { AnalysisSession } from './useAnalysisSession.js'
+import type { Messages } from './useMessages.js'
+import type { Panels } from './usePanels.js'
+import type { View } from './useView.js'
+
+/** Every button, shortcut and palette entry runs its action through here. */
+export function useCommands({
+  actionHost,
+  commandContext,
+  history,
+  messages,
+  panels,
+  session,
+  view,
+}: {
+  readonly actionHost: WorkbenchActionHost<CommandContext>
+  readonly commandContext: CommandContext
+  readonly history: WorkspaceHistoryControls
+  readonly messages: Messages
+  readonly panels: Panels
+  readonly session: AnalysisSession
+  readonly view: View
+}) {
+  const { historyState } = history
+  const { setError } = messages
+  const { closeInspector, showInspector } = panels
+  const { activity, analysisCatalog, setAnalysisState } = session
+  const { hasDataset } = view
+
+  const scriptInvoker = useMemo<ScriptActionInvoker>(
+    () => ({
+      invoke: (id, version, input, mode) =>
+        mode === 'dry-run'
+          ? actionHost.dryRun(id, version, input, commandContext, ACTIVE_ACTION_SIGNAL)
+          : actionHost.execute(id, version, input, commandContext, ACTIVE_ACTION_SIGNAL),
+      cancel: () =>
+        activity.current.analysis?.abort(
+          new DOMException('Cancelled with the active sandbox script.', 'AbortError'),
+        ),
+    }),
+    [actionHost, commandContext, activity],
+  )
+  const scriptActionManifest = useMemo(() => workbenchActionRegistry.manifest(), [])
+
+  const executeAction = useCallback(
+    (id: WorkbenchActionId): void => {
+      void actionHost
+        .execute(id, 1, {}, commandContext, ACTIVE_ACTION_SIGNAL)
+        .catch((actionError: unknown) =>
+          setError(actionError instanceof Error ? actionError.message : 'Action failed.'),
+        )
+    },
+    [actionHost, commandContext, setError],
+  )
+
+  const executeCommand = useCallback((id: CommandId): void => executeAction(id), [executeAction])
+
+  const requestToolboxOperation = useCallback(
+    (operation: ToolboxOperation, parameters: RpcJsonObject, mode: 'preview' | 'apply'): void => {
+      void actionHost
+        .execute(
+          'analysis.request-execute',
+          1,
+          {
+            operationId: operation.id,
+            operationVersion: operation.version,
+            parameters,
+            mode,
+          },
+          commandContext,
+          ACTIVE_ACTION_SIGNAL,
+        )
+        .catch((actionError: unknown) =>
+          setAnalysisState((current) => ({
+            ...current,
+            message: actionError instanceof Error ? actionError.message : 'Operation failed.',
+          })),
+        )
+    },
+    [actionHost, commandContext, setAnalysisState],
+  )
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent): void => {
+      if (
+        event.key === 'Escape' &&
+        showInspector &&
+        !event.defaultPrevented &&
+        event.target instanceof Element &&
+        event.target.closest('.inspector-panel') &&
+        !event.target.closest('[role="dialog"]')
+      ) {
+        closeInspector()
+        return
+      }
+      const command = resolveShortcut(event, {
+        hasDataset,
+        canUndo: historyState.undo.length > 0,
+        canRedo: historyState.redo.length > 0,
+      })
+      if (command === undefined) return
+      event.preventDefault()
+      executeCommand(command)
+    }
+    window.addEventListener('keydown', handleShortcut)
+    return () => window.removeEventListener('keydown', handleShortcut)
+  }, [
+    closeInspector,
+    executeCommand,
+    hasDataset,
+    historyState.redo.length,
+    historyState.undo.length,
+    showInspector,
+  ])
+
+  const paletteCommands = useMemo<readonly PaletteCommand[]>(() => {
+    const availability = getCommandAvailability({
+      hasDataset,
+      canUndo: historyState.undo.length > 0,
+      canRedo: historyState.redo.length > 0,
+    })
+    const commands = workbenchCommands.map((command) => ({
+      id: command.id,
+      label: command.label,
+      ...(command.shortcut === undefined ? {} : { shortcut: command.shortcut }),
+      disabled: !availability[command.id],
+    }))
+    const descriptors = analysisCatalog?.capabilities['operationDescriptors']
+    const operations: PaletteCommand[] = Array.isArray(descriptors)
+      ? descriptors.flatMap((candidate) => {
+          if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate))
+            return []
+          const id = candidate['id']
+          const title = candidate['title']
+          if (typeof id !== 'string' || typeof title !== 'string') return []
+          return [{ id: `operation:${id}`, label: `Operation: ${title}`, disabled: !hasDataset }]
+        })
+      : []
+    return [...commands, ...operations]
+  }, [analysisCatalog, hasDataset, historyState.redo.length, historyState.undo.length])
+
+  /** The folder picker, or the picker for a ZIP archive. */
+  const openLocalOmeZarr = (kind: 'directory' | 'zip'): void =>
+    void actionHost
+      .execute(
+        'source.open-ome-zarr-local-resource',
+        1,
+        { kind },
+        commandContext,
+        ACTIVE_ACTION_SIGNAL,
+      )
+      .catch((actionError: unknown) =>
+        setError(actionError instanceof Error ? actionError.message : 'Action failed.'),
+      )
+
+  return {
+    executeAction,
+    executeCommand,
+    openLocalOmeZarr,
+    paletteCommands,
+    requestToolboxOperation,
+    scriptActionManifest,
+    scriptInvoker,
+  } as const
+}
+
+export type Commands = ReturnType<typeof useCommands>
