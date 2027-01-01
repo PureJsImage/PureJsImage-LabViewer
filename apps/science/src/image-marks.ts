@@ -41,8 +41,8 @@ type Context = Pick<
 
 // The image area is dark in both themes, so these colors are the same in both.
 const INK = '#f4f6fc'
-/** One step beside the color around the image, so that a mark is never taken for a missing part. */
-const SHADE = '#040507'
+/** Without any color, as the image itself. A mark is then never taken for a missing part. */
+const SHADE = '#050505'
 const HALO = 'rgb(0 0 0 / 60%)'
 const COLORS: Readonly<Record<MarkStyle, string>> = {
   region: '#55b7ef',
