@@ -1,0 +1,21 @@
+packages/contracts/src/quantity.ts
+  s_8ccd3553d86d61::t_f6e6ef0ab3f7b5 300-337
+packages/contracts/tests/quantity.test.ts
+  s_8ccd3553d86d61::t_3f1769c2f8767c 4,11,15,196-221
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "90b084855e4c737e34269fa0711e8f2eb58853e1",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
