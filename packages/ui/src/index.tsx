@@ -576,7 +576,7 @@ export function Toolbar({
         const buttons = toolbarButtons(event.currentTarget).filter(
           (button) => !button.disabled && button.getClientRects().length > 0,
         )
-        const index = buttons.indexOf(event.target as HTMLButtonElement)
+        const index = event.target instanceof HTMLButtonElement ? buttons.indexOf(event.target) : -1
         const forward = orientation === 'horizontal' ? 'ArrowRight' : 'ArrowDown'
         const back = orientation === 'horizontal' ? 'ArrowLeft' : 'ArrowUp'
         if (index < 0 || ![forward, back, 'Home', 'End'].includes(event.key)) return

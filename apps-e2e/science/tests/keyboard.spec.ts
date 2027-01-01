@@ -172,7 +172,11 @@ test('the keys for planes go to the next plane and stop at the ends', async ({ p
   await expect(slice).toHaveValue('2')
   await page.keyboard.press('PageDown')
   await expect(slice).toHaveValue('3')
+  // Only a plane that the reader has confirmed is a step to undo.
+  await waitForWorkbenchSettled(page)
   await page.keyboard.press('PageUp')
+  await expect(slice).toHaveValue('2')
+  await waitForWorkbenchSettled(page)
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   await expect(slice).toHaveValue('3')
 })
