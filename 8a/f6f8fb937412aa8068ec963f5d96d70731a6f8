@@ -1,0 +1,53 @@
+apps-e2e/science/tests/analysis-results.spec.ts
+  s_8ccd3553d86d61::t_4aa9d93dc8ce65 1-194
+apps-e2e/science/tests/core-analysis.spec.ts
+  s_8ccd3553d86d61::t_a56be890ad76e3 6,29,33,35-40,45-46,55-56,63,66,73-75,77,79-82,86-90,94-95,97-101,107-108,110,120,134,137,139
+apps-e2e/science/tests/support/workbench.ts
+  s_8ccd3553d86d61::t_bb8f5cf93e6986 112-122,124
+apps-e2e/science/tests/view-number.spec.ts
+  s_8ccd3553d86d61::t_c348324ee264a3 6,140,147,149
+apps/science/src/app/useAnalysisSession.ts
+  s_8ccd3553d86d61::t_2ecb6d84384ffd 26-33,48-56,76-97,137,149-169,174,180,189-190,255,277,280,284,319,344-352,362,364,378
+apps/science/src/app/useMeasurements.ts
+  s_8ccd3553d86d61::t_e339c33ddeb90a 128,134,293,305,355-357,400,411,421,478-479
+apps/science/src/app/useRegisteredMeasurement.tsx
+  s_8ccd3553d86d61::t_8f3f60c055c062 9,67-72,378,403
+apps/science/src/features/analysis/ValuesTask.tsx
+  s_8ccd3553d86d61::t_9c7211450ea201 1,50,63
+apps/science/src/features/inspector/AnalysisTab.tsx
+  s_8ccd3553d86d61::t_1c471a01a81994 54,216-227,276
+packages/domain-science/src/BatchTask.tsx
+  s_8ccd3553d86d61::t_9cec839689db53 4,112,125
+packages/domain-science/src/OperationsTask.tsx
+  s_8ccd3553d86d61::t_b02178909c6c19 176,185,390
+packages/domain-science/src/ParticleTask.tsx
+  s_8ccd3553d86d61::t_c9a58c9e5810be 74,91,412
+packages/domain-science/src/ResultTable.tsx
+  s_8ccd3553d86d61::t_b2deca9ff11ba8 89-90,93-94
+packages/domain-science/src/ThresholdTask.tsx
+  s_8ccd3553d86d61::t_60a75f9e6a7421 19,33,77
+packages/domain-science/src/analysis-fields.tsx
+  s_8ccd3553d86d61::t_dd29d072306a75 3,259-296,305,315-316,321,335-337,340
+packages/domain-science/src/index.ts
+  s_8ccd3553d86d61::t_ef6eeab800df6c 23
+packages/domain-science/src/result-words.ts
+  s_8ccd3553d86d61::t_54d56a6025dcce 10-13,35-36
+packages/domain-science/src/results-data.ts
+  s_8ccd3553d86d61::t_32778c97309be7 41-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8af6f8fb937412aa8068ec963f5d96d70731a6f8",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
