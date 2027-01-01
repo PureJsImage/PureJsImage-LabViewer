@@ -1,0 +1,39 @@
+CHANGELOG.md
+  s_8ccd3553d86d61::t_089cf13e007efb 12-24,31-32,75-81,91-94,119-122
+README.md
+  s_8ccd3553d86d61::t_056ef1987bdb54 37,39,94,104,124
+apps/science/public/examples/real/README.md
+  s_8ccd3553d86d61::t_36c61ebaa6e0de 42-44,46,48
+apps/science/tests/guides.test.ts
+  s_8ccd3553d86d61::t_7ea52121ca5bd6 17-36,74-90
+docs/AI_AGENT.md
+  s_8ccd3553d86d61::t_c653724ddfb686 26
+docs/IMAGING_WORKER.md
+  s_8ccd3553d86d61::t_2b93ea7f4b0d51 437
+docs/QUALITY_GATES.md
+  s_8ccd3553d86d61::t_5eb76546a07560 5,31-33,61,137-149,165-168,180-183,200,220-223,252-260
+docs/USABILITY_TEST_PROTOCOL.md
+  s_8ccd3553d86d61::t_b2e7d378ff090c 4-5
+docs/UX_V2.md
+  s_8ccd3553d86d61::t_f878dda086ec72 3-6
+docs/VISUAL_BASELINE_REPORT_PROMPT_05.md
+  s_8ccd3553d86d61::t_85f04c3b493e9a 5-7
+docs/registered-scientific-measurements.md
+  s_8ccd3553d86d61::t_ef3a56b48d2098 4,19,41,46,54-57,67,74,76-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6ba72fa40e116625cd0bc29004d482d38cdbb98a",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
