@@ -1,0 +1,31 @@
+apps/science/src/features/examples/example-model.ts
+  s_8ccd3553d86d61::t_ec4eddc445fba2 164
+apps/science/src/image-marks.ts
+  s_8ccd3553d86d61::t_a6f24a1f221130 101-103,124,130,172
+apps/science/tests/example-gallery.test.ts
+  s_8ccd3553d86d61::t_4e080544aad36d 138-140
+apps/science/tests/image-marks.test.ts
+  s_8ccd3553d86d61::t_4c0e82a18186ad 107-116
+packages/test-corpus/src/manifest.ts
+  s_8ccd3553d86d61::t_6f176aa3dd4126 809,813
+packages/test-corpus/src/types.ts
+  s_8ccd3553d86d61::t_e0681103f26c7e 114-115
+packages/test-corpus/src/validation.ts
+  s_8ccd3553d86d61::t_fa27d3912e5d58 293,296-297
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "afeabf01323cb5d3a61b40bb0a35573eef93f8e0",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
