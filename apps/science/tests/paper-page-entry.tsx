@@ -26,7 +26,6 @@ function PaperPage() {
   const [problem, setProblem] = useState<string>()
   const { check, close, open, opening, view } = usePaper({
     evidence,
-    onProblem: setProblem,
     room: () => ({ width: window.innerWidth - 44 - 160 - 288, height: window.innerHeight - 104 }),
   })
   useEffect(() => {
@@ -43,7 +42,10 @@ function PaperPage() {
         check({ name: file.name, text, content: await evidence.readCitation(text) })
       }
     }
-    const listener = (): void => void choose()
+    const listener = (): void =>
+      void choose().catch((error: unknown) =>
+        setProblem(error instanceof Error ? error.message : String(error)),
+      )
     input.addEventListener('change', listener)
     return () => input.removeEventListener('change', listener)
   }, [check, open])

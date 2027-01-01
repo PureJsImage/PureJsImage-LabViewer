@@ -1,5 +1,4 @@
 import type { CitationContent } from '@pji-workbench/contracts'
-import type { ReactNode } from 'react'
 
 /** Who made an example paper, from the manifest of the examples. */
 export interface PaperCredit {
@@ -16,14 +15,4 @@ export interface PaperCitation {
   readonly name: string
   readonly text: string
   readonly content: CitationContent
-}
-
-export interface PaperView {
-  readonly name: string
-  readonly pages: ReactNode
-  readonly viewBar: ReactNode
-  readonly page: ReactNode
-  readonly panel: ReactNode
-  readonly status: ReactNode
-  readonly credit?: string
 }

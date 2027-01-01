@@ -369,8 +369,6 @@
 }
 .workbench .paper-buttons .ui-button {
   display: inline-flex;
-  height: var(--wb-height-button);
-  min-height: 0;
   align-items: center;
   gap: 6px;
   font: var(--wb-type-strong);
@@ -532,5 +530,26 @@
 @media (pointer: coarse) {
   .workbench .paper-buttons .ui-button {
     height: 40px;
+  }
+}
+/* In a narrow window the panel lies over the page, and the frame gives it a button to close. */
+.paper-panel-close {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+}
+@media (max-width: 760px) {
+  .paper-zoom {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  /* The page field and the keys still change the page. */
+  .page-strip:has(.paper-strip) {
+    display: none;
+  }
+  .paper-tools {
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 }

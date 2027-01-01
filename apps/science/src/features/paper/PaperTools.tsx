@@ -55,9 +55,12 @@ function PageField({ session }: { readonly session: PaperSession }) {
 /** The line above the page. */
 export function PaperTools({
   onClose,
+  onShowPanel,
   session,
 }: {
   readonly onClose: () => void
+  /** In a narrow window the panel lies over the page and opens on a click. */
+  readonly onShowPanel: () => void
   readonly session: PaperSession
 }) {
   const tool = usePaperState(session, (state) => state.tool)
@@ -110,7 +113,10 @@ export function PaperTools({
         {notes.length === 0 ? null : (
           <Button
             className="paper-notes-mark"
-            onClick={() => session.setTab('info')}
+            onClick={() => {
+              session.setTab('info')
+              onShowPanel()
+            }}
             title="Show what the library says about this page"
             variant="ghost"
           >
@@ -144,6 +150,11 @@ export function PaperTools({
         <IconButton label="Save this view as PNG" onClick={saveView}>
           <Icon name="download" size={16} />
         </IconButton>
+        <span className="viewport-toolbar__panel">
+          <IconButton label="Open the panel" onClick={onShowPanel}>
+            <Icon name="panel" size={16} />
+          </IconButton>
+        </span>
         <IconButton label="Close paper" onClick={onClose}>
           <Icon name="close" size={16} />
         </IconButton>

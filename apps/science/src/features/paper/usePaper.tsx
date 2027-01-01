@@ -8,8 +8,9 @@ import type { EvidenceWorkerClient } from '@pji-workbench/imaging/evidence'
 import { Button } from '@pji-workbench/ui'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import type { PaperView } from '../../app/center-slots.js'
 import type { PaperSession } from './paper-session.js'
-import type { PaperCitation, PaperCredit, PaperView } from './paper-view-types.js'
+import type { PaperCitation, PaperCredit } from './paper-view-types.js'
 
 /** Only a visitor who opens a paper loads the view and the words for it. */
 const loadView = () => import('./paper-view.js')
@@ -18,6 +19,13 @@ const loadWords = () => import('./paper-words.js')
 const HEAD_BYTES = 1_024
 /** From here on the person sees how much of the file is read. */
 const LARGE_FILE = 20_000_000
+
+/** Rejects when the person stops waiting. */
+const aborted = (signal: AbortSignal): Promise<never> =>
+  new Promise((_, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+    if (signal.aborted) reject(signal.reason)
+  })
 
 /** A PDF can have other bytes before its mark, so the name of the file does not decide. */
 export async function isPaper(file: Blob): Promise<boolean> {
@@ -46,12 +54,12 @@ export interface PaperOptions {
 export function usePaper({
   evidence,
   onChooseFile,
-  onProblem,
+  onShowPanel,
   room,
 }: {
   readonly evidence: EvidenceWorkerClient
   readonly onChooseFile?: () => void
-  readonly onProblem: (text: string) => void
+  readonly onShowPanel?: () => void
   /** The size that the page will have, in CSS pixels. */
   readonly room: () => { readonly width: number; readonly height: number }
 }) {
@@ -59,8 +67,11 @@ export function usePaper({
   const [opening, setOpening] = useState<PaperOpening>()
   const attempt = useRef<AbortController>(undefined)
   const current = useRef<PaperSession>(undefined)
-  const latest = useRef({ onChooseFile, onProblem, room })
-  latest.current = { onChooseFile, onProblem, room }
+  const checked = useRef<PaperCitation>(undefined)
+  /** The citation that the person chooses another file for. */
+  const wanted = useRef<PaperCitation>(undefined)
+  const latest = useRef({ onChooseFile, onShowPanel, room })
+  latest.current = { onChooseFile, onShowPanel, room }
 
   const close = useCallback((): void => {
     const session = current.current
@@ -69,6 +80,9 @@ export function usePaper({
     session?.close()
   }, [])
 
+  const cancel = useCallback((): void => attempt.current?.abort(), [])
+
+  /** False when it was cancelled. A failure rejects with a text for the person. */
   const open = useCallback(
     async (
       file: { readonly name: string; readonly blob: StructuredCloneBlob },
@@ -79,8 +93,7 @@ export function usePaper({
       attempt.current = control
       const signal = outer ? AbortSignal.any([control.signal, outer]) : control.signal
       const bytes = file.blob.size
-      const show = (loaded: number): void =>
-        setOpening({ name: file.name, bytes, loaded, cancel: () => control.abort() })
+      const show = (loaded: number): void => setOpening({ name: file.name, bytes, loaded, cancel })
       show(0)
       let started: PaperSession | undefined
       try {
@@ -96,7 +109,8 @@ export function usePaper({
           },
         })
         const release = (): void => void evidence.closePaper(paper.paperId).catch(() => undefined)
-        const parts = await loading.catch((error: unknown) => {
+        // The code can be slower than the file. "Cancel" must not wait for it.
+        const parts = await Promise.race([loading, aborted(signal)]).catch((error: unknown) => {
           release()
           throw error
         })
@@ -110,17 +124,25 @@ export function usePaper({
         started = session
         await session.start(signal)
         const before = current.current
+        // Not when the person closed the citation in the meantime.
+        const asked = citation ?? (before?.getState().citation ? wanted.current : undefined)
+        wanted.current = undefined
+        checked.current = asked
         current.current = session
         setView(
           parts.viewOf({
             credit,
-            onChooseFile: () => latest.current.onChooseFile?.(),
+            onChooseFile: () => {
+              wanted.current = checked.current
+              latest.current.onChooseFile?.()
+            },
             onClose: close,
+            onShowPanel: () => latest.current.onShowPanel?.(),
             session,
           }),
         )
         before?.close()
-        if (citation) session.openCitation(citation.name, citation.content, citation.text)
+        if (asked) session.openCitation(asked.name, asked.content, asked.text)
         return true
       } catch (error) {
         started?.close()
@@ -131,8 +153,8 @@ export function usePaper({
           ({ problemText }) => problemText(code),
           () => 'A part of the Lab did not load. Check the connection and reload the page.',
         )
-        if (!signal.aborted) latest.current.onProblem(`Could not open ${file.name}. ${reason}`)
-        return false
+        if (signal.aborted) return false
+        throw new Error(`Could not open ${file.name}. ${reason}`)
       } finally {
         if (attempt.current === control) {
           attempt.current = undefined
@@ -140,18 +162,19 @@ export function usePaper({
         }
       }
     },
-    [close, evidence],
+    [cancel, close, evidence],
   )
 
   /** A citation for the paper that is open. False when none is open. */
   const check = useCallback((citation: PaperCitation): boolean => {
+    checked.current = citation
     current.current?.openCitation(citation.name, citation.content, citation.text)
     return current.current !== undefined
   }, [])
 
-  const cancel = opening?.cancel
+  const busy = opening !== undefined
   useEffect(() => {
-    if (!cancel) return
+    if (!busy) return
     const stop = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
       event.preventDefault()
@@ -159,9 +182,9 @@ export function usePaper({
     }
     window.addEventListener('keydown', stop)
     return () => window.removeEventListener('keydown', stop)
-  }, [cancel])
+  }, [busy, cancel])
 
-  return { check, close, open, opening, view } as const
+  return { cancel, check, close, open, opening, view } as const
 }
 
 export type Paper = ReturnType<typeof usePaper>

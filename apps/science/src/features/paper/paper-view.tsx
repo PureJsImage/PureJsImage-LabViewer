@@ -1,12 +1,12 @@
 import type { OpenedPaper } from '@pji-workbench/contracts'
 
+import type { PaperView } from '../../app/center-slots.js'
 import { PageCanvas } from './PageCanvas.js'
 import { PageStrip } from './PageStrip.js'
 import { PaperPanel, type PaperPanelProps } from './PaperPanel.js'
 import { PaperStatus } from './PaperStatus.js'
 import { PaperTools } from './PaperTools.js'
 import { type EvidenceCalls, PaperSession } from './paper-session.js'
-import type { PaperView } from './paper-view-types.js'
 import type { Screen } from './sheet.js'
 
 function canvasOf(
@@ -25,12 +25,18 @@ export const openSession = (paper: OpenedPaper, evidence: EvidenceCalls, screen:
   new PaperSession(paper, evidence, canvasOf, screen)
 
 /** The parts of an open paper, for the places that the frame has for them. */
-export function viewOf({ credit, onChooseFile, onClose, session }: PaperPanelProps): PaperView {
+export function viewOf({
+  credit,
+  onChooseFile,
+  onClose,
+  onShowPanel,
+  session,
+}: PaperPanelProps & { readonly onShowPanel: () => void }): PaperView {
   const key = session.paper.paperId
   return {
     name: session.paper.name,
     pages: <PageStrip key={key} session={session} />,
-    viewBar: <PaperTools key={key} onClose={onClose} session={session} />,
+    viewBar: <PaperTools key={key} onClose={onClose} onShowPanel={onShowPanel} session={session} />,
     page: <PageCanvas key={key} session={session} />,
     panel: (
       <PaperPanel
