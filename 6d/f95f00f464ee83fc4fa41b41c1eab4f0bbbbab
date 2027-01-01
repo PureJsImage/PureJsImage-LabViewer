@@ -1,0 +1,29 @@
+docs/MATERIALS_ANALYSIS_WORKFLOW.md
+  s_8ccd3553d86d61::t_5f6c236015428d 17-18
+docs/registered-scientific-measurements.md
+  s_8ccd3553d86d61::t_daf59277193a3e 53-56
+docs/milestones/checked-numbers.md
+  s_8ccd3553d86d61::t_4a41c7f7ddfb23 47-49,61-63
+README.md
+  s_8ccd3553d86d61::t_dc93b0b56167bd 92,190-192,195-196,198-209,211-213,215-222,224
+CHANGELOG.md
+  s_8ccd3553d86d61::t_92134ccbfe451a 95-104,135-143
+docs/UX_SYSTEM.md
+  s_8ccd3553d86d61::t_531a1c4bf22d6a 54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6df95f00f464ee83fc4fa41b41c1eab4f0bbbbab",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
