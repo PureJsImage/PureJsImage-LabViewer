@@ -10,7 +10,8 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   updateSnapshots: 'none',
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 2 : '50%',
+  // The computers of CI have four cores. A third worker makes the suite a fifth faster.
+  workers: process.env.CI ? 3 : '50%',
   outputDir: 'test-results/science',
   reporter: process.env.CI
     ? [

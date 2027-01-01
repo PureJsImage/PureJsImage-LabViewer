@@ -3,6 +3,7 @@ import { type Browser, expect, type Locator, type Page, test } from '@playwright
 import { type Place, readFitsCube, readGsf, readImageJStack } from './support/file-numbers.js'
 import { byKeyboard, byMouse, chooseFrom, reach } from './support/person.js'
 import { dropFiles } from './support/regions.js'
+import { catchFileDialogs } from './support/workbench.js'
 
 /**
  * Three whole ways through the Lab, each from a cold start in an empty profile. Everything here
@@ -104,6 +105,7 @@ for (const { by, person, size, theme } of WAYS)
     /** A new window of a browser that has never seen the Lab. */
     async function visit(browser: Browser): Promise<Page> {
       const page = await (await browser.newContext()).newPage()
+      catchFileDialogs(page)
       page.on('pageerror', (error) => problems.push(error.message))
       page.on('console', (message) => {
         if (message.type() !== 'error') return

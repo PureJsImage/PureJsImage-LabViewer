@@ -55,7 +55,16 @@ export async function waitForWorkbenchSettled(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready)
 }
 
+/**
+ * Catches every file dialog from now on. A test that only starts to wait when it presses a key can
+ * come too late on a busy computer, and then the dialog is lost.
+ */
+export function catchFileDialogs(page: Page): void {
+  page.on('filechooser', () => undefined)
+}
+
 export async function openWorkbench(page: Page): Promise<void> {
+  catchFileDialogs(page)
   await installDeterministicBrowserState(page)
   await page.goto('/')
   await waitForWorkbenchSettled(page)

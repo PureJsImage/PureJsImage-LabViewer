@@ -121,7 +121,7 @@ describe('Playwright e2e scripts and CI wiring', () => {
     const scienceConfig = await readFile(`${root}/playwright.config.ts`, 'utf8')
     const geoConfig = await readFile(`${root}/playwright.geo.config.ts`, 'utf8')
     expect(scienceConfig).toContain("outputDir: 'test-results/science'")
-    expect(scienceConfig).toContain("workers: process.env.CI ? 2 : '50%'")
+    expect(scienceConfig).toContain("workers: process.env.CI ? 3 : '50%'")
     expect(geoConfig).toContain("outputDir: 'test-results/geo'")
     expect(geoConfig).toContain("workers: process.env.CI ? 4 : '50%'")
     expect(geoConfig).toContain("name: 'firefox'")
