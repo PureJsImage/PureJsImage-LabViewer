@@ -15,7 +15,7 @@ import {
   type ThresholdSettings,
   thresholdGraph,
 } from '@pji-workbench/domain-science'
-import type { ImagingWorkerClient } from '@pji-workbench/imaging'
+import { type ImagingWorkerClient, isStaleIdError } from '@pji-workbench/imaging'
 import type { ParticleQualityReport } from '@pji-workbench/materials-analysis'
 import { ActivityController } from '@pji-workbench/workbench-core'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -121,6 +121,8 @@ export function useAnalysisSession({
           resultHandleId: handle,
         })
       } catch (releaseError) {
+        // Its file is closed, and the result with it.
+        if (isStaleIdError(releaseError)) return
         appendLog(
           `Analysis result was already released: ${releaseError instanceof Error ? releaseError.message : 'stale handle'}`,
         )
@@ -302,7 +304,9 @@ export function useAnalysisSession({
         { datasetHandleId: opened.handleId, generation: opened.generation },
         controller.signal,
       )
-      .then(setAnalysisCatalog)
+      .then((catalog) => {
+        if (!controller.signal.aborted) setAnalysisCatalog(catalog)
+      })
       .catch((catalogError: unknown) => {
         if (!controller.signal.aborted)
           appendLog(

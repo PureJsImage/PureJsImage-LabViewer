@@ -56,6 +56,7 @@ import {
   type OpenProgress,
   type OpenProgressMessage,
 } from './open-progress.js'
+import { RequestSlots } from './request-slots.js'
 
 export class ImagingRpcError extends Error {
   readonly detail: StructuredRpcError
@@ -75,6 +76,21 @@ export function isStaleIdError(error: unknown): boolean {
   }
   return error instanceof Error && /^Unknown or stale /u.test(error.message)
 }
+
+/** What every call says after an error that nothing in the Worker caught. */
+export class ImagingWorkerStoppedError extends Error {
+  constructor(reason: string) {
+    super(`The imaging Worker stopped. ${reason}`.trim())
+    this.name = 'ImagingWorkerStoppedError'
+  }
+}
+
+/** Requests that need nothing from before. They start a stopped Worker again. */
+const startsAgain = (kind: WorkerRequest['kind']): boolean =>
+  kind.startsWith('source.open-') || kind === 'source.review-inventory'
+
+/** Enough to keep the Worker busy. With more of them the next file waits behind them. */
+const TILE_SLOTS = 6
 
 type CrashListener = (error: Error) => void
 type SuccessfulResponse = Extract<WorkerResponse, { ok: true }>
@@ -108,8 +124,8 @@ interface OpenDocument {
 }
 
 /** The Worker reads only parts of a file from the network. This reads all of it. */
-async function download(url: string, name: string): Promise<File> {
-  const response = await fetch(url)
+async function download(url: string, name: string, signal?: AbortSignal): Promise<File> {
+  const response = await fetch(url, signal ? { signal } : {})
   if (!response.ok) throw new Error(`The file could not be loaded (${response.status}).`)
   return new File([await response.blob()], name)
 }
@@ -130,10 +146,13 @@ export class ImagingWorkerClient {
     }
   >()
   /** Open sources that are one file. A source has no entry when it is made or has several files. */
-  readonly #files = new WeakMap<OpenedSourceDescriptor, () => Promise<File>>()
+  readonly #files = new WeakMap<OpenedSourceDescriptor, (signal?: AbortSignal) => Promise<File>>()
   #nextRequest = 1
+  /** Set from an uncaught error to the next start. */
+  #stopped: ImagingWorkerStoppedError | undefined
   #crashListeners = new Set<CrashListener>()
   readonly #progressListeners = new Set<(progress: OpenProgress) => void>()
+  readonly #tiles = new RequestSlots(TILE_SLOTS)
 
   constructor(workerFactoryOrOptions: (() => Worker) | ImagingWorkerClientOptions) {
     const options =
@@ -144,6 +163,11 @@ export class ImagingWorkerClient {
     this.#sourcePolicy = options.sourcePolicy ?? 'retain'
     this.#worker = this.#workerFactory()
     this.#bindWorker()
+  }
+
+  /** The Worker ended by itself. All handles are gone, and the next file gets a new Worker. */
+  get hasStopped(): boolean {
+    return this.#stopped !== undefined
   }
 
   onCrash(listener: CrashListener): () => void {
@@ -165,9 +189,12 @@ export class ImagingWorkerClient {
     return this.#files.has(source)
   }
 
-  /** The whole file of an open source, or nothing when the source is not exactly one file. */
-  async fileOf(source: OpenedSourceDescriptor): Promise<File | undefined> {
-    return this.#files.get(source)?.()
+  /**
+   * The whole file of an open source, or nothing when the source is not exactly one file. A file
+   * from the network is loaded again, and the signal ends that.
+   */
+  async fileOf(source: OpenedSourceDescriptor, signal?: AbortSignal): Promise<File | undefined> {
+    return this.#files.get(source)?.(signal)
   }
 
   async initialize(
@@ -262,7 +289,7 @@ export class ImagingWorkerClient {
         source.sourceId,
       )
       signal.throwIfAborted()
-      await this.#replacePreviousSource(source, true)
+      this.#replacePreviousSource(source, true)
       return { source, dataset }
     } catch (error) {
       await this.closeSource(source.sourceId, generation)
@@ -319,8 +346,8 @@ export class ImagingWorkerClient {
       await this.#call('source.open-bundled', { generation, ...locator }, signal),
       'source-bundled.opened',
     )
-    this.#files.set(opened.source, () => download(locator.path, locator.name))
-    await this.#replacePreviousSource(opened.source, true)
+    this.#files.set(opened.source, (signal) => download(locator.path, locator.name, signal))
+    this.#replacePreviousSource(opened.source, true)
     return opened
   }
 
@@ -334,7 +361,7 @@ export class ImagingWorkerClient {
       await this.#call('source.open-remote', { generation, url }, signal),
       'source.opened',
     )
-    this.#files.set(source, () => download(url, source.source.name))
+    this.#files.set(source, (signal) => download(url, source.source.name, signal))
     return this.#opened(source, seriesMode)
   }
 
@@ -490,7 +517,7 @@ export class ImagingWorkerClient {
         ),
         'dataset.opened',
       )
-      if (candidate) await this.#replacePreviousSource(candidate)
+      if (candidate) this.#replacePreviousSource(candidate)
       if (this.#retained?.documentId === documentId) this.#retained.shown = true
       return dataset
     } catch (error) {
@@ -544,10 +571,12 @@ export class ImagingWorkerClient {
     await this.#call('plane.set', { handleId, generation, selection })
   }
 
-  requestTile(request: RenderTileRequest, signal?: AbortSignal): Promise<RenderTile> {
-    return this.#call('tile.request', request, signal).then((response) =>
-      this.#payload(response, 'tile.ready'),
-    )
+  async requestTile(request: RenderTileRequest, signal?: AbortSignal): Promise<RenderTile> {
+    const send = () => this.#call('tile.request', request, signal)
+    const { height, width } = request.region
+    // A person points at a single pixel. It does not wait for the rest of a large picture.
+    const response = await (width * height === 1 ? send() : this.#tiles.run(send, signal))
+    return this.#payload(response, 'tile.ready')
   }
 
   requestDisplayTile(request: DisplayTileRequest, signal?: AbortSignal): Promise<DisplayTile> {
@@ -673,18 +702,18 @@ export class ImagingWorkerClient {
     request: AnalysisOverlayTileRequest,
     signal?: AbortSignal,
   ): Promise<AnalysisOverlayTile> {
-    return this.#call('analysis.overlay-tile', request, signal).then((response) =>
-      this.#payload(response, 'analysis.overlay-tile'),
-    )
+    return this.#tiles
+      .run(() => this.#call('analysis.overlay-tile', request, signal), signal)
+      .then((response) => this.#payload(response, 'analysis.overlay-tile'))
   }
 
   requestAnalysisDatasetTile(
     request: AnalysisDatasetTileRequest,
     signal?: AbortSignal,
   ): Promise<RenderTile> {
-    return this.#call('analysis.dataset-tile', request, signal).then((response) =>
-      this.#payload(response, 'analysis.dataset-tile'),
-    )
+    return this.#tiles
+      .run(() => this.#call('analysis.dataset-tile', request, signal), signal)
+      .then((response) => this.#payload(response, 'analysis.dataset-tile'))
   }
 
   requestAnalysisTablePage(
@@ -726,6 +755,7 @@ export class ImagingWorkerClient {
     )
     this.#retained = undefined
     this.#candidate = undefined
+    this.#stopped = undefined
     this.#worker.terminate()
     this.#rejectPending(error)
     this.#worker = this.#workerFactory()
@@ -744,6 +774,11 @@ export class ImagingWorkerClient {
     signal?: AbortSignal,
   ): Promise<WorkerResponse> {
     signal?.throwIfAborted()
+    if (this.#stopped) {
+      if (!startsAgain(kind)) throw this.#stopped
+      await this.restart()
+      signal?.throwIfAborted()
+    }
     const requestId = `rpc-${this.#nextRequest}`
     this.#nextRequest += 1
     const response = new Promise<WorkerResponse>((resolve, reject) => {
@@ -797,21 +832,26 @@ export class ImagingWorkerClient {
       const { sourceId, documentId, generation } = source
       const previous = this.#candidate
       this.#candidate = { sourceId, documentId, generation }
-      if (previous) await this.#closeDocument(previous)
-    } else await this.#replacePreviousSource(source)
+      if (previous) this.#leaveDocument(previous)
+    } else this.#replacePreviousSource(source)
     return source
   }
 
-  async #replacePreviousSource(
-    { sourceId, documentId, generation }: OpenDocument,
-    shown = false,
-  ): Promise<void> {
+  #replacePreviousSource({ sourceId, documentId, generation }: OpenDocument, shown = false): void {
     if (this.#sourcePolicy !== 'replace-one') return
     const previous = [this.#retained, this.#candidate]
     this.#retained = { sourceId, documentId, generation, ...(shown ? { shown } : {}) }
     this.#candidate = undefined
     for (const document of previous)
-      if (document && document.sourceId !== sourceId) await this.#closeDocument(document)
+      if (document && document.sourceId !== sourceId) this.#leaveDocument(document)
+  }
+
+  /**
+   * Closes a document that another one replaced. Nobody waits for it: until the caller shows the
+   * new one, a person works with an image whose handles are gone.
+   */
+  #leaveDocument(document: OpenDocument): void {
+    void this.#closeDocument(document).catch(() => undefined)
   }
 
   async #closeDocument({ sourceId, generation }: OpenDocument): Promise<void> {
@@ -855,15 +895,21 @@ export class ImagingWorkerClient {
         else pending.reject(new ImagingRpcError(event.data.error))
       },
     )
-    this.#worker.addEventListener('error', (event) => {
+    const worker = this.#worker
+    worker.addEventListener('error', (event) => {
       event.preventDefault()
-      const error = new Error(event.message || 'The imaging Worker crashed.')
+      if (this.#worker !== worker) return
+      // It may still run, but nobody knows with what. It may also never have started.
+      const error = new ImagingWorkerStoppedError(event.message ?? '')
+      this.#stopped = error
+      worker.terminate()
       this.#rejectPending(error)
       for (const listener of this.#crashListeners) listener(error)
     })
   }
 
   #rejectPending(error: Error): void {
+    this.#tiles.rejectWaiting(error)
     for (const pending of this.#pending.values()) pending.reject(error)
     this.#pending.clear()
   }

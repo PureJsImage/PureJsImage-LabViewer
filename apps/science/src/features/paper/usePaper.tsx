@@ -136,6 +136,7 @@ export function usePaper({
         })
         started = session
         const [panels] = await Promise.all([parts.knownPanels(file.blob), session.start(signal)])
+        signal.throwIfAborted()
         const before = current.current
         // Not when the person closed the citation in the meantime.
         const asked = citation ?? (before?.getState().citation ? wanted.current : undefined)

@@ -59,7 +59,24 @@ export function wrapCodecAdapterDataset(
   }
 }
 
-export function cacheCodecAdapterPlane(source: NumericTileSource): NumericTileSource {
+/** So long the Worker can work without a look at its messages. */
+const TURN_MILLISECONDS = 30
+
+const nextTurn = (): Promise<void> =>
+  new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = () => {
+      port1.close()
+      resolve()
+    }
+    port2.postMessage(null)
+  })
+
+/** `closed` ends a decode that goes on for the next reader although the first one was cancelled. */
+export function cacheCodecAdapterPlane(
+  source: NumericTileSource,
+  closed?: AbortSignal,
+): NumericTileSource {
   // JPEG 2000 has smaller levels of the same picture. Each one is decoded once.
   const planes = new Map<number, Promise<CachedPlane>>()
 
@@ -68,7 +85,7 @@ export function cacheCodecAdapterPlane(source: NumericTileSource): NumericTileSo
     let plane = planes.get(level)
     if (plane === undefined) {
       const { signal: _consumerSignal, ...sharedRequest } = request
-      plane = materializePlane(source, sharedRequest).catch((error: unknown) => {
+      plane = materializePlane(source, sharedRequest, closed).catch((error: unknown) => {
         planes.delete(level)
         throw error
       })
@@ -120,11 +137,14 @@ interface CachedPlane {
 async function materializePlane(
   source: NumericTileSource,
   request: Readonly<NumericTileReadRequest>,
+  closed: AbortSignal | undefined,
 ): Promise<CachedPlane> {
+  closed?.throwIfAborted()
   const width = axisLength(source, request.displayAxes[0], request.resolutionLevel)
   const height = axisLength(source, request.displayAxes[1], request.resolutionLevel)
   const componentCount = source.descriptor.components.length
   const data = new Float32Array(width * height * componentCount)
+  let turned = performance.now()
   for await (const tile of source.readNumericTiles({
     ...request,
     x: 0,
@@ -135,6 +155,11 @@ async function materializePlane(
   })) {
     copyBand(data, width, tile)
     tile.release()
+    // A large JPEG takes seconds. Another file, a cancel and a close do not wait for its end.
+    if (performance.now() - turned < TURN_MILLISECONDS) continue
+    await nextTurn()
+    closed?.throwIfAborted()
+    turned = performance.now()
   }
   return { width, height, componentCount, data }
 }

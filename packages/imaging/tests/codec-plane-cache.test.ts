@@ -227,6 +227,54 @@ describe('codec adapter plane cache', () => {
     await document.close?.()
   })
 
+  it('lets other requests in during a long decode, and stops it when the file closes', async () => {
+    const document = await new ScientificReaderRegistry([jpegReader]).open({
+      primary: { id: 'jpeg', name: 'p.jpg', source: new MemorySource(await encodedJpeg()) },
+    })
+    const dataset = await document.openDataset(document.datasets[0]?.id ?? 'image')
+    const { descriptor } = resolveNumericTileSource(dataset, { targetSampleType: 'float32' })
+    const bands = 48
+    let decoded = 0
+    const closed = new AbortController()
+    const cached = cacheCodecAdapterPlane(
+      {
+        descriptor,
+        async *readNumericTiles() {
+          for (let y = 0; y < bands; y += 1) {
+            const end = performance.now() + 10
+            while (performance.now() < end);
+            decoded += 1
+            yield {
+              x: 0,
+              y,
+              width: 64,
+              height: 1,
+              sampleType: 'float32',
+              componentCount: 3,
+              layout: 'interleaved',
+              rowStrideElements: 192,
+              data: new Float32Array(192),
+              release: () => undefined,
+            }
+          }
+        },
+      },
+      closed.signal,
+    )
+    const read = Array.fromAsync(
+      cached.readNumericTiles({
+        displayAxes: ['x', 'y'],
+        fixedIndices: [],
+        targetSampleType: 'float32',
+      }),
+    )
+    // The next message of the page closes the file.
+    setTimeout(() => closed.abort(new DOMException('Source closed', 'AbortError')), 50)
+    await expect(read).rejects.toThrow('Source closed')
+    expect(decoded).toBeLessThan(bands / 2)
+    await document.close?.()
+  })
+
   it('keeps a shared plane decode alive when one tile consumer is cancelled', async () => {
     const bytes = await encodedJpeg()
     const document = await new ScientificReaderRegistry([jpegReader]).open({

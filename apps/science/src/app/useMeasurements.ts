@@ -370,8 +370,8 @@ export function useMeasurements({
         if (options.preview === true) markPreview(from?.task, execution.resultHandleId, shown)
         else activeResult.current = execution.resultHandleId
         uncommittedResult = undefined
-        if (previous !== undefined) await releaseAnalysisHandle(previous, target, targetClient)
-        controller.signal.throwIfAborted()
+        // Nothing waits here. A cancel could take away the result before and not show this one.
+        void releaseAnalysisHandle(previous, target, targetClient)
         if (options.commit === true) {
           // One step of Undo.
           const gesture = Symbol('steps')
@@ -650,18 +650,19 @@ export function useMeasurements({
     async (geometry: ViewportRoi['geometry']): Promise<void> => {
       measureUxNextPaint('roi.create')
       const finish = beginUxTask('roi.create')
+      const fail = viewNumber.only(setError)
       try {
         // The numbers stand in this tab. It opens before the region is saved. Afterwards it could
         // take away another tab that was clicked in the meantime.
         setInspectorTab('roi')
         await createRoi(inFullImage(geometry, shownLevel))
       } catch (error) {
-        setError(error instanceof Error ? error.message : 'The region could not be saved.')
+        fail(error instanceof Error ? error.message : 'The region could not be saved.')
       } finally {
         finish()
       }
     },
-    [createRoi, setError, setInspectorTab, shownLevel],
+    [createRoi, setError, setInspectorTab, shownLevel, viewNumber],
   )
 
   /** A point on one pixel, in front in Measure. A point that is there already is used again. */
@@ -684,15 +685,17 @@ export function useMeasurements({
       const stored = currentSnapshot().analysis.roiSet.rois.find(({ id }) => id === roiId)
       const roi = stored && opened && regionInPixels(stored, opened.dataset.axes)
       if (roi === undefined) return
+      // The file can close while the Worker checks the region. Then nobody misses it.
+      const fail = viewNumber.only(setError)
       try {
         const next = inFullImage(geometry, shownLevel, roi.geometry)
         if ((await updateRoi({ ...roi, geometry: next }, undefined, true)) === undefined)
-          setError('The region could not be changed.')
+          fail('The region could not be changed.')
       } catch (error) {
-        setError(error instanceof Error ? error.message : 'The region could not be changed.')
+        fail(error instanceof Error ? error.message : 'The region could not be changed.')
       }
     },
-    [currentSnapshot, opened, updateRoi, setError, shownLevel],
+    [currentSnapshot, opened, updateRoi, setError, shownLevel, viewNumber],
   )
 
   useEffect(() => {

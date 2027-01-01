@@ -319,8 +319,9 @@ export function useViewChanges({
     }
     let cancelled = false
     const tick = async (): Promise<void> => {
-      const report = await client.diagnostics(source.sourceId)
-      if (!cancelled) setSourceDiagnostics(report.sources[0])
+      // A Worker that stopped has a card of its own.
+      const report = await client.diagnostics(source.sourceId).catch(() => undefined)
+      if (!cancelled && report !== undefined) setSourceDiagnostics(report.sources[0])
     }
     void tick()
     const interval = window.setInterval(() => void tick(), 2_000)

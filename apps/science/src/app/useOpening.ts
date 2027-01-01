@@ -149,9 +149,27 @@ export function useOpening({
     return client.onCrash((crash) => {
       setWorkerReady(false)
       setStatus('crashed')
+      // Nothing of the image on the screen is in the next Worker.
+      runtime.clearRuntime()
       appendLog(crash.message)
     })
-  }, [appendLog, client])
+  }, [appendLog, client, runtime])
+
+  /**
+   * Ends the opening with this number, unless a newer one runs. `isLost`: the image on the screen
+   * belongs to a Worker that is gone, so it has to be read again. An empty Lab has no such image,
+   * and its next file starts the Worker.
+   */
+  const endOpening = useCallback(
+    (
+      turn: number,
+      isLost = openedRef.current !== undefined && runtime.current === undefined,
+    ): void => {
+      setWorkerReady(!client.hasStopped)
+      if (turn === lastOpen.current) setStatus(isLost ? 'crashed' : 'ready')
+    },
+    [client, openedRef, runtime],
+  )
 
   useEffect(() => {
     if (environment.appEnvironment !== 'test') return
@@ -303,7 +321,7 @@ export function useOpening({
           })
           setReaderNotice(undefined)
           appendLog(`Opened ${nextSource.source.name}`)
-          setStatus('ready')
+          endOpening(turn)
           return undefined
         }
         const preparedDataset = 'dataset' in openedResult ? openedResult.dataset : undefined
@@ -320,7 +338,7 @@ export function useOpening({
           if (semanticId !== undefined) runtime.bindLocalFiles(semanticId, files)
         }
         activity.current.completeOpen(nextGeneration)
-        setStatus('ready')
+        endOpening(turn)
         return nextDataset
       } catch (openError) {
         if (signal.aborted) {
@@ -338,8 +356,7 @@ export function useOpening({
             }),
           )
         }
-        // Another file can open already. Then this one has nothing more to say.
-        if (turn === lastOpen.current) setStatus('ready')
+        endOpening(turn)
         if (throwOnError) throw openError
         return undefined
       } finally {
@@ -353,6 +370,7 @@ export function useOpening({
       cancelPaper,
       client,
       closePaper,
+      endOpening,
       finishOpen,
       leaveCitation,
       openedRef,
@@ -577,15 +595,22 @@ export function useOpening({
     [client, runOpen, setError],
   )
 
+  /** Another project comes. It takes no file that was chosen before and is still being checked. */
+  const forgetChosen = useCallback((): void => {
+    asked.current += 1
+    leaveCitation([])
+  }, [leaveCitation])
+
   /** The open paper checks a citation about a paper. All others need the image area. */
   const openCitation = useCallback(
     async (citation: File, cited?: File): Promise<void> => {
       if (cited === undefined && (await checkPaperCitation(citation))) return
+      cancelPaper()
       closePaper()
       closeSpectrum()
       await readCitation(citation, cited)
     },
-    [checkPaperCitation, closePaper, closeSpectrum, readCitation],
+    [cancelPaper, checkPaperCitation, closePaper, closeSpectrum, readCitation],
   )
 
   /** Every file that a person chooses or drops comes here. Its content decides, not its name. */
@@ -689,6 +714,8 @@ export function useOpening({
     omeZarrZipInput,
     /** The number of the newest opening. An older one no longer changes the status. */
     lastOpen,
+    endOpening,
+    forgetChosen,
     openExample,
     openFiles,
     openOmeZarrDirectoryFiles,
@@ -702,7 +729,6 @@ export function useOpening({
     runOpen,
     setInventoryFile,
     setStatus,
-    setWorkerReady,
     status,
     workerReady,
   } as const

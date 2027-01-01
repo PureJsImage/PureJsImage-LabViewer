@@ -316,7 +316,6 @@ function WorkbenchRuntime({
     requestOmeZarrZip,
     runOpen,
     setInventoryFile,
-    setWorkerReady,
     status,
     workerReady,
   } = opening
@@ -437,13 +436,11 @@ function WorkbenchRuntime({
   const message =
     status === 'crashed' ? (
       <CrashCard
-        onRestart={() =>
-          void client.restart().then(async () => {
-            setWorkerReady(true)
-            runtime.clearRuntime()
-            await replayWorkspace(workspace, undefined)
-          })
-        }
+        onRestart={() => {
+          const openAgain = (): Promise<void> => replayWorkspace(workspace, undefined)
+          // A start that fails ends in a crash again, and then this card stays.
+          client.restart().then(openAgain, () => undefined)
+        }}
       />
     ) : problem !== undefined ? (
       <ProblemCard
