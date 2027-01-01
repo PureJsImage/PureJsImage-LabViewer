@@ -8,10 +8,14 @@ quantitative analysis always uses the source dataset, never its display range.
 
 1. Open a scientific image and choose **ROI** in the Inspector.
 2. Choose Point, Line, Polyline, Rectangle, Ellipse, or Polygon. Drag in the viewport to create the
-   ROI. The stored coordinates are identified explicitly as pixel coordinates; calibrated values
+   ROI. For a polygon or a polyline, click each corner and press **Enter**. A double click, or a
+   click on the first corner of a polygon, also finishes it. Rectangles have edges on whole pixels.
+   The stored coordinates are identified explicitly as pixel coordinates; calibrated values
    are derived by PureJsImage from the dataset axes.
-3. Use Select to choose a handle. Handles remain a constant screen size while zooming. Press
-   **Escape** to cancel an in-progress draw or **Delete** to remove the selected ROI.
+3. Use Select to drag a handle. The opposite corner or side stays in place. Handles remain a constant
+   screen size while zooming. Each finished change is one step to undo. Press **Escape** to cancel
+   an in-progress draw. Press **Delete** to remove the selected ROI when the image or the row of the
+   ROI has the focus. Results disappear when their ROI changes, because they describe the old one.
 4. Rename or hide an ROI in the ROI list. Hidden ROIs remain in the project but are not rendered.
 5. Choose Statistics, Histogram, or Line profile. Line profile requires a line or polyline ROI.
    Results are bounded summaries and may be pinned into the project. Export is performed only from
