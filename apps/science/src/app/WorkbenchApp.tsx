@@ -140,7 +140,7 @@ function WorkbenchRuntime({
   // React runs the effects of these hooks in the order of the calls, and some of them rely on it.
   // Add a hook where its effect belongs, and do not sort this list.
   const panels = usePanels(ui.defaultLayout, workbenchRoot)
-  const spectrumFile = useSpectrumFile(client, workspace.project.id, panels.openInspector)
+  const spectrumFile = useSpectrumFile(client, panels.openInspector)
   const messages = useMessages()
   const scripts = useScriptStudio()
   const view = useView({
@@ -181,13 +181,20 @@ function WorkbenchRuntime({
     onChooseFile: () => opening.fileInput.current?.click(),
     panels,
     panelWidth: preferences.rightPanelWidth,
-    projectId: workspace.project.id,
     session,
     spectrumFile,
     workbenchRoot,
   })
   // One view at a time covers the image: a paper, or a file with only spectra.
   const paper = papers.view ?? spectrumFile.view
+  const { cancel: cancelPaper, close: closePaper } = papers
+  const { close: closeSpectrum } = spectrumFile
+  /** Nothing that lies over the image is a part of a project. */
+  const uncover = useCallback((): void => {
+    cancelPaper()
+    closePaper()
+    closeSpectrum()
+  }, [cancelPaper, closePaper, closeSpectrum])
   const opening = useOpening({
     advanced,
     client,
@@ -216,6 +223,7 @@ function WorkbenchRuntime({
     runtime,
     session,
     setProjectDialog: projectDialog.setProjectDialog,
+    uncover,
     view,
   })
   const rebind = useRebind({
@@ -227,6 +235,7 @@ function WorkbenchRuntime({
     project,
     runtime,
     session,
+    uncover,
     view,
   })
   const viewChanges = useViewChanges({
@@ -253,6 +262,7 @@ function WorkbenchRuntime({
     advanced,
     client,
     history,
+    isCovered: paper !== undefined,
     measurements,
     messages,
     opening,
@@ -282,6 +292,7 @@ function WorkbenchRuntime({
     actionHost,
     commandContext,
     history,
+    isCovered: paper !== undefined,
     messages,
     panels,
     session,
@@ -535,6 +546,7 @@ function WorkbenchRuntime({
               message={message}
               navigatorReady={navigatorReady}
               onRenderSettled={setRenderSettled}
+              onReplay={() => void replayWorkspace(workspace, undefined)}
               opening={opening}
               panels={panels}
               paper={paper}

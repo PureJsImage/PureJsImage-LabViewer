@@ -6,7 +6,7 @@ import {
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import { Icon, IconButton } from '@pji-workbench/ui'
 import type { SourceLocator, SpectrumSelection } from '@pji-workbench/workspace'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { fileWords } from '../features/inspector/file-words.js'
 import { companionCount, FileInfo } from '../features/inspector/InfoTab.js'
 import { isCompanion, seriesPageRequest } from '../features/source/spectrum.js'
@@ -30,7 +30,6 @@ type SeriesSelection = Extract<SpectrumSelection, { kind: 'series' }>
 /** Like a paper, the spectrum lies over the image. Its source stays open until it is closed. */
 export function useSpectrumFile(
   client: ImagingWorkerClient,
-  projectId: string,
   openInspector: Panels['openInspector'],
 ) {
   const [file, setFile] = useState<SpectrumFile>()
@@ -47,14 +46,6 @@ export function useSpectrumFile(
     setFile(next)
     setSelection(first && { kind: 'series', datasetId: first.id, sample: 0 })
   }, [])
-
-  // It is no part of a project. Another project starts without it.
-  const project = useRef(projectId)
-  useEffect(() => {
-    if (project.current === projectId) return
-    project.current = projectId
-    close()
-  }, [close, projectId])
 
   const spectra = file?.source.datasets.filter(isCompanion) ?? []
   const dataset = spectra.find(({ id }) => id === selection?.datasetId)

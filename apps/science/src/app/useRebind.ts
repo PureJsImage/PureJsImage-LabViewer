@@ -41,6 +41,7 @@ export function useRebind({
   project,
   runtime,
   session,
+  uncover,
   view,
 }: {
   readonly client: ImagingWorkerClient
@@ -51,6 +52,7 @@ export function useRebind({
   readonly project: Project
   readonly runtime: WorkbenchServices['runtime']
   readonly session: AnalysisSession
+  readonly uncover: () => void
   readonly view: View
 }) {
   const { applyProjectMutation, currentSnapshot, historyState } = history
@@ -88,6 +90,7 @@ export function useRebind({
       runtime.bindLocalFiles(sourceId, files)
       runtime.adopt(sourceId, nextSource, nextDataset)
       viewNumber.raise()
+      uncover()
       const snapshot = currentSnapshot()
       const saved = snapshot.active
       setComponent(saved?.component ?? 0)
@@ -125,6 +128,7 @@ export function useRebind({
       setShowInspector,
       setSource,
       setStatus,
+      uncover,
       viewNumber,
     ],
   )

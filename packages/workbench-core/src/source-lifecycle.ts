@@ -98,7 +98,8 @@ export function omeZarrZipSourceLocator(
 
 export interface SourceOpenWorkspacePorts {
   currentSnapshot(): WorkspaceSnapshot
-  applyMutation(mutation: WorkspaceMutation): void
+  /** Changes with the same gesture are one step to undo. The last one names it. */
+  applyMutation(mutation: WorkspaceMutation, gesture: symbol): void
 }
 
 export function commitOpenedSource(
@@ -116,9 +117,14 @@ export function commitOpenedSource(
   if (dataset === undefined) throw new Error('The document contains no scientific datasets.')
   const previous = ports.currentSnapshot()
   const leftoverRois = previous.analysis.roiSet.rois
+  // One file is one step to undo. A step between has neither the file before nor this one.
+  const step = Symbol('open')
   for (const leftover of mutationsToReplaceOpenSource(previous)) {
-    ports.applyMutation(leftover)
+    ports.applyMutation(leftover, step)
   }
+  for (const roi of leftoverRois) ports.applyMutation({ kind: 'roi.remove', roiId: roi.id }, step)
+  if (leftoverRois.length > 0 || previous.workflow.selectedRoiId !== undefined)
+    ports.applyMutation({ kind: 'roi.select' }, step)
   const mutation: WorkspaceMutation = {
     ...sourceMutation,
     activate: {
@@ -128,10 +134,7 @@ export function commitOpenedSource(
       component: 0,
     },
   }
-  ports.applyMutation(mutation)
-  for (const roi of leftoverRois) ports.applyMutation({ kind: 'roi.remove', roiId: roi.id })
-  if (leftoverRois.length > 0 || ports.currentSnapshot().workflow.selectedRoiId !== undefined)
-    ports.applyMutation({ kind: 'roi.select' })
+  ports.applyMutation(mutation, step)
   return sourceMutation
 }
 

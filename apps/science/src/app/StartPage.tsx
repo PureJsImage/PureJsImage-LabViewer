@@ -1,7 +1,11 @@
 import type { WorkbenchActionId } from '@pji-workbench/domain-science'
 import { Button, Icon, Menu } from '@pji-workbench/ui'
 import type { DomainUiContributions } from '@pji-workbench/workbench-core'
-import type { SemanticSourceId, WorkspaceSnapshot } from '@pji-workbench/workspace'
+import {
+  type SemanticSourceId,
+  sourceLocatorRequiresRebind,
+  type WorkspaceSnapshot,
+} from '@pji-workbench/workspace'
 import { useEffect, useEffectEvent, useState } from 'react'
 
 import { ExampleTile } from '../features/examples/ExampleTile.js'
@@ -157,12 +161,32 @@ function QuoteIcon() {
 
 /** What the center shows when the project is open and its file is not. */
 export function SourceMissing({
+  active,
+  onOpenAgain,
   onRebind: beginRebind,
   sources,
 }: {
+  /** The source that the project shows. */
+  readonly active: SemanticSourceId | undefined
+  readonly onOpenAgain: () => void
   readonly onRebind: (sourceId: SemanticSourceId) => void
   readonly sources: WorkspaceSnapshot['sources']
 }) {
+  const shown = sources.find(({ id }) => id === active)
+  // Only a file of this device has to be chosen again. All others can be read where they are.
+  if (shown !== undefined && (shown.bound || !sourceLocatorRequiresRebind(shown.locator)))
+    return (
+      <section className="empty-start" aria-labelledby="empty-start-title">
+        <Icon name="open" size={30} />
+        <h2 id="empty-start-title">{shown.label} is not open</h2>
+        <p>Your project is unchanged.</p>
+        <div className="empty-start__actions">
+          <Button onClick={onOpenAgain} variant="primary">
+            <Icon name="open" size={16} /> Open it again
+          </Button>
+        </div>
+      </section>
+    )
   return (
     <section className="empty-start" aria-labelledby="empty-start-title">
       <Icon name="open" size={30} />

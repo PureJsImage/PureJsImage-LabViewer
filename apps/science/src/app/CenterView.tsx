@@ -33,6 +33,7 @@ export function CenterView({
   message,
   navigatorReady,
   onRenderSettled: setRenderSettled,
+  onReplay,
   opening,
   panels,
   paper,
@@ -58,6 +59,8 @@ export function CenterView({
   readonly message: ReactNode
   readonly navigatorReady: () => boolean
   readonly onRenderSettled: (settled: boolean) => void
+  /** Reads the files of the project again. */
+  readonly onReplay: () => void
   readonly opening: Opening
   readonly panels: Panels
   /** An opened paper. It takes the place of the image and brings its own tools. */
@@ -192,7 +195,12 @@ export function CenterView({
               zoomReadout={zoomReadout}
             />
           ) : workspace.sources.length > 0 ? (
-            <SourceMissing onRebind={beginRebind} sources={workspace.sources} />
+            <SourceMissing
+              active={workspace.active?.sourceId}
+              onOpenAgain={onReplay}
+              onRebind={beginRebind}
+              sources={workspace.sources}
+            />
           ) : (
             start
           )}

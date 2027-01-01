@@ -1,6 +1,6 @@
 import type { CitationContent } from '@pji-workbench/contracts'
 import type { ExampleScenarioV1 } from '@pji-workbench/test-corpus'
-import { type RefObject, useCallback, useEffect, useRef } from 'react'
+import { type RefObject, useCallback } from 'react'
 
 import { readLabBlock } from '../features/citation/lab-block.js'
 import { creditOf, loadExample, paperOf } from '../features/paper/example-paper.js'
@@ -28,7 +28,6 @@ export function usePapers({
   onChooseFile,
   panels,
   panelWidth,
-  projectId,
   session,
   spectrumFile,
   workbenchRoot,
@@ -37,7 +36,6 @@ export function usePapers({
   readonly onChooseFile: () => void
   readonly panels: Panels
   readonly panelWidth: number
-  readonly projectId: string
   readonly session: AnalysisSession
   readonly spectrumFile: SpectrumFiles
   readonly workbenchRoot: RefObject<HTMLDivElement | null>
@@ -141,15 +139,6 @@ export function usePapers({
     },
     [read, show],
   )
-
-  // A paper is a view and no part of a project. Another project starts without it.
-  const project = useRef(projectId)
-  useEffect(() => {
-    if (project.current === projectId) return
-    project.current = projectId
-    cancel()
-    close()
-  }, [cancel, close, projectId])
 
   return { cancel, checkCitation, close, openExample, opening, openPaper, view } as const
 }

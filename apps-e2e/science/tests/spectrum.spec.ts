@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { gsfFile, paperPdf } from '../../../packages/imaging/tests/evidence-files.js'
+import { curveFile } from './support/curve.js'
 import { fitsWithTwoSteps } from './support/fits.js'
 import { onScreen, openFiles, selectFiles } from './support/regions.js'
 import { openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
@@ -131,19 +132,6 @@ test('compares two pixels and hands one over to Measure', async ({ page }) => {
   await panel.getByRole('button', { name: 'Cite' }).click()
   await expect(page.getByRole('region', { name: 'Point 2', exact: true })).toHaveCount(0)
 })
-
-/** 512 numbers in one row, as NumPy saves them: the square of their place. */
-function curveFile(): File {
-  const header = "{'descr': '<f4', 'fortran_order': False, 'shape': (512,), }".padEnd(117)
-  return new File(
-    [
-      new Uint8Array([0x93, 0x4e, 0x55, 0x4d, 0x50, 0x59, 1, 0, 118, 0]),
-      `${header}\n`,
-      Float32Array.from({ length: 512 }, (_, at) => at * at),
-    ],
-    'profile.npy',
-  )
-}
 
 test('shows a curve without an image in the image area, and one file at a time', async ({
   page,

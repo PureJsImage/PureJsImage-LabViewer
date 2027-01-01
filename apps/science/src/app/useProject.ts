@@ -1,4 +1,6 @@
 import type {
+  AnalysisDryRunResponse,
+  AnalysisExecutionResponse,
   AnalysisResultHandleId,
   OpenedDatasetDescriptor,
   RpcJsonObject,
@@ -58,6 +60,7 @@ export function useProject({
   runtime,
   session,
   setProjectDialog,
+  uncover,
   view,
 }: {
   readonly advanced: AdvancedAnalysis
@@ -71,13 +74,14 @@ export function useProject({
   readonly runtime: WorkbenchServices['runtime']
   readonly session: AnalysisSession
   readonly setProjectDialog: ProjectDialogState['setProjectDialog']
+  readonly uncover: () => void
   readonly view: View
 }) {
   const { setBatchRows } = advanced
   const { currentSnapshot, historyState, replaceWorkspace, stepHistory } = history
   const workspace = historyState.snapshot
   const { appendLog, setError, setReaderNotice } = messages
-  const { setStatus } = opening
+  const { lastOpen, setStatus } = opening
   const { bottomTab, inspectorTab, chooseBottomTab, setInspectorTab } = panels
   const {
     activeResult,
@@ -110,12 +114,80 @@ export function useProject({
     setRecentProjects(await projectStore.list())
   }, [projectStore])
 
+  /** The saved analysis of a project that was read again, as long as its view stays. */
+  const replayAnalysis = useCallback(
+    async (snapshot: WorkspaceSnapshot, dataset: OpenedDatasetDescriptor): Promise<void> => {
+      const calibration = snapshot.calibrations.find(
+        ({ datasetReferenceId: id }) => id === snapshot.active?.datasetReferenceId,
+      )
+      const request = {
+        datasetHandleId: dataset.handleId,
+        generation: dataset.generation,
+        graph: snapshot.analysis.graph as unknown as RpcJsonObject,
+        ...(calibration === undefined
+          ? {}
+          : {
+              calibration: {
+                axisIds: calibration.axisIds,
+                unitsPerPixel: calibration.unitsPerPixel,
+                unit: calibration.unit,
+              },
+            }),
+      }
+      const show = viewNumber.only(
+        (dryRun: AnalysisDryRunResponse, execution: AnalysisExecutionResponse) => {
+          activeResult.current = execution.resultHandleId
+          const derived = execution.outputs.find(({ kind }) => kind === 'dataset')
+          setAnalysisDataset(
+            derived?.kind === 'dataset'
+              ? {
+                  resultHandleId: execution.resultHandleId,
+                  output: derived.name,
+                  label: analysisOutputLabel(derived.name, snapshot.analysis.graph),
+                  descriptor: derived.descriptor as unknown as OpenedDatasetDescriptor['dataset'],
+                }
+              : undefined,
+          )
+          const rule = connectedRegionRule(snapshot.analysis.graph)
+          setAnalysisState({
+            busy: false,
+            dryRun,
+            ...(rule === undefined ? {} : { connectedRegions: { rule } }),
+            execution,
+            tableOffset: 0,
+            message: `Replayed saved numerical analysis in ${execution.elapsedMilliseconds.toFixed(1)} ms.`,
+          })
+          appendLog(`Replayed ${snapshot.analysis.graph.nodes.length} saved analysis steps.`)
+        },
+      )
+      const dryRun = await client.dryRunAnalysis(request)
+      if (!dryRun.valid)
+        throw new Error('The saved analysis graph no longer produces a valid replay plan.')
+      show(dryRun, await client.executeAnalysis(request))
+    },
+    [activeResult, appendLog, client, setAnalysisDataset, setAnalysisState, viewNumber],
+  )
+
   const replayWorkspace = useCallback(
     async (snapshot: WorkspaceSnapshot, previous: WorkspaceSnapshot | undefined): Promise<void> => {
       viewNumber.raise()
+      // Opening a file, Esc and another project stop this.
+      const turn = ++lastOpen.current
+      const { signal } = activity.current.startOpen()
+      const showNothing = viewNumber.only((): void => {
+        setSource(undefined)
+        setOpened(undefined)
+        setSelection(undefined)
+      })
+      const fail = viewNumber.only((error: unknown): void =>
+        setError(
+          `${error instanceof Error ? error.message : 'Project replay failed'} Project history remains unchanged.`,
+        ),
+      )
       setStatus('opening')
       setError(undefined)
       setReaderNotice(undefined)
+      setRebindSourceId(undefined)
       activity.current.analysis?.abort(new DOMException('Workspace replayed', 'AbortError'))
       activity.current.analysis = undefined
       measuredRegion.current = undefined
@@ -145,19 +217,18 @@ export function useProject({
       setTableSort(undefined)
       setConnectedPlanReady(false)
       try {
-        const result = await reconciler.reconcile(previous, snapshot)
+        const result = await reconciler.reconcile(previous, snapshot, signal)
+        signal.throwIfAborted()
         if (result.status === 'needs-rebind') {
-          setSource(undefined)
-          setOpened(undefined)
-          setSelection(undefined)
+          showNothing()
           // The image area asks for the file.
           setRebindSourceId(result.source?.id)
         } else if (result.status === 'identity-mismatch') {
-          setSource(undefined)
-          setOpened(undefined)
-          setSelection(undefined)
-          setError(
-            `${result.identity?.kind === 'mismatch' ? result.identity.message : 'Source identity mismatch'} Nothing was replayed.`,
+          showNothing()
+          fail(
+            new Error(
+              `${result.identity?.kind === 'mismatch' ? result.identity.message : 'Source identity mismatch'} Nothing was replayed.`,
+            ),
           )
         } else if (result.status === 'ready') {
           const materialized = runtime.current
@@ -178,71 +249,25 @@ export function useProject({
           setReaderNotice(
             result.identity?.kind === 'reader-updated' ? result.identity.message : undefined,
           )
-          if (snapshot.analysis.graph.nodes.length > 0) {
-            const calibration = snapshot.calibrations.find(
-              ({ datasetReferenceId: id }) => id === snapshot.active?.datasetReferenceId,
-            )
-            const request = {
-              datasetHandleId: materialized.dataset.handleId,
-              generation: materialized.dataset.generation,
-              graph: snapshot.analysis.graph as unknown as RpcJsonObject,
-              ...(calibration === undefined
-                ? {}
-                : {
-                    calibration: {
-                      axisIds: calibration.axisIds,
-                      unitsPerPixel: calibration.unitsPerPixel,
-                      unit: calibration.unit,
-                    },
-                  }),
-            }
-            const dryRun = await client.dryRunAnalysis(request)
-            if (!dryRun.valid)
-              throw new Error('The saved analysis graph no longer produces a valid replay plan.')
-            const execution = await client.executeAnalysis(request)
-            activeResult.current = execution.resultHandleId
-            const derived = execution.outputs.find(({ kind }) => kind === 'dataset')
-            setAnalysisDataset(
-              derived?.kind === 'dataset'
-                ? {
-                    resultHandleId: execution.resultHandleId,
-                    output: derived.name,
-                    label: analysisOutputLabel(derived.name, snapshot.analysis.graph),
-                    descriptor: derived.descriptor as unknown as OpenedDatasetDescriptor['dataset'],
-                  }
-                : undefined,
-            )
-            const rule = connectedRegionRule(snapshot.analysis.graph)
-            setAnalysisState({
-              busy: false,
-              dryRun,
-              ...(rule === undefined ? {} : { connectedRegions: { rule } }),
-              execution,
-              tableOffset: 0,
-              message: `Replayed saved numerical analysis in ${execution.elapsedMilliseconds.toFixed(1)} ms.`,
-            })
-            appendLog(`Replayed ${snapshot.analysis.graph.nodes.length} saved analysis steps.`)
-          }
-        } else {
-          setSource(undefined)
-          setOpened(undefined)
-          setSelection(undefined)
-        }
+          if (snapshot.analysis.graph.nodes.length > 0)
+            await replayAnalysis(snapshot, materialized.dataset)
+        } else showNothing()
       } catch (replayError) {
-        setError(
-          `${replayError instanceof Error ? replayError.message : 'Project replay failed'} Project history remains unchanged.`,
-        )
+        if (signal.aborted) showNothing()
+        else fail(replayError)
       } finally {
-        setStatus('ready')
+        if (turn === lastOpen.current) setStatus('ready')
       }
     },
     [
       appendLog,
       client,
       reconciler,
+      replayAnalysis,
       runtime,
       activeResult,
       activity,
+      lastOpen,
       measuredRegion,
       openedRef,
       previewResult,
@@ -267,6 +292,7 @@ export function useProject({
   const loadProject = useCallback(
     async (snapshot: WorkspaceSnapshot): Promise<void> => {
       const previous = currentSnapshot()
+      uncover()
       replaceWorkspace(snapshot)
       setSavedProjectJson(serializeWorkspaceProject(snapshot))
       window.localStorage.setItem(LAST_PROJECT_KEY, snapshot.project.id)
@@ -282,6 +308,7 @@ export function useProject({
       chooseBottomTab,
       setInspectorTab,
       setProjectDialog,
+      uncover,
     ],
   )
 
@@ -336,6 +363,7 @@ export function useProject({
   const newProject = useCallback((): void => {
     // A file that still opens and an analysis that still runs belong to the project before.
     activity.current.cancelOpen()
+    uncover()
     discardPlaneResults()
     const previous = currentSnapshot()
     const snapshot = createProject(DEFAULT_SCIENCE_PROJECT_TITLE)
@@ -350,6 +378,7 @@ export function useProject({
     setComponent(0)
     setError(undefined)
     setReaderNotice(undefined)
+    setRebindSourceId(undefined)
     setBatchRows([])
     void reconciler.reconcile(previous, snapshot).catch((releaseError: unknown) => {
       setError(
@@ -371,6 +400,7 @@ export function useProject({
     viewNumber,
     setReaderNotice,
     discardPlaneResults,
+    uncover,
   ])
 
   const performHistory = useCallback(
@@ -408,7 +438,9 @@ export function useProject({
       void projectStore
         .load(lastProjectId as ProjectId)
         .then((snapshot) => {
-          if (!cancelled && snapshot !== undefined) return loadProject(snapshot)
+          // A file that somebody opened in the meantime is newer than the last project.
+          if (!cancelled && snapshot !== undefined && lastOpen.current === 0)
+            return loadProject(snapshot)
           return undefined
         })
         .catch((loadError: unknown) => {
@@ -422,7 +454,7 @@ export function useProject({
     return () => {
       cancelled = true
     }
-  }, [loadProject, projectStore, refreshRecentProjects, setError])
+  }, [lastOpen, loadProject, projectStore, refreshRecentProjects, setError])
 
   return {
     importProjectFile,
