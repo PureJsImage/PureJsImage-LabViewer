@@ -311,9 +311,12 @@ test('takes the contrast of a height field from the whole plane', async ({ page 
   await openExample(page, HELA)
   const heights = (await helaHeights()).sort()
   const [minimum, maximum] = await displayRange(page)
-  expect(minimum).toBe(heights[0])
-  // One pixel in a thousand may be brighter than white, so that a spike does not hide the rest.
-  expect(maximum).toBe(heights[Math.floor(0.999 * (heights.length - 1))])
+  // One pixel in a thousand may be darker than black and one brighter than white, so that a dead
+  // pixel or a spike does not hide the rest.
+  const leftOut = Math.floor(heights.length / 1000)
+  expect(leftOut).toBe(90)
+  expect(minimum).toBe(heights[leftOut])
+  expect(maximum).toBe(heights[heights.length - 1 - leftOut])
 })
 
 test('never changes a measured value with the display range', async ({ page }) => {
@@ -573,7 +576,8 @@ test('shows the same histogram of the plane in each view', async ({ page }) => {
   const plot = page.getByRole('img', { name: /^Values of this plane/u })
   const note = page.locator('.value-histogram__note')
   for (const [title, samples] of [
-    [HELA, ''],
+    // Its highest spikes would take more than half of the width.
+    [HELA, '90 larger values up to 1.430 µm are not drawn'],
     // The plane has 48 tiles. 16 of them are read.
     [PARTICLES, 'From 1\u2009048\u2009576 samples'],
   ] as const) {

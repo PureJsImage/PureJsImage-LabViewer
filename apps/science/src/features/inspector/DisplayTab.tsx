@@ -3,10 +3,9 @@ import type {
   OpenedDatasetDescriptor,
   PlaneSelection,
 } from '@pji-workbench/contracts'
-import { formatRange } from '@pji-workbench/contracts'
 import type { PlaneSample } from '../../display-range.js'
 import { axisPairOptions } from '../source/source-model.js'
-import { ValueHistogram } from './ValueHistogram.js'
+import { contrastText, ValueHistogram } from './ValueHistogram.js'
 
 /** Component, plane axes, level and contrast. Nothing here changes a source pixel. */
 export function DisplayTab({
@@ -88,21 +87,21 @@ export function DisplayTab({
       {mapping.range === 'auto' &&
       sample?.histogram !== undefined &&
       mapping.omeZarrChannels === undefined ? (
-        <p className="panel-note">
-          Black to white: {formatRange(sample.range.minimum, sample.range.maximum, unit)}
-        </p>
+        <p className="panel-note">{contrastText(sample, unit)}</p>
       ) : null}
       <p className="panel-note">Contrast never changes the values of the image.</p>
-      <label>
-        Component
-        <select value={component} onChange={(event) => onComponent(Number(event.target.value))}>
-          {opened.dataset.components.map((candidate, index) => (
-            <option key={candidate.id} value={index}>
-              {candidate.name ?? candidate.id}
-            </option>
-          ))}
-        </select>
-      </label>
+      {opened.dataset.components.length > 1 ? (
+        <label>
+          Component
+          <select value={component} onChange={(event) => onComponent(Number(event.target.value))}>
+            {opened.dataset.components.map((candidate, index) => (
+              <option key={candidate.id} value={index}>
+                {candidate.name ?? candidate.id}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       {pairs.length > 1 ? (
         <label>
           Plane axes
