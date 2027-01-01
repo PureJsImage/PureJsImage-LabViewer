@@ -52,13 +52,17 @@ then **Review a scan inventory**. Ordinary files still open directly.
 4. Open the inventory again and select `hela-z.gsf`. Choose that file from
    `experiment`. Check for 300 × 300 samples at about 83.33 nm per pixel.
 
-![Review the two apple files in Science with the previous HeLa surface still open](images/scan-inventory.jpg)
+![The list of a scan with hela-z.gsf chosen, and the image before still open behind it](images/scan-inventory.webp)
 
 This five-group example comes from the website. The CLI folder includes
-additional controls. The screenshot shows a rendering of the
-[HeLa surface by Marxer et al.](https://doi.org/10.5281/zenodo.15789575)
-behind the file list. The [apple data by Jurewicz et al.](https://doi.org/10.5281/zenodo.20719557)
-supplies the band values. Both datasets use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+additional controls. The picture shows a scan of five example files of Lab.
+Two of them are marked **Not from this list**, and the panel beside it says how
+to open such a file. The image behind it is cropped from a
+[gold micrograph by Sytwu and others](https://doi.org/10.7941/D1SP93), CC0.
+
+The [HeLa surface by Marxer et al.](https://doi.org/10.5281/zenodo.15789575)
+and the [apple data by Jurewicz et al.](https://doi.org/10.5281/zenodo.20719557)
+use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ### Try the local build
 

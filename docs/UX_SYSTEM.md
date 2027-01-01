@@ -118,6 +118,12 @@ with its `view`: Titan at plane 10 with the spectrum of pixel 24, 38, the gold p
 Rectangle tool, the paper at the page of its figure. One line over the image names the first thing
 to do. It goes away when that is done, or with its close button.
 
+![The first screen with its two buttons, five examples with their pictures and credits, and a card that leads to all examples](images/lab-first-screen.webp)
+
+*Pictures on the cards: Sytwu and others 2023, CC0. Rankl 2016, Cordiner and Garcia-Berrios 2020,
+Takehara and others 2020, and Morone 2025, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
+cut and scaled. The [corpus audit](CORPUS_AUDIT.md#entry-audit) links each source.*
+
 Links below the cards lead to saved projects, web addresses, OME-Zarr folders and ZIP files, and
 the list of all formats.
 

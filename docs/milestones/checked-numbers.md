@@ -30,7 +30,7 @@ has the other half of this work.
 - [x] Test [three whole journeys](../../README.md#three-things-to-try) from a cold start, by mouse and by
       keyboard, in Chrome, Firefox and WebKit.
 - [x] Correct the guides, and test the numbers, links and names of buttons in them.
-- [ ] Replace the pictures in the guides that show the interface of before.
+- [x] Replace the pictures in the guides that show the interface of before.
 
 ## Decisions
 

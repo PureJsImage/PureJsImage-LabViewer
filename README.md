@@ -17,9 +17,9 @@
   <a href="CHANGELOG.md">Changes</a>
 </p>
 
-[![PureJsImage Lab displaying a scanning electron micrograph of E. coli with a segmentation overlay, particle controls and measurement distributions](docs/images/lab-ecoli.png)](https://lab.purejsimage.com/)
+[![PureJsImage Lab with an electron micrograph of gold nanoparticles. A rectangle lies on one particle, and the panel shows a mean of 663.2 and a size of 1.944 by 1.944 nm](docs/images/lab-measure-gold.webp)](https://lab.purejsimage.com/)
 
-*E. coli colony, CDC / Janice Haney Carr, PHIL 10071. Lab displays the [public-domain micrograph](https://commons.wikimedia.org/wiki/File:Scanning_electron_micrograph_of_an_E._coli_colony.jpg) as a grayscale image with a colored analysis overlay.*
+*Gold nanoparticles, cropped from a [micrograph by Sytwu and others](https://doi.org/10.7941/D1SP93), CC0.*
 
 Lab opens images, stacks, spectra and papers from scientific instruments. It shows what is in a file, measures it, and saves citations: small files that lead others back to the same place and the same number. Your files stay on your device.
 
@@ -36,6 +36,8 @@ All files below come with Lab. Nothing needs an account or an upload.
 5. Choose **Cite**. Lab reads the file a second time and compares. Then choose **Save citation**.
 6. Reload the page, choose **Open a citation** and select the saved file. Then choose **Open the example**. Lab says that it is the same file, and that the number is the same.
 
+![The opened citation. The panel says that this file matches the citation, and shows the cited mean and the mean of this file, both 663.2](docs/images/lab-citation-check.webp)
+
 If one value in that region changes, Lab says so and shows both numbers.
 
 ### Find a figure in a paper again
@@ -45,6 +47,10 @@ If one value in that region changes, Lab says so and shows both numbers.
 3. Choose **Show the stored picture** to see the pixels inside the PDF, 2220 × 1521 of them.
 4. The authors published the original file of panel C. **Open the original** shows it beside the page.
 5. Choose **Cite**, then **Save citation**. Open the citation later with the same PDF. It leads to the same place, also when the view is turned.
+
+![Panel C of the figure on the left, and the original file of the microscope on the right with the part that the paper shows](docs/images/lab-paper-original.webp)
+
+*[Paper](https://doi.org/10.1371/journal.pone.0232992) and [original file](https://doi.org/10.6084/m9.figshare.7477886.v2) by Takehara and others, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).*
 
 ### Read a file that you do not know
 

@@ -5,7 +5,7 @@ Select **Check the files**, then **Count X-rays**. Four map pixels contribute
 704 counts at 1 keV and 44 at 1.5 keV. Each sum uses the original detector samples.
 Changing the display contrast cannot change either sum.
 
-![The reflected microscope region and detector pixel 13 in Lab Results](images/linked-eds.png)
+![The region on the image, its counts of 704 and 44, and map pixel 13 in Results](images/linked-eds.webp)
 
 ## Run Lab locally
 
