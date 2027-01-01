@@ -7,7 +7,6 @@ import { pixelSpectrum } from '../features/source/spectrum.js'
 import { ScientificViewport } from '../ScientificViewport.js'
 import type { CitationView, PaperView } from './center-slots.js'
 import { PlaneNavigator } from './PlaneNavigator.js'
-import { SpectrumPanel } from './SpectrumPanel.js'
 import { SourceMissing } from './StartPage.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import type { Commands } from './useCommands.js'
@@ -70,6 +69,7 @@ export function CenterView({
   const {
     deleteRoi,
     handleCreateRoi,
+    markPixel,
     reshapeRoi,
     roiTool,
     selectedOnPlane,
@@ -206,18 +206,11 @@ export function CenterView({
             onSpectrum={changeSpectrum}
             onIndex={changeIndex}
             canAdvance={navigatorReady}
+            client={client}
+            onCite={markPixel}
+            pageRequest={pageRequest}
+            pinnedRequest={pinnedRequest}
           />
-          {pageRequest && spectrum ? (
-            <SpectrumPanel
-              key={JSON.stringify([pageRequest, pinnedRequest])}
-              pinnedRequest={pinnedRequest}
-              client={client}
-              request={pageRequest}
-              selection={spectrum}
-              onChange={changeSpectrum}
-              onSlice={selection.displayAxes.includes(pageRequest.axisId) ? undefined : changeIndex}
-            />
-          ) : null}
         </div>
       ) : null}
     </section>

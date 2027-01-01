@@ -47,7 +47,7 @@ then **Review a scan inventory**. Ordinary files still open directly.
    alone to see the missing filename. Try again with both `square.hdr` and
    `square.bin` from `experiment/apple`. The image has 64 × 64 pixels and
    120 bands. Its header supplies no X/Y scale.
-3. Move the slice control to 79 (zero-based channel 78). At (8,12) the
+3. Move the plane slider to 79 (zero-based channel 78). At (8,12) the
    readout rounds 3.9739084243774414 to 3.9739. Slice 36 shows 0.90463.
 4. Open the inventory again and select `hela-z.gsf`. Choose that file from
    `experiment`. Check for 300 × 300 samples at about 83.33 nm per pixel.
@@ -173,16 +173,20 @@ one-dimensional dataset. A pixel probe uses the current image component,
 the clicked pixel on the two display axes and the other fixed indices.
 It requires a reader that advertises series reads along a spectral axis at
 full resolution. If the image already shows wavelength along one axis, the
-curve follows that row or column. Otherwise **Show slice** moves the image
-to the selected band. The plot uses a linear calibration
-or lookup coordinates when available, and sample indices otherwise. Gaps
-mark no-data and non-finite values. The scale covers the current page.
+curve follows that row or column. Otherwise each sample is a plane, and the
+mark in the curve is the plane on the screen. A click in the curve, the arrow
+keys and **Peak** change that plane. The plot uses a linear calibration
+or lookup coordinates when available, and sample numbers from 1 otherwise.
+Samples stay in the order of the planes, also when their coordinates fall. Gaps
+mark no-data and non-finite values. The scale covers the current page. Zero is
+on it when the values fill at least half of the way from zero.
 
 Each `series.read` request reads at most 4,096 points. The Worker checks the
 document generation, selection and block extents, releases the blocks, then
 transfers up to 64 KiB in two Float64 arrays. Selecting a new pixel or closing
 the chart cancels outstanding reads. Moving within a page uses the same arrays.
-The project stores the dataset or probe coordinates and the sample index.
+The project stores the dataset or probe coordinates and a sample index. Along
+the planes that index only names the page. The saved plane gives the mark.
 Lab reads the values again after the original source passes its identity check.
 
 If a document has no image plane, Lab previews the first component of the first
@@ -191,7 +195,7 @@ Other axes show the sample index. The Worker closes the source after reading a
 single-page spectrum. For longer spectra it keeps a separate handle until the
 dialog closes. The current image stays open throughout. Projects omit the preview.
 
-**Page peak** searches the visible page. **Export CSV** reads all pages in order
+**Page peak** searches the visible page. **CSV** reads all pages in order
 for spectra of up to 100,000 samples. Above that limit, **Page CSV** exports
 the current page with its original sample indices. The 16 MiB CSV size limit
 applies to both modes.
@@ -229,20 +233,20 @@ spectrum and restoring saved selections after a reload.
 
 ### Comparing and exporting spectra
 
-**Pin pixel** keeps a second position on the same dataset. Both traces use
+**Keep to compare** keeps a second position on the same dataset. Both traces use
 the current component, time and other fixed indices. Moving through a stack
 updates both together. For a spectral row or column, both markers follow the
 sample cursor. The project saves the two positions and sample index. Reopening
 the file reads the data again.
 
-The solid trace shows the current pixel. The dashed trace shows the pinned
+The solid trace shows the current pixel. The dashed trace shows the kept
 pixel on the same scale. The viewer requires identical coordinates, units and
-lengths. It subtracts the pinned value from the current value at the selected
+lengths. It subtracts the kept value from the current value at the selected
 sample. Missing or non-finite values leave gaps. The peak button selects the
 first highest finite value with a finite coordinate on the visible page.
 It does not fit a model or subtract a baseline.
 
-**Export CSV** writes zero-based sample indices, coordinates, values and, for
+**CSV** writes zero-based sample indices, coordinates, values and, for
 a comparison, the reference values and differences. Headers include units,
 dataset ID, fixed axis indices and component where available. Missing values
 and undefined differences are empty cells. The export reads one page at a

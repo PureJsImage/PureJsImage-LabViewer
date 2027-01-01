@@ -10,6 +10,7 @@ import {
   formatPosition,
   formatRange,
   formatSize,
+  formatTicks,
   formatValue,
   NO_UNIT_TEXT,
 } from '../src/index.js'
@@ -179,6 +180,38 @@ describe('formatAxisValue', () => {
     expect(formatAxisValue(5, 0, 'V')).toBe('5 V')
     expect(formatAxisValue(5, Number.NaN, 'V')).toBe('5 V')
     expect(formatAxisValue(Number.NaN, 1, 'V')).toBe('not a number')
+  })
+})
+
+describe('formatTicks', () => {
+  it('writes round steps without more digits than they need', () => {
+    expect(formatTicks([0, 0.2, 0.4], 0.2, 'Jy/beam')).toEqual({
+      texts: ['0', '0.2', '0.4'],
+      suffix: ' Jy/beam',
+    })
+    expect(formatTicks([-50, 0, 50], 50).texts).toEqual(['−50', '0', '50'])
+    expect(formatTicks([0, 20_000, 40_000], 20_000).texts).toEqual([
+      '0',
+      `20${thin}000`,
+      `40${thin}000`,
+    ])
+  })
+
+  it('gives all numbers one prefix and tells steps apart that are not round', () => {
+    expect(formatTicks([0, 1e-10, 2e-10], 1e-10, 'A')).toEqual({
+      texts: ['0', '100', '200'],
+      suffix: ' pA',
+    })
+    expect(formatTicks([349.4559e9, 349.448e9, 349.4401e9], 7.9e6, 'Hz')).toEqual({
+      texts: ['349.4559', '349.4480', '349.4401'],
+      suffix: ' GHz',
+    })
+  })
+
+  it('keeps numbers short that are very small, very large or without a step', () => {
+    expect(formatTicks([0, 2e-9], 2e-9).texts).toEqual(['0', '2.000 × 10⁻⁹'])
+    expect(formatTicks([0, 5e9], 5e9).texts).toEqual(['0', '5.000 × 10⁹'])
+    expect(formatTicks([7], 0, 'eV')).toEqual({ texts: ['7'], suffix: ' eV' })
   })
 })
 

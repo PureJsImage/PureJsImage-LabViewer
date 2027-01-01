@@ -193,11 +193,12 @@ export function formatAngle(value: number, unit = 'deg'): string {
 /**
  * One value with its unit. Units that take a prefix get one, angles get ° ′ ″,
  * and every other unit stays as it is written in the file.
+ * Values that stand together take the largest one as `reference`, for one prefix.
  */
-export function formatValue(value: number, unit?: string): string {
+export function formatValue(value: number, unit?: string, reference = value): string {
   if (unit !== undefined && ANGLE_UNITS[unit] !== undefined) return formatAngle(value, unit)
   if (!Number.isFinite(value)) return nonFinite(value)
-  const scale = scaleFor(unit ?? '', value)
+  const scale = scaleFor(unit ?? '', reference)
   return `${plainNumber(scale.apply(value))}${scale.suffix}`
 }
 
@@ -298,6 +299,33 @@ export function formatAxisValue(
   reference = value,
 ): string {
   return fixedToStep(value, step, unit ?? '', 1, reference, SIGNIFICANT_DIGITS)
+}
+
+/** Numbers beside an axis that lie `step` apart: one prefix for all, and the unit by itself. */
+export function formatTicks(
+  values: readonly number[],
+  step: number,
+  unit = '',
+): Readonly<{ texts: readonly string[]; suffix: string }> {
+  const size = Math.abs(step)
+  const angle = ANGLE_UNITS[unit]
+  const scale =
+    angle === undefined ? scaleFor(unit, largestMagnitude(values)) : angleScale(size, angle)
+  const scaled = Math.abs(scale.apply(size))
+  const place = Math.floor(Math.log10(scaled) + 1e-9)
+  // Steps such as 0.2 or 50 need no digit more than their own.
+  const round = [1, 2, 5].some((digit) => Math.abs(scaled / 10 ** place - digit) < 1e-6)
+  const decimals = Math.max(0, (round ? 0 : 1) - place)
+  return {
+    texts: values.map((value) => {
+      const number = Math.abs(value) <= size * 1e-6 ? 0 : scale.apply(value)
+      if (number === 0) return '0'
+      return !Number.isFinite(place) || decimals > 6 || Math.abs(number) >= 1e7
+        ? plainNumber(number)
+        : typeset(number.toFixed(decimals))
+    }),
+    suffix: scale.suffix,
+  }
 }
 
 /** A place, exact to a tenth of a pixel. `pixelStep` is the size of one pixel. */

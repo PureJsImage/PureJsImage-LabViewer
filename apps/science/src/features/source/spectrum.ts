@@ -1,4 +1,5 @@
 import {
+  type AxisDescriptor,
   type DatasetDescriptor,
   type OpenedSourceDescriptor,
   type PlaneSelection,
@@ -18,6 +19,38 @@ export function spectralAxes(dataset: DatasetDescriptor, plane: PlaneSelection) 
   return dataset.axes.filter((axis) => possible.some(({ axisId }) => axisId === axis.id))
 }
 
+/** The axis that "next plane" moves along: the one of the open spectrum, else the first one. */
+export function steppedAxis(
+  dataset: DatasetDescriptor,
+  plane: PlaneSelection,
+  spectrum: SpectrumSelection | undefined,
+): AxisDescriptor | undefined {
+  const axes = planeAxes(dataset, plane)
+  return axes.find(({ id }) => spectrum?.kind === 'pixel' && spectrum.axisId === id) ?? axes[0]
+}
+
+/** The axes with more than one plane. */
+export function planeAxes(
+  dataset: DatasetDescriptor,
+  plane: PlaneSelection,
+): readonly AxisDescriptor[] {
+  return dataset.axes.filter(
+    (axis) =>
+      planeCount(dataset, plane, axis) > 1 &&
+      plane.fixedIndices.some(({ axisId }) => axisId === axis.id),
+  )
+}
+
+/** How many planes an axis has at the resolution on the screen. */
+export function planeCount(
+  dataset: DatasetDescriptor,
+  plane: PlaneSelection,
+  axis: AxisDescriptor,
+): number {
+  const level = dataset.levels.find((item) => item.level === plane.resolutionLevel)
+  return level?.axisLengths.find((item) => item.axisId === axis.id)?.length ?? axis.length
+}
+
 export function pixelSpectrum(
   plane: PlaneSelection,
   axisId: string,
@@ -32,10 +65,23 @@ export function pixelSpectrum(
       ? x
       : axisId === plane.displayAxes[1]
         ? y
-        : pinned && previous
+        : previous?.kind === 'pixel' && previous.axisId === axisId
           ? previous.sample
           : (plane.fixedIndices.find((item) => item.axisId === axisId)?.index ?? 0)
   return { kind: 'pixel', axisId, x, y, sample, ...(pinned ? { pinned } : {}) }
+}
+
+/** The page of an open spectrum follows when a step goes to another plane of its axis. */
+export function atPlane(
+  spectrum: SpectrumSelection,
+  before: PlaneSelection,
+  next: PlaneSelection,
+): SpectrumSelection {
+  if (spectrum.kind !== 'pixel') return spectrum
+  const index = ({ fixedIndices }: PlaneSelection): number | undefined =>
+    fixedIndices.find(({ axisId }) => axisId === spectrum.axisId)?.index
+  const sample = index(next)
+  return sample === undefined || sample === index(before) ? spectrum : { ...spectrum, sample }
 }
 
 export function seriesRequest(

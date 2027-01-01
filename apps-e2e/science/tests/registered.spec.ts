@@ -63,8 +63,8 @@ test('links native centers to the viewport and verifies the Node export', async 
   await expect(results).toContainText('748 counts · 4 pixels')
   await expect(results.locator('dd')).toHaveText(['704', '44'])
   await expect(results.getByRole('img', { name: 'Signal by Energy' })).toBeVisible()
-  await results.getByRole('slider', { name: 'Spectrum sample' }).press('ArrowRight')
-  await expect(results).toContainText('Energy 1.5 keV · Signal 44 counts')
+  await results.getByRole('slider', { name: 'Energy' }).press('ArrowRight')
+  await expect(results).toContainText('Energy 1.500 keV · Signal 44 counts')
   await expect(results.locator('option')).toHaveText([
     '#7 · (2, 1)',
     '#8 · (3, 1)',

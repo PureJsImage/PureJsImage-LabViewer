@@ -181,6 +181,11 @@ const QUANTITY_RULES: readonly (readonly [RegExp, SpectralQuantity])[] = [
   [/^[mµk]?V$/, 'voltage'],
 ]
 
+/** What an axis measures when it is a spectral one, and nothing for all others. */
+export function quantityOf(axis: AxisDescriptor): SpectralQuantity | undefined {
+  return isSpectral(axis) ? spectralQuantity(axis) : undefined
+}
+
 function spectralQuantity({ id, name, unit = '' }: AxisDescriptor): SpectralQuantity {
   const known = QUANTITY_RULES.find(([pattern]) => pattern.test(unit.trim()))
   if (known) return known[1]

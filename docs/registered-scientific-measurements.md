@@ -42,7 +42,7 @@ by 1 µm. The viewport displays micrometers. The saved request keeps meters.
    channel centers, forward matrix and pair identifier. The example has
    four fit points and one withheld point. Both RMS errors are zero.
    A fit measures coordinate agreement. It cannot prove physical alignment.
-2. In **Results**, move **Spectrum sample** with the arrow keys. Select
+2. In **Results**, move the mark in the spectrum with the arrow keys. Select
    **Detector pixel** 13 at index (3, 2). Its center maps to (3, 5) in
    the image, or (3.5, 5.5) µm. The other contributing indices are 7, 8 and 12.
    At the center of image A the cursor reads (5.50, 4.50) µm. At the same

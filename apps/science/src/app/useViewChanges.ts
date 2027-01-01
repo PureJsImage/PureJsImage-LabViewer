@@ -8,7 +8,7 @@ import { datasetSelectMutation } from '@pji-workbench/workbench-core'
 import type { SpectrumSelection } from '@pji-workbench/workspace'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
-import { isCompanion, seriesRequest, spectralAxes } from '../features/source/spectrum.js'
+import { atPlane, isCompanion, seriesRequest, spectralAxes } from '../features/source/spectrum.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import type { Messages } from './useMessages.js'
 import type { View } from './useView.js'
@@ -208,7 +208,11 @@ export function useViewChanges({
             applyProjectMutation(
               {
                 kind: 'dataset.select',
-                selection: { ...base, plane: next, ...(keep ? { spectrum } : {}) },
+                selection: {
+                  ...base,
+                  plane: next,
+                  ...(keep ? { spectrum: atPlane(spectrum, active.plane, next) } : {}),
+                },
               },
               gesture,
             )

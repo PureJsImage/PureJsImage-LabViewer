@@ -586,6 +586,21 @@ export function useMeasurements({
     [createRoi, setError, setInspectorTab, shownLevel],
   )
 
+  /** A point on one pixel, in front in Measure. A point that is there already is used again. */
+  const markPixel = useCallback(
+    async (x: number, y: number): Promise<void> => {
+      const point = { x: x + 0.5, y: y + 0.5 }
+      const there = measuredRegions.find(
+        ({ geometry }) =>
+          geometry.kind === 'point' && geometry.point.x === point.x && geometry.point.y === point.y,
+      )
+      if (there === undefined) await handleCreateRoi({ kind: 'point', point })
+      else applyProjectMutation({ kind: 'roi.select', roiId: there.id })
+      openInspector('roi')
+    },
+    [applyProjectMutation, handleCreateRoi, measuredRegions, openInspector],
+  )
+
   const reshapeRoi = useCallback(
     async (roiId: string, geometry: ViewportRoi['geometry']): Promise<void> => {
       const stored = currentSnapshot().analysis.roiSet.rois.find(({ id }) => id === roiId)
@@ -660,6 +675,7 @@ export function useMeasurements({
     executeAnalysisGraph,
     handleCreateRoi,
     loadTablePage,
+    markPixel,
     measuredRegions,
     measureSelectedRoi,
     openedCitation,
