@@ -61,6 +61,17 @@ describe('reasons for a failed open', () => {
       expect(await failureOf(new File([random], name)), name).toEqual({ code: 'unknown-kind' })
   })
 
+  it('says that a file is too large when its header passes a limit of the library', async () => {
+    const shape = `{'descr': '<f4', 'fortran_order': False, 'shape': (${Number.MAX_SAFE_INTEGER}, 9), }\n`
+    const bytes = new Uint8Array(10 + shape.length)
+    bytes.set([0x93, 0x4e, 0x55, 0x4d, 0x50, 0x59, 1, 0, shape.length, 0])
+    bytes.set(new TextEncoder().encode(shape), 10)
+    expect(await failureOf(new File([bytes], 'large.npy'))).toEqual({
+      code: 'too-large',
+      reason: expect.stringContaining('element count'),
+    })
+  })
+
   it('tells a damaged header from a file that it does not know', async () => {
     const damaged = new File([headerText.replace('bands = 5', 'bands = -5')], 'scan.hdr')
     expect(await failureOf(damaged, data)).toMatchObject({
