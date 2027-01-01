@@ -966,7 +966,7 @@ describe('PureJsImage Worker host', () => {
   })
 
   it('pins the complete scientific browser catalog at the supported package version', async () => {
-    expect(PUREJSIMAGE_PACKAGE_VERSION).toBe('0.28.0')
+    expect(PUREJSIMAGE_PACKAGE_VERSION).toBe('0.34.0')
     const { scientificBrowserReaderCatalog } = await import('purejsimage/scientific/browser')
     expect(SUPPORTED_READERS.map(({ id }) => id)).toEqual(
       scientificBrowserReaderCatalog.map(({ id }) => id),

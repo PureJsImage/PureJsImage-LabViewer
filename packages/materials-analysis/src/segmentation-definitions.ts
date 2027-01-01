@@ -24,6 +24,7 @@ import {
 } from 'purejsimage/scientific'
 
 import { MATERIALS_OPERATION_IDS } from './catalog.js'
+import { withoutMissingMarkers } from './missing.js'
 
 const datasetPort = (name: string) => ({
   name,
@@ -105,10 +106,8 @@ function outputDescriptor(
   input: unknown,
   sampleType: 'uint8' | 'uint32' | 'float32',
 ): NormalizedScientificDatasetDescriptor {
-  const source = descriptorFromCharacteristics(input)
-  const { noDataValue: _noDataValue, ...rest } = source
   return normalizeScientificDatasetDescriptor({
-    ...rest,
+    ...withoutMissingMarkers(descriptorFromCharacteristics(input)),
     sampleType,
     components: [
       {

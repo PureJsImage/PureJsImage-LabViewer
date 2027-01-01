@@ -37,6 +37,7 @@ import {
   rotateRightAngle,
   unsharpPlane,
 } from './kernels.js'
+import { missingSample } from './missing.js'
 
 export const MATERIALS_REFERENCE_PROVIDER_ID = 'pji-workbench.materials.reference'
 export const MATERIALS_REFERENCE_PROVIDER_VERSION = 1
@@ -113,12 +114,17 @@ function writeNumeric(array: NumericArray, index: number, value: number): void {
 async function readDense(
   dataset: ScientificDataset,
   request: NumericTileReadRequest,
+  // Operations that only move samples keep them, together with their markers.
+  missingSamples: 'stored' | 'nan' = 'nan',
 ): Promise<DensePlane> {
   const { targetSampleType: _targetSampleType, ...planeRequest } = request
   const normalized = normalizeScientificPlaneReadRequest(dataset.descriptor, planeRequest)
   const components = dataset.descriptor.components.length
   const values = new Float64Array(normalized.width * normalized.height * components)
   values.fill(Number.NaN)
+  const missing = dataset.descriptor.components.map((_, component) =>
+    missingSamples === 'stored' ? undefined : missingSample(dataset.descriptor, component),
+  )
   const source = resolveNumericTileSource(dataset, { targetSampleType: 'float64' })
   for await (const tile of source.readNumericTiles({
     ...normalized,
@@ -135,9 +141,9 @@ async function readDense(
           if (destinationX < 0 || destinationX >= normalized.width) continue
           for (let component = 0; component < components; component += 1) {
             const sourceIndex = numericTileSampleOffset(tile, x, y, component)
-            const raw = tile.data[sourceIndex]
+            const raw = Number(tile.data[sourceIndex] ?? Number.NaN)
             values[(destinationY * normalized.width + destinationX) * components + component] =
-              typeof raw === 'bigint' ? Number(raw) : (raw ?? Number.NaN)
+              missing[component]?.(raw) ? Number.NaN : raw
           }
         }
       }
@@ -428,13 +434,17 @@ async function processRequest(
               width: normalized.height,
               height: normalized.width,
             }
-    const sourcePlane = await readDense(source, {
-      displayAxes: normalized.displayAxes,
-      fixedIndices: normalized.fixedIndices,
-      resolutionLevel: normalized.resolutionLevel,
-      ...sourceRegion,
-      ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
-    })
+    const sourcePlane = await readDense(
+      source,
+      {
+        displayAxes: normalized.displayAxes,
+        fixedIndices: normalized.fixedIndices,
+        resolutionLevel: normalized.resolutionLevel,
+        ...sourceRegion,
+        ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
+      },
+      'stored',
+    )
     plane = rotateRightAngle(sourcePlane, degrees, normalized.signal)
   } else if (operationId === MATERIALS_OPERATION_IDS.flip) {
     const direction = stringParameter(value, 'direction') as 'horizontal' | 'vertical'
@@ -444,20 +454,26 @@ async function processRequest(
       normalized.resolutionLevel,
     )
     const verticalLength = axisLength(source, normalized.displayAxes[1], normalized.resolutionLevel)
-    const sourcePlane = await readDense(source, {
-      displayAxes: normalized.displayAxes,
-      fixedIndices: normalized.fixedIndices,
-      resolutionLevel: normalized.resolutionLevel,
-      x:
-        direction === 'horizontal'
-          ? horizontalLength - normalized.x - normalized.width
-          : normalized.x,
-      y:
-        direction === 'vertical' ? verticalLength - normalized.y - normalized.height : normalized.y,
-      width: normalized.width,
-      height: normalized.height,
-      ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
-    })
+    const sourcePlane = await readDense(
+      source,
+      {
+        displayAxes: normalized.displayAxes,
+        fixedIndices: normalized.fixedIndices,
+        resolutionLevel: normalized.resolutionLevel,
+        x:
+          direction === 'horizontal'
+            ? horizontalLength - normalized.x - normalized.width
+            : normalized.x,
+        y:
+          direction === 'vertical'
+            ? verticalLength - normalized.y - normalized.height
+            : normalized.y,
+        width: normalized.width,
+        height: normalized.height,
+        ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
+      },
+      'stored',
+    )
     plane = flipPlane(sourcePlane, direction, normalized.signal)
   } else if (operationId === MATERIALS_OPERATION_IDS.translate) {
     const offsetX = numberParameter(value, 'offsetX')
@@ -483,16 +499,20 @@ async function processRequest(
       values,
     }
     if (sourceRight > sourceX && sourceBottom > sourceY) {
-      const sourcePlane = await readDense(source, {
-        displayAxes: normalized.displayAxes,
-        fixedIndices: normalized.fixedIndices,
-        resolutionLevel: normalized.resolutionLevel,
-        x: sourceX,
-        y: sourceY,
-        width: sourceRight - sourceX,
-        height: sourceBottom - sourceY,
-        ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
-      })
+      const sourcePlane = await readDense(
+        source,
+        {
+          displayAxes: normalized.displayAxes,
+          fixedIndices: normalized.fixedIndices,
+          resolutionLevel: normalized.resolutionLevel,
+          x: sourceX,
+          y: sourceY,
+          width: sourceRight - sourceX,
+          height: sourceBottom - sourceY,
+          ...(normalized.signal === undefined ? {} : { signal: normalized.signal }),
+        },
+        'stored',
+      )
       const destinationX = sourceX + offsetX - normalized.x
       const destinationY = sourceY + offsetY - normalized.y
       for (let y = 0; y < sourcePlane.height; y += 1) {
