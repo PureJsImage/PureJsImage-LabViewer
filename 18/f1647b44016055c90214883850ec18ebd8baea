@@ -1,0 +1,39 @@
+apps-e2e/science/tests/narrow.spec.ts
+  s_8ccd3553d86d61::t_cb7a768f5ae201 1-117
+apps-e2e/science/tests/shell.spec.ts
+  s_8ccd3553d86d61::t_b1f171c4cc2d0d 361-363,365
+apps-e2e/science/tests/trust.spec.ts
+  s_8ccd3553d86d61::t_549039b318f41d 194-195,531,537-554
+apps/science/src/app/ModeRail.tsx
+  s_8ccd3553d86d61::t_b03a1954bd8eb4 26,29
+apps/science/src/app/ViewBar.tsx
+  s_8ccd3553d86d61::t_2215ce2c4fca97 8,36,38-43,47,61,75-76
+apps/science/src/app/WorkbenchApp.tsx
+  s_8ccd3553d86d61::t_95dbfcf672fa47 436
+apps/science/src/app/usePanels.ts
+  s_8ccd3553d86d61::t_be3c5c172c05e4 4,35,46,55,67,112-113
+apps/science/src/app/window-width.ts
+  s_8ccd3553d86d61::t_c1e3c530668f5a 1-19
+apps/science/src/styles/header.css
+  s_8ccd3553d86d61::t_90180181de392e 135-137
+apps/science/src/styles/shell.css
+  s_8ccd3553d86d61::t_6da246163bf3a8 109,138,154,218,229-249,455-477,486,496-517
+apps/science/src/styles/tokens.css
+  s_8ccd3553d86d61::t_4d2a6c54173b94 27-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "18f1647b44016055c90214883850ec18ebd8baea",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
