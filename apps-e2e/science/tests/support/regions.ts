@@ -3,6 +3,12 @@ import { chooseImageTool, waitForWorkbenchSettled } from './workbench.js'
 
 /** Opens files as a person does, and waits for the first picture of the first one. */
 export async function openFiles(page: Page, ...files: readonly File[]): Promise<void> {
+  await chooseFiles(page, ...files)
+  await waitForWorkbenchSettled(page)
+}
+
+/** Opens files and does not wait until every part of the picture is there. */
+export async function chooseFiles(page: Page, ...files: readonly File[]): Promise<void> {
   const [first] = files
   if (first === undefined) throw new Error('No file to open')
   await page.getByLabel('Choose local scientific files').setInputFiles(
@@ -16,7 +22,6 @@ export async function openFiles(page: Page, ...files: readonly File[]): Promise<
   )
   await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
   await expect(page.getByText(first.name).first()).toBeVisible()
-  await waitForWorkbenchSettled(page)
 }
 
 /** Where pixels of the image lie in the window. A whole number is the corner of a pixel. */

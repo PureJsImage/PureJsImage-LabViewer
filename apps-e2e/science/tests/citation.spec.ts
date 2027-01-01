@@ -87,6 +87,15 @@ test('cites the gold example with the same number under every contrast, and Node
   await draw(page, 'Rectangle', [340, 560], [436, 656])
   const region = details(page, 'Rectangle 1')
   await expect(region).toContainText('Mean 663.2')
+  // Some browsers give the mouse in whole pixels of the window, and one is more than one of the image.
+  const moveToPlace = async () => {
+    await region.getByRole('button', { name: 'Edit position' }).click()
+    for (const [label, value] of Object.entries({ x: 340, y: 560, width: 96, height: 96 }))
+      await region.getByLabel(label, { exact: true }).fill(String(value))
+    await region.getByRole('button', { name: 'Move region' }).click()
+    await expect(region).toContainText('Mean 663.2')
+  }
+  await moveToPlace()
   await expect(region).toContainText('Size1.944 × 1.944 nm96 × 96 px')
   await expect(region.getByRole('button', { name: 'Save citation' })).toHaveCount(0)
   const first = await cite(page, 'Rectangle 1')
@@ -130,11 +139,7 @@ test('cites the gold example with the same number under every contrast, and Node
     await change()
     await waitForWorkbenchSettled(page)
     await draw(page, 'Rectangle', [500, 500], [520, 520])
-    await region.getByRole('button', { name: 'Edit position' }).click()
-    for (const [label, value] of Object.entries({ x: 340, y: 560, width: 96, height: 96 }))
-      await region.getByLabel(label, { exact: true }).fill(String(value))
-    await region.getByRole('button', { name: 'Move region' }).click()
-    await expect(region).toContainText('Mean 663.2')
+    await moveToPlace()
     expect((await cite(page, 'Rectangle 1')).text).toBe(first.text)
   }
 

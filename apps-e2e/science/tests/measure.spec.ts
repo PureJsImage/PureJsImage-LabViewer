@@ -2,8 +2,8 @@ import { readFile } from 'node:fs/promises'
 import { expect, type Page, test } from '@playwright/test'
 import { gsfFile, scaledCube } from '../../../packages/imaging/tests/evidence-files.js'
 import { grayTiff } from '../../../packages/imaging/tests/open-files.js'
-import { draw, openFiles, openMeasureTab } from './support/regions.js'
-import { openWorkbench } from './support/workbench.js'
+import { chooseFiles, draw, openFiles, openMeasureTab } from './support/regions.js'
+import { openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
 
 test.beforeEach(({ page }) => openWorkbench(page))
 
@@ -101,7 +101,10 @@ test('shows the value of a file with a scale, and its stored count beside it', a
 
 test('asks before it measures a very large region, and can stop', async ({ page }) => {
   test.setTimeout(90_000)
-  await openFiles(page, grayTiff(0, 2, 5_000, 4_000))
+  await chooseFiles(page, grayTiff(0, 2, 5_000, 4_000))
+  // 20 million pixels take several seconds to draw.
+  await expect(page.locator('[data-render-settled="true"]')).toBeVisible({ timeout: 60_000 })
+  await waitForWorkbenchSettled(page)
   await draw(page, 'Rectangle', [0, 0], [5_000, 4_000])
   const all = details(page, 'Rectangle 1')
   await expect(all).toContainText('This region has 20 million pixels.')
