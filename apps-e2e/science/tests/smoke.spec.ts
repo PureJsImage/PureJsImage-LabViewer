@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { openSample, openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
+import {
+  openSample,
+  openWorkbench,
+  panelButton,
+  waitForWorkbenchSettled,
+} from './support/workbench.js'
 
 test.beforeEach(async ({ page }) => {
   await openWorkbench(page)
@@ -44,7 +49,7 @@ test('@visual agent panel state', async ({ browserName, page }) => {
   test.skip(browserName !== 'chromium', 'Chromium owns the deterministic visual baselines.')
   await page.setViewportSize({ width: 1440, height: 900 })
   await openSample(page)
-  await page.getByRole('button', { name: 'Show agent readiness' }).click()
+  await panelButton(page, 'Agent').click()
   const settings = page.getByRole('dialog', { name: 'Agent settings' })
   await expect(settings).toBeVisible()
   await expect(settings.getByRole('button', { name: 'Save and continue' })).toBeDisabled()

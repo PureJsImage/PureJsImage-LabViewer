@@ -3,46 +3,58 @@ import type { ComponentProps } from 'react'
 import { InspectorContent } from '../features/inspector/InspectorContent.js'
 import { inspectorTabs } from '../features/inspector/inspector-tabs.js'
 import { measureUxNextPaint } from '../ux-instrumentation.js'
+import type { PaperView } from './center-slots.js'
 
-/** The frame at the right: its heading, its tabs, and the open tab. */
+/** The frame at the right: its tabs and the open tab, or the agent. */
 export function InspectorPanel({
   panels,
+  paper,
   ...content
-}: Omit<ComponentProps<typeof InspectorContent>, 'tab'>) {
-  const { closeInspector, inspectorTab, setInspectorTab, showInspector } = panels
-  const { datasetName } = content.view
+}: Omit<ComponentProps<typeof InspectorContent>, 'tab'> & {
+  readonly paper: PaperView | undefined
+}) {
+  const { closeAgent, closeInspector, inspectorTab, setInspectorTab, showInspector } = panels
+  const tab = inspectorTab === 'history' ? 'info' : inspectorTab
+  const open = showInspector ? ' inspector-panel--open' : ''
+  const closeButton = showInspector ? (
+    <IconButton label="Close panel" onClick={closeInspector}>
+      <Icon name="close" size={16} />
+    </IconButton>
+  ) : null
+  if (paper !== undefined && tab !== 'agent')
+    return (
+      <Panel className={`inspector-panel${open}`} label="Inspector">
+        {paper.panel}
+      </Panel>
+    )
   return (
-    <Panel
-      className={`inspector-panel${showInspector ? ' inspector-panel--open' : ''}`}
-      label="Inspector"
-    >
-      <div className="panel-heading">
-        <div>
-          <p>Inspector</p>
-          <h2>{datasetName ?? 'Dataset details'}</h2>
+    <Panel className={`inspector-panel${open}`} label="Inspector">
+      {tab === 'agent' ? (
+        <div className="panel-heading">
+          <h2>Agent</h2>
+          {closeButton ?? (
+            <IconButton label="Close agent" onClick={closeAgent}>
+              <Icon name="close" size={16} />
+            </IconButton>
+          )}
         </div>
-        {showInspector ? (
-          <IconButton label="Close inspector" onClick={closeInspector}>
-            <Icon name="close" />
-          </IconButton>
-        ) : null}
-      </div>
-      <Tabs
-        compact
-        items={inspectorTabs}
-        label="Inspector sections"
-        onSelect={(tab) => {
-          measureUxNextPaint('inspector.tab')
-          setInspectorTab(tab)
-        }}
-        selectedId={inspectorTab === 'history' ? 'info' : inspectorTab}
-      />
+      ) : (
+        <div className="inspector-panel__tabs">
+          <Tabs
+            compact
+            items={inspectorTabs}
+            label="Inspector sections"
+            onSelect={(next) => {
+              measureUxNextPaint('inspector.tab')
+              setInspectorTab(next)
+            }}
+            selectedId={tab}
+          />
+          {closeButton}
+        </div>
+      )}
       <div className="inspector-scroll">
-        <InspectorContent
-          {...content}
-          panels={panels}
-          tab={inspectorTab === 'history' ? 'info' : inspectorTab}
-        />
+        <InspectorContent {...content} panels={panels} tab={tab} />
       </div>
     </Panel>
   )

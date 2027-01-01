@@ -38,8 +38,10 @@ test('links native centers to the viewport and verifies the Node export', async 
   page,
 }, info) => {
   const panel = page.getByRole('region', { name: 'Linked EDS', exact: true })
-  expect(await centerViewportReadout(page)).toContain('5.50, 4.50 µm')
-  await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText('1 µm/px')
+  expect(await centerViewportReadout(page)).toContain('x 5.5 µmy 4.5 µm')
+  await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText(
+    '1 µm per pixel, from the file',
+  )
   await expect(panel).toContainText('Fit RMS 0 px · Held out 0 px')
   await panel.getByText('Calibration and transform').click()
   await expect(panel).toContainText('Y first center 0.000001, step 0.000001 m')
@@ -168,9 +170,11 @@ test('cancels in flight, refuses a swapped map and clears results when the image
     .getByLabel('Choose local scientific files')
     .setInputFiles(resolve(controls.B, 'image.gsf'))
   await expect(page.getByRole('button', { name: 'Save job ZIP' })).toHaveCount(0)
+  // The opened image shows its Info tab. Before that, the old image is still there.
+  await expect(page.getByRole('tab', { name: 'Info' })).toHaveAttribute('aria-selected', 'true')
   await page.getByRole('tab', { name: 'Analysis' }).click()
   await expect(panel.getByRole('button', { name: 'Inspect pair' })).toBeDisabled()
-  expect(await centerViewportReadout(page)).toContain('6.50, 4.50 µm')
+  expect(await centerViewportReadout(page)).toContain('x 6.5 µmy 4.5 µm')
   await page.getByLabel('Choose EDAX files').setInputFiles(inputs('B'))
   await panel.getByRole('button', { name: 'Inspect pair' }).click()
   await panel.getByRole('button', { name: 'Measure counts' }).click()
@@ -207,10 +211,10 @@ test('remaps a drawn ROI, discards stale numbers on undo and reuses the ROI on r
   await page.getByRole('button', { name: 'Inspect pair' }).click()
   await page.getByRole('button', { name: 'Measure counts' }).click()
   await expect(results.locator('dd')).toHaveText(['252', '17'])
-  await page.getByRole('button', { name: 'Undo project change' }).click()
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
   await expect(roi).toHaveValue('')
   await expect(results).toHaveCount(0)
-  await page.getByRole('button', { name: 'Redo project change' }).click()
+  await page.getByRole('button', { name: 'Redo', exact: true }).click()
   await expect(roi).toHaveValue(id)
   await expect(results).toHaveCount(0)
 

@@ -1,7 +1,12 @@
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
 import { expect, type Page, test } from '@playwright/test'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
-import { openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
+import {
+  openWorkbench,
+  panelButton,
+  pointerReadout,
+  waitForWorkbenchSettled,
+} from './support/workbench.js'
 
 test.setTimeout(75_000)
 
@@ -10,7 +15,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function openSurface(page: Page, title: string): Promise<void> {
-  await page.getByRole('button', { name: 'Examples mode' }).click()
+  await panelButton(page, 'Examples').click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
   await gallery.getByRole('searchbox', { name: 'Search' }).fill(title)
   await gallery
@@ -58,20 +63,21 @@ test('@scenario measures HeLa topography without leveling', async ({ page }, tes
     await waitForWorkbenchSettled(page)
     const box = await page.locator('.scientific-viewport canvas').boundingBox()
     if (!box) throw new Error('Missing HeLa viewport.')
-    const readout = page.locator('.mock-viewport__readout span').first()
+    const readout = pointerReadout(page)
     const left = box.x + box.width / 2 - 150
     const top = box.y + box.height / 2 - 150
     // Use integer screen coordinates across browsers. XY follows the pointer within the pixel.
     for (const [x, y, height] of [
-      [144, 81, '0.0000013661'],
-      [81, 144, '0.0000013583'],
+      [144, 81, '1.366'],
+      [81, 144, '1.358'],
     ] as const) {
       const screenX = Math.ceil(left + x)
       const screenY = Math.ceil(top + y)
-      const xNm = (39_080 + ((screenX - left) * 25_000) / 300).toFixed(2)
-      const yNm = (26_870 + ((screenY - top) * 25_000) / 300).toFixed(2)
+      // A place is exact to a tenth of a pixel, here 8 nm.
+      const xUm = ((39_080 + ((screenX - left) * 25_000) / 300) / 1000).toFixed(3)
+      const yUm = ((26_870 + ((screenY - top) * 25_000) / 300) / 1000).toFixed(3)
       await page.mouse.move(screenX, screenY)
-      await expect(readout).toHaveText(`${x}, ${y} px · ${xNm}, ${yNm} nm · ${height}`)
+      await expect(readout).toHaveText(`x ${xUm} µmy ${yUm} µmPixel ${x}, ${y}Value ${height} µm`)
     }
 
     await measureSurface(page, 'none')

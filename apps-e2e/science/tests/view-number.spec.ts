@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
+import { openWorkbench, panelButton, waitForWorkbenchSettled } from './support/workbench.js'
 
 // The imaging Worker answers later than a person clicks. An answer for a plane that is no
 // longer on the screen must not change the screen or the project.
@@ -53,7 +53,7 @@ test('an undo stays when the answer for the plane before it comes late', async (
     }
   })
   await openWorkbench(page)
-  await page.getByRole('button', { name: 'Examples mode' }).click()
+  await panelButton(page, 'Examples').click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
   await gallery.getByRole('searchbox', { name: 'Search' }).fill(STACK)
   await gallery
@@ -65,8 +65,8 @@ test('an undo stays when the answer for the plane before it comes late', async (
   await waitForWorkbenchSettled(page)
 
   const slice = page.getByRole('region', { name: 'Dataset navigation' }).getByRole('slider')
-  const undo = page.getByRole('button', { name: 'Undo project change' })
-  const redo = page.getByRole('button', { name: 'Redo project change' })
+  const undo = page.getByRole('button', { name: 'Undo', exact: true })
+  const redo = page.getByRole('button', { name: 'Redo', exact: true })
   const first = Number(await slice.inputValue())
   await slice.press('ArrowRight')
   await expect(slice).toHaveValue(String(first + 1))

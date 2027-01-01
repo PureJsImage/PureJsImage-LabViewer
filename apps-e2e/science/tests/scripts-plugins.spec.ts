@@ -1,7 +1,7 @@
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
 import { expect, test } from '@playwright/test'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
-import { openSample } from './support/workbench.js'
+import { openSample, panelButton } from './support/workbench.js'
 
 test.afterEach(async ({ page }, testInfo) => {
   await attachScenarioEvidence(page, testInfo, scenarioArtifact('generated.touching-particles'), {
@@ -27,7 +27,7 @@ test('authors, typechecks, tests, and runs a built-in script through lazy Worker
   expect(languageRequests).toEqual([])
 
   await openSample(page)
-  await page.getByRole('button', { name: 'Script Studio' }).click()
+  await panelButton(page, 'Scripts').click()
   const dialog = page.getByRole('dialog', { name: 'Script Studio' })
   await expect(dialog).toBeVisible()
   await expect(dialog).toContainText('dedicated Worker and QuickJS runtime')
@@ -77,11 +77,9 @@ test('authors, typechecks, tests, and runs a built-in script through lazy Worker
 
 test('cancels hostile code without changing the workspace revision', async ({ page }) => {
   await page.goto('/')
-  const revision = await page
-    .locator('.navigator-footer')
-    .getByText(/Revision/u)
-    .textContent()
-  await page.getByRole('button', { name: 'Script Studio' }).click()
+  const revision = page.locator('.project-name').getByText(/^Revision \d+$/u)
+  const before = (await revision.textContent()) ?? ''
+  await panelButton(page, 'Scripts').click()
   const dialog = page.getByRole('dialog', { name: 'Script Studio' })
   await expect(dialog).toContainText('Local drafts ready.')
   await dialog.getByRole('button', { name: 'New', exact: true }).focus()
@@ -114,5 +112,5 @@ test('cancels hostile code without changing the workspace revision', async ({ pa
   await page.keyboard.press('Enter')
   await expect(dialog).toContainText('Cancelled active language and sandbox Workers.')
   await dialog.getByRole('button', { name: 'Close Script Studio' }).click()
-  await expect(page.locator('.navigator-footer').getByText(/Revision/u)).toHaveText(revision ?? '')
+  await expect(revision).toHaveText(before)
 })

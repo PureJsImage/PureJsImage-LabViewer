@@ -1,7 +1,7 @@
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
 import { expect, test } from '@playwright/test'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
-import { openSample, openWorkbench } from './support/workbench.js'
+import { chooseFromMenu, openSample, openWorkbench, pointerReadout } from './support/workbench.js'
 
 test.beforeEach(async ({ page }) => {
   await openWorkbench(page)
@@ -24,14 +24,15 @@ test('opens a real worker-hosted sample with calibrated numeric cursor values', 
   await expect(page.getByText('Gwyddion Simple Field', { exact: true })).toBeVisible()
   await expect(page.locator('.inspector-facts')).toContainText('x 2048 × y 1536')
   await expect(page.locator('.inspector-facts')).toContainText('x (nm) · y (nm)')
-  await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText('0.42 nm/px')
+  await expect(page.getByRole('status', { name: 'Workbench status' })).toContainText(
+    '420 pm per pixel, from the file',
+  )
   const canvas = page.getByRole('img', { name: /Scientific image viewport/ })
   const box = await canvas.boundingBox()
   expect(box).not.toBeNull()
   if (box === null) return
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-  await expect(page.locator('.mock-viewport__readout')).toContainText('nm')
-  await expect(page.locator('.mock-viewport__readout')).toContainText('bounded tiles')
+  await expect(pointerReadout(page)).toHaveText(/x .+ nm.*y .+ nm.*Pixel \d+, \d+.*Value/u)
   await page.getByRole('tab', { name: 'Display' }).click()
   await expect(page.getByLabel('Component')).toHaveValue('0')
   await expect(page.getByLabel('Plane axes')).toHaveCount(0)
@@ -41,9 +42,9 @@ test('rejects insecure remote URLs with range guidance and retains the workspace
   page,
 }) => {
   await openSample(page)
-  await page.getByRole('button', { name: 'Open URL' }).click()
+  await chooseFromMenu(page, 'Open', 'Web address')
   await page.getByLabel('Source URL').fill('http://example.com/image.mrc')
-  await page.getByRole('button', { name: 'Open URL', exact: true }).last().click()
+  await page.getByRole('button', { name: 'Open URL', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('Remote sources must use HTTPS')
   await expect(page.getByRole('alert')).toContainText('previous workspace remains unchanged')
   await expect(page.getByRole('img', { name: /Scientific image viewport/ })).toBeVisible()

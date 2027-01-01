@@ -46,7 +46,6 @@ export function useViewChanges({
     setAnalysisDataset,
     setAnalysisOverlay,
     setComponent,
-    setHistogram,
     setMapping,
     setOpened,
     setSelection,
@@ -138,7 +137,6 @@ export function useViewChanges({
         setAnalysisOverlay(undefined)
         setAnalysisState({ busy: false, tableOffset: 0 })
         setConnectedPlanReady(false)
-        setHistogram([])
         setError(undefined)
         openedAt.current = performance.now()
         window.__PJI_WORKBENCH_METRICS__.firstTileMilliseconds = null
@@ -178,7 +176,6 @@ export function useViewChanges({
       setComponent,
       setConnectedPlanReady,
       setError,
-      setHistogram,
       setMapping,
       setOpened,
       setSelection,
@@ -191,7 +188,6 @@ export function useViewChanges({
       if (!opened) return
       viewNumber.raise()
       discardPlaneResults()
-      setHistogram([])
       setRenderSettled(false)
       // Keep keyboard repeats and fast pointer moves in sync while the Worker
       // acknowledges the latest plane. Only accepted planes enter history.
@@ -238,7 +234,6 @@ export function useViewChanges({
       setRenderSettled,
       openedRef,
       setError,
-      setHistogram,
       setSelection,
       viewNumber,
     ],
@@ -264,7 +259,6 @@ export function useViewChanges({
   const changeComponent = useCallback(
     (next: number): void => {
       discardPlaneResults()
-      setHistogram([])
       if (workspace.active !== undefined) {
         applyProjectMutation({
           kind: 'dataset.select',
@@ -280,7 +274,6 @@ export function useViewChanges({
       discardPlaneResults,
       setComponent,
       setConnectedPlanReady,
-      setHistogram,
     ],
   )
 

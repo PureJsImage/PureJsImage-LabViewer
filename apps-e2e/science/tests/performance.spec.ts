@@ -36,7 +36,7 @@ test('@performance keeps pan and zoom outside broad React rendering', async ({ p
   const after = await page.evaluate(() => ({ ...window.__PJI_WORKBENCH_METRICS__ }))
   expect(after.reactRenders).toBe(before.reactRenders)
   expect(after.viewportFrames).toBeGreaterThan(before.viewportFrames)
-  await expect(page.locator('.mock-viewport__readout')).not.toContainText('100%')
+  await expect(page.getByTestId('zoom')).not.toHaveText(/^100\s%$/u)
 })
 
 test('@performance transfers bounded tiles rather than a whole plane', async ({ page }) => {

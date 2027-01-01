@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import { pixelSpectrum } from '../features/source/spectrum.js'
 import { ScientificViewport } from '../ScientificViewport.js'
+import type { CitationView, PaperView } from './center-slots.js'
 import { PlaneNavigator } from './PlaneNavigator.js'
 import { SpectrumPanel } from './SpectrumPanel.js'
 import { SourceMissing } from './StartPage.js'
@@ -19,8 +20,9 @@ import type { View } from './useView.js'
 import type { ViewChanges } from './useViewChanges.js'
 import { ViewBar } from './ViewBar.js'
 
-/** The middle of the workbench: the image, or the page that leads to one. */
+/** The middle of the workbench: the image, a paper, or the page that leads to one. */
 export function CenterView({
+  citation,
   client,
   commands,
   eds,
@@ -30,6 +32,7 @@ export function CenterView({
   onRenderSettled: setRenderSettled,
   opening,
   panels,
+  paper,
   rebind,
   results,
   session,
@@ -37,6 +40,8 @@ export function CenterView({
   view,
   viewChanges,
 }: {
+  /** An opened citation. Its place is drawn on the image. */
+  readonly citation: CitationView | undefined
   readonly client: ImagingWorkerClient
   readonly commands: Commands
   readonly eds: RegisteredMeasurement
@@ -46,6 +51,8 @@ export function CenterView({
   readonly onRenderSettled: (settled: boolean) => void
   readonly opening: Opening
   readonly panels: Panels
+  /** An opened paper. It takes the place of the image and brings its own tools. */
+  readonly paper: PaperView | undefined
   readonly rebind: Rebind
   readonly results: Results
   readonly session: AnalysisSession
@@ -65,7 +72,7 @@ export function CenterView({
     visibleRois,
   } = measurements
   const { openFiles, status } = opening
-  const { bottomTab } = panels
+  const { bottomOpen, bottomTab } = panels
   const { beginRebind } = rebind
   const { frequencyAnnotations, selectAnalysisLabel } = results
   const { activity, analysisState } = session
@@ -78,9 +85,11 @@ export function CenterView({
     hasDataset,
     onTile,
     opened,
+    pointerReadout,
     selection,
     setViewportApi,
     source,
+    zoomReadout,
   } = view
   const {
     changeComponent,
@@ -92,6 +101,7 @@ export function CenterView({
     selectDataset,
     spectrum,
   } = viewChanges
+  const hasView = hasDataset || paper !== undefined
   return (
     <section
       aria-label="Image viewport"
@@ -105,8 +115,16 @@ export function CenterView({
         openFiles([...event.dataTransfer.files])
       }}
     >
-      <ViewBar commands={commands} view={view} />
-      <div className={`viewport-stage${hasDataset ? ' viewport-stage--has-data' : ''}`}>
+      {paper !== undefined ? (
+        <div className="viewport-toolbar">{paper.viewBar}</div>
+      ) : hasDataset ? (
+        <ViewBar commands={commands} measurements={measurements} panels={panels} view={view} />
+      ) : null}
+      {/* The start page and the image are two places. React must not turn one into the other. */}
+      <div
+        className={`viewport-stage${hasView ? ' viewport-stage--has-data' : ''}`}
+        key={hasView ? 'view' : 'start'}
+      >
         {status === 'opening' ? (
           <div className="source-opening" role="status">
             <span className="source-opening__bar" />
@@ -114,12 +132,14 @@ export function CenterView({
             <span>The current workspace stays available until opening succeeds.</span>
             <Button onClick={() => activity.current.cancelOpen()}>Cancel</Button>
           </div>
+        ) : paper !== undefined ? (
+          paper.page
         ) : hasDataset && opened !== undefined && selection !== undefined ? (
           <ScientificViewport
             probe={
               probeAxis && spectrum?.kind === 'pixel'
                 ? spectrum
-                : bottomTab === 'results'
+                : bottomOpen && bottomTab === 'results'
                   ? eds.marker
                   : undefined
             }
@@ -133,6 +153,7 @@ export function CenterView({
             analysisPoints={frequencyAnnotations}
             analysisBoundary={eds.outline}
             analysisOverlay={analysisOverlay}
+            citation={citation}
             client={client}
             component={component}
             mapping={displayMapping}
@@ -145,11 +166,13 @@ export function CenterView({
             onSelectLabel={selectAnalysisLabel}
             onTile={onTile}
             opened={calibratedOpened ?? opened}
+            pointerReadout={pointerReadout}
             roiTool={roiTool}
             rois={visibleRois}
             selectedLabel={analysisState.selectedLabel}
             selectedRoiId={selectedOnPlane?.id}
             selection={selection}
+            zoomReadout={zoomReadout}
           />
         ) : workspace.sources.length > 0 ? (
           <SourceMissing onRebind={beginRebind} sources={workspace.sources} />
@@ -157,7 +180,7 @@ export function CenterView({
           start
         )}
       </div>
-      {status !== 'opening' && source && opened && selection && !analysisDataset ? (
+      {status !== 'opening' && !paper && source && opened && selection && !analysisDataset ? (
         <div className="viewer-controls">
           <PlaneNavigator
             key={JSON.stringify([

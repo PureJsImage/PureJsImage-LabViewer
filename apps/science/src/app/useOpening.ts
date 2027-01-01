@@ -106,7 +106,7 @@ export function useOpening({
   const { applyProjectMutation, currentSnapshot } = history
   const { executeAnalysisGraph } = measurements
   const { appendLog, setError, setReaderNotice } = messages
-  const { setInspectorTab, setShowInspector } = panels
+  const { setInspectorTab, setShowInspector, showSeveralFiles } = panels
   const { setParticleSettings } = particles
   const { setScriptArtifactId, setScriptRecipe, setScriptStudioOpen } = scripts
   const {
@@ -125,7 +125,6 @@ export function useOpening({
     setAnalysisDataset,
     setAnalysisOverlay,
     setComponent,
-    setHistogram,
     setMapping,
     setOpened,
     setSelection,
@@ -224,8 +223,9 @@ export function useOpening({
           range: 'auto',
         },
       )
-      setHistogram([])
       setInspectorTab('info')
+      if (nextSource.datasets.filter((dataset) => !isCompanion(dataset)).length > 1)
+        showSeveralFiles()
       window.__PJI_WORKBENCH_METRICS__.sourceBytes = nextSource.source.size
       const horizontal = nextDataset.dataset.axes.find(
         ({ id }) => id === nextDataset.selection.displayAxes[0],
@@ -255,13 +255,13 @@ export function useOpening({
       setAnalysisState,
       setBatchRows,
       setComponent,
-      setHistogram,
       setInspectorTab,
       setMapping,
       setOpened,
       setParticleSettings,
       setSelection,
       setShowInspector,
+      showSeveralFiles,
       setSource,
       viewNumber,
       setReaderNotice,
