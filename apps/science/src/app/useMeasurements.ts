@@ -370,8 +370,8 @@ export function useMeasurements({
         if (options.preview === true) markPreview(from?.task, execution.resultHandleId, shown)
         else activeResult.current = execution.resultHandleId
         uncommittedResult = undefined
-        if (previous !== undefined) await releaseAnalysisHandle(previous, target, targetClient)
-        controller.signal.throwIfAborted()
+        // Nothing waits here. A cancel could take away the result before and not show this one.
+        void releaseAnalysisHandle(previous, target, targetClient)
         if (options.commit === true) {
           // One step of Undo.
           const gesture = Symbol('steps')
