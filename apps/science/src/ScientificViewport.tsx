@@ -26,7 +26,7 @@ import {
   worldToScreen,
   zoomCameraAtScreenPoint,
 } from '@pji-workbench/viewport'
-import { type RefObject, useEffect, useRef } from 'react'
+import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react'
 import { type CitationView, citedMark } from './app/center-slots.js'
 import { tileProblem } from './app/open-problem.js'
 import { type ReadoutItem, writeReadout } from './app/pointer-readout.js'
@@ -141,6 +141,8 @@ function imageDataPixels(source: Uint8ClampedArray, copy: boolean): Uint8Clamped
   return pixels
 }
 
+type TilePlace = Pick<RenderTile, 'region' | 'width' | 'height'>
+
 interface ImageFrame extends ViewportRenderFrame {
   readonly overlays: readonly ImageMark[]
   /** A saved picture has the scale bar, but no note about a missing one. */
@@ -151,6 +153,8 @@ class CanvasScientificRenderer {
   readonly #canvas: HTMLCanvasElement
   #context: CanvasRenderingContext2D
   #viewport: Size = { width: 1, height: 1 }
+  /** Pixels of the canvas for one pixel of the page. */
+  #ratio = 1
   #tiles = new Map<string, CachedTile>()
   #overlays = new Map<string, CachedOverlay>()
   #selectedLabel: number | undefined
@@ -166,6 +170,7 @@ class CanvasScientificRenderer {
   configure(viewport: Size): void {
     this.#viewport = viewport
     const ratio = Math.min(2, window.devicePixelRatio || 1)
+    this.#ratio = ratio
     this.#canvas.width = Math.max(1, Math.round(viewport.width * ratio))
     this.#canvas.height = Math.max(1, Math.round(viewport.height * ratio))
     this.#context = this.#canvas.getContext('2d') ?? this.#context
@@ -309,6 +314,23 @@ class CanvasScientificRenderer {
     return undefined
   }
 
+  /**
+   * Tiles end on whole pixels of the screen. Two tiles that share a pixel would let the background
+   * through, and it would look like a line in the image.
+   */
+  #drawTile(canvas: HTMLCanvasElement, tile: TilePlace, frame: ImageFrame): void {
+    const { x, y } = tile.region
+    const start = worldToScreen({ x, y }, frame.camera, frame.viewport)
+    const end = worldToScreen(
+      { x: x + tile.width, y: y + tile.height },
+      frame.camera,
+      frame.viewport,
+    )
+    const whole = (at: number): number => Math.round(at * this.#ratio) / this.#ratio
+    const [left, top] = [whole(start.x), whole(start.y)]
+    this.#context.drawImage(canvas, left, top, whole(end.x) - left, whole(end.y) - top)
+  }
+
   render(frame: ImageFrame): void {
     const context = this.#context
     const { width, height } = this.#viewport
@@ -329,27 +351,12 @@ class CanvasScientificRenderer {
     for (const descriptor of frame.tiles) {
       const cached = this.#tiles.get(descriptor.id)
       if (cached === undefined) continue
-      const start = worldToScreen(cached.tile.region, frame.camera, frame.viewport)
-      const end = worldToScreen(
-        {
-          x: cached.tile.region.x + cached.tile.width,
-          y: cached.tile.region.y + cached.tile.height,
-        },
-        frame.camera,
-        frame.viewport,
-      )
       context.imageSmoothingEnabled = frame.camera.zoom < 1
-      context.drawImage(cached.canvas, start.x, start.y, end.x - start.x, end.y - start.y)
+      this.#drawTile(cached.canvas, cached.tile, frame)
     }
     for (const { tile, canvas } of this.#overlays.values()) {
-      const start = worldToScreen(tile.region, frame.camera, frame.viewport)
-      const end = worldToScreen(
-        { x: tile.region.x + tile.width, y: tile.region.y + tile.height },
-        frame.camera,
-        frame.viewport,
-      )
       context.imageSmoothingEnabled = false
-      context.drawImage(canvas, start.x, start.y, end.x - start.x, end.y - start.y)
+      this.#drawTile(canvas, tile, frame)
     }
     context.restore()
     context.strokeStyle = 'rgb(244 246 252 / 16%)'
@@ -475,10 +482,15 @@ export function ScientificViewport({
   const placeOfRef = useRef(placeOf)
   placeOfRef.current = placeOf
 
+  // The effect below runs after the first frame. Until then the image must not count as drawn.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each of these asks for a new drawing.
+  useLayoutEffect(() => {
+    onRenderSettled?.(false)
+  }, [analysisDataset, analysisOverlay, component, onRenderSettled, opened, selection])
+
   useEffect(() => {
     const canvas = canvasRef.current
     if (canvas === null) return
-    onRenderSettled?.(false)
     const plane = displayedPlane(client, opened, selection, analysisDataset)
     const { bounds } = plane
     const viewKey = JSON.stringify([
@@ -498,6 +510,8 @@ export function ScientificViewport({
     rendererRef.current = renderer
     if (calibration)
       renderer.calibration = { unitsPerPixel: calibration.stepX, unit: calibration.unit }
+    // The browser tells the size after the first frame. Until then there is no zoom to show.
+    let hasSize = false
     let viewport: Size = { width: 1, height: 1 }
     let camera: Camera = {
       center: { x: bounds.width / 2, y: bounds.height / 2 },
@@ -626,6 +640,7 @@ export function ScientificViewport({
     const draw = (): void => {
       cancelAnimationFrame(frameRequest)
       frameRequest = requestAnimationFrame(() => {
+        if (!hasSize) return
         renderer.render(frame())
         showPointer()
         placeMarker(probeMarker.current, points.current.probe)
@@ -821,6 +836,7 @@ export function ScientificViewport({
     const resizeObserver = new ResizeObserver(([entry]) => {
       if (entry === undefined) return
       const previous = viewport
+      hasSize = true
       viewport = {
         width: Math.max(1, entry.contentRect.width),
         height: Math.max(1, entry.contentRect.height),

@@ -43,7 +43,8 @@
     animation-duration: 0.001ms;
     animation-iteration-count: 1;
     scroll-behavior: auto;
-    transition-duration: 0.001ms;
+    /* A very short time would still pass a color on by one level of the page per frame. */
+    transition: none;
   }
 }
 

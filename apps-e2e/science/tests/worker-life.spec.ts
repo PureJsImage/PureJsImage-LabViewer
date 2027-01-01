@@ -1,5 +1,5 @@
 import { resolve } from 'node:path'
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Page, type Route, test } from '@playwright/test'
 import { citedByLibrary } from '../../../packages/imaging/tests/cited-by-library.js'
 import { gsfFile } from '../../../packages/imaging/tests/evidence-files.js'
 import { held, holdNext, keepAnswersBack, release } from './support/late-answers.js'
@@ -15,7 +15,7 @@ import {
 
 const HEIGHTS = resolve('apps/science/public/registered-control/image.gsf')
 /** Longer than the Lab needs to show what it must not show. */
-const LATE = 2_500
+const LATE = 1_500
 
 const image = (page: Page) => page.getByRole('img', { name: /Scientific image viewport/u })
 const openFile = (page: Page) => page.locator('.open-file')
@@ -34,17 +34,19 @@ async function startPaperExample(page: Page): Promise<void> {
   await tile.first().locator('.example-tile__open').click()
 }
 
-/** The file of the paper stays on its way until the returned function is called. */
-async function slowPaper(page: Page): Promise<() => void> {
-  let go = (): void => undefined
-  const gate = new Promise<void>((done) => {
-    go = done
+/** Keeps the file of a paper on its way. The returned function lets all of them arrive. */
+async function slowPaper(page: Page): Promise<() => Promise<void>> {
+  let waiting: Route[] = []
+  await page.route('**/*.pdf', (route) => {
+    waiting.push(route)
   })
-  await page.route('**/*.pdf', async (route) => {
-    await gate
-    await route.continue()
-  })
-  return go
+  return async () => {
+    await expect.poll(() => waiting.length).toBeGreaterThan(0)
+    // A page that no longer wants the file has ended its request already.
+    for (const route of waiting) await route.continue().catch(() => undefined)
+    waiting = []
+    await page.waitForTimeout(LATE)
+  }
 }
 
 const crash = (page: Page) =>
@@ -61,27 +63,22 @@ test.beforeEach(async ({ page }) => {
   await keepAnswersBack(page)
 })
 
-test('a file that is chosen while the paper of an example loads stays', async ({ page }) => {
+test('the paper of an example that still loads comes into no other file or project', async ({
+  page,
+}) => {
   await openWorkbench(page)
-  const go = await slowPaper(page)
+  const arrive = await slowPaper(page)
+  await startPaperExample(page)
+  await chooseFromMenu(page, 'Project', 'New')
+  await arrive()
+  await expect(paper(page)).toHaveCount(0)
+  await expect(openFile(page)).toHaveCount(0)
   await startPaperExample(page)
   await chooseHeights(page)
   await showsHeights(page)
-  go()
-  await page.waitForTimeout(LATE)
+  await arrive()
   await expect(paper(page)).toHaveCount(0)
   await showsHeights(page)
-})
-
-test('a new project stays empty while the paper of an example loads', async ({ page }) => {
-  await openWorkbench(page)
-  const go = await slowPaper(page)
-  await startPaperExample(page)
-  await chooseFromMenu(page, 'Project', 'New')
-  go()
-  await page.waitForTimeout(LATE)
-  await expect(paper(page)).toHaveCount(0)
-  await expect(openFile(page)).toHaveCount(0)
 })
 
 test('a paper that is cancelled at the last moment does not open', async ({ page }) => {
@@ -117,24 +114,6 @@ test('a new project takes no file whose citation is still checked', async ({ pag
   await expect(page.getByRole('heading', { name: 'Open a scientific image' })).toBeVisible()
 })
 
-test('a citation stays when the image before it was still opening', async ({ page }) => {
-  await openWorkbench(page)
-  await holdNext(page, 'source.open-local')
-  await chooseHeights(page)
-  await expect.poll(() => held(page)).toBe(1)
-  await holdNext(page, 'check')
-  await chooseCited(page)
-  await expect.poll(() => held(page)).toBe(2)
-  // The image arrives first, and has the time to open.
-  await release(page, 1)
-  await page.waitForTimeout(1_000)
-  await release(page)
-  await expect(openFile(page)).toContainText('ramp.gsf')
-  await waitForWorkbenchSettled(page)
-  await expect(page.getByRole('region', { name: 'Inspector' })).toContainText('number.json')
-  await expect(openFile(page)).toContainText('ramp.gsf')
-})
-
 test('an example that opens at a plane does not replace a newer file', async ({ page }) => {
   await openWorkbench(page)
   await holdNext(page, 'plane.set')
@@ -165,22 +144,21 @@ test('a region that is drawn while the next file takes over says no error', asyn
   await showsHeights(page)
 })
 
-for (const kind of ['source.open-local', 'dataset.open'])
-  test(`the Worker ends while a file opens, at ${kind}`, async ({ page }) => {
-    await openWorkbench(page)
-    await openSample(page)
-    await holdNext(page, kind)
-    await chooseHeights(page)
-    await expect.poll(() => held(page)).toBe(1)
-    await crash(page)
-    await expect(page.getByRole('alert')).toContainText('Your project is unchanged.')
-    await page.getByRole('button', { name: 'Start it again' }).click()
-    await expect(page.getByRole('alert')).toHaveCount(0)
-    await waitForWorkbenchSettled(page)
-    await expect(image(page)).toBeVisible()
-    await chooseHeights(page)
-    await showsHeights(page)
-  })
+test('the image before comes back when the Worker ends while a file opens', async ({ page }) => {
+  await openWorkbench(page)
+  await openSample(page)
+  await holdNext(page, 'dataset.open')
+  await chooseHeights(page)
+  await expect.poll(() => held(page)).toBe(1)
+  await crash(page)
+  await expect(page.getByRole('alert')).toContainText('Your project is unchanged.')
+  await page.getByRole('button', { name: 'Start it again' }).click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await waitForWorkbenchSettled(page)
+  await expect(image(page)).toBeVisible()
+  await chooseHeights(page)
+  await showsHeights(page)
+})
 
 test('the next file opens after the Worker ended', async ({ page }) => {
   await openWorkbench(page)

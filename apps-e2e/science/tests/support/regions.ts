@@ -48,15 +48,38 @@ export async function dropFiles(page: Page, ...files: readonly File[]): Promise<
   await page.getByRole('region', { name: 'Image viewport' }).dispatchEvent('drop', { dataTransfer })
 }
 
-/** Where pixels of the image lie in the window. A whole number is the corner of a pixel. */
+/**
+ * Where pixels of the image lie in the window. A whole number is the corner of a pixel. A panel that
+ * opens moves the image, so this waits until the image has kept its place for some frames.
+ */
 export async function onScreen(
   page: Page,
   ...points: readonly (readonly [x: number, y: number])[]
 ): Promise<readonly { x: number; y: number }[]> {
+  // A panel that opens changes the size of the image first, and its place one frame later.
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('canvas[data-camera-zoom]')
+    if (!(canvas instanceof HTMLCanvasElement)) return false
+    const width = Math.round(canvas.clientWidth * Math.min(2, devicePixelRatio))
+    const height = Math.round(canvas.clientHeight * Math.min(2, devicePixelRatio))
+    const isDrawn = canvas.closest('[data-render-settled]')?.getAttribute('data-render-settled')
+    return canvas.width === width && canvas.height === height && isDrawn === 'true'
+  })
   return page
     .getByRole('img', { name: /Scientific image viewport/u })
-    .evaluate((element, places) => {
+    .evaluate(async (element, places) => {
       const canvas = element as HTMLCanvasElement
+      const placeNow = (): string => {
+        const { left, top, width, height } = canvas.getBoundingClientRect()
+        const { cameraCenterX, cameraCenterY, cameraZoom } = canvas.dataset
+        return [left, top, width, height, cameraCenterX, cameraCenterY, cameraZoom].join(' ')
+      }
+      for (let still = 0, before = placeNow(); still < 6; ) {
+        await new Promise((resolve) => requestAnimationFrame(resolve))
+        const now = placeNow()
+        still = now === before ? still + 1 : 0
+        before = now
+      }
       const { left, top, width, height } = canvas.getBoundingClientRect()
       const { cameraCenterX, cameraCenterY, cameraZoom } = canvas.dataset
       const zoom = Number(cameraZoom)

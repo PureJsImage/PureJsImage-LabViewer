@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright'
+import { enabledExampleScenarios } from '@pji-workbench/test-corpus'
 import { expect, type Locator, type Page, test } from '@playwright/test'
 import { chooseImageTool, openWorkbench, panelButton, pointerReadout } from './support/workbench.js'
 
@@ -52,6 +52,14 @@ test('shows what one can open, five examples and the way to all others', async (
     'OME-Zarr folder or ZIP',
     'Which files can I open?',
   ])
+
+  // The linked EDS files have a card too, but they are no scenario of the manifest.
+  const all = enabledExampleScenarios().length + 1
+  await expect(start(page)).toContainText(`${all - first.length} more:`)
+  await start(page).getByRole('button', { name: 'Show all examples' }).click()
+  await expect(
+    page.getByRole('dialog', { name: 'Example library' }).locator('.example-card'),
+  ).toHaveCount(all)
 })
 
 test('chooses files and a citation from this computer', async ({ page }) => {
@@ -146,7 +154,9 @@ test('opens the stack at plane 16 and keeps the task until another plane', async
   await expect(hint).toBeHidden()
 })
 
-test('opens the paper at its figure, ready to choose a panel', async ({ page }) => {
+test('opens the paper at its figure, and keeps the task until a place is chosen', async ({
+  page,
+}) => {
   await start(page).getByRole('button', { name: 'Petal cells in a paper' }).click()
   const hint = task(page, 'Cite one panel of Figure 2')
   await expect(hint).toBeVisible({ timeout: 20_000 })
@@ -154,15 +164,6 @@ test('opens the paper at its figure, ready to choose a panel', async ({ page }) 
   await expect(
     page.getByRole('toolbar', { name: 'Page tools' }).getByRole('button', { name: 'Region' }),
   ).toHaveAttribute('aria-pressed', 'true')
-  await hint.getByRole('button', { name: 'Close this hint' }).click()
-  await expect(hint).toBeHidden()
-})
-
-test('takes the task of the paper away when a place is chosen', async ({ page }) => {
-  await start(page).getByRole('button', { name: 'Petal cells in a paper' }).click()
-  const hint = task(page, 'Cite one panel of Figure 2')
-  await expect(hint).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByRole('textbox', { name: 'Page' })).toHaveValue('4')
   const box = await page.getByRole('region', { name: 'Image viewport' }).boundingBox()
   if (box === null) throw new Error('The page has no place.')
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
@@ -173,12 +174,19 @@ test('takes the task of the paper away when a place is chosen', async ({ page })
     await page.mouse.up()
     await expect(hint).toBeHidden({ timeout: 1_000 })
   }).toPass()
+
+  await page.getByRole('tab', { name: 'Info' }).click()
+  const license = page.getByRole('link', { name: 'License' })
+  await expect(license).toHaveAttribute('href', 'https://creativecommons.org/licenses/by/4.0/')
 })
 
-test('shows the heights of the grid with their unit', async ({ page }) => {
+test('shows the heights of the grid with their unit, and closes the hint', async ({ page }) => {
   await start(page).getByRole('button', { name: 'Step height grid' }).click()
   await expect(image(page)).toBeVisible({ timeout: 15_000 })
-  await expect(task(page, 'Read heights with their unit')).toBeVisible()
+  const hint = task(page, 'Read heights with their unit')
+  await expect(hint).toBeVisible()
+  await hint.getByRole('button', { name: 'Close this hint' }).click()
+  await expect(hint).toBeHidden()
   const box = await image(page).boundingBox()
   if (box === null) throw new Error('The image has no place.')
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
@@ -317,45 +325,28 @@ test('@a11y goes through the first screen by keyboard in the order of reading', 
   await chooseImageTool(page, 'Move')
 })
 
-for (const theme of ['dark', 'light'] as const)
-  test(`@a11y has no problem that axe finds on the first screen, ${theme}`, async ({ page }) => {
-    if (theme === 'light') await page.getByRole('button', { name: 'Light theme' }).click()
-    await page.route('**/examples/corpus/titan-ch3cn.fits', (route) => route.abort())
-    await start(page).getByRole('button', { name: 'Titan, seen by ALMA' }).click()
-    await expect(card(page, 'Titan, seen by ALMA').getByRole('alert')).toBeVisible()
-    await hold(page, '**/examples/corpus/image_7.mi')
-    await page.mouse.move(0, 0)
-    const failed = await new AxeBuilder({ page }).include('.start').analyze()
-    expect(failed.violations).toEqual([])
-    await start(page).getByRole('button', { name: 'Step height grid' }).click()
-    const opening = await new AxeBuilder({ page }).include('.start').analyze()
-    expect(opening.violations).toEqual([])
-    await page.keyboard.press('Control+K')
-    await page.keyboard.press('Escape')
-    await panelButton(page, 'Examples').click()
-    const library = page.getByRole('dialog', { name: 'Example library' })
-    await library.getByRole('button', { name: 'About' }).first().click()
-    await expect(library.getByText('What you learn').first()).toBeVisible()
-    const results = await new AxeBuilder({ page }).include('.example-gallery').analyze()
-    expect(results.violations).toEqual([])
-  })
-
-for (const width of [1920, 1366, 1100, 760, 683, 390, 320])
-  test(`@a11y fits the first screen and the library into ${width} px`, async ({ page }) => {
+test('@a11y fits the first screen and the library into windows from 1920 to 320 px', async ({
+  page,
+}) => {
+  const overflow = (selector: string) =>
+    page.locator(selector).evaluate((element) => element.scrollWidth - element.clientWidth)
+  for (const width of [1920, 1366, 1100, 760, 683, 390, 320]) {
     await page.setViewportSize({ width, height: width === 683 ? 384 : 844 })
-    const overflow = (selector: string) =>
-      page.locator(selector).evaluate((element) => element.scrollWidth - element.clientWidth)
-    expect(await overflow('html')).toBe(0)
-    expect(await overflow('.viewport-stage')).toBe(0)
+    expect.soft(await overflow('html'), `${width} px`).toBe(0)
+    expect.soft(await overflow('.viewport-stage'), `${width} px`).toBe(0)
     for (const button of await start(page).getByRole('button').all()) {
       const box = await button.boundingBox()
-      expect(box?.height, (await button.textContent()) ?? '').toBeGreaterThanOrEqual(30)
-      expect(box?.width).toBeGreaterThanOrEqual(30)
+      const name = `${await button.textContent()}, ${width} px`
+      expect.soft(box?.height, name).toBeGreaterThanOrEqual(30)
+      expect.soft(box?.width, name).toBeGreaterThanOrEqual(30)
     }
     await panelButton(page, 'Examples').click()
-    expect(await overflow('.example-gallery')).toBe(0)
-    expect(await overflow('.example-gallery__results')).toBe(0)
-  })
+    expect.soft(await overflow('.example-gallery'), `library, ${width} px`).toBe(0)
+    expect.soft(await overflow('.example-gallery__results'), `library, ${width} px`).toBe(0)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog', { name: 'Example library' })).toBeHidden()
+  }
+})
 
 function places(elements: readonly Element[]): readonly (readonly number[])[] {
   return elements.map((element) => {

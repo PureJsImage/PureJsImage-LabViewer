@@ -38,7 +38,7 @@ The integration uses these documented `purejsimage@0.34.0` paths and symbols:
 
 ## Review a scan inventory in Science
 
-Choose **Open files** and select `inventory.json` from PureJsImage scan or
+Choose **Open**, then **Files**, and select `inventory.json` from PureJsImage scan or
 the website inspector. For a renamed JSON file, use **Supported formats**
 then **Review a scan inventory**. Ordinary files still open directly.
 
@@ -48,17 +48,21 @@ then **Review a scan inventory**. Ordinary files still open directly.
    `square.bin` from `experiment/apple`. The image has 64 × 64 pixels and
    120 bands. Its header supplies no X/Y scale.
 3. Move the plane slider to 79 (zero-based channel 78). At (8,12) the
-   readout rounds 3.9739084243774414 to 3.9739. Slice 36 shows 0.90463.
+   readout shows 3.974 for 3.9739084243774414. Plane 36 shows 0.9046.
 4. Open the inventory again and select `hela-z.gsf`. Choose that file from
    `experiment`. Check for 300 × 300 samples at about 83.33 nm per pixel.
 
-![Review the two apple files in Science with the previous HeLa surface still open](images/scan-inventory.jpg)
+![The list of a scan with hela-z.gsf chosen, and the image before still open behind it](images/scan-inventory.webp)
 
 This five-group example comes from the website. The CLI folder includes
-additional controls. The screenshot shows a rendering of the
-[HeLa surface by Marxer et al.](https://doi.org/10.5281/zenodo.15789575)
-behind the file list. The [apple data by Jurewicz et al.](https://doi.org/10.5281/zenodo.20719557)
-supplies the band values. Both datasets use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+additional controls. The picture shows a scan of five example files of Lab.
+Two of them are marked **Not from this list**, and the panel beside it says how
+to open such a file. The image behind it is cropped from a
+[gold micrograph by Sytwu and others](https://doi.org/10.7941/D1SP93), CC0.
+
+The [HeLa surface by Marxer et al.](https://doi.org/10.5281/zenodo.15789575)
+and the [apple data by Jurewicz et al.](https://doi.org/10.5281/zenodo.20719557)
+use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ### Try the local build
 
@@ -106,7 +110,7 @@ Open [Science](http://127.0.0.1:4413/) and follow the steps above.
 The compact Keysight MI profile provides a separate check. The reader opens
 `image_7.mi` from
 [Zenodo 60434](https://doi.org/10.5281/zenodo.60434) at 256 × 256 with
-index coordinates and a height of 0.80848 µm at (144,81).
+index coordinates and a height of 808.5 nm at (144,81).
 
 ### What Lab verifies
 
@@ -434,7 +438,7 @@ the image. Manual display limits stay fixed when the histogram changes. A consta
 nonzero display range so it can switch to manual mode without changing the source values.
 
 The displayed ROIs must match both display axes and every fixed axis index.
-**Copy ROI to this slice** creates a separate pixel ROI when the display axes
+**Copy region to this plane** creates a separate pixel region when the display axes
 match. Changing slices or channels clears transient results and cancels pending
 analysis. A statistics export contains one row, including the named scalars and
 percentiles.

@@ -14,6 +14,7 @@ export function paperOf(scenario: ExampleScenarioV1) {
 export const creditOf = ({ license, vendor }: ExampleScenarioV1): PaperCredit => ({
   short: [vendor, licenseWords(license.id)].filter(Boolean).join(' · '),
   full: license.attribution,
+  licenseUrl: license.url,
   ...(license.citation ? { url: license.citation } : {}),
 })
 

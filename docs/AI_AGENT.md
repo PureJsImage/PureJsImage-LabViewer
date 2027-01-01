@@ -23,7 +23,7 @@ The settings UI must explain:
 - the key is sent only to OpenRouter for model requests;
 - clearing site data removes it.
 
-Provide **Forget key** and **Clear assistant history** actions.
+The settings have **Remove key** and **Delete all chats**.
 
 ## Interfaces
 

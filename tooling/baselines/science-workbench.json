@@ -8,6 +8,7 @@
     "evidenceWorkerEntryGzipBytes": 12288,
     "firstScreenRequests": 8,
     "firstScreenScriptGzipBytes": 512000,
+    "firstScreenMilliseconds": 400,
     "warmShellInteractiveMilliseconds": 1000,
     "largestTilePixels": 65536
   }

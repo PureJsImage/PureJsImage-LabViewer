@@ -46,13 +46,8 @@ test.beforeEach(async ({ page }) => {
   await inspectExample(page)
 })
 
-for (const [what, file] of [
-  ['another image', () => grayTiff(1, 2, 64, 48)],
-  ['a paper', () => new File([paperPdf()], 'paper.pdf')],
-  ['only spectra', curveFile],
-] as const) {
-  test(`opens the example while ${what} is open`, async ({ page }) => {
-    const opened = file()
+test('opens the example while an image, a paper or only spectra are open', async ({ page }) => {
+  for (const opened of [grayTiff(1, 2, 64, 48), new File([paperPdf()], 'paper.pdf'), curveFile()]) {
     await selectFiles(page, opened)
     await expect(page.locator('.open-file')).toContainText(opened.name)
     await inspectExample(page)
@@ -60,8 +55,8 @@ for (const [what, file] of [
     await page.getByRole('button', { name: 'Count X-rays' }).click()
     const results = page.getByRole('region', { name: 'Linked EDS results' })
     await expect(results.locator('dd')).toHaveText(['704', '44'])
-  })
-}
+  }
+})
 
 test('shows the EDS card only for an image that can have EDAX files', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Linked EDS counts', exact: true })).toBeVisible()

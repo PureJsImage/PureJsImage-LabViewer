@@ -67,11 +67,16 @@ export function PaperInfoTab({
         <div className="paper-block">
           <h3 className="paper-label">Source</h3>
           <p>{credit.full}</p>
-          {credit.url ? (
-            <a href={credit.url} rel="noreferrer" target="_blank">
-              Open the page of the publisher
+          <div className="paper-links">
+            {credit.url ? (
+              <a href={credit.url} rel="noreferrer" target="_blank">
+                Open the page of the publisher
+              </a>
+            ) : null}
+            <a href={credit.licenseUrl} rel="noreferrer" target="_blank">
+              License
             </a>
-          ) : null}
+          </div>
         </div>
       ) : null}
       <div className="paper-block">

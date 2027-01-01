@@ -36,15 +36,37 @@ export async function installDeterministicBrowserState(page: Page): Promise<void
   })
 }
 
+/**
+ * Waits until nothing is loading, drawing or calculating. It looks at every frame. An assertion
+ * looks again after up to a second, and nearly every test waits here several times. On a busy
+ * computer the 48 tiles of the sample image can take more than 5 s in WebKit. How fast the Lab is, is
+ * measured in performance.spec.ts and not here.
+ */
 export async function waitForWorkbenchSettled(page: Page): Promise<void> {
-  const workbench = page.locator('[data-workbench-ready]')
-  await expect(workbench).toHaveAttribute('data-workbench-ready', 'true', { timeout: 30_000 })
-  await expect(workbench).toHaveAttribute('data-render-settled', 'true')
-  await expect(workbench).toHaveAttribute('data-analysis-settled', 'true', { timeout: 30_000 })
+  for (const [name, timeout] of [
+    ['data-workbench-ready', 30_000],
+    ['data-render-settled', 15_000],
+    ['data-analysis-settled', 30_000],
+  ] as const)
+    await page.waitForFunction(
+      (attribute) =>
+        document.querySelector('[data-workbench-ready]')?.getAttribute(attribute) === 'true',
+      name,
+      { timeout },
+    )
   await page.evaluate(() => document.fonts.ready)
 }
 
+/**
+ * Catches every file dialog from now on. A test that only starts to wait when it presses a key can
+ * come too late on a busy computer, and then the dialog is lost.
+ */
+export function catchFileDialogs(page: Page): void {
+  page.on('filechooser', () => undefined)
+}
+
 export async function openWorkbench(page: Page): Promise<void> {
+  catchFileDialogs(page)
   await installDeterministicBrowserState(page)
   await page.goto('/')
   await waitForWorkbenchSettled(page)

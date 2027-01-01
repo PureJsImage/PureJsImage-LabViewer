@@ -78,6 +78,39 @@ test('opens the contrast from the line above the image', async ({ page }) => {
   await contrast.click()
   await expect(contrast).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('tab', { name: 'Display' })).toHaveAttribute('aria-selected', 'true')
+
+  // People type one digit after the other, and the first ones alone can make no sense.
+  const errors: string[] = []
+  page.on('pageerror', ({ message }) => errors.push(message))
+  await page.getByLabel('Display range').selectOption('manual')
+  const minimum = page.getByLabel('Minimum', { exact: true })
+  const maximum = page.getByLabel('Maximum', { exact: true })
+  const image = page.getByRole('img', { name: /Scientific image viewport/u })
+  const pictures = [await image.screenshot()]
+  for (const [low, high] of [
+    ['-5', '20.50'],
+    ['5000', '60000'],
+  ] as const) {
+    await minimum.press('ControlOrMeta+a')
+    await minimum.pressSequentially(low)
+    await maximum.press('ControlOrMeta+a')
+    await maximum.pressSequentially(high)
+    await expect(minimum).toHaveValue(low)
+    await expect(maximum).toHaveValue(high)
+    await waitForWorkbenchSettled(page)
+    pictures.push(await image.screenshot())
+  }
+  expect(new Set(pictures.map((picture) => picture.toString('base64'))).size).toBe(3)
+  await maximum.press('Backspace')
+  await maximum.press('Backspace')
+  await maximum.press('Backspace')
+  await expect(page.getByText('The maximum must be larger than the minimum.')).toBeVisible()
+  // The picture keeps the last range that made sense.
+  await waitForWorkbenchSettled(page)
+  expect((await image.screenshot()).equals(pictures[2] ?? Buffer.alloc(0))).toBe(true)
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(maximum).not.toHaveValue('60')
+  expect(errors).toEqual([])
 })
 
 test('@a11y themes modal surfaces, contains keyboard focus, and restores the trigger', async ({
@@ -155,7 +188,7 @@ test('@a11y keeps example actions visible and the search on the active theme', a
   expect(searchTheme.color).toBe(hexToRgb(searchTheme.expectedColor))
 })
 
-test('@a11y remains usable at a 200-percent-equivalent CSS viewport', async ({ page }) => {
+test('@a11y keeps the page and the library usable at a view of 200 percent', async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 450 })
   await page.reload()
   await waitForWorkbenchSettled(page)
@@ -167,16 +200,6 @@ test('@a11y remains usable at a 200-percent-equivalent CSS viewport', async ({ p
     scrollWidth: document.documentElement.scrollWidth,
   }))
   expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth)
-  await openSample(page)
-  await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
-})
-
-test('@a11y keeps the example catalog operable at a 200-percent-equivalent viewport', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 640, height: 450 })
-  await page.reload()
-  await waitForWorkbenchSettled(page)
   await panelButton(page, 'Examples').click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
   const results = gallery.locator('.example-gallery__results')
@@ -193,6 +216,9 @@ test('@a11y keeps the example catalog operable at a 200-percent-equivalent viewp
   expect(
     await gallery.evaluate((element) => element.scrollWidth - element.clientWidth),
   ).toBeLessThanOrEqual(0)
+  await page.keyboard.press('Escape')
+  await openSample(page)
+  await expect(page.getByRole('img', { name: /Scientific image viewport/u })).toBeVisible()
 })
 
 test('@a11y honors reduced motion for interactive shell controls', async ({ page }) => {
@@ -214,6 +240,22 @@ test('@a11y honors reduced motion for interactive shell controls', async ({ page
     })
   expect(timing.animationSeconds).toBeLessThanOrEqual(0.000_001)
   expect(timing.transitionSeconds).toBeLessThanOrEqual(0.000_001)
+})
+
+test('@a11y gives every text its new color at once with reduced motion', async ({ page }) => {
+  await openSample(page)
+  const colors = await page.getByTestId('zoom').evaluate(async (deep) => {
+    const light = document.querySelector<HTMLElement>('button[aria-label="Light theme"]')
+    const root = deep.closest('.workbench-theme')
+    if (light === null || root === null) throw new Error('The page has a theme.')
+    light.click()
+    // React changes the theme, and the next frame is the first one with it.
+    for (let frame = 0; frame < 2; frame += 1)
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    return [getComputedStyle(root).color, getComputedStyle(deep).color]
+  })
+  expect(colors[1]).toBe(colors[0])
+  expect(colors[0]).toBe('rgb(21, 28, 52)')
 })
 
 test('@performance records local task, interaction, and layout-stability evidence', async ({

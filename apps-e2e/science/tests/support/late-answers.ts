@@ -54,8 +54,8 @@ export async function keepAnswersBack(page: Page): Promise<void> {
 }
 export const holdNext = (page: Page, kind: string) => page.evaluate(`window.holdNext('${kind}')`)
 export const held = (page: Page) => page.evaluate('window.held()')
-/** Delivers the answers that were kept back first, or all of them. */
-export async function release(page: Page, count = 99): Promise<void> {
+/** Delivers all answers that are kept back, or only the oldest ones. */
+export async function release(page: Page, count = 1_000): Promise<void> {
   await page.evaluate(`window.release(${count})`)
   // Long enough for a wrong answer to arrive.
   await page.waitForTimeout(300)

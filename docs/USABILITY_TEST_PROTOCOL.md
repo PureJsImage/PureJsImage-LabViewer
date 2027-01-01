@@ -1,7 +1,8 @@
 # Usability test protocol
 
 Hands-on session notes live in `docs/USABILITY_TEST_LOG.md`. This file is the
-moderated-scientist protocol; the log is the running record of what we actually tried.
+moderated-scientist protocol; the log is the running record of what we actually tried. Both name
+buttons as they were on the day of a session. [UX_SYSTEM.md](UX_SYSTEM.md) has the names of today.
 
 ## Purpose and scope
 

@@ -121,6 +121,16 @@ export function gsfFile(offset = 0): FileBytes {
   return Uint8Array.from(encodeGsf({ width: 40, height: 30, values }))
 }
 
+/** A dark band at the top, a light one at the bottom and one value between them, in 12 tiles. */
+export function bandFile(): FileBytes {
+  const [width, height] = [900, 700]
+  const values = Float32Array.from({ length: width * height }, (_, at) => {
+    const row = Math.floor(at / width)
+    return row < 50 ? 0 : row < height - 50 ? 0.7 : 1
+  })
+  return Uint8Array.from(encodeGsf({ width, height, values }))
+}
+
 /** A FITS cube of 6 x 5 x 4 x 1 values: `x + 10 * y + 100 * plane`. Its third axis is no length. */
 export function fitsCube(): FileBytes {
   const cards = [

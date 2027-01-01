@@ -122,10 +122,6 @@ function disk(x: number, y: number, centerX: number, centerY: number, radius: nu
   return dx * dx + dy * dy <= radius * radius ? 1 : 0
 }
 
-function semStyleBackground(x: number, y: number): number {
-  return 92 + 8 * Math.sin(x / 29) + 5 * Math.cos(y / 23) + ((x * 13 + y * 7) % 17)
-}
-
 /** Isolated disks for the particle-count example. Keep in sync with the independent oracle. */
 function calibratedParticleDisks(
   width: number,
@@ -151,19 +147,23 @@ function calibratedParticleDisks(
   }))
 }
 
-function isolatedParticle(
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  mirror = false,
-): number {
-  return calibratedParticleDisks(width, height).some((particle) => {
-    const centerX = mirror ? width - 1 - particle.x : particle.x
-    return disk(x, y, centerX, particle.y, particle.radius) === 1
-  })
-    ? 140
-    : 0
+/** Ten disks on a wavy background, like an image of a scanning electron microscope. */
+function particleField(width: number, height: number, mirror: boolean): Float32Array {
+  const across = Float64Array.from({ length: width }, (_, x) => 92 + 8 * Math.sin(x / 29))
+  const down = Float64Array.from({ length: height }, (_, y) => 5 * Math.cos(y / 23))
+  const background = (x: number, y: number): number =>
+    (across[x] ?? 0) + (down[y] ?? 0) + ((x * 13 + y * 7) % 17)
+  const values = new Float32Array(width * height)
+  for (let y = 0; y < height; y += 1)
+    for (let x = 0; x < width; x += 1) values[y * width + x] = background(x, y)
+  for (const { radius, x: place, y: centerY } of calibratedParticleDisks(width, height)) {
+    const centerX = mirror ? width - 1 - place : place
+    for (let y = centerY - radius; y <= centerY + radius; y += 1)
+      for (let x = centerX - radius; x <= centerX + radius; x += 1)
+        if (disk(x, y, centerX, centerY, radius) === 1)
+          values[y * width + x] = background(x, y) + 140
+  }
+  return values
 }
 
 export function stackSampleValue(
@@ -223,6 +223,8 @@ export function sampleValues(
   height: number,
   sampleId: GeneratedSampleId = 'generated.calibrated-particles',
 ): Float32Array {
+  if (sampleId === 'generated.calibrated-particles') return particleField(width, height, false)
+  if (sampleId === 'generated.batch-particles') return particleField(width, height, true)
   const values = new Float32Array(width * height)
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
@@ -243,13 +245,8 @@ export function sampleValues(
           disk(x, y, width * 0.55, height * 0.5, 170) +
           disk(x, y, width * 0.72, height * 0.34, 105)
         values[y * width + x] = background + Math.min(1, particles) * 145
-      } else if (sampleId === 'generated.calibrated-particles') {
-        values[y * width + x] = semStyleBackground(x, y) + isolatedParticle(x, y, width, height)
-      } else if (sampleId === 'generated.drifting-stack') {
-        values[y * width + x] = stackSampleValue(x, y, 0, width, height)
       } else {
-        values[y * width + x] =
-          semStyleBackground(x, y) + isolatedParticle(x, y, width, height, true)
+        values[y * width + x] = stackSampleValue(x, y, 0, width, height)
       }
     }
   }

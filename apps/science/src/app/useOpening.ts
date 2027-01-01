@@ -633,9 +633,9 @@ export function useOpening({
           await openPaper(chosen.paper, chosen.citation)
         } else if (chosen.citation === undefined) openImages(chosen.files)
         else {
-          // An image that is still opening would come in the meantime and take the citation away.
-          activity.current.cancelOpen()
           // Only one file can be cited. It is checked first, and then it opens as the checked one.
+          // A file from before must not open during the check. It would take the citation away.
+          activity.current.cancelOpen()
           await openCitation(
             chosen.citation,
             chosen.files.length === 1 ? chosen.files[0] : undefined,

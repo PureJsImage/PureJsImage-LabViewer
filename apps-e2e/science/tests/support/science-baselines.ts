@@ -8,6 +8,7 @@ export interface ScienceWorkbenchBaselines {
   readonly budgets: {
     readonly routeChunkGzipBytes: number
     readonly languageWorkerGzipBytes: number
+    readonly firstScreenMilliseconds: number
     readonly warmShellInteractiveMilliseconds: number
     readonly largestTilePixels: number
   }
@@ -38,11 +39,13 @@ export function readScienceWorkbenchBaselines(): ScienceWorkbenchBaselines {
   const budgets = raw['budgets']
   const routeChunkGzipBytes = budgets['routeChunkGzipBytes']
   const languageWorkerGzipBytes = budgets['languageWorkerGzipBytes']
+  const firstScreenMilliseconds = budgets['firstScreenMilliseconds']
   const warmShellInteractiveMilliseconds = budgets['warmShellInteractiveMilliseconds']
   const largestTilePixels = budgets['largestTilePixels']
   if (
     typeof routeChunkGzipBytes !== 'number' ||
     typeof languageWorkerGzipBytes !== 'number' ||
+    typeof firstScreenMilliseconds !== 'number' ||
     typeof warmShellInteractiveMilliseconds !== 'number' ||
     typeof largestTilePixels !== 'number'
   ) {
@@ -55,6 +58,7 @@ export function readScienceWorkbenchBaselines(): ScienceWorkbenchBaselines {
     budgets: {
       routeChunkGzipBytes,
       languageWorkerGzipBytes,
+      firstScreenMilliseconds,
       warmShellInteractiveMilliseconds,
       largestTilePixels,
     },

@@ -6,6 +6,7 @@ import type {
 import type { PlaneSample } from '../../display-range.js'
 import { axisName } from '../source/axis-words.js'
 import { axisPairOptions } from '../source/source-model.js'
+import { RangeInputs } from './RangeInputs.js'
 import { contrastText, ValueHistogram } from './ValueHistogram.js'
 
 /** Channel, plane axes, level and contrast. Nothing here changes a source pixel. */
@@ -65,28 +66,7 @@ export function DisplayTab({
           <option value="manual">Manual</option>
         </select>
       </label>
-      {mapping.range === 'manual' ? (
-        <div className="display-range-inputs">
-          <label>
-            Minimum
-            <input
-              step="any"
-              type="number"
-              value={mapping.minimum ?? 0}
-              onChange={(event) => onMapping({ ...mapping, minimum: Number(event.target.value) })}
-            />
-          </label>
-          <label>
-            Maximum
-            <input
-              step="any"
-              type="number"
-              value={mapping.maximum ?? 255}
-              onChange={(event) => onMapping({ ...mapping, maximum: Number(event.target.value) })}
-            />
-          </label>
-        </div>
-      ) : null}
+      {mapping.range === 'manual' ? <RangeInputs mapping={mapping} onMapping={onMapping} /> : null}
       {mapping.range === 'manual' && unit !== undefined ? (
         <p className="panel-note">Minimum and maximum are in {unit}.</p>
       ) : null}

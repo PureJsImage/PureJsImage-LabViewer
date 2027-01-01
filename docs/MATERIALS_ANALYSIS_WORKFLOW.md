@@ -14,7 +14,8 @@ Every number comes from the values in the file. The contrast of the picture neve
    one step to undo. Press **Escape** to end a shape that is not finished. Press **Delete** to remove
    the selected region when the image or the row of the region has the focus.
 3. The **Measure** tab shows the numbers of the region. Results disappear when their region changes,
-   because they describe the old one.
+   because they describe the old one. The standard deviation is divided by the number of samples,
+   and not by one less. An outline that crosses itself is measured from its counted pixels.
 4. The **Files** panel lists the regions of this plane. Hidden regions stay in the project.
 
 Without a pixel size in the file, lengths stay in pixels. The Lab never invents a unit.
@@ -60,7 +61,8 @@ charts and a table.
 - A click on a row marks the object in the image. A click on an object in the image shows its row,
   also on another page of the table.
 - In a chart, move the pointer or use the arrow keys to read a value.
-- **Export CSV** saves all rows. **More** has the page on the screen, JSON and the clipboard.
+- **Export CSV** saves all rows, with the unit in each head, such as `perimeter (nm)`. **More** has the
+  page on the screen, JSON and the clipboard.
 - **Settings** leads back to the task with the settings of this result.
 - **Keep in project** keeps the numbers with the project. The **Files** panel lists them with their
   region, their settings and their date.

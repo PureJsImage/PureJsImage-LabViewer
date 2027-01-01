@@ -159,7 +159,7 @@ export default function InventoryDialog({ file, client, onReplace, onOpen, onClo
                     {item.format},{' '}
                     {item.members.length === 1 ? '1 file' : `${item.members.length} files`}
                   </span>
-                  {item.reason ? <small>Cannot be opened</small> : null}
+                  {item.reason ? <small>Not from this list</small> : null}
                 </button>
               ))}
             </div>
