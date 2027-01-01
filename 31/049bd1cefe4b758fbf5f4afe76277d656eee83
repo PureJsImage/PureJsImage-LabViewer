@@ -1,0 +1,61 @@
+apps-e2e/science/tests/failed-open.spec.ts
+  s_8ccd3553d86d61::t_f8212c519e4e72 1-110
+apps-e2e/science/tests/fft-materials.spec.ts
+  s_8ccd3553d86d61::t_8fd68465462da3 88
+apps-e2e/science/tests/lifecycle-hostile.spec.ts
+  s_8ccd3553d86d61::t_390db845fb283e 25-26
+apps-e2e/science/tests/particle-analysis.spec.ts
+  s_8ccd3553d86d61::t_389ce9df5b3e3e 186
+apps-e2e/science/tests/shell.spec.ts
+  s_8ccd3553d86d61::t_041e15f85d0128 108-122
+apps-e2e/science/tests/source-viewer.spec.ts
+  s_8ccd3553d86d61::t_5f1e6908c92178 51
+apps/science/src/app/BottomPanel.tsx
+  s_8ccd3553d86d61::t_4c37f5507d7e71 2-3,9,13-18,40,75,78,95-105
+apps/science/src/app/CenterView.tsx
+  s_8ccd3553d86d61::t_6d6d567e6a9476 31,51-52,77,108-109,129-182,184-186,189-190,192
+apps/science/src/app/MessageCard.tsx
+  s_8ccd3553d86d61::t_d2895d5b6c70ea 1-116
+apps/science/src/app/NavigatorPanel.tsx
+  s_8ccd3553d86d61::t_fc5d565831cc4b 49,176-177
+apps/science/src/app/ReaderPicker.tsx
+  s_8ccd3553d86d61::t_ff2f4c3f11e1b1 7,11-12,18-25,28-34,61,68-73
+apps/science/src/app/WorkbenchApp.tsx
+  s_8ccd3553d86d61::t_973d4912f3fd5c 10,36,271,273,276,298,377-402,488
+apps/science/src/app/open-problem.ts
+  s_8ccd3553d86d61::t_70ee9e8b492130 1-119
+apps/science/src/app/useMessages.ts
+  s_8ccd3553d86d61::t_04fbb09536fc16 3-16,18,22-25,30-39
+apps/science/src/app/useOpening.ts
+  s_8ccd3553d86d61::t_9ce3f49e420efc 45,108,125,136-137,151,161,163,294,296,349-355,361,365-375,642
+apps/science/src/app/usePanels.ts
+  s_8ccd3553d86d61::t_c96c41942f36a2 4-13,27,45-49,91,101,107
+apps/science/src/app/useProject.ts
+  s_8ccd3553d86d61::t_37e5bd61cc0f66 154
+apps/science/src/features/pipeline/Steps.tsx
+  s_8ccd3553d86d61::t_a465b3d40bd434 1-2,5-13,16-17,19,21-84
+apps/science/src/styles.css
+  s_8ccd3553d86d61::t_b5032e19ab99ec 218,222
+apps/science/src/styles/shell.css
+  s_8ccd3553d86d61::t_b736c1d322826b 186-191,285-328,330-332,334,337-339,341,346,348-354,356-368,454-490,498
+apps/science/tests/open-problem.test.ts
+  s_8ccd3553d86d61::t_ad424aeed618c9 1-87
+apps/science/tests/steps.test.ts
+  s_8ccd3553d86d61::t_0c7305064c6eea 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "31049bd1cefe4b758fbf5f4afe76277d656eee83",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
