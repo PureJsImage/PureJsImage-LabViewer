@@ -1,0 +1,31 @@
+apps/science/src/app/useEvidence.ts
+  s_8ccd3553d86d61::t_66fe079638ab08 1-10
+apps/science/src/features/paper/paper-session.ts
+  s_8ccd3553d86d61::t_e286d2b8b13241 1-931
+apps/science/src/features/paper/paper-words.ts
+  s_8ccd3553d86d61::t_08dd229104bc8f 1-302
+apps/science/src/features/paper/sheet.ts
+  s_8ccd3553d86d61::t_0487359face5ac 1-314
+apps/science/tests/paper-session.test.ts
+  s_8ccd3553d86d61::t_027f201f3e725d 1-490
+apps/science/tests/paper-sheet.test.ts
+  s_8ccd3553d86d61::t_6d2e3a040ada94 1-182
+apps/science/tests/paper-words.test.ts
+  s_8ccd3553d86d61::t_6375b95361540e 1-199
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d7ec4a527c8541a7d22e1737b86414c29e2626be",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
