@@ -1,0 +1,21 @@
+apps/science/src/app/PlaneNavigator.tsx
+  s_8ccd3553d86d61::t_dd0f746f2864ff 25,71-78
+apps/science/src/features/paper/PageCanvas.tsx
+  s_8ccd3553d86d61::t_847da0eab2184a 268-273
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3ebaa500f910e0a70777581104daaf495ac4cc4c",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
