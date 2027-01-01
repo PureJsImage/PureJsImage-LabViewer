@@ -1,0 +1,47 @@
+apps/science/src/app/usePapers.ts
+  s_8ccd3553d86d61::t_d8ef8fccc4e0b7 4,127
+apps/science/src/features/paper/CompareBlock.tsx
+  s_8ccd3553d86d61::t_8c843644647bbc 1-101
+apps/science/src/features/paper/ComparedStage.tsx
+  s_8ccd3553d86d61::t_5220eb74ec6cd1 1-106
+apps/science/src/features/paper/PaperPanel.tsx
+  s_8ccd3553d86d61::t_0182d2cb42e5a0 6,18,27-33,48-53
+apps/science/src/features/paper/PlaceTab.tsx
+  s_8ccd3553d86d61::t_ff8c11c119921c 6,8,300,305,445,465,470,486
+apps/science/src/features/paper/example-paper.ts
+  s_8ccd3553d86d61::t_1648afccabfa3b 1,22-27,34
+apps/science/src/features/paper/known-panels.ts
+  s_8ccd3553d86d61::t_be485cd8846ada 1-76
+apps/science/src/features/paper/paper-comparison.ts
+  s_8ccd3553d86d61::t_afbe76cef8c507 1-102
+apps/science/src/features/paper/paper-view.tsx
+  s_8ccd3553d86d61::t_c1b5c781ad8410 4-5,10,12,15-16,38,40-43,45,50,53
+apps/science/src/features/paper/second-image.ts
+  s_8ccd3553d86d61::t_5a72266fb8dbfb 1-100
+apps/science/src/features/paper/usePaper.tsx
+  s_8ccd3553d86d61::t_c9f7df27f50d6a 125,141
+apps/science/src/styles/paper.css
+  s_8ccd3553d86d61::t_7010bc69d59ac1 252-332
+apps/science/tests/example-paper.test.ts
+  s_8ccd3553d86d61::t_123be6465c5e88 5,40,46,48
+apps/science/tests/known-panels.test.ts
+  s_8ccd3553d86d61::t_bb8581cf720a5c 1-76
+docs/CORPUS_AUDIT.md
+  s_8ccd3553d86d61::t_c7d18bfe69bf3e 25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e1dd3c7f994aa6307e37d880df97e92731a7cb17",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
