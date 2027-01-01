@@ -362,7 +362,9 @@ test('persists theme, panel preferences, and source names without file contents'
     'aria-valuenow',
     width ?? '',
   )
-  await expect(page.getByRole('button', { name: 'sample-sem.gsf recent' })).toBeVisible()
+  const files = page.getByRole('region', { name: 'Files' })
+  await expect(files.getByRole('heading', { name: 'Opened before' })).toBeVisible()
+  await expect(files.getByRole('listitem').getByText('sample-sem.gsf')).toBeVisible()
 })
 
 test('closes a hint when a panel opens', async ({ page }) => {
@@ -455,7 +457,7 @@ test('lists registered formats and keeps OME-Zarr source actions keyboard access
   await page.keyboard.press('End')
   await expect(page.getByRole('menuitem', { name: 'OME-Zarr web address' })).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('dialog', { name: 'Open remote OME-Zarr store' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Open OME-Zarr from the web' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(trigger).toBeFocused()
   await expect(page.getByRole('menuitem', { name: 'OME-Zarr ZIP' })).toBeHidden()

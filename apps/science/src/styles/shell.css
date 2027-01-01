@@ -181,14 +181,47 @@
   color: var(--wb-text-muted);
   font: var(--wb-type-label);
 }
-.tree-group {
-  margin: 12px 8px 4px;
+.navigator-tree .tree-group {
+  margin: var(--wb-space-3) var(--wb-space-2) var(--wb-space-1);
+}
+.tree-note,
+.tree-names,
+.kept-result {
+  margin: 0;
+  padding: 0 var(--wb-space-2);
+  color: var(--wb-text-muted);
+  font: var(--wb-type-body);
+}
+.tree-names {
+  padding-top: var(--wb-space-1);
+  color: var(--wb-text);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.kept-result {
+  display: grid;
+  padding-block: var(--wb-space-1);
+}
+.kept-result strong {
+  color: var(--wb-text);
+  font: var(--wb-type-strong);
+}
+.kept-result span {
+  font: var(--wb-type-small);
 }
 .navigator-tree .ui-tree-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--wb-space-2);
   min-height: var(--wb-height-button);
   border-radius: var(--wb-radius-sm);
   box-shadow: none;
   font: var(--wb-type-body);
+}
+.navigator-tree .ui-tree-row__marker {
+  display: none;
+}
+.navigator-tree .ui-tree-row__detail {
+  font: var(--wb-type-small);
 }
 .navigator-tree .ui-tree-row[aria-current="true"] {
   color: var(--wb-accent-strong);

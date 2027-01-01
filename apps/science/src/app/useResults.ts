@@ -12,6 +12,7 @@ import {
   analysisTableCopyText,
   frequencyPeakAnnotations,
   settingsOfGraph,
+  settingsText,
   TABLE_PAGE_ROWS,
 } from '@pji-workbench/domain-science'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
@@ -294,6 +295,11 @@ export function useResults({
           outputCount: execution.outputs.length,
           elapsedMilliseconds: execution.elapsedMilliseconds,
           outputs: execution.outputs.map(({ name, kind }) => ({ name, kind })),
+          // Words for a person. A number alone does not say how it was made.
+          ...(analysisState.region === undefined ? {} : { region: analysisState.region }),
+          ...(analysisState.from === undefined
+            ? {}
+            : { settings: settingsText(analysisState.from) }),
         },
         createdAt: new Date().toISOString(),
       },
