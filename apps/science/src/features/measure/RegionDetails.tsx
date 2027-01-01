@@ -1,4 +1,4 @@
-import { formatCount, formatValue } from '@pji-workbench/contracts'
+import { formatCount, formatValue, rangeDigits } from '@pji-workbench/contracts'
 import { Button, IconButton } from '@pji-workbench/ui'
 import { type ReactNode, useState } from 'react'
 import type { ViewportRoi } from '../../ScientificViewport.js'
@@ -28,9 +28,13 @@ export function mainNumber(
   if (geometry.kind === 'line-segment' || geometry.kind === 'polyline')
     return shapeFacts(geometry, size).find(({ label }) => label === 'Length')
   if (reading?.state !== 'ready' || reading.value.value === undefined) return undefined
+  const { maximum, minimum, value } = reading.value
+  // As many digits as the range below it, so that the mean lies inside of it.
+  const digits =
+    minimum === undefined || maximum === undefined ? undefined : rangeDigits(minimum, maximum)
   return {
     label: geometry.kind === 'point' ? 'Value' : 'Mean',
-    value: formatValue(reading.value.value, unit),
+    value: formatValue(value, unit, value, digits),
   }
 }
 

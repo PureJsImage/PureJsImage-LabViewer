@@ -5,6 +5,7 @@ import {
   type FileDescription,
   formatBytes,
   formatCount,
+  formatExact,
   formatTicks,
   formatValue,
   type ImageContent,
@@ -125,7 +126,8 @@ function numberText(type: string): string {
 const sampleText = (value: number | string): string => {
   const number = Number(value)
   if (value === '' || (Number.isNaN(number) && value !== 'NaN')) return String(value)
-  return formatValue(number)
+  // A rounded marker would be another number.
+  return formatExact(number)
 }
 
 function missingText(missing: MissingSamples): string | undefined {

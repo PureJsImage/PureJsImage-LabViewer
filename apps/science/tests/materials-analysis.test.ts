@@ -212,7 +212,7 @@ describe('materials analysis UI contracts', () => {
       selection,
       connectivity: 8,
     })
-    expect(connectedRegionRule(regions)).toBe('Threshold: greater than 46,260.')
+    expect(connectedRegionRule(regions)).toBe('Threshold: greater than 46\u2009260.')
     expect(
       connectedRegionRule(
         connectedComponentsGraph({
@@ -224,6 +224,19 @@ describe('materials analysis UI contracts', () => {
         }),
       ),
     ).toBe('Threshold: less than or equal to 0.00000135.')
+    // Two limits that select different pixels never read the same.
+    const rule = (threshold: number) =>
+      connectedRegionRule(
+        connectedComponentsGraph({
+          component: 0,
+          threshold,
+          mode: 'greater-than',
+          selection,
+          connectivity: 8,
+        }),
+      )
+    expect(rule(0.3)).toBe('Threshold: greater than 0.3.')
+    expect(rule(0.1 * 3)).toBe('Threshold: greater than 0.30000000000000004.')
     // The particle workflow filters and measures the regions, so its objects are not plain regions.
     expect(
       connectedRegionRule({

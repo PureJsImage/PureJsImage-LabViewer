@@ -1,4 +1,9 @@
-import { isRecord, type PlaneSelection, type RpcJsonObject } from '@pji-workbench/contracts'
+import {
+  formatExact,
+  isRecord,
+  type PlaneSelection,
+  type RpcJsonObject,
+} from '@pji-workbench/contracts'
 import { MATERIALS_OPERATION_IDS } from '@pji-workbench/materials-analysis'
 import type { WorkspaceSnapshot } from '@pji-workbench/workspace'
 
@@ -367,7 +372,7 @@ export function connectedRegionRule(graph: AnalysisGraph): string | undefined {
   const comparison = COMPARISONS.get(String(parameters['mode']))
   if (regions === undefined || typeof threshold !== 'number' || comparison === undefined)
     return undefined
-  return `Threshold: ${comparison} ${threshold.toLocaleString('en-US', { maximumSignificantDigits: 15 })}.`
+  return `Threshold: ${comparison} ${formatExact(threshold)}.`
 }
 
 /**

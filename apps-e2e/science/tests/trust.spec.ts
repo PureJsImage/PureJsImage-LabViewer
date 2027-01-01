@@ -600,7 +600,7 @@ test('shows what the E. coli example counted and with which threshold', async ({
   await expect(results).toContainText(
     'Parts of cells and the text bar are among them. This is not a cell count.',
   )
-  await expect(results).toContainText('Threshold: greater than 46,260')
+  await expect(results).toContainText('Threshold: greater than 46\u2009260')
   await expect(page.locator('body')).not.toContainText(/objects found|\d+ particles/u)
   await expect(page.getByLabel('Threshold value')).toBeVisible()
   await expect(page.getByLabel('Threshold value')).toHaveValue('46260')

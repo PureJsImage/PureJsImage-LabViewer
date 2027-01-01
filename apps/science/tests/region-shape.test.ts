@@ -129,11 +129,7 @@ describe('regions in the words of the screen', () => {
   it('gives a length in pixels without zeros that nobody measured', () => {
     const line = (x: number, y: number) =>
       facts({ kind: 'line-segment', start: { x: 0, y: 0 }, end: { x, y } }, undefined)['Length']
-    expect([line(8.793, 0), line(20, 30), line(20.0003, 0)]).toEqual([
-      '8.8 px',
-      '36.1 px',
-      '20 px',
-    ])
+    expect([line(8.793, 0), line(20, 30), line(20.0003, 0)]).toEqual(['8.8 px', '36.1 px', '20 px'])
   })
 
   it('uses positive lengths on a reflected grid, and finds the pixels of an imported region', () => {

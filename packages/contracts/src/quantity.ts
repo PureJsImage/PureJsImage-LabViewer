@@ -78,8 +78,8 @@ function shift(value: number, exponent: number): number {
   return exponent >= 0 ? value * 10 ** exponent : value / 10 ** -exponent
 }
 
-function decimalExponent(value: number): number {
-  return Number(value.toExponential(SIGNIFICANT_DIGITS - 1).split('e')[1])
+function decimalExponent(value: number, digits = SIGNIFICANT_DIGITS): number {
+  return Number(value.toExponential(digits - 1).split('e')[1])
 }
 
 function suffixFor(unit: string): string {
@@ -97,12 +97,17 @@ function typeset(plain: string): string {
   return `${sign}${grouped}${fraction === undefined ? '' : `.${fraction}`}`
 }
 
-function scientific(value: number, digits = SIGNIFICANT_DIGITS): string {
-  const [mantissa = '', exponent = ''] = value.toExponential(digits - 1).split('e')
+/** "1.35e-7" becomes "1.35 × 10⁻⁷". */
+function typesetPower(text: string): string {
+  const [mantissa = '', exponent = ''] = text.split('e')
   const raised = String(Number(exponent)).replace(/[-\d]/g, (c) =>
     c === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'.charAt(Number(c)),
   )
   return `${typeset(mantissa)} × 10${raised}`
+}
+
+function scientific(value: number, digits = SIGNIFICANT_DIGITS): string {
+  return typesetPower(value.toExponential(digits - 1))
 }
 
 function nonFinite(value: number): string {
@@ -116,17 +121,34 @@ function isWhole(value: number): boolean {
 }
 
 /**
- * A finite or non-finite number without a unit, with 4 significant digits.
+ * A finite or non-finite number without a unit, with 4 significant digits if nothing else is given.
  * Digits before the decimal point are never rounded away, so 65 535 stays 65 535.
  */
-function plainNumber(value: number): string {
+function plainNumber(value: number, digits = SIGNIFICANT_DIGITS): string {
   if (!Number.isFinite(value)) return nonFinite(value)
   if (value === 0) return '0'
-  const exponent = decimalExponent(value)
-  if (exponent < -4 || exponent >= 7) return scientific(value)
-  if (isWhole(value) || exponent >= SIGNIFICANT_DIGITS) return typeset(value.toFixed(0))
-  const rounded = Number(value.toExponential(SIGNIFICANT_DIGITS - 1))
-  return typeset(rounded.toFixed(Math.max(0, SIGNIFICANT_DIGITS - 1 - exponent)))
+  const exponent = decimalExponent(value, digits)
+  if (exponent < -4 || exponent >= 7) return scientific(value, digits)
+  if (isWhole(value) || exponent >= digits) return typeset(value.toFixed(0))
+  const rounded = Number(value.toExponential(digits - 1))
+  return typeset(rounded.toFixed(Math.max(0, digits - 1 - exponent)))
+}
+
+/** All digits of a number. Two numbers that differ never have the same text. */
+export function formatExact(value: number): string {
+  if (!Number.isFinite(value)) return nonFinite(value)
+  const text = String(value)
+  return text.includes('e') ? typesetPower(text) : typeset(text)
+}
+
+const MOST_DIGITS = 7
+
+/** The digits that tell the two ends of a range apart: 4 if they are enough, and at most 7. */
+export function rangeDigits(from: number, to: number): number {
+  if (from === to) return SIGNIFICANT_DIGITS
+  let digits = SIGNIFICANT_DIGITS
+  while (digits < MOST_DIGITS && from.toPrecision(digits) === to.toPrecision(digits)) digits += 1
+  return digits
 }
 
 /**
@@ -198,11 +220,16 @@ export function formatAngle(value: number, unit = 'deg'): string {
  * and every other unit stays as it is written in the file.
  * Values that stand together take the largest one as `reference`, for one prefix.
  */
-export function formatValue(value: number, unit?: string, reference = value): string {
+export function formatValue(
+  value: number,
+  unit?: string,
+  reference = value,
+  digits = SIGNIFICANT_DIGITS,
+): string {
   if (unit !== undefined && ANGLE_UNITS[unit] !== undefined) return formatAngle(value, unit)
   if (!Number.isFinite(value)) return nonFinite(value)
   const scale = scaleFor(unit ?? '', reference)
-  return `${plainNumber(scale.apply(value))}${scale.suffix}`
+  return `${plainNumber(scale.apply(value), digits)}${scale.suffix}`
 }
 
 /** A length in a unit of the file or in `px`. */
@@ -210,18 +237,24 @@ export function formatLength(value: number, unit: string): string {
   return formatValue(value, unit)
 }
 
-function pair(first: number, second: number, unit: string, between: string): string {
+function pair(
+  first: number,
+  second: number,
+  unit: string,
+  between: string,
+  digits = SIGNIFICANT_DIGITS,
+): string {
   if (ANGLE_UNITS[unit] !== undefined) {
     return `${formatAngle(first, unit)}${between}${formatAngle(second, unit)}`
   }
   const scale = scaleFor(unit, largestMagnitude([first, second]))
-  const text = (value: number) => plainNumber(scale.apply(value))
+  const text = (value: number) => plainNumber(scale.apply(value), digits)
   return `${text(first)}${between}${text(second)}${scale.suffix}`
 }
 
 /** Both ends of a range, with one prefix: "0.9500 to 1.360 µm". */
 export function formatRange(from: number, to: number, unit?: string): string {
-  return pair(from, to, unit ?? '', ' to ')
+  return pair(from, to, unit ?? '', ' to ', rangeDigits(from, to))
 }
 
 /** Width and height, with one prefix: "1.944 × 1.944 nm". */
@@ -229,11 +262,21 @@ export function formatSize(width: number, height: number, unit: string): string 
   return pair(width, height, unit, ' × ')
 }
 
+/** A part of the sky in the unit that `formatAngle` gives its sides. */
+function angleArea(squareDegrees: number): string {
+  const side = Math.sqrt(squareDegrees)
+  const [factor, unit] =
+    side * 3600 < 60 ? [3600, 'arcsec'] : side * 60 < 60 ? [60, 'arcmin'] : [1, 'deg']
+  return `${plainNumber(squareDegrees * factor ** 2)} ${unit}²`
+}
+
 /** An area. `sideUnit` is the unit of one side, so "m" gives nm², µm² and so on. */
 export function formatArea(value: number, sideUnit?: string): string {
   if (!Number.isFinite(value)) return nonFinite(value)
   const unit = sideUnit ?? ''
   if (unit === '') return plainNumber(value)
+  const degrees = ANGLE_UNITS[unit]
+  if (degrees !== undefined) return angleArea(value * degrees ** 2)
   const parsed = parsePrefixed(unit)
   if (parsed?.base !== 'm') {
     const side = /^[^/\s·*^]+$/.test(unit) ? unit : `(${unit})`

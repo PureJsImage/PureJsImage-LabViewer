@@ -2,7 +2,6 @@ import {
   type AxisDescriptor,
   type DatasetDescriptor,
   describeFile,
-  formatValue,
   type OpenedSourceDescriptor,
   type PlaneSelection,
 } from '@pji-workbench/contracts'
@@ -246,8 +245,16 @@ describe('the words of the Info tab', () => {
         value: '16-bit whole numbers with a sign',
         detail: 'One count is 104.2 pm. Count 0 is 5 nm.',
       },
-      { label: 'Missing samples', value: `marked as ${formatValue(-32768)} and not a number` },
+      { label: 'Missing samples', value: 'marked as −32\u2009768 and not a number' },
     ])
+    // ENVI files write such markers. The rounded one would be another number.
+    const marked = image([axis('x', 8), axis('y', 8)], {
+      metadata: { 'pji-workbench:dataset-facts': { missing: { values: [-9999.9] } } },
+    })
+    expect(wordsOf(file([marked])).values).toContainEqual({
+      label: 'Missing samples',
+      value: 'marked as −9999.9',
+    })
   })
 })
 
