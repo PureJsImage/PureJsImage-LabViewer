@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest'
+import { citedMark } from '../src/app/center-slots.js'
+import { placeText } from '../src/app/pointer-readout.js'
+import { drawMark, drawScaleBar, type ImageMark } from '../src/image-marks.js'
+
+const AREA = { width: 400, height: 300 }
+
+/** A canvas that writes down each line and text with the colors of that moment. */
+function recorder() {
+  const strokes: { color: unknown; dash: readonly number[] }[] = []
+  const texts: { text: string; x: number; y: number; color: unknown }[] = []
+  const boxes: { x: number; y: number; width: number; height: number }[] = []
+  let dash: readonly number[] = []
+  let handles = 0
+  const nothing = () => undefined
+  const countHandle = () => {
+    handles += 1
+  }
+  const context = {
+    fillStyle: '' as string | CanvasGradient | CanvasPattern,
+    strokeStyle: '' as string | CanvasGradient | CanvasPattern,
+    font: '',
+    lineWidth: 1,
+    textAlign: 'left' as CanvasTextAlign,
+    textBaseline: 'middle' as CanvasTextBaseline,
+    arc: countHandle,
+    beginPath: nothing,
+    closePath: nothing,
+    ellipse: nothing,
+    fill: nothing,
+    fillRect: nothing,
+    lineTo: nothing,
+    moveTo: nothing,
+    rect: countHandle,
+    restore: nothing,
+    save: nothing,
+    fillText: (text: string, x: number, y: number) =>
+      void texts.push({ text, x, y, color: context.fillStyle }),
+    measureText: (text: string) => ({ width: text.length * 6 }) as TextMetrics,
+    roundRect: (x: number, y: number, width: number, height: number) =>
+      void boxes.push({ x, y, width, height }),
+    setLineDash: (next: Iterable<number>) => {
+      dash = [...next]
+    },
+    stroke: () => void strokes.push({ color: context.strokeStyle, dash }),
+  }
+  return { context, strokes, texts, boxes, handles: () => handles }
+}
+
+const mark = (input: Partial<ImageMark>): ImageMark => ({
+  id: 'mark',
+  kind: 'rectangle',
+  points: [],
+  selected: false,
+  style: 'region',
+  label: 'Region 1',
+  ...input,
+})
+const CORNERS = [
+  { x: 100, y: 100 },
+  { x: 180, y: 100 },
+  { x: 180, y: 160 },
+  { x: 100, y: 160 },
+]
+
+describe('marks on the image', () => {
+  it('keeps the name of a mark inside the image area', () => {
+    for (const [dx, dy] of [
+      [-120, -120],
+      [390, 290],
+      [0, 0],
+    ] as const) {
+      const canvas = recorder()
+      const points = CORNERS.map(({ x, y }) => ({ x: x + dx, y: y + dy }))
+      drawMark(canvas.context, mark({ note: 'Mean 953.6 nm' }), points, AREA)
+      const [box] = canvas.boxes
+      if (box === undefined) throw new Error('The name has no box.')
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.y).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(AREA.width)
+      expect(box.y + box.height).toBeLessThanOrEqual(AREA.height)
+      expect(canvas.texts.map(({ text }) => text)).toEqual(['Region 1', 'Mean 953.6 nm'])
+    }
+  })
+
+  it('tells a changed place from a region without color alone', () => {
+    const region = recorder()
+    drawMark(region.context, mark({ selected: true }), CORNERS, AREA)
+    const changed = recorder()
+    drawMark(changed.context, mark({ style: 'mismatch', label: 'Cited place' }), CORNERS, AREA)
+    expect(region.strokes.at(1)?.dash).toEqual([])
+    expect(changed.strokes.at(1)?.dash).toEqual([6, 4])
+    // Only a region of the project can be changed, so only it has handles.
+    expect(region.handles()).toBe(4)
+    expect(changed.handles()).toBe(0)
+  })
+
+  it('puts the scale bar in the corner at the bottom right', () => {
+    const canvas = recorder()
+    drawScaleBar(canvas.context, { worldLength: 40, screenLength: 80, label: '2 nm' }, AREA)
+    expect(canvas.texts).toHaveLength(1)
+    expect(canvas.texts[0]).toMatchObject({ text: '2 nm', x: 400 - 14 - 40 })
+  })
+})
+
+describe('the place of a citation', () => {
+  const place = { bounds: { x: 1, y: 2, width: 3, height: 4 }, note: 'Mean 953.6 nm now' }
+
+  it('has no place before the file was read', () => {
+    expect(citedMark(undefined)).toBeUndefined()
+    for (const state of ['checking', 'file-needed', 'unreadable', 'newer-format'] as const)
+      expect(citedMark({ state })).toBeUndefined()
+  })
+
+  it('is confirmed only by a clear yes', () => {
+    expect(citedMark({ state: 'yes', place })).toMatchObject({ ...place, confirmed: true })
+    expect(citedMark({ state: 'unclear', place })).toMatchObject({ confirmed: false })
+    expect(citedMark({ state: 'no', place })).toMatchObject({ confirmed: false })
+  })
+})
+
+describe('the place under the pointer', () => {
+  it('gives small angles in seconds of arc', () => {
+    expect(placeText(-0.0000139, 0.025 / 3600, 'deg')).toBe('−0.050″')
+    expect(placeText(12.5, 0.5, 'deg')).toBe('12.50 deg')
+    expect(placeText(7.926, 0.02, 'nm')).toBe('7.926 nm')
+  })
+})

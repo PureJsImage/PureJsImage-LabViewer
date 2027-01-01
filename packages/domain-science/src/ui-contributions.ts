@@ -62,7 +62,6 @@ export const scienceUiContributions: DomainUiContributions = Object.freeze({
     Object.freeze({ id: 'agent', title: 'Agent', surface: 'inspector' }),
     Object.freeze({ id: 'pipeline', title: 'Pipeline', surface: 'bottom' }),
     Object.freeze({ id: 'history', title: 'History', surface: 'bottom' }),
-    Object.freeze({ id: 'histogram', title: 'Histogram', surface: 'bottom' }),
     Object.freeze({ id: 'profile', title: 'Line Profile', surface: 'bottom' }),
     Object.freeze({ id: 'results', title: 'Results', surface: 'bottom' }),
     Object.freeze({ id: 'log', title: 'Log', surface: 'bottom' }),

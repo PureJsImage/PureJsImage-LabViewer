@@ -5,12 +5,19 @@ import type {
 } from '@pji-workbench/contracts'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import { useEffect, useMemo, useState } from 'react'
-import { type DisplayRange, loadDisplayRange } from '../display-range.js'
+import { loadPlaneSample, type PlaneSample } from '../display-range.js'
 import { type AnalysisDatasetSelection, canRetryTile, displayedPlane } from '../displayed-plane.js'
 
 const RETRY_MILLISECONDS = 50
 const MAX_RETRIES = 100
 let tileSequence = 0
+
+/** The contrast of the plane on the screen, and the values that it was found with. */
+export interface PlaneContrast {
+  readonly mapping: DisplayMapping
+  /** Missing until the plane was read. Channels with colors of their own have none. */
+  readonly sample: PlaneSample | undefined
+}
 
 /**
  * Fill in the automatic contrast. It belongs to the plane on the screen, so a measurement, a new
@@ -23,10 +30,12 @@ export function useDisplayRange(
   analysis: AnalysisDatasetSelection | undefined,
   component: number,
   mapping: DisplayMapping,
-): DisplayMapping {
-  const [found, setFound] = useState<{ readonly key: string; readonly range: DisplayRange }>()
+  showHistogram: boolean,
+): PlaneContrast {
+  const [found, setFound] = useState<{ readonly key: string; readonly sample: PlaneSample }>()
   // OME-Zarr channels bring their own ranges.
-  const automatic = mapping.range === 'auto' && mapping.omeZarrChannels === undefined
+  const ownRanges = mapping.omeZarrChannels !== undefined
+  const automatic = mapping.range === 'auto' && !ownRanges
   const key = JSON.stringify([
     opened?.handleId,
     opened?.generation,
@@ -35,8 +44,8 @@ export function useDisplayRange(
     analysis?.resultHandleId,
     analysis?.output,
   ])
-  const range = found?.key === key ? found.range : undefined
-  const missing = automatic && range === undefined
+  const sample = found?.key === key ? found.sample : undefined
+  const missing = (automatic || (showHistogram && !ownRanges)) && sample === undefined
 
   useEffect(() => {
     if (!missing || opened === undefined || selection === undefined) return
@@ -44,7 +53,7 @@ export function useDisplayRange(
     const { signal } = controller
     const plane = displayedPlane(client, opened, selection, analysis)
     const { width, height } = plane.bounds
-    void loadDisplayRange(width, height, async (region) => {
+    void loadPlaneSample(width, height, async (region) => {
       for (let attempt = 0; ; attempt += 1) {
         try {
           const tile = await plane.requestTile(
@@ -66,16 +75,17 @@ export function useDisplayRange(
       }
     })
       // The viewport asks for the same tiles next and shows why they cannot be read.
-      .catch((): DisplayRange => ({ minimum: 0, maximum: 1 }))
+      .catch((): PlaneSample => ({ range: { minimum: 0, maximum: 1 }, partial: true }))
       .then((next) => {
-        if (!signal.aborted) setFound({ key, range: next })
+        if (!signal.aborted) setFound({ key, sample: next })
       })
     return () => controller.abort()
   }, [analysis, client, component, key, missing, opened, selection])
 
   return useMemo(() => {
-    if (!automatic) return mapping
+    const shown = ownRanges ? undefined : sample
+    if (!automatic) return { mapping, sample: shown }
     const { minimum: _minimum, maximum: _maximum, ...rest } = mapping
-    return { ...rest, ...range }
-  }, [automatic, mapping, range])
+    return { mapping: { ...rest, ...sample?.range }, sample: shown }
+  }, [automatic, mapping, ownRanges, sample])
 }

@@ -3,23 +3,35 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import type { InspectorTab } from '../features/inspector/inspector-tabs.js'
 import type { BottomTab } from '../features/pipeline/BottomContent.js'
 
-/** Which tabs, dialogs and panels are open. */
+/** Which tabs, dialogs and panels are open. The image has all the room until a panel is needed. */
 export function usePanels(
   layout: DomainUiContributions['defaultLayout'],
   workbenchRoot: RefObject<HTMLDivElement | null>,
 ) {
   const defaultLayout = layout ?? {
     inspectorTab: 'info' as const,
-    bottomTab: 'histogram' as const,
+    bottomTab: 'results' as const,
   }
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>(defaultLayout.inspectorTab)
-  const [bottomTab, setBottomTab] = useState<BottomTab>(defaultLayout.bottomTab)
+  const [bottomTab, chooseBottomTab] = useState<BottomTab>(defaultLayout.bottomTab)
+  const [filesOpen, setFilesOpen] = useState(false)
+  const [bottomOpen, setBottomOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [paletteOperationId, setPaletteOperationId] = useState<string>()
   const [galleryQuery, setGalleryQuery] = useState<string>()
-  const [showEmptyHistogram, setShowEmptyHistogram] = useState(false)
   const [showInspector, setShowInspector] = useState(false)
   const inspectorTrigger = useRef<HTMLElement>(null)
+  const tabBeforeAgent = useRef<InspectorTab>('info')
+  if (inspectorTab !== 'agent') tabBeforeAgent.current = inspectorTab
+  /** Open the panel below the image. `chooseBottomTab` only says what it shows when it opens. */
+  const setBottomTab = useCallback((tab: BottomTab) => {
+    chooseBottomTab(tab)
+    setBottomOpen(true)
+  }, [])
+  /** A file with several images shows them. In a narrow window the panel would cover the image. */
+  const showSeveralFiles = useCallback(() => {
+    if (!window.matchMedia('(max-width: 1100px)').matches) setFilesOpen(true)
+  }, [])
   const openInspector = useCallback((tab: InspectorTab) => {
     setInspectorTab(tab)
     if (!window.matchMedia('(max-width: 760px)').matches) return
@@ -27,6 +39,7 @@ export function usePanels(
       document.activeElement instanceof HTMLElement ? document.activeElement : null
     setShowInspector(true)
   }, [])
+  const closeAgent = useCallback(() => setInspectorTab(tabBeforeAgent.current), [])
   const closeInspector = useCallback(() => {
     setShowInspector(false)
     inspectorTrigger.current?.focus()
@@ -37,7 +50,9 @@ export function usePanels(
     const reset = () => setShowInspector(false)
     viewport.addEventListener('change', reset)
     workbenchRoot.current
-      ?.querySelector<HTMLButtonElement>('.inspector-panel [role="tab"][aria-selected="true"]')
+      ?.querySelector<HTMLButtonElement>(
+        '.inspector-panel :is([role="tab"][aria-selected="true"], .panel-heading button)',
+      )
       ?.focus()
     return () => viewport.removeEventListener('change', reset)
   }, [showInspector, workbenchRoot])
@@ -51,24 +66,29 @@ export function usePanels(
   }
 
   return {
+    bottomOpen,
     bottomTab,
+    chooseBottomTab,
+    closeAgent,
     closeInspector,
     exampleGalleryReturnFocus,
+    filesOpen,
     galleryQuery,
     inspectorTab,
     openGallery,
     openInspector,
     paletteOpen,
     paletteOperationId,
+    setBottomOpen,
     setBottomTab,
+    setFilesOpen,
     setGalleryQuery,
     setInspectorTab,
     setPaletteOpen,
     setPaletteOperationId,
-    setShowEmptyHistogram,
     setShowInspector,
-    showEmptyHistogram,
     showInspector,
+    showSeveralFiles,
   } as const
 }
 

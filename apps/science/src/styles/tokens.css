@@ -1,12 +1,22 @@
 .workbench-theme,
 .ui-lab-theme {
-  --wb-type-label: 700 11px / 1.25 var(--wb-font-ui);
-  --wb-type-body: 12px / 1.45 var(--wb-font-ui);
-  --wb-type-readout: 11px / 1.25 var(--wb-font-mono);
+  --wb-type-label: 700 11px / 16px var(--wb-font-ui);
+  --wb-type-small: 400 11px / 16px var(--wb-font-ui);
+  --wb-type-readout: 400 11px / 16px var(--wb-font-mono);
+  --wb-type-body: 400 12px / 18px var(--wb-font-ui);
+  --wb-type-strong: 600 12px / 18px var(--wb-font-ui);
+  --wb-type-title: 700 13px / 18px var(--wb-font-ui);
+  --wb-type-value: 700 16px / 22px var(--wb-font-ui);
+  --wb-type-page: 700 20px / 28px var(--wb-font-ui);
+  /* Rows and fields, buttons, and main actions. There is no fourth height. */
+  --wb-height-row: 24px;
+  --wb-height-button: 28px;
+  --wb-height-main: 32px;
   --wb-space-1: 4px;
   --wb-space-2: 8px;
   --wb-space-3: 12px;
   --wb-space-4: 16px;
+  --wb-space-5: 24px;
   --wb-radius-sm: 6px;
   --wb-radius-md: 10px;
   --wb-overlay-selection: #55b7ef;

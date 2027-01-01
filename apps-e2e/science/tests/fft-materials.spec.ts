@@ -3,7 +3,14 @@ import AxeBuilder from '@axe-core/playwright'
 import { scenarioArtifact } from '@pji-workbench/test-corpus'
 import { expect, test } from '@playwright/test'
 import { attachScenarioEvidence } from './support/scenario-evidence.js'
-import { openSample, openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
+import {
+  openSample,
+  openWorkbench,
+  panelButton,
+  pointerReadout,
+  saveProject,
+  waitForWorkbenchSettled,
+} from './support/workbench.js'
 
 test.beforeEach(async ({ page }) => {
   await openWorkbench(page)
@@ -20,7 +27,7 @@ test('runs a bounded FFT workspace with calibrated frequency cursor, peaks, expo
 }) => {
   test.setTimeout(120_000)
   await openSample(page)
-  await page.getByRole('tab', { name: 'ROI' }).click()
+  await page.getByRole('tab', { name: 'Measure' }).click()
   await page.getByRole('button', { name: 'Rectangle', exact: true }).click()
   const canvas = page.getByRole('img', { name: /Scientific image viewport/ })
   const box = await canvas.boundingBox()
@@ -67,17 +74,17 @@ test('runs a bounded FFT workspace with calibrated frequency cursor, peaks, expo
   }
 
   await page.mouse.move(box.x + box.width * 0.62, box.y + box.height * 0.5)
-  await expect(page.locator('.mock-viewport__readout')).toContainText('1/nm')
-  await expect(page.locator('.mock-viewport__readout')).toContainText('d=')
+  await expect(pointerReadout(page)).toContainText('1/nm')
+  await expect(pointerReadout(page)).toContainText(/d \d/u)
   const accessibility = await new AxeBuilder({ page }).include('.advanced-materials').analyze()
   expect(
     accessibility.violations.filter(({ impact }) => impact === 'critical' || impact === 'serious'),
   ).toEqual([])
 
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved locally')).toBeVisible()
+  await saveProject(page)
   await page.reload()
   await waitForWorkbenchSettled(page)
+  await panelButton(page, 'Results').click()
   await page.getByRole('tab', { name: 'Pipeline' }).click()
   await expect(page.getByRole('region', { name: 'Analysis output' })).toContainText(
     '2D FFT workspace',

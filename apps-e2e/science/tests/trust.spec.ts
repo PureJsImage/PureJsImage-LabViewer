@@ -1,8 +1,11 @@
 import { readFile } from 'node:fs/promises'
 import { expect, type Page, test } from '@playwright/test'
 import {
+  chooseFromMenu,
+  chooseImageTool,
   openWorkbench,
-  readWorkbenchMetrics,
+  panelButton,
+  pointerReadout,
   waitForWorkbenchSettled,
 } from './support/workbench.js'
 
@@ -23,7 +26,7 @@ const regionRows = (page: Page) =>
   page.getByRole('list', { name: 'Regions of interest' }).getByRole('listitem')
 
 async function openExample(page: Page, title: string): Promise<void> {
-  await page.getByRole('button', { name: 'Examples mode' }).click()
+  await panelButton(page, 'Examples').click()
   const gallery = page.getByRole('dialog', { name: 'Example library' })
   await gallery.getByRole('searchbox', { name: 'Search' }).fill(title)
   await gallery
@@ -36,8 +39,8 @@ async function openExample(page: Page, title: string): Promise<void> {
 }
 
 async function chooseTool(page: Page, tool: string): Promise<void> {
-  await page.getByRole('tab', { name: 'ROI', exact: true }).click()
-  await page.getByRole('button', { name: tool, exact: true }).click()
+  await page.getByRole('tab', { name: 'Measure', exact: true }).click()
+  await chooseImageTool(page, tool)
 }
 
 /**
@@ -85,11 +88,15 @@ async function download(page: Page, name: string): Promise<Buffer> {
   return readFile(await (await started).path())
 }
 
-const exportPng = (page: Page) => download(page, 'Export rendered PNG')
+const exportPng = (page: Page) => download(page, 'Save this view as PNG')
 
 /** The regions of the exported project, with full numbers. */
 async function regions(page: Page) {
-  const project = JSON.parse((await download(page, 'Export')).toString('utf8')) as Readonly<{
+  await page.waitForTimeout(DOWNLOAD_PAUSE)
+  const started = page.waitForEvent('download')
+  await chooseFromMenu(page, 'Project', 'Export')
+  const text = await readFile(await (await started).path(), 'utf8')
+  const project = JSON.parse(text) as Readonly<{
     analysis: { roiSet: { rois: readonly { geometry: Readonly<Record<string, unknown>> }[] } }
   }>
   return project.analysis.roiSet.rois
@@ -174,7 +181,7 @@ async function comparePictures(
         for (let x = Math.ceil(area.left * ratio); x < area.right * ratio; x += 1) {
           const at = (y * second.width + x) * 4
           // The color around the image. The values of a gray image are equal to each other.
-          if (second.data[at] === 5 && second.data[at + 1] === 7 && second.data[at + 2] === 9)
+          if (second.data[at] === 3 && second.data[at + 1] === 4 && second.data[at + 2] === 6)
             empty += 1
         }
       return { changed, empty }
@@ -243,6 +250,10 @@ for (const { title, size, rectangle, line } of [
     test.setTimeout(60_000)
     await openWorkbench(page)
     await openExample(page, title)
+    // A measurement opens the results below the image. Open them first, so that all pictures
+    // have the same size.
+    await panelButton(page, 'Results').click()
+    await waitForWorkbenchSettled(page)
     for (const [tool, [from, to], action] of [
       ['Rectangle', rectangle, 'Statistics'],
       ['Rectangle', rectangle, 'Histogram'],
@@ -256,7 +267,7 @@ for (const { title, size, rectangle, line } of [
         await page.getByRole('button', { name: 'Actual pixels', exact: true }).click()
         await waitForWorkbenchSettled(page)
         const oneToOne = await take()
-        await page.getByRole('button', { name: 'Fit image', exact: true }).click()
+        await page.getByRole('button', { name: 'Fit', exact: true }).click()
         await waitForWorkbenchSettled(page)
         return { oneToOne, fitted: await take() }
       }
@@ -327,7 +338,7 @@ test('never changes a measured value with the display range', async ({ page }) =
     [1.5e-6, 2e-6],
   ] as const) {
     if (range !== undefined) await setDisplayRange(page, range[0], range[1])
-    await page.getByRole('tab', { name: 'ROI', exact: true }).click()
+    await page.getByRole('tab', { name: 'Measure', exact: true }).click()
     await page.getByRole('button', { name: 'Statistics', exact: true }).click()
     await expect(page.getByTestId('analysis-results')).toBeVisible()
     await waitForWorkbenchSettled(page)
@@ -336,9 +347,11 @@ test('never changes a measured value with the display range', async ({ page }) =
     ) as readonly Readonly<Record<string, number>>[]
     const at = await screenPoint(page, { x: 150.5, y: 130.5 })
     await page.mouse.move(at.x, at.y)
-    const readout = page.locator('.mock-viewport__readout span').first()
-    await expect(readout).toContainText('150, 130 px')
-    await expect(readout).toContainText((heights[130 * 300 + 150] ?? 0).toPrecision(5))
+    const readout = pointerReadout(page)
+    await expect(readout).toContainText('Pixel 150, 130')
+    await expect(readout).toContainText(
+      `Value ${((heights[130 * 300 + 150] ?? 0) * 1e6).toPrecision(4)} µm`,
+    )
     expect(statistics).toMatchObject({
       count: inside.length,
       'minimum (m)': Math.min(...inside),
@@ -374,14 +387,15 @@ test('keeps a region while a person corrects text', async ({ page }) => {
   await expect(regionRows(page)).toHaveCount(1)
   await expect(regionRows(page)).toContainText('rectangle R')
 
-  const title = page.getByLabel('Project title')
+  await page.getByRole('button', { name: 'Project', exact: true }).click()
+  const title = page.getByLabel('Project name')
   const before = await title.inputValue()
   await title.press('End')
   await title.press('Backspace')
   await expect(title).toHaveValue(before.slice(0, -1))
   await expect(regionRows(page)).toHaveCount(1)
 
-  await page.getByRole('button', { name: 'Open command palette' }).click()
+  await page.getByRole('button', { name: 'Search commands' }).click()
   const search = page.getByRole('textbox', { name: 'Search commands' })
   await search.pressSequentially('fit')
   await search.press('Backspace')
@@ -393,7 +407,7 @@ test('keeps a region while a person corrects text', async ({ page }) => {
   await viewport(page).focus()
   await page.keyboard.press('Delete')
   await expect(page.getByRole('list', { name: 'Regions of interest' })).toContainText('No ROIs yet')
-  await page.getByRole('button', { name: 'Undo project change' }).click()
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
   await expect(regionRows(page).getByRole('textbox')).toHaveCount(1)
   await regionRows(page).getByRole('button', { name: 'rectangle R', exact: true }).focus()
   await page.keyboard.press('Delete')
@@ -404,7 +418,7 @@ test('moves corners of a region and undoes each finished change in one step', as
   test.setTimeout(60_000)
   await openWorkbench(page)
   await openExample(page, HELA)
-  const undo = page.getByRole('button', { name: 'Undo project change' })
+  const undo = page.getByRole('button', { name: 'Undo', exact: true })
   await chooseTool(page, 'Rectangle')
   await drag(page, { x: 90, y: 80 }, { x: 210, y: 190 })
   await expect(regionRows(page)).toHaveCount(1)
@@ -472,7 +486,7 @@ test('draws a polygon and a polyline with one click for each corner', async ({ p
   test.setTimeout(60_000)
   await openWorkbench(page)
   await openExample(page, HELA)
-  const undo = page.getByRole('button', { name: 'Undo project change' })
+  const undo = page.getByRole('button', { name: 'Undo', exact: true })
   const corners = [
     { x: 60, y: 70 },
     { x: 200, y: 50 },
@@ -490,7 +504,7 @@ test('draws a polygon and a polyline with one click for each corner', async ({ p
     await viewport(page).press('Enter')
     await expect(regionRows(page)).toHaveCount(1)
     const drawn = await expectRegion(page, { kind, points: corners })
-    await expect(page.getByRole('button', { name: 'Select', exact: true })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: 'Move', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
@@ -532,7 +546,7 @@ test('forgets a number when its region changes', async ({ page }) => {
   await expect(results).toHaveCount(0)
 
   // Undo changes the region only. The view and the image stay as they are.
-  await page.getByRole('button', { name: 'Undo project change' }).click()
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
   await expect
     .poll(() => onlyRegion(page))
     .toEqual({ kind: 'rectangle', x: 90, y: 80, width: 120, height: 110 })
@@ -554,14 +568,23 @@ test('shows what the E. coli example counted and with which threshold', async ({
   await expect(page.getByRole('combobox', { name: /^Comparison/u })).toHaveValue('greater-than')
 })
 
-test('says when the histogram shows one part of the image', async ({ page }) => {
+test('shows the same histogram of the plane in each view', async ({ page }) => {
   await openWorkbench(page)
-  await openExample(page, HELA)
-  const output = page.getByRole('region', { name: 'Analysis output' })
-  await output.getByRole('tab', { name: 'Histogram', exact: true }).click()
-  await expect(output.getByText('From one part of the image', { exact: true })).toBeVisible()
-  await expect(
-    output.getByRole('img', { name: 'Histogram of one part of the image' }),
-  ).toBeVisible()
-  expect((await readWorkbenchMetrics(page)).datasetPixels).toBe(300 * 300)
+  const plot = page.getByRole('img', { name: /^Values of this plane/u })
+  const note = page.locator('.value-histogram__note')
+  for (const [title, samples] of [
+    [HELA, ''],
+    // The plane has 48 tiles. 16 of them are read.
+    [PARTICLES, 'From 1\u2009048\u2009576 samples'],
+  ] as const) {
+    await openExample(page, title)
+    await page.getByRole('button', { name: 'Contrast', exact: true }).click()
+    await expect(note).toHaveText(samples)
+    const values = await plot.getAttribute('aria-label')
+    await page.getByRole('button', { name: 'Actual pixels', exact: true }).click()
+    await waitForWorkbenchSettled(page)
+    await setDisplayRange(page, 0, 1)
+    await expect(plot).toHaveAccessibleName(values ?? '')
+    await expect(note).toHaveText(samples)
+  }
 })

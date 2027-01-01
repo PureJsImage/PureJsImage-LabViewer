@@ -1,6 +1,11 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
+import {
+  openWorkbench,
+  pointerReadout,
+  saveProject,
+  waitForWorkbenchSettled,
+} from './support/workbench.js'
 
 // A 3 × 2 Raman map in X-fast acquisition order. Each point holds a full
 // spectrum with deliberately uneven shifts and a distinct intensity offset.
@@ -80,8 +85,7 @@ test('scrubs a Raman stack, inspects a calibrated pixel and rebinds the saved se
   await panel.getByRole('button', { name: 'Show slice' }).click()
   await expect(slice).toHaveValue('3')
   await panel.getByRole('slider').press('ArrowRight')
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved locally', { exact: true })).toBeVisible()
+  await saveProject(page)
   await page.reload()
   await expect(page.getByText(/must be rebound/).first()).toBeVisible()
   await page.getByLabel('Rebind local source files').setInputFiles(file)
@@ -123,8 +127,7 @@ test('compares pinned Raman samples, exports aligned values and restores both po
   expect(header).toContain('x=1 y=1')
   expect(header).toContain('cm⁻¹')
   expect(rows).toEqual(['0,500,2,5,-3', '1,503,12,15,-3', '2,504,22,25,-3', '3,507,32,35,-3'])
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved locally', { exact: true })).toBeVisible()
+  await saveProject(page)
   await page.reload()
   await expect(page.getByText(/must be rebound/).first()).toBeVisible()
   await page.getByLabel('Rebind local source files').setInputFiles(file)
@@ -165,9 +168,8 @@ test('switches FITS images and restores the chosen extension', async ({ page }, 
   await waitForWorkbenchSettled(page)
   const canvas = page.locator('.scientific-viewport canvas')
   await canvas.hover()
-  await expect(page.locator('.mock-viewport__readout span').first()).toHaveText(/· 83\.000$/)
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Saved locally', { exact: true })).toBeVisible()
+  await expect(pointerReadout(page)).toHaveText(/Value 83$/u)
+  await saveProject(page)
   await page.reload()
   await expect(page.getByText(/must be rebound/).first()).toBeVisible()
   await page.getByLabel('Rebind local source files').setInputFiles(file)
@@ -176,7 +178,7 @@ test('switches FITS images and restores the chosen extension', async ({ page }, 
   await expect(pick).toHaveValue('hdu-0')
   await waitForWorkbenchSettled(page)
   await canvas.hover()
-  await expect(page.locator('.mock-viewport__readout span').first()).toHaveText(/· 17\.000$/)
+  await expect(pointerReadout(page)).toHaveText(/Value 17$/u)
 })
 
 test('keeps time, channel and depth selections independent', async ({ page }) => {
@@ -208,7 +210,7 @@ test('keeps time, channel and depth selections independent', async ({ page }) =>
   await expect(slice).toHaveValue('2')
   await waitForWorkbenchSettled(page)
   await page.locator('.scientific-viewport canvas').hover()
-  await expect(page.locator('.mock-viewport__readout span').first()).toHaveText(/· 23\.000$/)
+  await expect(pointerReadout(page)).toHaveText(/Value 23$/u)
   await axis.selectOption('axis2')
   await expect(slice).toHaveValue('3')
   await axis.selectOption('axis3')
