@@ -968,8 +968,15 @@ describe('PureJsImage Worker host', () => {
   it('pins the complete scientific browser catalog at the supported package version', async () => {
     expect(PUREJSIMAGE_PACKAGE_VERSION).toBe('0.34.0')
     const { scientificBrowserReaderCatalog } = await import('purejsimage/scientific/browser')
-    expect(SUPPORTED_READERS.map(({ id }) => id)).toEqual(
-      scientificBrowserReaderCatalog.map(({ id }) => id),
+    // When this fails after an update of the library: scripts/write-reader-list.ts
+    expect(SUPPORTED_READERS).toEqual(
+      scientificBrowserReaderCatalog.map(({ id, version, format, extensions, mediaTypes }) => ({
+        id,
+        version,
+        format,
+        extensions,
+        mediaTypes,
+      })),
     )
     const initialized = await new ImagingWorkerHost().handle(
       rpcRequest('initialize', 'worker.initialize', null),

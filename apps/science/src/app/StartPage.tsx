@@ -1,4 +1,5 @@
 import type { WorkbenchActionId } from '@pji-workbench/domain-science'
+import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import { Button, Icon, Menu } from '@pji-workbench/ui'
 import type { DomainUiContributions } from '@pji-workbench/workbench-core'
 import {
@@ -48,6 +49,7 @@ function useFileDrop(onFiles: (files: readonly File[]) => void): boolean {
 
 /** What the center shows before a file is open. */
 export function StartPage({
+  client,
   content,
   examples,
   onAction,
@@ -59,6 +61,7 @@ export function StartPage({
   onProject,
   onWebAddress,
 }: {
+  readonly client: ImagingWorkerClient
   readonly content: DomainUiContributions['emptyState']
   readonly examples: Examples
   readonly onAction: (id: WorkbenchActionId) => void
@@ -100,6 +103,7 @@ export function StartPage({
         {featured.map((scenario) => (
           <ExampleTile
             attempt={attempt?.id === scenario.id ? attempt : undefined}
+            client={client}
             key={scenario.id}
             onCancel={cancel}
             onOpen={() => void open(scenario)}

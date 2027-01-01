@@ -124,5 +124,16 @@ describe('the words for a file that did not open', () => {
       'https://example.org/',
     )
     expect(openName(undefined, address)).toBe('this address')
+    const sha256 = 'a'.repeat(64)
+    expect(
+      openName(undefined, {
+        kind: 'bundled',
+        path: 'examples/corpus/gold.gsf',
+        name: 'gold.gsf',
+        size: 10,
+        sha256,
+        mediaType: 'application/octet-stream',
+      }),
+    ).toBe('gold.gsf')
   })
 })

@@ -47,6 +47,23 @@ describe('workbench commands', () => {
     ).toBe('workspace.redo')
   })
 
+  it('opens files and saves from a field, but leaves the keys of a text editor alone', () => {
+    const context = { hasDataset: true, canUndo: true, canRedo: true }
+    const field = { tagName: 'INPUT' } as EventTarget
+    const editor = { tagName: 'DIV', isContentEditable: true } as unknown as EventTarget
+    const keys = [
+      [{ key: 'o', ctrlKey: true }, 'source.open-local'],
+      [{ key: 'O', ctrlKey: true, shiftKey: true }, 'workspace.openProject'],
+      [{ key: 's', ctrlKey: true }, 'workspace.save'],
+      [{ key: 'z', ctrlKey: true }, undefined],
+      [{ key: 'f' }, undefined],
+    ] as const
+    for (const [pressed, command] of keys) {
+      expect(resolveShortcut({ ...event, ...pressed, target: field }, context)).toBe(command)
+      expect(resolveShortcut({ ...event, ...pressed, target: editor }, context)).toBeUndefined()
+    }
+  })
+
   it('suppresses application shortcuts in editable controls', () => {
     expect(
       resolveShortcut(

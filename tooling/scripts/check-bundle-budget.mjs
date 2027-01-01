@@ -2,7 +2,12 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { collectBundleInventory, compareBundleInventory } from './bundle-sizes.mjs'
+import {
+  collectBundleInventory,
+  compareBundleInventory,
+  compareFirstScreen,
+  firstScreen,
+} from './bundle-sizes.mjs'
 
 const root = process.cwd()
 const HEAVY_RUNTIME_ASSETS = ['worker-entry.js', 'language.worker.js', 'sandbox.worker.js']
@@ -64,6 +69,12 @@ const failures = compareBundleInventory(scienceInventory, scienceBaseline.budget
 })
 
 failures.push(...heavyRuntimeFailures('science', scienceInventory, ['worker-entry.js']))
+
+const scienceStart = await firstScreen(scienceBuildRoot)
+console.log(
+  `Science first screen: ${scienceStart.requests} requests, ${scienceStart.scriptGzipBytes} bytes of scripts gzip`,
+)
+failures.push(...compareFirstScreen(scienceStart, scienceBaseline.budgets))
 
 const galleryInventory = await collectBundleInventory(path.join(root, 'apps/gallery/dist'))
 logInventory('Gallery', galleryInventory)

@@ -594,9 +594,10 @@ export function useMeasurements({
       measureUxNextPaint('roi.create')
       const finish = beginUxTask('roi.create')
       try {
-        // The numbers stand in this tab.
-        if ((await createRoi(inFullImage(geometry, shownLevel))) !== undefined)
-          setInspectorTab('roi')
+        // The numbers stand in this tab. It opens before the region is saved. Afterwards it could
+        // take away another tab that was clicked in the meantime.
+        setInspectorTab('roi')
+        await createRoi(inFullImage(geometry, shownLevel))
       } catch (error) {
         setError(error instanceof Error ? error.message : 'The region could not be saved.')
       } finally {
@@ -609,6 +610,7 @@ export function useMeasurements({
   /** A point on one pixel, in front in Measure. A point that is there already is used again. */
   const markPixel = useCallback(
     async (x: number, y: number): Promise<void> => {
+      openInspector('roi')
       const point = { x: x + 0.5, y: y + 0.5 }
       const there = measuredRegions.find(
         ({ geometry }) =>
@@ -616,7 +618,6 @@ export function useMeasurements({
       )
       if (there === undefined) await handleCreateRoi({ kind: 'point', point })
       else applyProjectMutation({ kind: 'roi.select', roiId: there.id })
-      openInspector('roi')
     },
     [applyProjectMutation, handleCreateRoi, measuredRegions, openInspector],
   )

@@ -498,6 +498,11 @@ test('a turned view does not change the cited place', async ({ page }) => {
   const place = await panel.locator('.paper-rows').first().innerText()
   for (const degrees of [90, 180, 270]) {
     await page.getByRole('button', { name: 'Turn the view' }).click()
+    // The status line can be ahead of the page and its mark.
+    await expect(page.locator('.paper-room')).toHaveAttribute(
+      'data-sheet',
+      new RegExp(` ${degrees}$`, 'u'),
+    )
     await settled(page)
     await expect(page.locator('.status-bar')).toContainText(
       `View turned by ${degrees}°. The citation keeps the place on the page.`,

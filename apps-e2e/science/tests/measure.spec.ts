@@ -3,7 +3,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { gsfFile, scaledCube } from '../../../packages/imaging/tests/evidence-files.js'
 import { grayTiff } from '../../../packages/imaging/tests/open-files.js'
 import { chooseFiles, draw, openFiles, openMeasureTab } from './support/regions.js'
-import { openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
+import { openSample, openWorkbench, waitForWorkbenchSettled } from './support/workbench.js'
 
 test.beforeEach(({ page }) => openWorkbench(page))
 
@@ -138,4 +138,24 @@ test('a resolution for printing gives no length until a person sets the pixel si
   await expect(rectangle).toContainText('Area204\u2009800 nm²')
   await scale(page).getByRole('button', { name: 'Remove pixel size' }).click()
   await expect(rectangle).toContainText('Area512 px²')
+})
+
+test('a tab that is clicked while a region is saved stays open', async ({ page }) => {
+  await page.addInitScript(() => {
+    const send = Worker.prototype.postMessage
+    Worker.prototype.postMessage = function (this: Worker, message: unknown, ...rest: unknown[]) {
+      const kind = typeof message === 'object' && message !== null && 'kind' in message
+      const wait = kind && message.kind === 'analysis.normalize-roi' ? 600 : 0
+      const go = () => Reflect.apply(send, this, [message, ...rest])
+      if (wait === 0) go()
+      else setTimeout(go, wait)
+    }
+  })
+  await openWorkbench(page)
+  await openSample(page)
+  await draw(page, 'Line', [400, 400], [900, 400])
+  const analysis = page.getByRole('tab', { name: 'Analysis', exact: true })
+  await analysis.click()
+  await expect(page.getByRole('button', { name: 'Line profile', exact: true })).toBeEnabled()
+  await expect(analysis).toHaveAttribute('aria-selected', 'true')
 })

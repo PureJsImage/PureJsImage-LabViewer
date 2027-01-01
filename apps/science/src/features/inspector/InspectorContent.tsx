@@ -1,3 +1,4 @@
+import { later } from '../../app/later.js'
 import type { AdvancedAnalysis } from '../../app/useAdvancedAnalysis.js'
 import type { AnalysisSession } from '../../app/useAnalysisSession.js'
 import type { Commands } from '../../app/useCommands.js'
@@ -8,15 +9,18 @@ import type { RegisteredMeasurement } from '../../app/useRegisteredMeasurement.j
 import type { ScienceAgent } from '../../app/useScienceAgent.js'
 import type { View } from '../../app/useView.js'
 import type { ViewChanges } from '../../app/useViewChanges.js'
-import { ScienceAgentPanel } from '../agent/ScienceAgentPanel.js'
 import type { WorkspaceHistoryControls } from '../project/useWorkspaceHistory.js'
 import { middleSpectrum, spectralAxes } from '../source/spectrum.js'
-import { AnalysisTab } from './AnalysisTab.js'
 import { DisplayTab } from './DisplayTab.js'
 import { HistoryTab } from './HistoryTab.js'
 import { InfoGuide, InfoTab } from './InfoTab.js'
 import type { InspectorTab } from './inspector-tabs.js'
 import { MeasureGuide, MeasureTab } from './MeasureTab.js'
+
+const ScienceAgentPanel = later(() =>
+  import('../agent/ScienceAgentPanel.js').then(({ ScienceAgentPanel }) => ScienceAgentPanel),
+)
+const AnalysisTab = later(() => import('./AnalysisTab.js').then(({ AnalysisTab }) => AnalysisTab))
 
 export interface InspectorContentProps {
   readonly tab: InspectorTab

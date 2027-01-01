@@ -240,7 +240,9 @@ Track distributions, not one anecdotal number:
 Fail on meaningful regressions against checked budgets. Record the test machine/browser details.
 The reviewed science-workbench baseline in `tooling/baselines/science-workbench.json` records
 the gzip ceilings and Playwright performance budgets. `pnpm build` enforces those ceilings
-and required science chunks (`index.js`, imaging/language/sandbox workers). It does not
+and required science chunks (`index.js`, imaging/language/sandbox workers). It also limits the
+requests and the scripts of the first screen: the page, the imaging Worker, and all that they
+import at the start, without pictures and without the parts that come while the page is idle. It does not
 golden Vite's hashed chunk list or exact per-asset gzip bytes; reader splits and 1-byte
 minifier drift must not fail deploy. Raise a ceiling only after inspecting an intentional
 budget change.

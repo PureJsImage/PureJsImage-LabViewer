@@ -152,6 +152,22 @@ test('the zoom keys work on the image, and Ctrl+O opens files', async ({ page })
   expect((await chooser).isMultiple()).toBe(true)
 })
 
+test('Ctrl+O opens files while the plane slider has the focus', async ({ page }) => {
+  await panelButton(page, 'Examples').click()
+  const gallery = page.getByRole('dialog', { name: 'Example library' })
+  await gallery.getByRole('searchbox', { name: 'Search' }).fill('Titan')
+  await gallery.getByRole('button', { name: 'Open example', exact: true }).first().click()
+  await expect(gallery).toBeHidden({ timeout: 30_000 })
+  await waitForWorkbenchSettled(page)
+  const slice = page.getByRole('region', { name: 'Dataset navigation' }).getByRole('slider')
+  await slice.focus()
+  await expect(slice).toBeFocused()
+  // Without an answer of the Lab, the browser shows its own dialog and replaces the Lab.
+  const chooser = page.waitForEvent('filechooser', { timeout: 5_000 })
+  await page.keyboard.press('Control+o')
+  expect((await chooser).isMultiple()).toBe(true)
+})
+
 test('the keys for planes go to the next plane and stop at the ends', async ({ page }) => {
   const stack = 'Drifting calibrated stack'
   await panelButton(page, 'Examples').click()

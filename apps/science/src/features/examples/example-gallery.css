@@ -164,6 +164,10 @@
     animation: example-opening 1.2s ease-in-out infinite alternate;
   }
 }
+.example-card__opening[data-read="true"]::after {
+  width: var(--read);
+  animation: none;
+}
 .example-card__problem {
   color: var(--wb-danger);
   font: var(--wb-type-strong);

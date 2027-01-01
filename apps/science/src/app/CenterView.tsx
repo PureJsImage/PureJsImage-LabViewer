@@ -1,12 +1,12 @@
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
-import { Button } from '@pji-workbench/ui'
 import type { ReactNode } from 'react'
 import { PaperOpeningBar } from '../features/paper/usePaper.js'
 import type { WorkspaceHistoryControls } from '../features/project/useWorkspaceHistory.js'
 import { pixelSpectrum } from '../features/source/spectrum.js'
 import { ScientificViewport } from '../ScientificViewport.js'
 import type { CitationView, PaperView } from './center-slots.js'
-import { PlaneNavigator } from './PlaneNavigator.js'
+import { later } from './later.js'
+import { OpeningNotice } from './OpeningNotice.js'
 import { SourceMissing } from './StartPage.js'
 import type { AnalysisSession } from './useAnalysisSession.js'
 import type { Commands } from './useCommands.js'
@@ -20,6 +20,10 @@ import type { Results } from './useResults.js'
 import type { View } from './useView.js'
 import type { ViewChanges } from './useViewChanges.js'
 import { ViewBar } from './ViewBar.js'
+
+const PlaneNavigator = later(() =>
+  import('./PlaneNavigator.js').then(({ PlaneNavigator }) => PlaneNavigator),
+)
 
 /** The middle of the workbench: the image, a paper, or the page that leads to one. */
 export function CenterView({
@@ -207,11 +211,11 @@ export function CenterView({
           {paperOpening && !cardOpens ? <PaperOpeningBar opening={paperOpening} /> : null}
         </div>
         {status === 'opening' && !cardOpens ? (
-          <div className="opening-notice" role="status">
-            <span className="opening-notice__bar" />
-            <span>Opening {openingName ?? 'the files of this project'}</span>
-            <Button onClick={() => activity.current.cancelOpen()}>Cancel</Button>
-          </div>
+          <OpeningNotice
+            client={client}
+            name={openingName ?? 'the files of this project'}
+            onCancel={() => activity.current.cancelOpen()}
+          />
         ) : null}
         {message}
         {hasView ? hint : null}
