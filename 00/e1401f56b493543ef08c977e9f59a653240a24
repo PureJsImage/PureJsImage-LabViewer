@@ -1,0 +1,23 @@
+packages/domain-science/tests/analysis-settings.test.ts
+  s_8ccd3553d86d61::t_9827d6ff613a97 1-133
+packages/domain-science/tests/plot-scale.test.ts
+  s_8ccd3553d86d61::t_ad04c421bd3af8 1-76
+packages/domain-science/tests/result-table.test.ts
+  s_8ccd3553d86d61::t_ac1fc71e9c3cdc 1-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "00e1401f56b493543ef08c977e9f59a653240a24",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
