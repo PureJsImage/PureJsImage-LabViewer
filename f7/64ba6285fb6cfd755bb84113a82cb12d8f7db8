@@ -1,0 +1,19 @@
+docs/MATERIALS_ANALYSIS_WORKFLOW.md
+  s_8ccd3553d86d61::t_7ece0212bd86c9 64-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f764ba6285fb6cfd755bb84113a82cb12d8f7db8",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
