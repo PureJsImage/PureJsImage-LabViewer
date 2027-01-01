@@ -4,7 +4,7 @@ import { describeFile, type FileDescription } from '@pji-workbench/contracts'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { ImagingWorkerClient, ImagingWorkerHost } from '../src/index.js'
-import { enviFiles, HostWorker } from './open-files.js'
+import { enviFiles, grayTiff, HostWorker } from './open-files.js'
 
 const client = new ImagingWorkerClient(
   () => new HostWorker(new ImagingWorkerHost()) as unknown as Worker,
@@ -30,45 +30,12 @@ async function open(...files: [File, ...File[]]) {
   return { source, dataset, description }
 }
 
-/** A gray TIFF of 2 by 2 pixels with resolution tags, such as 271 per inch (2) or centimeter (3). */
-function tiff(perUnit: number, unit: 2 | 3): File {
-  const entries = [
-    [256, 3, 2],
-    [257, 3, 2],
-    [258, 3, 8],
-    [259, 3, 1],
-    [262, 3, 1],
-    [273, 4, 160],
-    [277, 3, 1],
-    [278, 3, 2],
-    [279, 4, 4],
-    [282, 5, 164],
-    [283, 5, 164],
-    [296, 3, unit],
-  ] as const
-  const view = new DataView(new ArrayBuffer(172))
-  view.setUint16(0, 0x4949)
-  view.setUint16(2, 42, true)
-  view.setUint32(4, 8, true)
-  view.setUint16(8, entries.length, true)
-  entries.forEach(([tag, type, value], index) => {
-    const at = 10 + 12 * index
-    view.setUint16(at, tag, true)
-    view.setUint16(at + 2, type, true)
-    view.setUint32(at + 4, 1, true)
-    view.setUint32(at + 8, value, true)
-  })
-  view.setUint32(164, perUnit, true)
-  view.setUint32(168, 1, true)
-  return new File([view.buffer], `gray-${perUnit}-${unit}.tif`)
-}
-
 describe('the description of a real file', () => {
   it('tells a resolution for printing from the pixel size of a detector', async () => {
-    const print = (await open(tiff(271, 2))).description
+    const print = (await open(grayTiff(271, 2))).description
     expect(print.pixelSize).toEqual({ origin: 'print-resolution', dpi: [271, 271] })
     expect(print.next).toEqual(['set-pixel-size', 'measure-region'])
-    const detector = (await open(tiff(100, 3))).description
+    const detector = (await open(grayTiff(100, 3))).description
     expect(detector.pixelSize).toEqual({ origin: 'file', x: 100, y: 100, unit: 'µm' })
   })
 

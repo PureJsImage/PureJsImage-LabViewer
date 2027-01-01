@@ -133,6 +133,35 @@ export function axisScaleOrigin(
   return isPrintResolution(dataset, axis) ? 'print-resolution' : 'file'
 }
 
+/** Dots per inch of an axis with a print resolution. Nothing for any other axis. */
+export function printResolution(
+  dataset: Pick<DatasetDescriptor, 'metadata'>,
+  axis: ScaledAxis,
+): number | undefined {
+  return axis.coordinates.type === 'linear' && axisScaleOrigin(dataset, axis) === 'print-resolution'
+    ? round(25_400 / Math.abs(axis.coordinates.step))
+    : undefined
+}
+
+/**
+ * The same dataset with print resolutions taken away, so that no length is ever made from one.
+ * Everything that measures or draws a scale starts here. The metadata still tell the resolution.
+ */
+export function withoutPrintResolution<
+  Dataset extends Pick<DatasetDescriptor, 'metadata'> & { readonly axes: readonly ScaledAxis[] },
+>(dataset: Dataset): Dataset {
+  const printed = (axis: ScaledAxis) => axisScaleOrigin(dataset, axis) === 'print-resolution'
+  if (!dataset.axes.some(printed)) return dataset
+  return {
+    ...dataset,
+    axes: dataset.axes.map((axis) => {
+      if (!printed(axis)) return axis
+      const { calibration: _calibration, unit: _unit, ...rest } = axis
+      return { ...rest, coordinates: { type: 'index' } }
+    }),
+  }
+}
+
 /** What a spectral axis measures, for words such as "at 131 frequencies". */
 export type SpectralQuantity =
   | 'frequency'
@@ -284,6 +313,7 @@ function describeAxis(
   const first = at(0)
   const last = scale === 'user' ? at(length - 1) : (lastCoordinates?.[id] ?? at(length - 1))
   const heading = headings?.[id]
+  const dpi = scale === 'user' ? undefined : printResolution(dataset, axis)
   return {
     ...common,
     spacing: coordinates.type === 'linear' ? 'even' : 'uneven',
@@ -293,9 +323,7 @@ function describeAxis(
     last,
     ...(last === first ? {} : { direction: last > first ? 'increasing' : 'decreasing' }),
     ...(heading === undefined ? {} : { heading }),
-    ...(scale === 'print-resolution' && coordinates.type === 'linear'
-      ? { dpi: round(25_400 / Math.abs(coordinates.step)) }
-      : {}),
+    ...(dpi === undefined ? {} : { dpi }),
     ...(evidence.some(({ formula }) => formula === 'fits-pixel-scale-v1')
       ? { offsetFrom: 'reference-pixel' }
       : {}),

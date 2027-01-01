@@ -8,7 +8,9 @@ import {
   describeFile,
   MAX_SPECTRUM_PLANES,
   openFailureOf,
+  printResolution,
   spectrumAxes,
+  withoutPrintResolution,
 } from '../src/index.js'
 
 type Axis = Partial<AxisDescriptor> & Pick<AxisDescriptor, 'id' | 'length'>
@@ -233,11 +235,25 @@ describe('describeFile', () => {
       pixelSize: { origin: 'user', x: inch, y: inch, unit: 'µm' },
       next: ['measure-region'],
     })
-    for (const calibrated of [tiff('10000'), tiff('25400', 'metamorph')])
+    for (const calibrated of [tiff('10000'), tiff('25400', 'metamorph')]) {
       expect(calibrated.axes.map((axis) => axisScaleOrigin(calibrated, axis))).toEqual([
         'file',
         'file',
       ])
+      expect(calibrated.axes.map((axis) => printResolution(calibrated, axis))).toEqual([
+        undefined,
+        undefined,
+      ])
+      expect(withoutPrintResolution(calibrated)).toBe(calibrated)
+    }
+    // Nothing that measures gets a unit or a step from the tags of a scan.
+    const measured = withoutPrintResolution(scan)
+    expect(measured.axes.map(({ id, unit, coordinates }) => ({ id, unit, coordinates }))).toEqual([
+      { id: 'x', unit: undefined, coordinates: { type: 'index' } },
+      { id: 'y', unit: undefined, coordinates: { type: 'index' } },
+    ])
+    expect(scan.axes[0]?.unit).toBe('µm')
+    expect(measured.metadata).toBe(scan.metadata)
   })
 
   it('passes on what the Worker found out', () => {

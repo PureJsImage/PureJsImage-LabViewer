@@ -1,9 +1,10 @@
-import type {
-  DisplayMapping,
-  OpenedDatasetDescriptor,
-  OpenedSourceDescriptor,
-  PlaneSelection,
-  RenderTile,
+import {
+  type DisplayMapping,
+  type OpenedDatasetDescriptor,
+  type OpenedSourceDescriptor,
+  type PlaneSelection,
+  type RenderTile,
+  withoutPrintResolution,
 } from '@pji-workbench/contracts'
 import type { ImagingWorkerClient } from '@pji-workbench/imaging'
 import type { CalibrationOverride, WorkspaceSnapshot } from '@pji-workbench/workspace'
@@ -17,16 +18,19 @@ import { useDisplayRange } from './useDisplayRange.js'
 import type { Messages } from './useMessages.js'
 import { createViewNumber } from './view-number.js'
 
-function withCalibrationOverride(
+/** The open dataset with the pixel size that lengths are made from: of the file, or of a person. */
+function withPixelSize(
   opened: OpenedDatasetDescriptor | undefined,
   calibration: CalibrationOverride | undefined,
 ): OpenedDatasetDescriptor | undefined {
-  if (opened === undefined || calibration === undefined) return opened
+  if (opened === undefined) return undefined
+  const dataset = withoutPrintResolution(opened.dataset)
+  if (calibration === undefined) return dataset === opened.dataset ? opened : { ...opened, dataset }
   return {
     ...opened,
     dataset: {
-      ...opened.dataset,
-      axes: opened.dataset.axes.map((axis) => {
+      ...dataset,
+      axes: dataset.axes.map((axis) => {
         const index = calibration.axisIds.indexOf(axis.id)
         if (index < 0) return axis
         const magnitude = calibration.unitsPerPixel[index]
@@ -97,7 +101,7 @@ export function useView({
     ({ datasetReferenceId: id }) => id === workspace.active?.datasetReferenceId,
   )
   const calibratedOpened = useMemo(
-    () => withCalibrationOverride(opened, activeCalibration),
+    () => withPixelSize(opened, activeCalibration),
     [activeCalibration, opened],
   )
   const analysisCalibration =
