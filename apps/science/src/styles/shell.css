@@ -563,6 +563,16 @@
   }
 }
 
+/* In a low window, as with a page zoom of 200 percent, the results are at the right of the rail. */
+@media (max-height: 560px) {
+  .workbench-main > :is(.bottom-panel, .ui-splitter) {
+    margin-left: var(--wb-mode-rail-size);
+  }
+  .workbench-main:has(> .bottom-panel) .mode-rail {
+    margin-bottom: calc(-1 * min(var(--bottom-panel-height), 50vh));
+  }
+}
+
 /* The steps behind the results: three lists side by side. */
 .steps {
   display: grid;

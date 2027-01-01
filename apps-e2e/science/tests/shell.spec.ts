@@ -565,3 +565,26 @@ test('shows rows of a result at phone width, and only they scroll', async ({ pag
   await output.getByRole('button', { name: 'Make results smaller' }).click()
   await expect.poll(async () => (await output.boundingBox())?.height).toBe(338)
 })
+
+test('keeps the rail free of the results with a page zoom of 200 percent', async ({ page }) => {
+  // A window of 1366 by 768 pixels has half of them then.
+  await page.setViewportSize({ width: 683, height: 384 })
+  await openSample(page)
+  const agent = panelButton(page, 'Agent')
+  const before = await agent.boundingBox()
+  await panelButton(page, 'Results').click()
+  const output = page.getByRole('region', { name: 'Analysis output' })
+  await expect(output).toBeVisible()
+  const panel = await output.boundingBox()
+  expect(await agent.boundingBox()).toEqual(before)
+  for (const button of await page
+    .getByRole('navigation', { name: 'Panels' })
+    .getByRole('button')
+    .all()) {
+    const box = await button.boundingBox()
+    if (box === null || panel === null) throw new Error('The rail and the results are there.')
+    expect(box.x + box.width).toBeLessThanOrEqual(panel.x)
+  }
+  await agent.click()
+  await expect(page.getByRole('heading', { name: 'Agent' })).toBeVisible()
+})
