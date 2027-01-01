@@ -1,4 +1,12 @@
 export {
+  type EvidenceCallOptions,
+  type EvidenceRestartReason,
+  EvidenceWorkerClient,
+  type EvidenceWorkerClientOptions,
+  type OpenPaperOptions,
+} from './evidence-client.js'
+export { EvidenceWorkerHost, installEvidenceWorker } from './evidence-worker.js'
+export {
   type LocalReaderSelection,
   prepareInventoryFiles,
   prepareLocalFiles,
