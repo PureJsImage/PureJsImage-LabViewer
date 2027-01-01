@@ -87,6 +87,7 @@ export * from './analysis.js'
 export * from './geo-analysis.js'
 export * from './geo-raster.js'
 export * from './ome-zarr.js'
+export * from './quantity.js'
 export * from './spatial-reference.js'
 
 export type SourceKind =

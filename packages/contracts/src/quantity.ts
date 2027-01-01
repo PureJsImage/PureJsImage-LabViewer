@@ -1,0 +1,317 @@
+/**
+ * Numbers and units as the Lab shows them. No locale of the computer is used.
+ * Exports keep full digits and do not use this module.
+ */
+
+/** Say this once where values have no unit. The functions then return the bare number. */
+export const NO_UNIT_TEXT = 'no unit in the file'
+
+const THIN_SPACE = '\u2009'
+const MINUS = '\u2212'
+const SIGNIFICANT_DIGITS = 4
+
+const PREFIX_EXPONENTS: Readonly<Record<string, number>> = {
+  f: -15,
+  p: -12,
+  n: -9,
+  µ: -6,
+  μ: -6,
+  u: -6,
+  m: -3,
+  '': 0,
+  k: 3,
+  M: 6,
+  G: 9,
+  T: 12,
+  P: 15,
+}
+const PREFIX_SYMBOLS: Readonly<Record<number, string>> = {
+  [-15]: 'f',
+  [-12]: 'p',
+  [-9]: 'n',
+  [-6]: 'µ',
+  [-3]: 'm',
+  0: '',
+  3: 'k',
+  6: 'M',
+  9: 'G',
+  12: 'T',
+  15: 'P',
+}
+const PREFIXED_UNIT = /^([fpnµμumkMGTP]?)(m|Hz|V|A|s|eV|Pa|N)$/
+/** Units of an angle, as degrees per unit. */
+const ANGLE_UNITS: Readonly<Record<string, number>> = {
+  deg: 1,
+  degree: 1,
+  degrees: 1,
+  '°': 1,
+  arcmin: 1 / 60,
+  '′': 1 / 60,
+  arcsec: 1 / 3600,
+  '″': 1 / 3600,
+}
+
+interface PrefixedUnit {
+  readonly base: string
+  readonly exponent: number
+}
+
+/** How numbers of one unit are scaled, and what is written after them. */
+interface Scale {
+  apply(value: number): number
+  readonly suffix: string
+}
+
+function parsePrefixed(unit: string): PrefixedUnit | undefined {
+  // Centimetres are read, but never chosen for the screen.
+  if (unit === 'cm') return { base: 'm', exponent: -2 }
+  const match = PREFIXED_UNIT.exec(unit)
+  const base = match?.[2]
+  const exponent = PREFIX_EXPONENTS[match?.[1] ?? '']
+  return base === undefined || exponent === undefined ? undefined : { base, exponent }
+}
+
+function shift(value: number, exponent: number): number {
+  return exponent >= 0 ? value * 10 ** exponent : value / 10 ** -exponent
+}
+
+function decimalExponent(value: number): number {
+  return Number(value.toExponential(SIGNIFICANT_DIGITS - 1).split('e')[1])
+}
+
+function suffixFor(unit: string): string {
+  if (unit === '') return ''
+  return unit === '°' || unit === '′' || unit === '″' ? unit : ` ${unit}`
+}
+
+/** Thin spaces from 10 000 on, and a true minus sign. Takes a plain decimal string. */
+function typeset(plain: string): string {
+  const negative = plain.startsWith('-')
+  const [whole = '', fraction] = (negative ? plain.slice(1) : plain).split('.')
+  const grouped = whole.length > 4 ? whole.replace(/\B(?=(\d{3})+$)/g, THIN_SPACE) : whole
+  // A value that rounds to zero has no sign.
+  const sign = negative && /[1-9]/.test(plain) ? MINUS : ''
+  return `${sign}${grouped}${fraction === undefined ? '' : `.${fraction}`}`
+}
+
+function scientific(value: number, digits = SIGNIFICANT_DIGITS): string {
+  const [mantissa = '', exponent = ''] = value.toExponential(digits - 1).split('e')
+  const raised = String(Number(exponent)).replace(/[-\d]/g, (c) =>
+    c === '-' ? '⁻' : '⁰¹²³⁴⁵⁶⁷⁸⁹'.charAt(Number(c)),
+  )
+  return `${typeset(mantissa)} × 10${raised}`
+}
+
+function nonFinite(value: number): string {
+  if (Number.isNaN(value)) return 'not a number'
+  return value > 0 ? 'infinity' : `${MINUS}infinity`
+}
+
+function isWhole(value: number): boolean {
+  // The tolerance only covers the rounding of a change of prefix.
+  return Math.abs(value - Math.round(value)) <= Math.abs(value) * 1e-12
+}
+
+/** A finite or non-finite number without a unit, with 4 significant digits. */
+function plainNumber(value: number): string {
+  if (!Number.isFinite(value)) return nonFinite(value)
+  if (value === 0) return '0'
+  if (isWhole(value) && Math.abs(value) < 10_000) return typeset(String(Math.round(value)))
+  const exponent = decimalExponent(value)
+  if (exponent < -4 || exponent >= 7) return scientific(value)
+  const rounded = Number(value.toExponential(SIGNIFICANT_DIGITS - 1))
+  return typeset(rounded.toFixed(Math.max(0, SIGNIFICANT_DIGITS - 1 - exponent)))
+}
+
+/**
+ * The prefix that puts `reference` from 1 to below 1000. `power` is 2 for areas.
+ * Returns undefined when no prefix in `minimum`..15 fits, so the base unit is used.
+ */
+function prefixExponent(
+  reference: number,
+  input: number,
+  power: 1 | 2,
+  minimum: number,
+): number | undefined {
+  const step = 3 * power
+  const magnitude = decimalExponent(reference) + input * power
+  let exponent = Math.floor(magnitude / step) * 3
+  const rounded = Number(
+    shift(reference, (input - exponent) * power).toExponential(SIGNIFICANT_DIGITS - 1),
+  )
+  if (Math.abs(rounded) >= 10 ** step) exponent += 3
+  // Areas keep the smallest prefix for values a little below it.
+  if (power === 2 && exponent < minimum && magnitude >= minimum * 2 - 3) exponent = minimum
+  return exponent < minimum || exponent > 15 ? undefined : exponent
+}
+
+/** One scale for all numbers of a line. `reference` picks the prefix. */
+function scaleFor(unit: string, reference: number): Scale {
+  const parsed = parsePrefixed(unit)
+  if (parsed === undefined || !Number.isFinite(reference) || reference === 0) {
+    return { apply: (value) => value, suffix: suffixFor(unit) }
+  }
+  const chosen = prefixExponent(reference, parsed.exponent, 1, -15)
+  const exponent = chosen ?? 0
+  const prefix = PREFIX_SYMBOLS[exponent] ?? ''
+  return {
+    apply: (value) => shift(value, parsed.exponent - exponent),
+    suffix: ` ${prefix}${parsed.base}`,
+  }
+}
+
+function largestMagnitude(values: readonly number[]): number {
+  return values.reduce(
+    (largest, value) => (Number.isFinite(value) ? Math.max(largest, Math.abs(value)) : largest),
+    0,
+  )
+}
+
+/** Trailing zeros are left out: "30′", "0.025″". */
+function trimZeros(text: string): string {
+  return text.replace(/(\.\d*?)0+(?=$| ×)/, '$1').replace(/\.(?=$| ×)/, '')
+}
+
+/** An angle given in degrees, arc minutes or arc seconds. */
+export function formatAngle(value: number, unit = 'deg'): string {
+  const factor = ANGLE_UNITS[unit]
+  if (factor === undefined) return formatValue(value, unit)
+  if (!Number.isFinite(value)) return nonFinite(value)
+  const degrees = value * factor
+  if (degrees === 0) return '0°'
+  const seconds = Math.abs(degrees) * 3600
+  const minutes = Math.abs(degrees) * 60
+  const below = (amount: number) => Number(amount.toExponential(SIGNIFICANT_DIGITS - 1)) < 60
+  if (below(seconds)) return `${trimZeros(plainNumber(degrees * 3600))}″`
+  if (below(minutes)) return `${trimZeros(plainNumber(degrees * 60))}′`
+  return `${trimZeros(plainNumber(degrees))}°`
+}
+
+/**
+ * One value with its unit. Units that take a prefix get one, angles get ° ′ ″,
+ * and every other unit stays as it is written in the file.
+ */
+export function formatValue(value: number, unit?: string): string {
+  if (unit !== undefined && ANGLE_UNITS[unit] !== undefined) return formatAngle(value, unit)
+  if (!Number.isFinite(value)) return nonFinite(value)
+  const scale = scaleFor(unit ?? '', value)
+  return `${plainNumber(scale.apply(value))}${scale.suffix}`
+}
+
+/** A length in a unit of the file or in `px`. */
+export function formatLength(value: number, unit: string): string {
+  return formatValue(value, unit)
+}
+
+function pair(first: number, second: number, unit: string, between: string): string {
+  if (ANGLE_UNITS[unit] !== undefined) {
+    return `${formatAngle(first, unit)}${between}${formatAngle(second, unit)}`
+  }
+  const scale = scaleFor(unit, largestMagnitude([first, second]))
+  const text = (value: number) => plainNumber(scale.apply(value))
+  return `${text(first)}${between}${text(second)}${scale.suffix}`
+}
+
+/** Both ends of a range, with one prefix: "0.9500 to 1.360 µm". */
+export function formatRange(from: number, to: number, unit?: string): string {
+  return pair(from, to, unit ?? '', ' to ')
+}
+
+/** Width and height, with one prefix: "1.944 × 1.944 nm". */
+export function formatSize(width: number, height: number, unit: string): string {
+  return pair(width, height, unit, ' × ')
+}
+
+/** An area. `sideUnit` is the unit of one side, so "m" gives nm², µm² and so on. */
+export function formatArea(value: number, sideUnit?: string): string {
+  if (!Number.isFinite(value)) return nonFinite(value)
+  const unit = sideUnit ?? ''
+  if (unit === '') return plainNumber(value)
+  const parsed = parsePrefixed(unit)
+  if (parsed?.base !== 'm') {
+    const side = /^[^/\s·*^]+$/.test(unit) ? unit : `(${unit})`
+    return `${plainNumber(value)} ${side}²`
+  }
+  if (value === 0) return `0 ${unit}²`
+  const chosen = prefixExponent(value, parsed.exponent, 2, -9)
+  // Kilometres are the largest side that is used for an area.
+  const exponent = chosen === undefined ? 0 : Math.min(chosen, 3)
+  const scaled = shift(value, (parsed.exponent - exponent) * 2)
+  return `${plainNumber(scaled)} ${PREFIX_SYMBOLS[exponent] ?? ''}m²`
+}
+
+function fixedToStep(
+  value: number,
+  step: number,
+  unit: string,
+  extraDigits: number,
+  reference: number,
+  significant = 0,
+): string {
+  if (!Number.isFinite(value)) return nonFinite(value)
+  const size = Math.abs(step)
+  if (!Number.isFinite(size) || size === 0) return formatValue(value, unit)
+  // What is left over from origin + index * step is zero.
+  const snapped = Math.abs(value) <= size * 1e-6 ? 0 : value
+  const basis = reference === value ? snapped : reference
+  const scale = scaleFor(unit, largestMagnitude([basis]) || size)
+  const scaled = scale.apply(snapped)
+  const stepPlace = Math.floor(Math.log10(Math.abs(scale.apply(size))))
+  const largest = Math.abs(scale.apply(basis))
+  const significantDecimals =
+    significant > 0 && largest > 0 ? significant - 1 - decimalExponent(largest) : 0
+  const decimals = Math.max(0, extraDigits - stepPlace, significantDecimals)
+  const magnitude = Math.abs(scaled)
+  if (decimals > 12 || magnitude >= 1e15) {
+    const digits =
+      magnitude === 0 ? 1 : Math.floor(Math.log10(magnitude)) - stepPlace + 1 + extraDigits
+    return `${scientific(scaled, Math.min(17, Math.max(SIGNIFICANT_DIGITS, digits)))}${scale.suffix}`
+  }
+  return `${typeset(scaled.toFixed(decimals))}${scale.suffix}`
+}
+
+/**
+ * A value on an axis, with at least 4 significant digits and enough digits to tell
+ * two steps apart. `value` and `step` have the same unit. A descending axis has a negative step. Give the largest value
+ * of the axis as `reference` so that all its values use one prefix.
+ */
+export function formatAxisValue(
+  value: number,
+  step: number,
+  unit?: string,
+  reference = value,
+): string {
+  return fixedToStep(value, step, unit ?? '', 1, reference, SIGNIFICANT_DIGITS)
+}
+
+/** A place, with one digit more than a tenth of a pixel. `pixelStep` is the size of one pixel. */
+export function formatPosition(
+  value: number,
+  pixelStep: number,
+  unit: string,
+  reference = value,
+): string {
+  return fixedToStep(value, pixelStep, unit, 2, reference)
+}
+
+/** An exact number of things. All digits are kept. */
+export function formatCount(count: number | bigint): string {
+  if (typeof count === 'bigint') return typeset(count.toString())
+  if (!Number.isFinite(count)) return nonFinite(count)
+  return Number.isSafeInteger(count) ? typeset(String(count)) : scientific(count)
+}
+
+/** A file size in steps of 1000: "512 bytes", "2.4 MB", "145 MB". */
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes)) return nonFinite(bytes)
+  if (Math.abs(bytes) < 1000) return `${formatCount(bytes)} ${bytes === 1 ? 'byte' : 'bytes'}`
+  const units = ['kB', 'MB', 'GB', 'TB'] as const
+  const digits = (amount: number) => amount.toFixed(Math.abs(amount) < 9.95 ? 1 : 0)
+  let amount = bytes / 1000
+  let index = 0
+  while (index < units.length - 1 && Math.abs(Number(digits(amount))) >= 1000) {
+    amount /= 1000
+    index += 1
+  }
+  return `${typeset(digits(amount))} ${units[index] ?? 'TB'}`
+}
