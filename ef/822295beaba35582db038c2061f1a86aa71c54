@@ -1,0 +1,47 @@
+apps-e2e/science/tests/fft-materials.spec.ts
+  s_8ccd3553d86d61::t_2af27ee563f4a5 45,58-60
+apps-e2e/science/tests/particle-analysis.spec.ts
+  s_8ccd3553d86d61::t_196bce3ade3c4b 72-75
+apps-e2e/science/tests/registered.spec.ts
+  s_8ccd3553d86d61::t_b224025ebfb590 4,6,35,39-46,200,241,247
+apps-e2e/science/tests/surface-stack.spec.ts
+  s_8ccd3553d86d61::t_c7e765cf961755 39-42,87
+apps/science/src/app/RegisteredResults.tsx
+  s_8ccd3553d86d61::t_1dd15d8eaa4d23 32,78
+apps/science/src/app/useRegisteredMeasurement.tsx
+  s_8ccd3553d86d61::t_1f4028d19ad3a1 48,90,98,211,270-271,277-297,299-310,312-334,336-368
+apps/science/src/features/inspector/AnalysisTab.tsx
+  s_8ccd3553d86d61::t_55c0b0e07743da 175
+apps/science/tests/materials-analysis.test.ts
+  s_8ccd3553d86d61::t_aac2831b0dae4c 143,170,194,201
+docs/registered-scientific-measurements.md
+  s_8ccd3553d86d61::t_efba90f078c335 53
+packages/domain-science/src/AdvancedMaterialsWorkflows.tsx
+  s_8ccd3553d86d61::t_d9f273714b6233 329
+packages/domain-science/src/MaterialsPanels.tsx
+  s_8ccd3553d86d61::t_c7fc3410d8cf96 14-15,326,715,724-725,766,769,815,866,882-886,888,890,962-963,965,978-981,1006,1008,1017-1018,1076,1117,1124,1126,1128,1132,1140-1141,1179,1214
+packages/domain-science/src/result-words.ts
+  s_8ccd3553d86d61::t_5f3450a49ef9e7 1-54
+packages/domain-science/tests/result-words.test.ts
+  s_8ccd3553d86d61::t_d42b3f0cf429be 1-25
+packages/materials-analysis/src/advanced-definitions.ts
+  s_8ccd3553d86d61::t_ed9909402d2e7b 123,136-142,476-479,486-487,489
+packages/materials-analysis/tests/advanced-provider.test.ts
+  s_8ccd3553d86d61::t_d22cc7b9dfe6cd 387-388,410
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ef822295beaba35582db038c2061f1a86aa71c54",
+  "prompts": {},
+  "sessions": {
+    "s_8ccd3553d86d61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "957b7cf0-828a-4515-8e05-f72b90f2f850",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "aaron decker <aaron@ard.ninja>"
+    }
+  }
+}
