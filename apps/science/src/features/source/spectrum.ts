@@ -4,25 +4,18 @@ import {
   type PlaneSelection,
   SERIES_PAGE_SIZE,
   type SeriesReadRequest,
+  spectrumAxes,
 } from '@pji-workbench/contracts'
 import type { SpectrumSelection } from '@pji-workbench/workspace'
 
 export function isCompanion(dataset: DatasetDescriptor) {
-  return dataset.axes.length === 1 && dataset.capabilities.seriesReads !== undefined
+  return dataset.axes.length === 1 && spectrumAxes(dataset).length === 1
 }
 
 export function spectralAxes(dataset: DatasetDescriptor, plane: PlaneSelection) {
-  const reads = dataset.capabilities.seriesReads
-  if (!reads || plane.resolutionLevel !== 0) return []
-  return dataset.axes.filter(
-    (axis) =>
-      axis.length > 1 &&
-      (axis.kind === 'spectral' ||
-        /^(energy|shift|wavelength|frequency|spectral)$/i.test(axis.id)) &&
-      (plane.displayAxes.includes(axis.id) ||
-        plane.fixedIndices.some((item) => item.axisId === axis.id)) &&
-      (reads.kind === 'any-axis' || reads.axes.includes(axis.id)),
-  )
+  if (plane.resolutionLevel !== 0) return []
+  const possible = spectrumAxes(dataset)
+  return dataset.axes.filter((axis) => possible.some(({ axisId }) => axisId === axis.id))
 }
 
 export function pixelSpectrum(
